@@ -15,6 +15,7 @@ import type { RootStackParamList } from '../navigation/AppNavigator';
 import { useAppState } from '../state/AppStateContext';
 import { selectLocalFeed } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
+import { confirmAction } from '../utils/confirm';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -23,6 +24,17 @@ export const LocalFeedScreen: React.FC = () => {
   const { state, toggleEventIntent, openTuner, resetUserOverrides } = useAppState();
 
   const localFeed = useMemo(() => selectLocalFeed(state), [state]);
+
+  const handleConfirmReset = () => {
+    confirmAction(
+      'Reiniciar perfil de gustos',
+      'Se borrarán tus artistas guardados, semillas e intenciones y volverás a empezar el onboarding desde cero.',
+      'Reiniciar todo',
+      () => {
+        void resetUserOverrides({ reopenOnboarding: true });
+      }
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -34,6 +46,13 @@ export const LocalFeedScreen: React.FC = () => {
           </Text>
         </View>
         <View style={styles.headerActions}>
+          <Pressable
+            onPress={handleConfirmReset}
+            style={({ pressed }) => [styles.iconResetBtn, pressed && styles.pressed]}
+            accessibilityLabel="Reiniciar perfil de gustos"
+          >
+            <Ionicons name="refresh-outline" size={18} color={COLORS.textMuted} />
+          </Pressable>
           <Pressable
             onPress={openTuner}
             style={({ pressed }) => [styles.tunerBtn, pressed && styles.pressed]}
@@ -70,15 +89,15 @@ export const LocalFeedScreen: React.FC = () => {
             <Ionicons name="radio-outline" size={36} color={COLORS.textSubtle} />
             <Text style={styles.emptyTitle}>Sin conciertos visibles aquí</Text>
             <Text style={styles.emptySubtitle}>
-              Afina tu perfil o restablece tus filtros de demo para volver a ver
-              fechas cercanas.
+              Afina tu perfil o reinicia tus preferencias para volver a configurar
+              tu radar desde cero.
             </Text>
             <View style={styles.emptyActions}>
               <Pressable onPress={openTuner} style={styles.tunerBtn}>
                 <Text style={styles.tunerBtnText}>Afinar perfil</Text>
               </Pressable>
-              <Pressable onPress={resetUserOverrides} style={styles.resetBtn}>
-                <Text style={styles.resetBtnText}>Restablecer demo</Text>
+              <Pressable onPress={handleConfirmReset} style={styles.resetBtn}>
+                <Text style={styles.resetBtnText}>Reiniciar perfil</Text>
               </Pressable>
             </View>
           </View>
@@ -121,6 +140,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
+  },
+  iconResetBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tunerBtn: {
     flexDirection: 'row',

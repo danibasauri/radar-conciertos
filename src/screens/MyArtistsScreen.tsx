@@ -2,7 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
@@ -14,7 +21,7 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const MyArtistsScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
-  const { state, toggleEventIntent } = useAppState();
+  const { state, toggleEventIntent, openTuner } = useAppState();
   const [onlyLove, setOnlyLove] = useState(false);
   const [sortBy, setSortBy] = useState<'relevance' | 'date'>('relevance');
 
@@ -23,12 +30,25 @@ export const MyArtistsScreen: React.FC = () => {
     [state, onlyLove, sortBy]
   );
 
+  const savedArtists = useMemo(() => {
+    return Object.values(state.artistsById)
+      .filter((artist) =>
+        onlyLove
+          ? artist.status === 'love'
+          : artist.status === 'love' || artist.status === 'like'
+      )
+      .sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'love' ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+  }, [state.artistsById, onlyLove]);
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.title}>Mis Artistas · Europa</Text>
         <Text style={styles.subtitle}>
-          Giras sin límite de distancia ({tourEvents.length} fechas)
+          {savedArtists.length} artistas seguidos · {tourEvents.length} fechas en gira
         </Text>
 
         <View style={styles.controlsRow}>
@@ -73,6 +93,53 @@ export const MyArtistsScreen: React.FC = () => {
         data={tourEvents}
         keyExtractor={(item) => item.event.id}
         contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          savedArtists.length > 0 ? (
+            <View style={styles.savedSection}>
+              <Text style={styles.savedTitle}>
+                Tu perfil ({savedArtists.length})
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.savedChipsRow}
+              >
+                {savedArtists.map((artist) => {
+                  const isLove = artist.status === 'love';
+                  return (
+                    <Pressable
+                      key={artist.id}
+                      onPress={() =>
+                        navigation.navigate('ArtistDetail', {
+                          artistId: artist.id,
+                        })
+                      }
+                      style={({ pressed }) => [
+                        styles.artistChip,
+                        isLove ? styles.artistChipLove : styles.artistChipLike,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Ionicons
+                        name={isLove ? 'heart' : 'thumbs-up'}
+                        size={12}
+                        color={isLove ? COLORS.love : COLORS.like}
+                      />
+                      <Text
+                        style={[
+                          styles.artistChipText,
+                          { color: isLove ? COLORS.love : COLORS.like },
+                        ]}
+                      >
+                        {artist.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : undefined
+        }
         renderItem={({ item }) => (
           <EventCard
             event={item.event}
@@ -92,12 +159,24 @@ export const MyArtistsScreen: React.FC = () => {
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Ionicons name="earth-outline" size={36} color={COLORS.textSubtle} />
-            <Text style={styles.emptyTitle}>No hay fechas de gira visibles</Text>
-            <Text style={styles.emptySubtitle}>
-              {onlyLove
-                ? 'Prueba desactivando "Solo imprescindibles" o marca más artistas como love.'
-                : 'Marca artistas como love o like para seguir sus giras por Europa.'}
+            <Text style={styles.emptyTitle}>
+              {savedArtists.length > 0
+                ? 'Sin fechas en el catálogo mock todavía'
+                : 'Todavía no tienes artistas guardados'}
             </Text>
+            <Text style={styles.emptySubtitle}>
+              {savedArtists.length > 0
+                ? 'Tus artistas guardados arriba ya están listos para hacer match cuando conectemos fechas reales (Ticketmaster). Toca cualquiera para abrir Spotify o YouTube Live.'
+                : onlyLove
+                ? 'Prueba desactivando "Solo imprescindibles" o calibra tu perfil para añadir artistas love.'
+                : 'Abre "Afinar perfil" para añadir tus artistas love y like.'}
+            </Text>
+            {savedArtists.length === 0 && (
+              <Pressable onPress={openTuner} style={styles.tunerBtn}>
+                <Ionicons name="sparkles" size={14} color="#FFFFFF" />
+                <Text style={styles.tunerBtnText}>Afinar perfil</Text>
+              </Pressable>
+            )}
           </View>
         }
       />
@@ -169,9 +248,45 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     paddingBottom: SPACING.xl,
   },
+  savedSection: {
+    marginBottom: SPACING.lg,
+    gap: SPACING.xs,
+  },
+  savedTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSubtle,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  savedChipsRow: {
+    gap: SPACING.xs,
+    paddingVertical: 4,
+  },
+  artistChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+  },
+  artistChipLove: {
+    backgroundColor: COLORS.loveSoft,
+    borderColor: COLORS.love,
+  },
+  artistChipLike: {
+    backgroundColor: COLORS.likeSoft,
+    borderColor: COLORS.like,
+  },
+  artistChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   emptyBox: {
     alignItems: 'center',
-    paddingVertical: 48,
+    paddingVertical: 40,
     paddingHorizontal: SPACING.xl,
     gap: SPACING.sm,
   },
@@ -179,12 +294,28 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     color: COLORS.text,
+    textAlign: 'center',
   },
   emptySubtitle: {
     fontSize: 13,
     color: COLORS.textMuted,
     textAlign: 'center',
     lineHeight: 19,
+  },
+  tunerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: SPACING.xs,
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.pill,
+  },
+  tunerBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   pressed: {
     opacity: 0.78,

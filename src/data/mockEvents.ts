@@ -165,8 +165,6 @@ export const MOCK_EVENTS: Event[] = [
     startsAt: '2027-04-24T22:00:00+02:00',
     source: 'mock',
     priceLabel: '44 €',
-    // Señal inicial de ejemplo: demuestra el bonus de viaje y afinidad de escena
-    intent: 'would_go',
   },
   {
     id: 'ev-eu-bicep-amsterdam',

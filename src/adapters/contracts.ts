@@ -4,6 +4,7 @@ import type {
   EventSource,
   Festival,
   TunerBatch,
+  TunerProviderId,
   TunerRequest,
   TunerSeedOption,
   Venue,
@@ -48,12 +49,13 @@ export interface ArtistSeedProvider {
 
 /**
  * Abstraction for iterative taste calibration rounds.
- * Iteration 1 uses MockTunerProvider (3 fixed batches); future iterations can
- * plug in GeminiTunerProvider using Gemini API Structured Outputs.
+ * Uses GeminiTunerProvider (Gemini API Structured Outputs) when configured,
+ * with MockTunerProvider (3 fixed batches) as fallback.
  */
 export interface TunerProvider {
-  readonly providerId: 'mock' | 'gemini';
-  getTotalRounds(): number;
+  readonly providerId: TunerProviderId;
+  /** Returns null when the provider supports unlimited dynamic rounds. */
+  getTotalRounds(): number | null;
   getBatch(request: TunerRequest): Promise<TunerBatch>;
 }
 

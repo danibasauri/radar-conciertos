@@ -1,16 +1,14 @@
 import type { TunerBatch, TunerSeedOption } from '../types';
 
 export const MOCK_ONBOARDING_SEEDS: TunerSeedOption[] = [
-  { id: 'seed-four-tet', label: 'Four Tet', kind: 'artist', artistId: 'a-four-tet', tags: ['electronic', 'uk-electronic'] },
-  { id: 'seed-fontaines', label: 'Fontaines D.C.', kind: 'artist', artistId: 'a-fontaines-dc', tags: ['post-punk', 'indie-rock'] },
-  { id: 'seed-bicep', label: 'Bicep', kind: 'artist', artistId: 'a-bicep', tags: ['electronic', 'breakbeat', 'live-av'] },
-  { id: 'seed-overmono', label: 'Overmono', kind: 'artist', artistId: 'a-overmono', tags: ['electronic', 'uk-garage'] },
-  { id: 'seed-idles', label: 'IDLES', kind: 'artist', artistId: 'a-idles', tags: ['post-punk', 'punk'] },
-  { id: 'seed-caribou', label: 'Caribou', kind: 'artist', artistId: 'a-caribou', tags: ['electronic', 'indie-electronic'] },
-  { id: 'seed-genre-uk-elec', label: 'Electrónica UK / Club', kind: 'genre', tags: ['electronic', 'uk-electronic', 'club'] },
-  { id: 'seed-genre-postpunk', label: 'Post-punk / Indie UK', kind: 'genre', tags: ['post-punk', 'indie-rock'] },
-  { id: 'seed-genre-euskal', label: 'Escena Euskadi', kind: 'genre', tags: ['euskal-scene', 'garage-rock'] },
-  { id: 'seed-genre-modular', label: 'Modular / Ambient', kind: 'genre', tags: ['modular', 'ambient', 'live-av'] },
+  { id: 'vibe-indie', label: 'Indie / guitarras', kind: 'genre', tags: ['indie-rock', 'alternative'] },
+  { id: 'vibe-electronic', label: 'Electrónica / club', kind: 'genre', tags: ['electronic', 'club'] },
+  { id: 'vibe-rock-punk', label: 'Rock / post-punk', kind: 'genre', tags: ['rock', 'post-punk'] },
+  { id: 'vibe-pop-alt', label: 'Pop alternativo', kind: 'genre', tags: ['alt-pop', 'synth-pop'] },
+  { id: 'vibe-hiphop-rnb', label: 'Hip-hop / R&B', kind: 'genre', tags: ['hip-hop', 'rnb'] },
+  { id: 'vibe-jazz-soul', label: 'Jazz / soul / funk', kind: 'genre', tags: ['jazz', 'soul', 'funk'] },
+  { id: 'vibe-experimental', label: 'Ambient / experimental', kind: 'genre', tags: ['ambient', 'experimental'] },
+  { id: 'vibe-euskal', label: 'Escena local Euskadi', kind: 'genre', tags: ['euskal-scene', 'salas-locales'] },
 ];
 
 export const MOCK_TUNER_BATCHES: Omit<TunerBatch, 'hasMore' | 'totalRounds' | 'provider'>[] = [

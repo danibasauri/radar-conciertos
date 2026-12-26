@@ -139,11 +139,38 @@ export interface TunerRatedArtist {
   tags: string[];
 }
 
+export interface TunerLiveIntentSignal {
+  artistName: string;
+  intent: Extract<EventIntent, 'going' | 'would_go'>;
+  city?: string;
+  venueName?: string;
+  tags: string[];
+}
+
+export interface OnboardingProfile {
+  favoriteArtists: string;
+  favoriteFestivals: string;
+  dreamConcert: string;
+  dislikedStyles: string;
+  selectedVibes: string[];
+}
+
+export interface TunerRoundSummary {
+  loveNames: string[];
+  likeNames: string[];
+  mutedNames: string[];
+  neutralNames: string[];
+}
+
 export interface TunerRequest {
   roundIndex: number;
   selectedSeeds: string[];
+  onboardingProfile?: OnboardingProfile;
   ratedArtists: TunerRatedArtist[];
   excludedArtistIds: string[];
+  liveIntentSignals?: TunerLiveIntentSignal[];
+  knownArtistNames?: string[];
+  recentRoundSummary?: TunerRoundSummary;
 }
 
 export interface TunerSuggestion {
@@ -152,14 +179,17 @@ export interface TunerSuggestion {
   matchedSeeds?: string[];
 }
 
+export type TunerProviderId = 'mock' | 'gemini';
+
 export interface TunerBatch {
   roundIndex: number;
-  totalRounds: number;
+  totalRounds: number | null;
   title: string;
   subtitle: string;
   suggestions: TunerSuggestion[];
+  normalizedSeedArtists?: Artist[];
   hasMore: boolean;
-  provider: 'mock' | 'gemini';
+  provider: TunerProviderId;
 }
 
 /**
@@ -174,5 +204,6 @@ export interface PersistedUserOverrides {
   followedVenues: Record<string, boolean>;
   onboardingCompleted: boolean;
   selectedSeeds: string[];
+  onboardingProfile: OnboardingProfile;
   tunerRoundIndex: number;
 }

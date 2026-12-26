@@ -1,11 +1,15 @@
 import type { Artist } from '../types';
 
+/**
+ * Base catalog backing mock events/festivals until live event sources are plugged in.
+ * All artists start as `neutral` so the user never sees pre-marked `love`/`like`
+ * artists they did not rate themselves.
+ */
 export const MOCK_ARTISTS: Artist[] = [
-  // Anclas love
   {
     id: 'a-four-tet',
     name: 'Four Tet',
-    status: 'love',
+    status: 'neutral',
     source: 'manual',
     tags: ['electronic', 'uk-electronic', 'house', 'ambient'],
     bio: 'Kieran Hebden combina texturas orgánicas, micro-house y directos hipnóticos de club y festival.',
@@ -14,7 +18,7 @@ export const MOCK_ARTISTS: Artist[] = [
   {
     id: 'a-fontaines-dc',
     name: 'Fontaines D.C.',
-    status: 'love',
+    status: 'neutral',
     source: 'manual',
     tags: ['post-punk', 'indie-rock', 'irish'],
     bio: 'Quinteto dublinés de post-punk melódico e intensidad cruda en directo.',
@@ -23,7 +27,7 @@ export const MOCK_ARTISTS: Artist[] = [
   {
     id: 'a-bicep',
     name: 'Bicep',
-    status: 'love',
+    status: 'neutral',
     source: 'manual',
     tags: ['electronic', 'breakbeat', 'uk-electronic', 'live-av'],
     bio: 'Dúo de Belfast referente del breakbeat emocional y shows audiovisuales Chroma.',
@@ -32,18 +36,16 @@ export const MOCK_ARTISTS: Artist[] = [
   {
     id: 'a-overmono',
     name: 'Overmono',
-    status: 'love',
+    status: 'neutral',
     source: 'manual',
     tags: ['electronic', 'uk-garage', 'breakbeat', 'club'],
     bio: 'Los hermanos Russell mezclan UK garage, rave noventera y bajos diseñados para sistemas grandes.',
     externalIds: { spotifyId: '01PnN11ovfen6xUOHfNpn3' },
   },
-
-  // Like
   {
     id: 'a-caribou',
     name: 'Caribou',
-    status: 'like',
+    status: 'neutral',
     source: 'manual',
     tags: ['electronic', 'indie-electronic', 'house'],
     bio: 'Dan Snaith con banda completa entre el pop psicodélico y el club eufórico.',
@@ -51,7 +53,7 @@ export const MOCK_ARTISTS: Artist[] = [
   {
     id: 'a-floating-points',
     name: 'Floating Points',
-    status: 'like',
+    status: 'neutral',
     source: 'manual',
     tags: ['electronic', 'modular', 'jazz-electronic'],
     bio: 'Sam Shepherd transita entre sintes modulares, jazz cósmico y club detallista.',
@@ -59,7 +61,7 @@ export const MOCK_ARTISTS: Artist[] = [
   {
     id: 'a-idles',
     name: 'IDLES',
-    status: 'like',
+    status: 'neutral',
     source: 'manual',
     tags: ['post-punk', 'punk', 'indie-rock'],
     bio: 'Directo catártico desde Bristol a medio camino entre el noise y el post-punk.',
@@ -67,7 +69,7 @@ export const MOCK_ARTISTS: Artist[] = [
   {
     id: 'a-khruangbin',
     name: 'Khruangbin',
-    status: 'like',
+    status: 'neutral',
     source: 'manual',
     tags: ['psychedelic', 'funk', 'indie'],
     bio: 'Trío de Houston de psicodelia instrumental, dub y funk tailandés.',
@@ -75,7 +77,7 @@ export const MOCK_ARTISTS: Artist[] = [
   {
     id: 'a-belako',
     name: 'Belako',
-    status: 'like',
+    status: 'neutral',
     source: 'manual',
     tags: ['post-punk', 'indie-rock', 'euskal-scene'],
     bio: 'Banda de Mungia con energía post-punk y electrónica cruda.',
@@ -83,7 +85,7 @@ export const MOCK_ARTISTS: Artist[] = [
   {
     id: 'a-kelly-lee-owens',
     name: 'Kelly Lee Owens',
-    status: 'like',
+    status: 'neutral',
     source: 'manual',
     tags: ['electronic', 'techno-pop', 'dream-pop'],
     bio: 'Productora galesa que fusiona techno atmosférico y voces dream-pop.',
@@ -91,18 +93,16 @@ export const MOCK_ARTISTS: Artist[] = [
   {
     id: 'a-jamie-xx',
     name: 'Jamie xx',
-    status: 'like',
+    status: 'neutral',
     source: 'manual',
     tags: ['electronic', 'uk-garage', 'club', 'uk-electronic'],
     bio: 'Productor londinense con sets eufóricos de house, steel drums y garage.',
   },
-
-  // Sugeridos (neutral + source: 'suggested' -> +60 en local, +1 en festivales)
   {
     id: 'a-rival-consoles',
     name: 'Rival Consoles',
     status: 'neutral',
-    source: 'suggested',
+    source: 'manual',
     tags: ['electronic', 'modular', 'ambient', 'live-av'],
     bio: 'Ryan Lee West explora sintetizadores analógicos con gran tensión rítmica en directo.',
   },
@@ -110,7 +110,7 @@ export const MOCK_ARTISTS: Artist[] = [
     id: 'a-bar-italia',
     name: 'bar italia',
     status: 'neutral',
-    source: 'suggested',
+    source: 'manual',
     tags: ['post-punk', 'indie-rock', 'lo-fi'],
     bio: 'Trío londinense de guitarras angulosas y estética lo-fi.',
   },
@@ -118,7 +118,7 @@ export const MOCK_ARTISTS: Artist[] = [
     id: 'a-ezpalak',
     name: 'Ezpalak',
     status: 'neutral',
-    source: 'suggested',
+    source: 'manual',
     tags: ['post-punk', 'garage-rock', 'euskal-scene'],
     bio: 'Fuzz, garage y post-punk desde Zestoa con directos muy sólidos en sala.',
   },
@@ -126,7 +126,7 @@ export const MOCK_ARTISTS: Artist[] = [
     id: 'a-john-talabot',
     name: 'John Talabot',
     status: 'neutral',
-    source: 'suggested',
+    source: 'manual',
     tags: ['electronic', 'house', 'club'],
     bio: 'Productor barcelonés de house hipnótico y disco oscuro.',
   },
@@ -134,7 +134,7 @@ export const MOCK_ARTISTS: Artist[] = [
     id: 'a-nilufer-yanya',
     name: 'Nilüfer Yanya',
     status: 'neutral',
-    source: 'suggested',
+    source: 'manual',
     tags: ['indie-rock', 'art-rock', 'soul'],
     bio: 'Guitarras nerviosas y melodías soul-indie desde Londres.',
   },
@@ -142,7 +142,7 @@ export const MOCK_ARTISTS: Artist[] = [
     id: 'a-moderat',
     name: 'Moderat',
     status: 'neutral',
-    source: 'suggested',
+    source: 'manual',
     tags: ['electronic', 'berlin', 'live-av', 'breakbeat'],
     bio: 'Proyecto conjunto de Modeselektor y Apparat; directo audiovisual colosal.',
   },
@@ -150,7 +150,7 @@ export const MOCK_ARTISTS: Artist[] = [
     id: 'a-king-krule',
     name: 'King Krule',
     status: 'neutral',
-    source: 'suggested',
+    source: 'manual',
     tags: ['post-punk', 'jazz-punk', 'indie-rock'],
     bio: 'Archy Marshall mezcla jazz nocturno, dub y post-punk visceral.',
   },
@@ -158,7 +158,7 @@ export const MOCK_ARTISTS: Artist[] = [
     id: 'a-romy',
     name: 'Romy',
     status: 'neutral',
-    source: 'suggested',
+    source: 'manual',
     tags: ['electronic', 'club', 'uk-electronic'],
     bio: 'Integrante de The xx volcada hacia el club emocional y el trance melódico.',
   },
@@ -166,12 +166,10 @@ export const MOCK_ARTISTS: Artist[] = [
     id: 'a-ben-ufo',
     name: 'Ben UFO',
     status: 'neutral',
-    source: 'suggested',
+    source: 'manual',
     tags: ['electronic', 'uk-garage', 'club', 'breakbeat'],
     bio: 'Cofundador de Hessle Audio y uno de los selectores de club más respetados de UK.',
   },
-
-  // Neutrales locales / escena estatal
   {
     id: 'a-los-punsetes',
     name: 'Los Punsetes',

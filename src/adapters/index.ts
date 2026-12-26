@@ -1,4 +1,5 @@
-import type { AppAdapters } from './contracts';
+import type { AppAdapters, TunerProvider } from './contracts';
+import { GeminiTunerProvider } from './gemini/GeminiTunerProvider';
 import { MockArtistSeedProvider } from './mock/MockArtistSeedProvider';
 import { MockEventsRepository } from './mock/MockEventsRepository';
 import { MockTunerProvider } from './mock/MockTunerProvider';
@@ -11,16 +12,23 @@ export type {
   TunerProvider,
 } from './contracts';
 
+function createTunerProvider(): TunerProvider {
+  const geminiApiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim();
+  if (geminiApiKey) {
+    return new GeminiTunerProvider({ apiKey: geminiApiKey });
+  }
+  return new MockTunerProvider();
+}
+
 /**
  * Central adapter registry.
- * Iteration 1 injects Mock adapters; future iterations can swap in
- * TicketmasterEventsRepository, StaticVenuesJsonRepository,
- * SpotifyArtistSeedProvider, and GeminiTunerProvider here.
+ * Uses GeminiTunerProvider when EXPO_PUBLIC_GEMINI_API_KEY is configured,
+ * falling back cleanly to MockTunerProvider otherwise.
  */
 export function createDefaultAdapters(): AppAdapters {
   return {
     eventsRepository: new MockEventsRepository(),
     artistSeedProvider: new MockArtistSeedProvider(),
-    tunerProvider: new MockTunerProvider(),
+    tunerProvider: createTunerProvider(),
   };
 }
