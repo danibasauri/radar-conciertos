@@ -4,8 +4,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type { ArtistStatus } from '../types';
 
+type ActiveArtistStatus = Exclude<ArtistStatus, 'neutral'>;
+
 interface StatusOption {
-  value: ArtistStatus;
+  value: ActiveArtistStatus;
   label: string;
   shortLabel: string;
   icon: keyof typeof Ionicons.glyphMap;
@@ -31,17 +33,9 @@ const OPTIONS: StatusOption[] = [
     softBg: COLORS.likeSoft,
   },
   {
-    value: 'neutral',
-    label: 'Neutral',
-    shortLabel: 'Neutral',
-    icon: 'remove-circle-outline',
-    color: COLORS.neutral,
-    softBg: COLORS.neutralSoft,
-  },
-  {
     value: 'muted',
     label: 'Silenciar',
-    shortLabel: 'Muted',
+    shortLabel: 'Silenciar',
     icon: 'ban',
     color: COLORS.muted,
     softBg: COLORS.mutedSoft,
@@ -54,6 +48,10 @@ interface ArtistStatusBarProps {
   compact?: boolean;
 }
 
+/**
+ * 3-button toggle bar (Love / Like / Silenciar).
+ * Tapping the currently active status clears it back to `neutral`.
+ */
 export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
   status,
   onChange,
@@ -66,7 +64,7 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
         return (
           <Pressable
             key={opt.value}
-            onPress={() => onChange(opt.value)}
+            onPress={() => onChange(active ? 'neutral' : opt.value)}
             style={({ pressed }) => [
               styles.button,
               compact && styles.buttonCompact,
@@ -78,7 +76,9 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
             ]}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={opt.label}
+            accessibilityLabel={
+              active ? `Quitar ${opt.label}` : opt.label
+            }
           >
             <Ionicons
               name={opt.icon}
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
     paddingVertical: 10,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   },
   buttonCompact: {
     paddingVertical: 7,
-    paddingHorizontal: 4,
+    paddingHorizontal: 6,
     gap: 4,
   },
   label: {

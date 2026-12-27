@@ -1,48 +1,24 @@
-import { MOCK_EVENTS } from '../../data/mockEvents';
-import { MOCK_FESTIVALS } from '../../data/mockFestivals';
-import { MOCK_VENUES } from '../../data/mockVenues';
+import { buildMockEventsFeedPayload } from '../../data/mockEvents';
 import { haversineDistanceKm } from '../../scoring';
-import type { Event, Festival, Venue } from '../../types';
+import type { Event, EventsFeedPayload, Venue } from '../../types';
 import type { EventsQuery, EventsRepository } from '../contracts';
+import { filterEventsByQuery } from '../shared/normalization';
 
 /**
- * In-memory mock implementation of EventsRepository.
- * Returns fresh shallow copies so UI/state never mutates seed constants.
+ * In-memory mock implementation of EventsRepository matching the exact
+ * `EventsFeedPayload` contract of the future daily `events.json` pipeline.
  */
 export class MockEventsRepository implements EventsRepository {
-  readonly sourceId = 'mock-events-v1';
+  readonly sourceId = 'mock-events-v2';
 
-  async getEvents(query?: EventsQuery): Promise<Event[]> {
-    let events = MOCK_EVENTS.map((event) => ({ ...event }));
-
+  async getFeed(query?: EventsQuery): Promise<EventsFeedPayload> {
+    const payload = buildMockEventsFeedPayload();
     if (!query) {
-      return events;
+      return payload;
     }
 
-    const venuesById = new Map(MOCK_VENUES.map((v) => [v.id, v]));
-
-    if (query.artistIds && query.artistIds.length > 0) {
-      const allowed = new Set(query.artistIds);
-      events = events.filter((e) => allowed.has(e.artistId));
-    }
-
-    if (query.venueIds && query.venueIds.length > 0) {
-      const allowed = new Set(query.venueIds);
-      events = events.filter((e) => allowed.has(e.venueId));
-    }
-
-    if (query.sources && query.sources.length > 0) {
-      const allowed = new Set(query.sources);
-      events = events.filter((e) => allowed.has(e.source));
-    }
-
-    if (query.city) {
-      const targetCity = query.city.trim().toLowerCase();
-      events = events.filter((e) => {
-        const venue = venuesById.get(e.venueId);
-        return venue?.city.toLowerCase() === targetCity;
-      });
-    }
+    const venuesById = new Map(payload.venues.map((v) => [v.id, v]));
+    let events = filterEventsByQuery(payload.events, venuesById, query);
 
     if (
       typeof query.lat === 'number' &&
@@ -58,27 +34,19 @@ export class MockEventsRepository implements EventsRepository {
       });
     }
 
-    if (query.fromDate) {
-      const fromDate = query.fromDate;
-      events = events.filter((e) => e.startsAt >= fromDate);
-    }
+    return {
+      ...payload,
+      events,
+    };
+  }
 
-    if (query.toDate) {
-      const toDate = query.toDate;
-      events = events.filter((e) => e.startsAt <= toDate);
-    }
-
-    return events;
+  async getEvents(query?: EventsQuery): Promise<Event[]> {
+    const feed = await this.getFeed(query);
+    return feed.events;
   }
 
   async getVenues(): Promise<Venue[]> {
-    return MOCK_VENUES.map((venue) => ({ ...venue }));
-  }
-
-  async getFestivals(): Promise<Festival[]> {
-    return MOCK_FESTIVALS.map((festival) => ({
-      ...festival,
-      lineupArtistIds: [...festival.lineupArtistIds],
-    }));
+    const feed = await this.getFeed();
+    return feed.venues;
   }
 }

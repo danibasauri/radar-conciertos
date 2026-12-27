@@ -1,10 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RootStackParamList } from '../navigation/AppNavigator';
+import {
+  TOP_TAB_BAR_HEIGHT,
+  useTabBarVisibility,
+} from '../navigation/TabBarVisibilityContext';
 import { useAppState } from '../state/AppStateContext';
 import { selectLocalVenues } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
@@ -14,7 +18,15 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const VenuesScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
+  const insets = useSafeAreaInsets();
   const { state, toggleFollowVenue } = useAppState();
+  const { onScrollForTabBar, showTabBar } = useTabBarVisibility();
+
+  useFocusEffect(
+    useCallback(() => {
+      showTabBar();
+    }, [showTabBar])
+  );
 
   const venues = useMemo(() => selectLocalVenues(state), [state]);
   const followedCount = useMemo(
@@ -23,19 +35,28 @@ export const VenuesScreen: React.FC = () => {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Salas locales</Text>
-        <Text style={styles.subtitle}>
-          {followedCount} seguidas de {venues.length} · Seguir suma +
-          {state.scoringWeights.followedVenue} pts en Local
-        </Text>
-      </View>
-
+    <View style={styles.safeArea}>
       <FlatList
         data={venues}
         keyExtractor={(item) => item.venue.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingTop: insets.top + TOP_TAB_BAR_HEIGHT + SPACING.md,
+            paddingBottom: Math.max(insets.bottom, SPACING.xl),
+          },
+        ]}
+        onScroll={onScrollForTabBar}
+        scrollEventThrottle={16}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.title}>Salas locales</Text>
+            <Text style={styles.subtitle}>
+              {followedCount} seguidas de {venues.length} · Seguir suma +
+              {state.scoringWeights.followedVenueBonus} pts en Radar
+            </Text>
+          </View>
+        }
         renderItem={({ item }) => {
           const { venue, distanceKm, upcomingCount } = item;
           return (
@@ -93,7 +114,7 @@ export const VenuesScreen: React.FC = () => {
           );
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -103,15 +124,14 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
   },
   header: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
     paddingBottom: SPACING.md,
+    marginBottom: SPACING.sm,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     gap: 3,
   },
   title: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '800',
     color: COLORS.text,
   },
@@ -120,8 +140,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
   listContent: {
-    padding: SPACING.lg,
-    paddingBottom: SPACING.xl,
+    paddingHorizontal: SPACING.lg,
   },
   rowCard: {
     flexDirection: 'row',

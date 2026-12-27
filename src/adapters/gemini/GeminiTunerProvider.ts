@@ -225,7 +225,10 @@ function buildTunerPrompt(request: TunerRequest): string {
     .map((a) => a.name);
 
   const liveSignals = (request.liveIntentSignals ?? []).map((signal) => {
-    const intentLabel = signal.intent === 'going' ? 'Voy' : 'Iría';
+    const intentLabel =
+      typeof signal.distanceKm === 'number' && signal.distanceKm >= 150
+        ? `Me encaja (viaje · ${Math.round(signal.distanceKm)} km)`
+        : 'Me encaja';
     const place = [signal.venueName, signal.city].filter(Boolean).join(', ');
     const tagsText =
       signal.tags.length > 0 ? ` [${signal.tags.slice(0, 3).join(', ')}]` : '';

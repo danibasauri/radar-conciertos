@@ -1,0 +1,869 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArtistQuickActions } from '../components/ArtistQuickActions';
+import { EventCard } from '../components/EventCard';
+import type { RootStackParamList } from '../navigation/AppNavigator';
+import {
+  TOP_TAB_BAR_HEIGHT,
+  useTabBarVisibility,
+} from '../navigation/TabBarVisibilityContext';
+import { useAppState } from '../state/AppStateContext';
+import {
+  selectInterestedEvents,
+  selectLearnedTagsProfile,
+  selectPassedEvents,
+} from '../state/selectors';
+import { COLORS, RADIUS, SPACING } from '../theme';
+import { confirmAction } from '../utils/confirm';
+import { formatEventDate } from '../utils/format';
+
+type NavProp = NativeStackNavigationProp<RootStackParamList>;
+type ArtistTab = 'love' | 'like' | 'muted';
+
+export const ProfileScreen: React.FC = () => {
+  const navigation = useNavigation<NavProp>();
+  const insets = useSafeAreaInsets();
+  const {
+    state,
+    adapters,
+    toggleArtistStatus,
+    toggleEventIntent,
+    openTuner,
+    refreshLocation,
+    resetUserOverrides,
+  } = useAppState();
+
+  const [artistTab, setArtistTab] = useState<ArtistTab>('love');
+  const [showPassedEvents, setShowPassedEvents] = useState(false);
+  const { onScrollForTabBar, showTabBar } = useTabBarVisibility();
+
+  useFocusEffect(
+    useCallback(() => {
+      showTabBar();
+    }, [showTabBar])
+  );
+
+  const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
+
+  const interestedEvents = useMemo(() => selectInterestedEvents(state), [state]);
+  const passedEvents = useMemo(() => selectPassedEvents(state), [state]);
+  const learnedTags = useMemo(() => selectLearnedTagsProfile(state), [state]);
+
+  const artistBuckets = useMemo(() => {
+    const all = Object.values(state.artistsById);
+    const love = all
+      .filter((a) => a.status === 'love')
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const like = all
+      .filter((a) => a.status === 'like')
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const muted = all
+      .filter((a) => a.status === 'muted')
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { love, like, muted };
+  }, [state.artistsById]);
+
+  const visibleArtists = artistBuckets[artistTab];
+
+  const handleConfirmReset = () => {
+    confirmAction(
+      'Reiniciar perfil de gustos',
+      'Se borrarán todos tus artistas guardados (love, like, silenciados), semillas e intenciones de conciertos para empezar desde cero.',
+      'Reiniciar todo',
+      () => {
+        void resetUserOverrides({ reopenOnboarding: true });
+      }
+    );
+  };
+
+  return (
+    <View style={styles.safeArea}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: insets.top + TOP_TAB_BAR_HEIGHT + SPACING.md,
+            paddingBottom: Math.max(insets.bottom, SPACING.xl),
+          },
+        ]}
+        onScroll={onScrollForTabBar}
+        scrollEventThrottle={16}
+      >
+        {/* Cabecera */}
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={styles.title}>Mi Perfil</Text>
+            <Text style={styles.subtitle}>
+              {artistBuckets.love.length} love · {artistBuckets.like.length} like ·{' '}
+              {interestedEvents.length}{' '}
+              {interestedEvents.length === 1 ? 'plan marcado' : 'planes marcados'}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={handleConfirmReset}
+            style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+            accessibilityLabel="Reiniciar perfil de gustos"
+          >
+            <Ionicons name="refresh-outline" size={18} color={COLORS.textMuted} />
+          </Pressable>
+        </View>
+        {/* 0. Ubicación actual */}
+        <View style={styles.locationCard}>
+          <View style={styles.locationInfo}>
+            <Ionicons
+              name={state.locationSource === 'gps' ? 'navigate' : 'location-outline'}
+              size={16}
+              color={state.locationSource === 'gps' ? COLORS.going : COLORS.textMuted}
+            />
+            <View style={styles.locationTextCol}>
+              <Text style={styles.locationTitle} numberOfLines={1}>
+                {state.homeLocation.city}
+              </Text>
+              <Text style={styles.locationMeta}>
+                {state.locationSource === 'gps'
+                  ? 'Ubicación GPS activa'
+                  : 'Ubicación por defecto (Basauri)'}
+              </Text>
+            </View>
+          </View>
+
+          <Pressable
+            onPress={() => {
+              void refreshLocation();
+            }}
+            disabled={state.locationLoading}
+            style={({ pressed }) => [
+              styles.locationBtn,
+              pressed && styles.pressed,
+            ]}
+          >
+            {state.locationLoading ? (
+              <ActivityIndicator size="small" color={COLORS.accent} />
+            ) : (
+              <>
+                <Ionicons name="locate-outline" size={14} color={COLORS.accent} />
+                <Text style={styles.locationBtnText}>Actualizar</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
+
+        {/* 1. Afinador IA */}
+        <View style={styles.tunerCard}>
+          <View style={styles.tunerTop}>
+            <View style={styles.providerPill}>
+              <Ionicons name="sparkles" size={12} color="#D8CEFF" />
+              <Text style={styles.providerPillText}>
+                {isGeminiProvider ? 'Afinador Gemini AI' : 'Afinador IA (Mock)'}
+              </Text>
+            </View>
+            <Text style={styles.tunerRoundLabel}>
+              {state.onboardingCompleted
+                ? `Ronda ${state.tunerRoundIndex + 1}`
+                : 'Sin calibrar'}
+            </Text>
+          </View>
+
+          <Text style={styles.tunerTitle}>Calibra tu radar musical</Text>
+          <Text style={styles.tunerDesc}>
+            Descubre artistas afines por rondas o actualiza tus semillas para
+            afinar recomendaciones locales, viajes y festivales.
+          </Text>
+
+          <View style={styles.tunerActions}>
+            <Pressable
+              onPress={openTuner}
+              style={({ pressed }) => [
+                styles.tunerPrimaryBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons name="sparkles" size={15} color="#FFFFFF" />
+              <Text style={styles.tunerPrimaryText}>Afinar perfil con IA</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={handleConfirmReset}
+              style={({ pressed }) => [
+                styles.tunerSecondaryBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.tunerSecondaryText}>Reiniciar</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* 2. Planes marcados (Me encaja) */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleRow}>
+              <Ionicons
+                name="checkmark-circle"
+                size={17}
+                color={COLORS.going}
+              />
+              <Text style={styles.sectionTitle}>
+                Planes marcados ({interestedEvents.length})
+              </Text>
+            </View>
+          </View>
+
+          {interestedEvents.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyCardText}>
+                Todavía no has marcado ningún concierto o festival. Pulsa "Me
+                encaja" en el Radar para guardar tus planes aquí y calibrar tu
+                disposición a viajar.
+              </Text>
+            </View>
+          ) : (
+            interestedEvents.map((item) => (
+              <EventCard
+                key={item.event.id}
+                scored={item}
+                homeCity={state.homeLocation.city}
+                onPressEvent={(eventId, forDay) =>
+                  navigation.navigate('EventDetail', { eventId, forDay })
+                }
+                onPressArtist={(artistId) =>
+                  navigation.navigate('ArtistDetail', { artistId })
+                }
+                onPressVenue={(venueId) =>
+                  navigation.navigate('VenueDetail', { venueId })
+                }
+                onToggleArtistStatus={toggleArtistStatus}
+                onToggleIntent={toggleEventIntent}
+              />
+            ))
+          )}
+
+          {/* Eventos marcados como Paso (colapsable para poder deshacer) */}
+          {passedEvents.length > 0 && (
+            <View style={styles.passedBox}>
+              <Pressable
+                onPress={() => setShowPassedEvents((prev) => !prev)}
+                style={styles.passedToggle}
+              >
+                <Text style={styles.passedToggleText}>
+                  {passedEvents.length}{' '}
+                  {passedEvents.length === 1
+                    ? 'evento descartado (Paso)'
+                    : 'eventos descartados (Paso)'}
+                </Text>
+                <Ionicons
+                  name={showPassedEvents ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={COLORS.textMuted}
+                />
+              </Pressable>
+
+              {showPassedEvents &&
+                passedEvents.map((item) => (
+                  <View key={item.event.id} style={styles.passedRow}>
+                    <Pressable
+                      onPress={() =>
+                        navigation.navigate('EventDetail', {
+                          eventId: item.event.id,
+                        })
+                      }
+                      style={styles.passedInfo}
+                    >
+                      <Text style={styles.passedTitle} numberOfLines={1}>
+                        {item.event.title}
+                      </Text>
+                      <Text style={styles.passedMeta} numberOfLines={1}>
+                        {item.venue.name} · {formatEventDate(item.event.startsAt)}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => toggleEventIntent(item.event.id, 'passed')}
+                      style={({ pressed }) => [
+                        styles.restoreBtn,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.restoreBtnText}>Recuperar</Text>
+                    </Pressable>
+                  </View>
+                ))}
+            </View>
+          )}
+        </View>
+
+        {/* 3. Tags aprendidos */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleRow}>
+              <Ionicons name="pricetags" size={16} color={COLORS.accent} />
+              <Text style={styles.sectionTitle}>Tags aprendidos</Text>
+            </View>
+          </View>
+
+          <View style={styles.tagsCard}>
+            {learnedTags.positive.length === 0 &&
+            learnedTags.muted.length === 0 ? (
+              <Text style={styles.emptyCardText}>
+                Valora artistas con ❤️, 👍 o 🚫 para que el radar aprenda qué
+                escenas y géneros potenciar o penalizar automáticamente.
+              </Text>
+            ) : (
+              <>
+                {learnedTags.positive.length > 0 && (
+                  <View style={styles.tagGroup}>
+                    <Text style={styles.tagGroupLabel}>
+                      Escenas potenciadas ({learnedTags.positive.length})
+                    </Text>
+                    <View style={styles.tagWrap}>
+                      {learnedTags.positive.slice(0, 14).map((tag) => (
+                        <View key={tag.key} style={styles.positiveTagChip}>
+                          <Text style={styles.positiveTagText}>
+                            #{tag.label}
+                          </Text>
+                          <View style={styles.tagWeightBadge}>
+                            <Text style={styles.tagWeightText}>
+                              {tag.weight}
+                            </Text>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {learnedTags.muted.length > 0 && (
+                  <View style={styles.tagGroup}>
+                    <Text style={styles.tagGroupLabel}>
+                      Estilos penalizados ({learnedTags.muted.length})
+                    </Text>
+                    <View style={styles.tagWrap}>
+                      {learnedTags.muted.slice(0, 10).map((tag) => (
+                        <View key={tag.key} style={styles.mutedTagChip}>
+                          <Ionicons
+                            name="ban"
+                            size={11}
+                            color={COLORS.muted}
+                          />
+                          <Text style={styles.mutedTagText}>#{tag.label}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+              </>
+            )}
+          </View>
+        </View>
+
+        {/* 4. Tus artistas (Imprescindibles / Me gusta / Silenciados) */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleRow}>
+              <Ionicons name="musical-notes" size={16} color={COLORS.love} />
+              <Text style={styles.sectionTitle}>Tus artistas</Text>
+            </View>
+          </View>
+
+          {/* Selector de segmento */}
+          <View style={styles.artistTabsRow}>
+            <ArtistSegmentButton
+              label={`Love (${artistBuckets.love.length})`}
+              icon="heart"
+              active={artistTab === 'love'}
+              color={COLORS.love}
+              softBg={COLORS.loveSoft}
+              onPress={() => setArtistTab('love')}
+            />
+            <ArtistSegmentButton
+              label={`Like (${artistBuckets.like.length})`}
+              icon="thumbs-up"
+              active={artistTab === 'like'}
+              color={COLORS.like}
+              softBg={COLORS.likeSoft}
+              onPress={() => setArtistTab('like')}
+            />
+            <ArtistSegmentButton
+              label={`No (${artistBuckets.muted.length})`}
+              icon="ban"
+              active={artistTab === 'muted'}
+              color={COLORS.muted}
+              softBg={COLORS.mutedSoft}
+              onPress={() => setArtistTab('muted')}
+            />
+          </View>
+
+          {visibleArtists.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyCardText}>
+                {artistTab === 'love'
+                  ? 'Aún no tienes artistas imprescindibles (love). Usa el afinador IA o toca ❤️ en cualquier evento.'
+                  : artistTab === 'like'
+                  ? 'No tienes artistas en "Me gusta". Toca 👍 en eventos o en el afinador IA.'
+                  : 'No has silenciado ningún artista todavía.'}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.artistsList}>
+              {visibleArtists.map((artist) => (
+                <View key={artist.id} style={styles.artistRow}>
+                  <Pressable
+                    onPress={() =>
+                      navigation.navigate('ArtistDetail', {
+                        artistId: artist.id,
+                      })
+                    }
+                    style={({ pressed }) => [
+                      styles.artistRowInfo,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.artistRowName} numberOfLines={1}>
+                      {artist.name}
+                    </Text>
+                    {artist.tags.length > 0 && (
+                      <Text style={styles.artistRowTags} numberOfLines={1}>
+                        {artist.tags.slice(0, 3).join(' · ')}
+                      </Text>
+                    )}
+                  </Pressable>
+
+                  <ArtistQuickActions
+                    status={artist.status}
+                    onToggle={(target) => toggleArtistStatus(artist.id, target)}
+                    variant="icons"
+                  />
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </View>
+  );
+};
+
+interface ArtistSegmentButtonProps {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  active: boolean;
+  color: string;
+  softBg: string;
+  onPress: () => void;
+}
+
+const ArtistSegmentButton: React.FC<ArtistSegmentButtonProps> = ({
+  label,
+  icon,
+  active,
+  color,
+  softBg,
+  onPress,
+}) => (
+  <Pressable
+    onPress={onPress}
+    style={({ pressed }) => [
+      styles.segmentBtn,
+      active && { backgroundColor: softBg, borderColor: color },
+      pressed && styles.pressed,
+    ]}
+    accessibilityRole="button"
+    accessibilityState={{ selected: active }}
+  >
+    <Ionicons name={icon} size={13} color={active ? color : COLORS.textMuted} />
+    <Text
+      style={[
+        styles.segmentText,
+        active && { color, fontWeight: '700' },
+      ]}
+      numberOfLines={1}
+    >
+      {label}
+    </Text>
+  </Pressable>
+);
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: SPACING.sm,
+  },
+  headerLeft: {
+    flex: 1,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    marginTop: 2,
+  },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrollContent: {
+    paddingHorizontal: SPACING.lg,
+    gap: SPACING.lg,
+  },
+  locationCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 12,
+    gap: SPACING.sm,
+  },
+  locationInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  locationTextCol: {
+    flex: 1,
+    gap: 1,
+  },
+  locationTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  locationMeta: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+  },
+  locationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceElevated,
+    minWidth: 92,
+  },
+  locationBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#D8CEFF',
+  },
+  tunerCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: '#3B3066',
+    padding: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  tunerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  providerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  providerPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#D8CEFF',
+  },
+  tunerRoundLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textSubtle,
+  },
+  tunerTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  tunerDesc: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    lineHeight: 19,
+  },
+  tunerActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: 4,
+  },
+  tunerPrimaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.accent,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.md,
+  },
+  tunerPrimaryText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  tunerSecondaryBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceElevated,
+    justifyContent: 'center',
+  },
+  tunerSecondaryText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  section: {
+    gap: SPACING.sm,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  emptyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+  },
+  emptyCardText: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    lineHeight: 19,
+  },
+  passedBox: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    gap: SPACING.sm,
+  },
+  passedToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  passedToggleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  passedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+    paddingTop: SPACING.xs,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  passedInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  passedTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  passedMeta: {
+    fontSize: 11,
+    color: COLORS.textSubtle,
+  },
+  restoreBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  restoreBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  tagsCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    gap: SPACING.md,
+  },
+  tagGroup: {
+    gap: 8,
+  },
+  tagGroupLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSubtle,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  tagWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  positiveTagChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 92, 255, 0.45)',
+    borderRadius: RADIUS.pill,
+    paddingLeft: 10,
+    paddingRight: 5,
+    paddingVertical: 4,
+  },
+  positiveTagText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#E1D9FF',
+  },
+  tagWeightBadge: {
+    backgroundColor: 'rgba(124, 92, 255, 0.35)',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  tagWeightText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  mutedTagChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.mutedSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(224, 108, 117, 0.45)',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  mutedTagText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  artistTabsRow: {
+    flexDirection: 'row',
+    gap: SPACING.xs,
+  },
+  segmentBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  segmentText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  artistsList: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  artistRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: SPACING.sm,
+  },
+  artistRowInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  artistRowName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  artistRowTags: {
+    fontSize: 11,
+    color: COLORS.textSubtle,
+  },
+  pressed: {
+    opacity: 0.78,
+  },
+});

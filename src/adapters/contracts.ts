@@ -1,8 +1,9 @@
 import type {
   Artist,
   Event,
+  EventKind,
+  EventsFeedPayload,
   EventSource,
-  Festival,
   TunerBatch,
   TunerProviderId,
   TunerRequest,
@@ -20,19 +21,37 @@ export interface EventsQuery {
   artistIds?: string[];
   venueIds?: string[];
   sources?: EventSource[];
+  kinds?: EventKind[];
 }
 
 /**
- * Data source abstraction for concerts, venues, and festivals.
- * Iteration 1 uses MockEventsRepository; future iterations can compose:
- * - TicketmasterEventsRepository (Ticketmaster Discovery API)
- * - StaticVenuesJsonRepository (curated JSON of local Bilbao venues)
+ * Normalized snapshot returned by an individual event source provider.
+ * Carries events alongside any venues and artist stubs discovered while mapping.
+ */
+export interface EventsProviderResult {
+  events: Event[];
+  venues: Venue[];
+  artists?: Artist[];
+}
+
+/**
+ * Single event source adapter (e.g. Kulturklik Open Data Euskadi,
+ * Conciertos Ultrasónicos agenda, future remote `events.json`, etc.).
+ */
+export interface EventsProvider {
+  readonly sourceId: EventSource;
+  fetchUpcomingEvents(query?: EventsQuery): Promise<EventsProviderResult>;
+}
+
+/**
+ * Unified data repository for events (concerts, club nights, and festivals),
+ * venues, and catalog artists.
  */
 export interface EventsRepository {
   readonly sourceId: string;
+  getFeed(query?: EventsQuery): Promise<EventsFeedPayload>;
   getEvents(query?: EventsQuery): Promise<Event[]>;
   getVenues(): Promise<Venue[]>;
-  getFestivals(): Promise<Festival[]>;
 }
 
 /**

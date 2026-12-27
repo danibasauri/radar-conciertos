@@ -21,7 +21,8 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 export const ArtistDetailScreen: React.FC = () => {
   const route = useRoute<DetailRoute>();
   const navigation = useNavigation<NavProp>();
-  const { state, setArtistStatus, toggleEventIntent } = useAppState();
+  const { state, setArtistStatus, toggleArtistStatus, toggleEventIntent } =
+    useAppState();
 
   const artist = state.artistsById[route.params.artistId];
   const upcomingEvents = useMemo(
@@ -107,14 +108,20 @@ export const ArtistDetailScreen: React.FC = () => {
         upcomingEvents.map((item) => (
           <EventCard
             key={item.event.id}
-            event={item.event}
-            artist={item.artist}
-            venue={item.venue}
-            distanceKm={item.distanceKm}
-            onPressArtist={() => {}}
+            scored={item}
+            homeCity={state.homeLocation.city}
+            onPressEvent={(eventId, forDay) =>
+              navigation.navigate('EventDetail', { eventId, forDay })
+            }
+            onPressArtist={(artistId) => {
+              if (artistId !== artist.id) {
+                navigation.navigate('ArtistDetail', { artistId });
+              }
+            }}
             onPressVenue={(venueId) =>
               navigation.navigate('VenueDetail', { venueId })
             }
+            onToggleArtistStatus={toggleArtistStatus}
             onToggleIntent={toggleEventIntent}
           />
         ))

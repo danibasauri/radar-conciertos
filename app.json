@@ -15,7 +15,13 @@
       "bundler": "metro"
     },
     "plugins": [
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Usamos tu ubicación para calcular distancias reales a conciertos, salas y festivales."
+        }
+      ]
     ]
   }
 }

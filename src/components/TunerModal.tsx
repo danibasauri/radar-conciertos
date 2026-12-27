@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { haversineDistanceKm } from '../scoring';
 import { useAppState } from '../state/AppStateContext';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
@@ -332,17 +333,23 @@ export const TunerModal: React.FC = () => {
 
     const liveIntentSignals: TunerLiveIntentSignal[] = [];
     for (const event of Object.values(state.eventsById)) {
-      if (event.intent !== 'going' && event.intent !== 'would_go') continue;
-      const artist = state.artistsById[event.artistId];
-      if (!artist) continue;
+      if (event.intent !== 'interested') continue;
       const venue = state.venuesById[event.venueId];
-      liveIntentSignals.push({
-        artistName: artist.name,
-        intent: event.intent,
-        city: venue?.city,
-        venueName: venue?.name,
-        tags: artist.tags,
-      });
+      const distanceKm = venue
+        ? haversineDistanceKm(state.homeLocation, venue)
+        : undefined;
+      for (const entry of event.lineup.slice(0, 3)) {
+        const artist = state.artistsById[entry.artistId];
+        if (!artist || artist.status === 'muted') continue;
+        liveIntentSignals.push({
+          artistName: artist.name,
+          intent: 'interested',
+          city: venue?.city,
+          venueName: venue?.name,
+          distanceKm,
+          tags: artist.tags,
+        });
+      }
     }
 
     const knownArtistNames = Array.from(

@@ -1,0 +1,477 @@
+import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { buildMonthlyHeatmap } from '../scoring';
+import { COLORS, RADIUS, SPACING } from '../theme';
+import type {
+  MonthHeatmapData,
+  MonthHeatmapDay,
+  RadarDaySection,
+  ScoringWeights,
+} from '../types';
+import { formatMonthYear } from '../utils/format';
+
+const WEEKDAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const CELL_HEIGHT = 38;
+const WEEK_ROW_GAP = 5;
+const MONTH_TITLE_HEIGHT = 28;
+const MONTH_BOTTOM_SPACING = 18;
+
+interface MonthBlock {
+  key: string;
+  label: string;
+  heatmap: MonthHeatmapData;
+  weeks: Array<Array<MonthHeatmapDay | null>>;
+  totalEvents: number;
+  height: number;
+}
+
+interface MonthHeatmapCalendarProps {
+  daySections: RadarDaySection[];
+  selectedDateKey: string | null;
+  todayKey: string;
+  interestedDateKeys: Set<string>;
+  scoringWeights: ScoringWeights;
+  onSelectDay: (dateKey: string) => void;
+  onClose: () => void;
+}
+
+function parseYearMonth(dateKey: string): { year: number; month: number } | null {
+  const match = dateKey.match(/^(\d{4})-(\d{2})/);
+  if (!match) return null;
+  return {
+    year: Number.parseInt(match[1], 10),
+    month: Number.parseInt(match[2], 10),
+  };
+}
+
+function monthToSerial(year: number, month: number): number {
+  return year * 12 + (month - 1);
+}
+
+function serialToYearMonth(serial: number): { year: number; month: number } {
+  const year = Math.floor(serial / 12);
+  const month = (serial % 12) + 1;
+  return { year, month };
+}
+
+interface MonthBlockRowProps {
+  item: MonthBlock;
+  selectedDateKey: string | null;
+  todayKey: string;
+  interestedDateKeys: Set<string>;
+  onSelectDay: (dateKey: string) => void;
+}
+
+const MonthBlockRow = React.memo<MonthBlockRowProps>(
+  ({ item, selectedDateKey, todayKey, interestedDateKeys, onSelectDay }) => (
+    <View style={[styles.monthBlock, { height: item.height }]}>
+      <View style={styles.monthTitleRow}>
+        <Text style={styles.monthTitle}>{item.label}</Text>
+        {item.totalEvents > 0 && (
+          <Text style={styles.monthCount}>
+            {item.totalEvents} {item.totalEvents === 1 ? 'plan' : 'planes'}
+          </Text>
+        )}
+      </View>
+
+      <View style={styles.grid}>
+        {item.weeks.map((week, weekIdx) => (
+          <View key={`${item.key}-w-${weekIdx}`} style={styles.weekRow}>
+            {week.map((day, dayIdx) => {
+              if (!day) {
+                return (
+                  <View
+                    key={`${item.key}-e-${weekIdx}-${dayIdx}`}
+                    style={styles.emptyCell}
+                  />
+                );
+              }
+
+              const hasEvents = day.eventCount > 0;
+              const isSelected = selectedDateKey === day.dateKey;
+              const isToday = day.dateKey === todayKey;
+              const hasInterested = interestedDateKeys.has(day.dateKey);
+
+              return (
+                <Pressable
+                  key={day.dateKey}
+                  onPress={() => onSelectDay(day.dateKey)}
+                  style={({ pressed }) => [
+                    styles.dayCell,
+                    { backgroundColor: day.heatColor },
+                    !hasEvents && styles.dayCellEmpty,
+                    isToday && !isSelected && styles.dayCellToday,
+                    isSelected && styles.dayCellSelected,
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={`${day.dayOfMonth} ${item.label}, ${day.eventCount} eventos`}
+                >
+                  <Text
+                    style={[
+                      styles.dayNumber,
+                      !hasEvents && styles.dayNumberMuted,
+                    ]}
+                  >
+                    {day.dayOfMonth}
+                  </Text>
+
+                  <View style={styles.cellIndicators}>
+                    {hasEvents && (
+                      <Text style={styles.eventCountBadge}>
+                        {day.eventCount}
+                      </Text>
+                    )}
+                    {hasInterested && <View style={styles.interestedDot} />}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+);
+
+export const MonthHeatmapCalendar: React.FC<MonthHeatmapCalendarProps> = ({
+  daySections,
+  selectedDateKey,
+  todayKey,
+  interestedDateKeys,
+  scoringWeights,
+  onSelectDay,
+  onClose,
+}) => {
+  const insets = useSafeAreaInsets();
+
+  const { months, offsets, initialScrollIndex } = useMemo(() => {
+    const todayYm = parseYearMonth(todayKey) ?? {
+      year: new Date().getFullYear(),
+      month: new Date().getMonth() + 1,
+    };
+    const firstEventYm = daySections[0]
+      ? parseYearMonth(daySections[0].dateKey)
+      : null;
+    const lastEventYm =
+      daySections.length > 0
+        ? parseYearMonth(daySections[daySections.length - 1].dateKey)
+        : null;
+
+    const startSerial = Math.min(
+      monthToSerial(todayYm.year, todayYm.month),
+      firstEventYm
+        ? monthToSerial(firstEventYm.year, firstEventYm.month)
+        : monthToSerial(todayYm.year, todayYm.month)
+    );
+
+    const minEndSerial = startSerial + 11;
+    const eventEndSerial = lastEventYm
+      ? monthToSerial(lastEventYm.year, lastEventYm.month) + 1
+      : minEndSerial;
+    const endSerial = Math.min(
+      startSerial + 18,
+      Math.max(minEndSerial, eventEndSerial)
+    );
+
+    const built: MonthBlock[] = [];
+    const builtOffsets: number[] = [];
+    let runningOffset = 0;
+
+    for (let s = startSerial; s <= endSerial; s += 1) {
+      const { year, month } = serialToYearMonth(s);
+      const heatmap = buildMonthlyHeatmap(
+        daySections,
+        year,
+        month,
+        scoringWeights
+      );
+
+      const cells: Array<MonthHeatmapDay | null> = [];
+      for (let i = 0; i < heatmap.leadingEmptyCells; i += 1) {
+        cells.push(null);
+      }
+      let totalEvents = 0;
+      for (const day of heatmap.days) {
+        cells.push(day);
+        totalEvents += day.eventCount;
+      }
+      while (cells.length % 7 !== 0) {
+        cells.push(null);
+      }
+
+      const weeks: Array<Array<MonthHeatmapDay | null>> = [];
+      for (let i = 0; i < cells.length; i += 7) {
+        weeks.push(cells.slice(i, i + 7));
+      }
+
+      const gridHeight =
+        weeks.length * CELL_HEIGHT +
+        Math.max(0, weeks.length - 1) * WEEK_ROW_GAP;
+      const height = MONTH_TITLE_HEIGHT + gridHeight + MONTH_BOTTOM_SPACING;
+
+      builtOffsets.push(runningOffset);
+      runningOffset += height;
+
+      built.push({
+        key: `${year}-${String(month).padStart(2, '0')}`,
+        label: formatMonthYear(year, month),
+        heatmap,
+        weeks,
+        totalEvents,
+        height,
+      });
+    }
+
+    const targetYm = selectedDateKey ? parseYearMonth(selectedDateKey) : todayYm;
+    const targetKey = targetYm
+      ? `${targetYm.year}-${String(targetYm.month).padStart(2, '0')}`
+      : null;
+    const idx = targetKey ? built.findIndex((m) => m.key === targetKey) : 0;
+
+    return {
+      months: built,
+      offsets: builtOffsets,
+      initialScrollIndex: idx >= 0 ? idx : 0,
+    };
+  }, [daySections, todayKey, selectedDateKey, scoringWeights]);
+
+  const initialLabel = months[initialScrollIndex]?.label ?? '';
+  const [stickyMonthLabel, setStickyMonthLabel] = useState(initialLabel);
+  const stickyLabelRef = useRef(initialLabel);
+
+  useEffect(() => {
+    stickyLabelRef.current = initialLabel;
+    setStickyMonthLabel(initialLabel);
+  }, [initialLabel]);
+
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const scrollY = e.nativeEvent.contentOffset.y;
+      let activeIdx = 0;
+      for (let i = 0; i < months.length; i += 1) {
+        const blockBottom = offsets[i] + months[i].height;
+        if (blockBottom > scrollY + MONTH_TITLE_HEIGHT) {
+          activeIdx = i;
+          break;
+        }
+      }
+      const nextLabel = months[activeIdx]?.label;
+      if (nextLabel && nextLabel !== stickyLabelRef.current) {
+        stickyLabelRef.current = nextLabel;
+        setStickyMonthLabel(nextLabel);
+      }
+    },
+    [months, offsets]
+  );
+
+  const renderMonth = useCallback(
+    ({ item }: { item: MonthBlock }) => (
+      <MonthBlockRow
+        item={item}
+        selectedDateKey={selectedDateKey}
+        todayKey={todayKey}
+        interestedDateKeys={interestedDateKeys}
+        onSelectDay={onSelectDay}
+      />
+    ),
+    [selectedDateKey, todayKey, interestedDateKeys, onSelectDay]
+  );
+
+  return (
+    <View
+      style={[
+        styles.sheet,
+        { paddingBottom: Math.max(insets.bottom, SPACING.md) },
+      ]}
+    >
+      {/* Cabecera con el mes visible en sticky (sin handle decorativo) */}
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>{stickyMonthLabel}</Text>
+        <Pressable
+          onPress={onClose}
+          hitSlop={8}
+          style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+          accessibilityLabel="Cerrar calendario"
+        >
+          <Ionicons name="close" size={18} color={COLORS.textMuted} />
+        </Pressable>
+      </View>
+
+      {/* Cabecera fija L M X J V S D */}
+      <View style={styles.weekHeaderRow}>
+        {WEEKDAY_LABELS.map((label) => (
+          <View key={label} style={styles.weekdayCell}>
+            <Text style={styles.weekdayText}>{label}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Lista vertical optimizada (solo 2-3 meses montados inicialmente para apertura instantánea) */}
+      <FlatList
+        data={months}
+        keyExtractor={(item) => item.key}
+        initialScrollIndex={initialScrollIndex}
+        getItemLayout={(_, index) => ({
+          length: months[index]?.height ?? 260,
+          offset: offsets[index] ?? 0,
+          index,
+        })}
+        initialNumToRender={2}
+        maxToRenderPerBatch={2}
+        windowSize={3}
+        removeClippedSubviews
+        onScroll={handleScroll}
+        scrollEventThrottle={32}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.monthsContent}
+        renderItem={renderMonth}
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  sheet: {
+    height: '72%',
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
+  sheetTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  closeBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekHeaderRow: {
+    flexDirection: 'row',
+    gap: WEEK_ROW_GAP,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  weekdayCell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  weekdayText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.textSubtle,
+  },
+  monthsContent: {
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.md,
+  },
+  monthBlock: {
+    paddingBottom: MONTH_BOTTOM_SPACING,
+  },
+  monthTitleRow: {
+    height: MONTH_TITLE_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  monthTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.textMuted,
+  },
+  monthCount: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textSubtle,
+  },
+  grid: {
+    gap: WEEK_ROW_GAP,
+  },
+  weekRow: {
+    flexDirection: 'row',
+    gap: WEEK_ROW_GAP,
+  },
+  emptyCell: {
+    flex: 1,
+    height: CELL_HEIGHT,
+  },
+  dayCell: {
+    flex: 1,
+    height: CELL_HEIGHT,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  dayCellEmpty: {
+    borderColor: COLORS.border,
+  },
+  dayCellToday: {
+    borderColor: COLORS.accent,
+    borderWidth: 1.5,
+  },
+  dayCellSelected: {
+    borderColor: '#FFFFFF',
+    borderWidth: 2,
+  },
+  dayNumber: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  dayNumberMuted: {
+    color: COLORS.textSubtle,
+    fontWeight: '600',
+  },
+  cellIndicators: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    minHeight: 10,
+  },
+  eventCountBadge: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: 'rgba(255, 255, 255, 0.92)',
+    lineHeight: 10,
+  },
+  interestedDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: COLORS.going,
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+});

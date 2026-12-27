@@ -2,9 +2,27 @@ export type ArtistStatus = 'love' | 'like' | 'neutral' | 'muted';
 
 export type ArtistSource = 'manual' | 'suggested' | 'spotify';
 
-export type EventIntent = 'going' | 'would_go' | 'passed';
+/**
+ * Simplified 2-state event feedback:
+ * - `interested`: Me encaja (voy o iría; calibra afinidad + disposición a desplazarse)
+ * - `passed`: Paso de esta fecha (oculta solo este evento; no castiga al artista,
+ *   y si está lejos enseña el límite de viaje para ese artista)
+ */
+export type EventIntent = 'interested' | 'passed';
 
-export type EventSource = 'mock' | 'ticketmaster' | 'venues_json' | 'manual';
+export type EventKind = 'concert' | 'club' | 'festival';
+
+export type EventSource =
+  | 'mock'
+  | 'feed_json'
+  | 'kulturklik'
+  | 'ultrasonicos'
+  | 'skiddle'
+  | 'jambase'
+  | 'ticketmaster'
+  | 'gemini_search'
+  | 'venues_json'
+  | 'manual';
 
 export interface ArtistExternalIds {
   spotifyId?: string;
@@ -36,28 +54,60 @@ export interface Venue {
   sourceUrl?: string;
 }
 
+export interface EventLineupEntry {
+  artistId: string;
+  /** Optional display name for dynamically discovered acts */
+  artistName?: string;
+  /** Optional YYYY-MM-DD when a multi-day festival publishes day-by-day lineups */
+  day?: string;
+  role?: 'headliner' | 'support' | 'artist';
+}
+
+/**
+ * Unified event entity covering:
+ * - Solo / support concerts (1 day, 1-3 artists)
+ * - Multi-artist club nights & showcases (1 day, N artists, e.g. Bilborock / Eat Your Own Ears)
+ * - Multi-day festivals (N days, N artists, e.g. BBK Live / Primavera / Kappa Futur / Dantz)
+ */
 export interface Event {
   id: string;
-  artistId: string;
+  title: string;
+  kind: EventKind;
   venueId: string;
-  startsAt: string; // ISO-8601
+  /** ISO-8601 start date/time */
+  startsAt: string;
+  /** Optional ISO-8601 end date/time or YYYY-MM-DD for multi-day events */
+  endsAt?: string;
+  /** Ordered lineup of 1..N artists participating in this event */
+  lineup: EventLineupEntry[];
   url?: string;
   source: EventSource;
   hidden?: boolean;
   intent?: EventIntent;
   priceLabel?: string;
-  supportArtistNames?: string[];
+  soldOut?: boolean;
+  imageUrl?: string;
+  /** Auto-detected or enriched genre/category tags for this event */
+  inferredTags?: string[];
+  /** Optional venue fallback metadata for dynamically discovered events */
+  venueName?: string;
+  municipality?: string;
+  venueLat?: number;
+  venueLng?: number;
 }
 
-export interface Festival {
-  id: string;
-  name: string;
-  city: string;
-  country: string;
-  startDate: string; // YYYY-MM-DD
-  endDate: string; // YYYY-MM-DD
-  lineupArtistIds: string[];
-  url?: string;
+/**
+ * Stable contract for the daily pre-generated `events.json` catalog.
+ * Neutral with respect to user tastes; the mobile app merges this with
+ * local user overrides and scores everything on-device.
+ */
+export interface EventsFeedPayload {
+  schemaVersion: 1;
+  generatedAt: string; // ISO-8601
+  sources: EventSource[];
+  venues: Venue[];
+  artists: Artist[];
+  events: Event[];
 }
 
 export interface UserLocation {
@@ -67,61 +117,135 @@ export interface UserLocation {
 }
 
 export interface ScoringWeights {
-  localLove: number;
-  localLike: number;
-  localSuggested: number;
-  followedVenue: number;
-  distancePenaltyPerKm: number;
-  maxDistancePenalty: number;
-  localMaxRadiusKm: number;
-  intentSameArtistGoing: number;
-  intentSameArtistWouldGo: number;
-  intentSceneGoing: number;
-  intentSceneWouldGo: number;
-  travelSignalDistanceThresholdKm: number;
-  travelBonusMultiplier: number;
-  maxSameArtistIntentBonus: number;
-  maxSceneIntentBonus: number;
-  festivalLove: number;
-  festivalLike: number;
-  festivalSuggested: number;
+  // Explicit artist status points
+  artistLove: number;
+  artistLike: number;
+  artistSuggested: number;
+
+  // Tag/scene affinity (positive discovery + muted penalty)
+  maxPositiveTagAffinity: number;
+  mutedCategoryPenalty: number;
+  mutedGenrePenalty: number;
+  maxNegativeTagPenalty: number;
+
+  // Diminishing-returns weights for multi-artist events
+  lineupWeights: number[];
+  lineupTailWeight: number;
+
+  // Local followed-venue context
+  followedVenueBonus: number;
+  followedVenueMaxDistanceKm: number;
+
+  // Continuous piecewise-linear distance penalty curve (no hard cutoff)
+  distanceFreeRadiusKm: number;
+  distanceNearRadiusKm: number;
+  distanceNearMaxPenalty: number;
+  distanceMidRadiusKm: number;
+  distanceMidMaxPenalty: number;
+  distanceFarRadiusKm: number;
+  distanceFarMaxPenalty: number;
+  distanceAbsoluteMaxPenalty: number;
+
+  // Local vs. travel calibration from `interested` / `passed` history
+  localSignalMaxDistanceKm: number;
+  travelSignalMinDistanceKm: number;
+  localInterestedArtistBonus: number;
+  localInterestedArtistCap: number;
+  localInterestedSceneBonus: number;
+  localInterestedSceneCap: number;
+  travelInterestedArtistBonus: number;
+  travelInterestedArtistCap: number;
+  travelInterestedSceneBonus: number;
+  travelInterestedSceneCap: number;
+  travelPassedDistanceExtraPenalty: number;
+
+  // Visibility cutoff for distant low-relevance events
+  distantNoiseMinDistanceKm: number;
+  distantNoiseMinScore: number;
+
+  // Monthly heatmap normalization bounds
+  heatmapMinScore: number;
+  heatmapMaxScore: number;
 }
 
-export interface LocalScoreBreakdown {
-  artistStatusPoints: number;
-  suggestedPoints: number;
-  followedVenuePoints: number;
+export interface ArtistScoreContribution {
+  artist: Artist;
+  explicitPoints: number;
+  positiveTagPoints: number;
+  negativeTagPoints: number;
+  intentPoints: number;
+  travelPassPenaltyPoints: number;
+  matchedTags: string[];
+  penalizedTags: string[];
+  rawScore: number;
+  weightedContribution: number;
+}
+
+export interface ScoreBreakdown {
+  musicScore: number;
+  explicitArtistPoints: number;
+  positiveTagPoints: number;
+  negativeTagPoints: number;
   intentBonusPoints: number;
+  travelPassPenaltyPoints: number;
+  followedVenuePoints: number;
   distancePenaltyPoints: number;
   distanceKm: number;
+  matchedTags?: string[];
+  penalizedTags?: string[];
+  artistContributions: ArtistScoreContribution[];
   total: number;
 }
 
 export interface ScoredEvent {
   event: Event;
-  artist: Artist;
   venue: Venue;
-  score: number;
-  distanceKm: number;
-  breakdown: LocalScoreBreakdown;
-}
-
-export interface ScoredTourEvent {
-  event: Event;
-  artist: Artist;
-  venue: Venue;
-  distanceKm: number;
-  travelBonusPoints: number;
-  score: number;
-}
-
-export interface ScoredFestival {
-  festival: Festival;
-  score: number;
+  /** Highest-affinity non-muted artist for quick display */
+  primaryArtist: Artist;
+  /** All resolved non-muted artists in the event, sorted by affinity */
+  lineupArtists: Artist[];
   loveArtists: Artist[];
   likeArtists: Artist[];
   suggestedArtists: Artist[];
   otherArtists: Artist[];
+  score: number;
+  distanceKm: number;
+  breakdown: ScoreBreakdown;
+}
+
+export interface RadarDayEventItem extends ScoredEvent {
+  dateKey: string; // YYYY-MM-DD
+  dayIndex: number; // 1..totalDays
+  totalDays: number;
+}
+
+export interface RadarDaySection {
+  dateKey: string; // YYYY-MM-DD
+  events: RadarDayEventItem[];
+  maxScore: number;
+  heatScore: number;
+  /** Normalized 0..1 intensity for blue -> red heatmap */
+  heatIntensity: number;
+  heatColor: string;
+}
+
+export interface MonthHeatmapDay {
+  dateKey: string; // YYYY-MM-DD
+  dayOfMonth: number;
+  eventCount: number;
+  maxScore: number;
+  heatScore: number;
+  heatIntensity: number;
+  heatColor: string;
+  topEventTitle?: string;
+}
+
+export interface MonthHeatmapData {
+  year: number;
+  month: number; // 1..12
+  /** Monday = 0 .. Sunday = 6 offset for the 1st day of the month */
+  leadingEmptyCells: number;
+  days: MonthHeatmapDay[];
 }
 
 export interface TunerSeedOption {
@@ -141,9 +265,10 @@ export interface TunerRatedArtist {
 
 export interface TunerLiveIntentSignal {
   artistName: string;
-  intent: Extract<EventIntent, 'going' | 'would_go'>;
+  intent: 'interested';
   city?: string;
   venueName?: string;
+  distanceKm?: number;
   tags: string[];
 }
 
@@ -194,7 +319,7 @@ export interface TunerBatch {
 
 /**
  * Only user mutations are persisted in AsyncStorage so edits to mock seeds
- * (or future remote syncs) are always visible and never masked by stale snapshots.
+ * (or future remote `events.json` syncs) are always visible and never masked.
  */
 export interface PersistedUserOverrides {
   schemaVersion: number;
@@ -206,4 +331,5 @@ export interface PersistedUserOverrides {
   selectedSeeds: string[];
   onboardingProfile: OnboardingProfile;
   tunerRoundIndex: number;
+  lastLocation?: UserLocation;
 }

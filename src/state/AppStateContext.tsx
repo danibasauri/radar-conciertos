@@ -9,13 +9,18 @@ import React, {
   useRef,
 } from 'react';
 import { createDefaultAdapters, type AppAdapters } from '../adapters';
-import { BILBAO_HOME_LOCATION, DEFAULT_SCORING_WEIGHTS } from '../scoring';
+import { DEFAULT_SCORING_WEIGHTS } from '../scoring';
+import {
+  BASAURI_HOME_LOCATION,
+  detectUserLocation,
+} from '../utils/location';
 import type {
   Artist,
   ArtistStatus,
   Event,
   EventIntent,
-  Festival,
+  EventLineupEntry,
+  EventsFeedPayload,
   OnboardingProfile,
   PersistedUserOverrides,
   ScoringWeights,
@@ -24,8 +29,9 @@ import type {
   Venue,
 } from '../types';
 
-const STORAGE_KEY = 'radar-conciertos:user-overrides:v2';
-const OVERRIDES_SCHEMA_VERSION = 2;
+const STORAGE_KEY = 'radar-conciertos:user-overrides:v3';
+const LEGACY_STORAGE_KEY_V2 = 'radar-conciertos:user-overrides:v2';
+const OVERRIDES_SCHEMA_VERSION = 3;
 
 function createEmptyOnboardingProfile(): OnboardingProfile {
   return {
@@ -59,14 +65,27 @@ function normalizeArtistName(name: string): string {
     .toLowerCase();
 }
 
+function mergeArtistTags(existingTags: string[], extraTags?: string[]): string[] {
+  if (!extraTags || extraTags.length === 0) return existingTags;
+  const seen = new Set(existingTags.map(normalizeArtistName));
+  const merged = [...existingTags];
+  for (const tag of extraTags) {
+    const key = normalizeArtistName(tag);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(tag);
+  }
+  return merged;
+}
+
 function findArtistByIdOrName(
   artistsById: Record<string, Artist>,
-  candidate: Artist
+  candidate: { id?: string; name?: string }
 ): Artist | undefined {
-  if (artistsById[candidate.id]) {
+  if (candidate.id && artistsById[candidate.id]) {
     return artistsById[candidate.id];
   }
-  const target = normalizeArtistName(candidate.name);
+  const target = candidate.name ? normalizeArtistName(candidate.name) : '';
   if (!target) return undefined;
   return Object.values(artistsById).find(
     (existing) => normalizeArtistName(existing.name) === target
@@ -76,9 +95,7 @@ function findArtistByIdOrName(
 interface RawSeedBundle {
   seedArtists: Artist[];
   seedOptions: TunerSeedOption[];
-  venues: Venue[];
-  events: Event[];
-  festivals: Festival[];
+  feed: EventsFeedPayload;
 }
 
 export interface AppState {
@@ -86,9 +103,11 @@ export interface AppState {
   artistsById: Record<string, Artist>;
   venuesById: Record<string, Venue>;
   eventsById: Record<string, Event>;
-  festivals: Festival[];
+  feedGeneratedAt: string | null;
   onboardingSeedOptions: TunerSeedOption[];
   homeLocation: UserLocation;
+  locationSource: 'gps' | 'fallback';
+  locationLoading: boolean;
   scoringWeights: ScoringWeights;
   onboardingCompleted: boolean;
   selectedSeeds: string[];
@@ -101,28 +120,33 @@ export interface AppState {
 function mergeSeedWithOverrides(
   bundle: RawSeedBundle,
   overrides: PersistedUserOverrides
-): Pick<AppState, 'artistsById' | 'venuesById' | 'eventsById' | 'festivals'> {
+): Pick<AppState, 'artistsById' | 'venuesById' | 'eventsById'> {
   const artistsById: Record<string, Artist> = {};
-  for (const artist of bundle.seedArtists) {
+
+  for (const artist of [...bundle.seedArtists, ...bundle.feed.artists]) {
+    if (artistsById[artist.id]) continue;
     const statusOverride = overrides.artistStatuses[artist.id];
     artistsById[artist.id] = {
       ...artist,
+      tags: [...artist.tags],
       status: statusOverride ?? artist.status,
     };
   }
+
   for (const [id, addedArtist] of Object.entries(overrides.addedArtists)) {
     const existing = findArtistByIdOrName(artistsById, addedArtist);
     if (!existing) {
       const statusOverride = overrides.artistStatuses[id];
       artistsById[id] = {
         ...addedArtist,
+        tags: [...addedArtist.tags],
         status: statusOverride ?? addedArtist.status,
       };
     }
   }
 
   const venuesById: Record<string, Venue> = {};
-  for (const venue of bundle.venues) {
+  for (const venue of bundle.feed.venues) {
     const followedOverride = overrides.followedVenues[venue.id];
     venuesById[venue.id] = {
       ...venue,
@@ -132,7 +156,75 @@ function mergeSeedWithOverrides(
   }
 
   const eventsById: Record<string, Event> = {};
-  for (const event of bundle.events) {
+  for (const event of bundle.feed.events) {
+    // Ensure dynamically discovered live venues exist in venuesById
+    if (!venuesById[event.venueId] && event.venueName) {
+      const followedOverride = overrides.followedVenues[event.venueId];
+      venuesById[event.venueId] = {
+        id: event.venueId,
+        name: event.venueName,
+        city: event.municipality || BASAURI_HOME_LOCATION.city,
+        country: 'España',
+        lat: event.venueLat ?? BASAURI_HOME_LOCATION.lat,
+        lng: event.venueLng ?? BASAURI_HOME_LOCATION.lng,
+        followed: typeof followedOverride === 'boolean' ? followedOverride : false,
+      };
+    }
+
+    // Resolve every artist in event.lineup against rated/catalog artists by ID or name
+    const resolvedLineup: EventLineupEntry[] = [];
+    const seenInEvent = new Set<string>();
+
+    for (const entry of event.lineup) {
+      let resolvedArtistId = entry.artistId;
+      const existing = findArtistByIdOrName(artistsById, {
+        id: entry.artistId,
+        name: entry.artistName,
+      });
+
+      if (existing) {
+        resolvedArtistId = existing.id;
+      } else if (entry.artistName) {
+        const statusOverride = overrides.artistStatuses[resolvedArtistId];
+        artistsById[resolvedArtistId] = {
+          id: resolvedArtistId,
+          name: entry.artistName,
+          status: statusOverride ?? 'neutral',
+          source: 'manual',
+          tags:
+            event.lineup.length <= 2 && event.inferredTags
+              ? [...event.inferredTags]
+              : [],
+        };
+      }
+
+      // Enrich solo/duo event artists with inferred event tags without overwriting existing ones
+      if (
+        event.lineup.length <= 2 &&
+        event.inferredTags &&
+        event.inferredTags.length > 0 &&
+        artistsById[resolvedArtistId]
+      ) {
+        const currentArtist = artistsById[resolvedArtistId];
+        const enrichedTags = mergeArtistTags(currentArtist.tags, event.inferredTags);
+        if (enrichedTags.length !== currentArtist.tags.length) {
+          artistsById[resolvedArtistId] = {
+            ...currentArtist,
+            tags: enrichedTags,
+          };
+        }
+      }
+
+      const dedupKey = `${resolvedArtistId}::${entry.day ?? ''}`;
+      if (seenInEvent.has(dedupKey)) continue;
+      seenInEvent.add(dedupKey);
+
+      resolvedLineup.push({
+        ...entry,
+        artistId: resolvedArtistId,
+      });
+    }
+
     const hasIntentOverride = Object.prototype.hasOwnProperty.call(
       overrides.eventIntents,
       event.id
@@ -140,6 +232,7 @@ function mergeSeedWithOverrides(
     const intentOverride = overrides.eventIntents[event.id];
     eventsById[event.id] = {
       ...event,
+      lineup: resolvedLineup,
       intent: hasIntentOverride ? intentOverride ?? undefined : event.intent,
     };
   }
@@ -148,7 +241,6 @@ function mergeSeedWithOverrides(
     artistsById,
     venuesById,
     eventsById,
-    festivals: bundle.festivals,
   };
 }
 
@@ -168,6 +260,15 @@ type Action =
   | { type: 'SET_TUNER_VISIBLE'; visible: boolean }
   | { type: 'COMPLETE_ONBOARDING' }
   | {
+      type: 'SET_LOCATION_LOADING';
+      loading: boolean;
+    }
+  | {
+      type: 'SET_HOME_LOCATION';
+      location: UserLocation;
+      source: 'gps' | 'fallback';
+    }
+  | {
       type: 'RESET_OVERRIDES';
       bundle: RawSeedBundle;
       reopenOnboarding: boolean;
@@ -180,9 +281,11 @@ function createInitialState(): AppState {
     artistsById: {},
     venuesById: {},
     eventsById: {},
-    festivals: [],
+    feedGeneratedAt: null,
     onboardingSeedOptions: [],
-    homeLocation: BILBAO_HOME_LOCATION,
+    homeLocation: BASAURI_HOME_LOCATION,
+    locationSource: 'fallback',
+    locationLoading: false,
     scoringWeights: DEFAULT_SCORING_WEIGHTS,
     onboardingCompleted: false,
     selectedSeeds: overrides.selectedSeeds,
@@ -201,7 +304,10 @@ function appReducer(state: AppState, action: Action): AppState {
         ...state,
         ready: true,
         ...merged,
+        feedGeneratedAt: action.bundle.feed.generatedAt,
         onboardingSeedOptions: action.bundle.seedOptions,
+        homeLocation: action.overrides.lastLocation ?? BASAURI_HOME_LOCATION,
+        locationSource: action.overrides.lastLocation ? 'gps' : 'fallback',
         onboardingCompleted: action.overrides.onboardingCompleted,
         selectedSeeds: action.overrides.selectedSeeds,
         onboardingProfile: action.overrides.onboardingProfile,
@@ -216,12 +322,22 @@ function appReducer(state: AppState, action: Action): AppState {
       if (!existing) return state;
 
       const updatedArtist: Artist = { ...existing, status: action.status };
+      const shouldPersistSnapshot =
+        action.artistId.startsWith('a-live-') ||
+        Boolean(state.overrides.addedArtists[action.artistId]);
+
       const overrides: PersistedUserOverrides = {
         ...state.overrides,
         artistStatuses: {
           ...state.overrides.artistStatuses,
           [action.artistId]: action.status,
         },
+        addedArtists: shouldPersistSnapshot
+          ? {
+              ...state.overrides.addedArtists,
+              [action.artistId]: updatedArtist,
+            }
+          : state.overrides.addedArtists,
       };
 
       return {
@@ -280,7 +396,6 @@ function appReducer(state: AppState, action: Action): AppState {
       for (const candidate of action.artists) {
         const existing = findArtistByIdOrName(nextArtistsById, candidate);
         if (existing) {
-          // Only promote to `love` if currently neutral (respect user's explicit rating)
           if (existing.status === 'neutral') {
             nextArtistsById[existing.id] = {
               ...existing,
@@ -312,7 +427,7 @@ function appReducer(state: AppState, action: Action): AppState {
       const existing = state.eventsById[action.eventId];
       if (!existing) return state;
 
-      // Never touch artistsById here: marking `passed` must not penalize the artist.
+      // Never mutate artistsById here: passing an event must not penalize the artist.
       const updatedEvent: Event = {
         ...existing,
         intent: action.intent,
@@ -414,12 +529,36 @@ function appReducer(state: AppState, action: Action): AppState {
       };
     }
 
+    case 'SET_LOCATION_LOADING':
+      return {
+        ...state,
+        locationLoading: action.loading,
+      };
+
+    case 'SET_HOME_LOCATION': {
+      const overrides: PersistedUserOverrides =
+        action.source === 'gps'
+          ? {
+              ...state.overrides,
+              lastLocation: action.location,
+            }
+          : state.overrides;
+      return {
+        ...state,
+        homeLocation: action.location,
+        locationSource: action.source,
+        locationLoading: false,
+        overrides,
+      };
+    }
+
     case 'RESET_OVERRIDES': {
       const empty = createEmptyOverrides();
       const merged = mergeSeedWithOverrides(action.bundle, empty);
       return {
         ...state,
         ...merged,
+        feedGeneratedAt: action.bundle.feed.generatedAt,
         onboardingSeedOptions: action.bundle.seedOptions,
         onboardingCompleted: false,
         selectedSeeds: empty.selectedSeeds,
@@ -439,6 +578,10 @@ export interface AppContextValue {
   state: AppState;
   adapters: AppAdapters;
   setArtistStatus: (artistId: string, status: ArtistStatus) => void;
+  toggleArtistStatus: (
+    artistId: string,
+    targetStatus: Exclude<ArtistStatus, 'neutral'>
+  ) => void;
   rateTunerArtist: (artist: Artist, status: ArtistStatus) => void;
   saveNormalizedSeedArtists: (artists: Artist[]) => void;
   toggleEventIntent: (eventId: string, intent: EventIntent) => void;
@@ -448,40 +591,81 @@ export interface AppContextValue {
   openTuner: () => void;
   closeTuner: () => void;
   completeOnboarding: () => void;
+  refreshLocation: () => Promise<void>;
   resetUserOverrides: (options?: { reopenOnboarding?: boolean }) => Promise<void>;
 }
 
 const AppStateContext = createContext<AppContextValue | null>(null);
 
+function normalizePersistedIntent(raw: unknown): EventIntent | null {
+  if (raw === 'interested' || raw === 'going' || raw === 'would_go') {
+    return 'interested';
+  }
+  if (raw === 'passed') {
+    return 'passed';
+  }
+  return null;
+}
+
+function hydrateOverridesPayload(
+  parsed: Partial<PersistedUserOverrides> & {
+    eventIntents?: Record<string, unknown>;
+  }
+): PersistedUserOverrides {
+  const base = createEmptyOverrides();
+  const migratedIntents: Record<string, EventIntent | null> = {};
+  if (parsed.eventIntents && typeof parsed.eventIntents === 'object') {
+    for (const [eventId, rawIntent] of Object.entries(parsed.eventIntents)) {
+      migratedIntents[eventId] = normalizePersistedIntent(rawIntent);
+    }
+  }
+
+  return {
+    schemaVersion: OVERRIDES_SCHEMA_VERSION,
+    artistStatuses: parsed.artistStatuses ?? base.artistStatuses,
+    addedArtists: parsed.addedArtists ?? base.addedArtists,
+    eventIntents: migratedIntents,
+    followedVenues: parsed.followedVenues ?? base.followedVenues,
+    onboardingCompleted: Boolean(parsed.onboardingCompleted),
+    selectedSeeds: Array.isArray(parsed.selectedSeeds)
+      ? parsed.selectedSeeds
+      : base.selectedSeeds,
+    onboardingProfile: {
+      ...base.onboardingProfile,
+      ...(parsed.onboardingProfile ?? {}),
+      selectedVibes: Array.isArray(parsed.onboardingProfile?.selectedVibes)
+        ? parsed.onboardingProfile.selectedVibes
+        : base.onboardingProfile.selectedVibes,
+    },
+    tunerRoundIndex:
+      typeof parsed.tunerRoundIndex === 'number' ? parsed.tunerRoundIndex : 0,
+    lastLocation:
+      parsed.lastLocation &&
+      typeof parsed.lastLocation.lat === 'number' &&
+      typeof parsed.lastLocation.lng === 'number'
+        ? parsed.lastLocation
+        : undefined,
+  };
+}
+
 async function loadPersistedOverrides(): Promise<PersistedUserOverrides> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    if (!raw) return createEmptyOverrides();
-    const parsed = JSON.parse(raw) as Partial<PersistedUserOverrides>;
-    if (parsed.schemaVersion !== OVERRIDES_SCHEMA_VERSION) {
-      return createEmptyOverrides();
+    const rawV3 = await AsyncStorage.getItem(STORAGE_KEY);
+    if (rawV3) {
+      const parsed = JSON.parse(rawV3) as Partial<PersistedUserOverrides>;
+      if (parsed.schemaVersion === OVERRIDES_SCHEMA_VERSION) {
+        return hydrateOverridesPayload(parsed);
+      }
     }
-    const base = createEmptyOverrides();
-    return {
-      schemaVersion: OVERRIDES_SCHEMA_VERSION,
-      artistStatuses: parsed.artistStatuses ?? base.artistStatuses,
-      addedArtists: parsed.addedArtists ?? base.addedArtists,
-      eventIntents: parsed.eventIntents ?? base.eventIntents,
-      followedVenues: parsed.followedVenues ?? base.followedVenues,
-      onboardingCompleted: Boolean(parsed.onboardingCompleted),
-      selectedSeeds: Array.isArray(parsed.selectedSeeds)
-        ? parsed.selectedSeeds
-        : base.selectedSeeds,
-      onboardingProfile: {
-        ...base.onboardingProfile,
-        ...(parsed.onboardingProfile ?? {}),
-        selectedVibes: Array.isArray(parsed.onboardingProfile?.selectedVibes)
-          ? parsed.onboardingProfile.selectedVibes
-          : base.onboardingProfile.selectedVibes,
-      },
-      tunerRoundIndex:
-        typeof parsed.tunerRoundIndex === 'number' ? parsed.tunerRoundIndex : 0,
-    };
+
+    // Seamless migration from v2 (`going` / `would_go` -> `interested`)
+    const rawV2 = await AsyncStorage.getItem(LEGACY_STORAGE_KEY_V2);
+    if (rawV2) {
+      const parsedV2 = JSON.parse(rawV2) as Partial<PersistedUserOverrides>;
+      return hydrateOverridesPayload(parsedV2);
+    }
+
+    return createEmptyOverrides();
   } catch {
     return createEmptyOverrides();
   }
@@ -501,23 +685,18 @@ export const AppStateProvider: React.FC<{
   useEffect(() => {
     let active = true;
     async function hydrate() {
-      const [seedArtists, seedOptions, venues, events, festivals, overrides] =
-        await Promise.all([
-          adapters.artistSeedProvider.getSeedArtists(),
-          adapters.artistSeedProvider.getOnboardingSeedOptions(),
-          adapters.eventsRepository.getVenues(),
-          adapters.eventsRepository.getEvents(),
-          adapters.eventsRepository.getFestivals(),
-          loadPersistedOverrides(),
-        ]);
+      const [seedArtists, seedOptions, feed, overrides] = await Promise.all([
+        adapters.artistSeedProvider.getSeedArtists(),
+        adapters.artistSeedProvider.getOnboardingSeedOptions(),
+        adapters.eventsRepository.getFeed(),
+        loadPersistedOverrides(),
+      ]);
 
       if (!active) return;
       const bundle: RawSeedBundle = {
         seedArtists,
         seedOptions,
-        venues,
-        events,
-        festivals,
+        feed,
       };
       lastBundleRef.current = bundle;
       dispatch({ type: 'HYDRATE', bundle, overrides });
@@ -539,6 +718,16 @@ export const AppStateProvider: React.FC<{
   const setArtistStatus = useCallback((artistId: string, status: ArtistStatus) => {
     dispatch({ type: 'SET_ARTIST_STATUS', artistId, status });
   }, []);
+
+  const toggleArtistStatus = useCallback(
+    (artistId: string, targetStatus: Exclude<ArtistStatus, 'neutral'>) => {
+      const current = state.artistsById[artistId]?.status ?? 'neutral';
+      const nextStatus: ArtistStatus =
+        current === targetStatus ? 'neutral' : targetStatus;
+      dispatch({ type: 'SET_ARTIST_STATUS', artistId, status: nextStatus });
+    },
+    [state.artistsById]
+  );
 
   const rateTunerArtist = useCallback((artist: Artist, status: ArtistStatus) => {
     dispatch({
@@ -580,13 +769,34 @@ export const AppStateProvider: React.FC<{
     dispatch({ type: 'SET_TUNER_VISIBLE', visible: false });
   }, []);
 
+  const refreshLocation = useCallback(async () => {
+    dispatch({ type: 'SET_LOCATION_LOADING', loading: true });
+    const result = await detectUserLocation(BASAURI_HOME_LOCATION);
+    dispatch({
+      type: 'SET_HOME_LOCATION',
+      location: result.location,
+      source: result.source,
+    });
+  }, []);
+
+  // Refresh device GPS location once after hydration
+  const locationRequestedRef = useRef(false);
+  useEffect(() => {
+    if (!state.ready || locationRequestedRef.current) return;
+    locationRequestedRef.current = true;
+    void refreshLocation();
+  }, [state.ready, refreshLocation]);
+
   const completeOnboarding = useCallback(() => {
     dispatch({ type: 'COMPLETE_ONBOARDING' });
   }, []);
 
   const resetUserOverrides = useCallback(
     async (options?: { reopenOnboarding?: boolean }) => {
-      await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+      await Promise.all([
+        AsyncStorage.removeItem(STORAGE_KEY).catch(() => {}),
+        AsyncStorage.removeItem(LEGACY_STORAGE_KEY_V2).catch(() => {}),
+      ]);
       if (lastBundleRef.current) {
         dispatch({
           type: 'RESET_OVERRIDES',
@@ -603,6 +813,7 @@ export const AppStateProvider: React.FC<{
       state,
       adapters,
       setArtistStatus,
+      toggleArtistStatus,
       rateTunerArtist,
       saveNormalizedSeedArtists,
       toggleEventIntent,
@@ -612,12 +823,14 @@ export const AppStateProvider: React.FC<{
       openTuner,
       closeTuner,
       completeOnboarding,
+      refreshLocation,
       resetUserOverrides,
     }),
     [
       state,
       adapters,
       setArtistStatus,
+      toggleArtistStatus,
       rateTunerArtist,
       saveNormalizedSeedArtists,
       toggleEventIntent,
@@ -627,6 +840,7 @@ export const AppStateProvider: React.FC<{
       openTuner,
       closeTuner,
       completeOnboarding,
+      refreshLocation,
       resetUserOverrides,
     ]
   );
