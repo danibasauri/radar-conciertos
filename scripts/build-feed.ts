@@ -1,0 +1,292 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { EventsProvider } from '../src/adapters/contracts';
+import { KulturklikEventsProvider } from '../src/adapters/kulturklik/KulturklikEventsProvider';
+import { UltrasonicosEventsProvider } from '../src/adapters/ultrasonicos/UltrasonicosEventsProvider';
+import type { EventSource } from '../src/types';
+import { assembleEventsFeed, type FeedSourceSnapshot } from './lib/catalog';
+import {
+  enrichFeedArtists,
+  type ArtistEnrichmentStats,
+} from './lib/enrichment/enrichArtists';
+import { loadLocalEnv } from './lib/env';
+import { RADAR_BOT_USER_AGENT } from './lib/http';
+import {
+  computeFeedQualityMetrics,
+  formatQualityReport,
+  validateEventsFeedPayload,
+  type ProviderRunSummary,
+} from './lib/quality';
+import { BasqueKeyVenuesProvider } from './lib/sources/basqueVenues';
+import { FestivalsWatchlistProvider } from './lib/sources/festivalsWatchlist';
+import { ResidentAdvisorEventsProvider } from './lib/sources/residentAdvisor';
+import { SkiddleEventsProvider } from './lib/sources/skiddle';
+
+interface CliOptions {
+  outputPath: string;
+  dryRun: boolean;
+  verbose: boolean;
+  minify: boolean;
+  allowEmpty: boolean;
+  skipGrounding: boolean;
+  skipEnrichment: boolean;
+  sourceFilter: Set<string> | null;
+  reportPath: string | null;
+}
+
+function parseCliArgs(argv: string[]): CliOptions {
+  const options: CliOptions = {
+    outputPath: path.resolve(process.cwd(), 'public/events.json'),
+    dryRun: false,
+    verbose: false,
+    minify: false,
+    allowEmpty: false,
+    skipGrounding: false,
+    skipEnrichment: false,
+    sourceFilter: null,
+    reportPath: null,
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--dry-run') {
+      options.dryRun = true;
+    } else if (arg === '--verbose' || arg === '-v') {
+      options.verbose = true;
+    } else if (arg === '--minify') {
+      options.minify = true;
+    } else if (arg === '--allow-empty') {
+      options.allowEmpty = true;
+    } else if (arg === '--skip-grounding') {
+      options.skipGrounding = true;
+    } else if (arg === '--skip-enrichment') {
+      options.skipEnrichment = true;
+    } else if (arg === '--output' && argv[i + 1]) {
+      options.outputPath = path.resolve(process.cwd(), argv[i + 1]);
+      i += 1;
+    } else if (arg === '--report' && argv[i + 1]) {
+      options.reportPath = path.resolve(process.cwd(), argv[i + 1]);
+      i += 1;
+    } else if (arg === '--sources' && argv[i + 1]) {
+      options.sourceFilter = new Set(
+        argv[i + 1]
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      );
+      i += 1;
+    }
+  }
+
+  return options;
+}
+
+function createConfiguredProviders(options: CliOptions): EventsProvider[] {
+  // Phase 4.1: Local Euskadi (Kulturklik API + Conciertos Ultrasónicos).
+  // Phase 4.2: European & Euskadi clubs/concerts/festivals (Resident Advisor GraphQL + Skiddle API v1).
+  // Phase 4.3: Gipuzkoa/Araba Kulturklik expansion + Stereorocks, Dantz (Point + Festival),
+  //            Lumiere Bilbao, and curated European/local festivals watchlist (Gemini Search Grounding).
+  // Note: api.euskadi.eus WAF returns HTTP 404 for User-Agent headers containing "Bot",
+  // so Kulturklik uses the default runtime User-Agent.
+  return [
+    new KulturklikEventsProvider({
+      timeoutMs: 15_000,
+      elementsPerPage: 50,
+      bizkaiaPages: 6,
+      gipuzkoaPages: 5,
+      arabaPages: 4,
+      euskadiPages: 4,
+      includeRestOfEuskadi: true,
+      pageDelayMs: 200,
+    }),
+    new UltrasonicosEventsProvider({
+      timeoutMs: 15_000,
+      userAgent: RADAR_BOT_USER_AGENT,
+    }),
+    new BasqueKeyVenuesProvider({
+      timeoutMs: 12_000,
+      skipGrounding: options.skipGrounding,
+    }),
+    new ResidentAdvisorEventsProvider({
+      timeoutMs: 10_000,
+      delayBetweenAreasMs: 350,
+    }),
+    new SkiddleEventsProvider({
+      timeoutMs: 5_000,
+      delayBetweenRequestsMs: 650,
+      userAgent: RADAR_BOT_USER_AGENT,
+    }),
+    new FestivalsWatchlistProvider({
+      refreshTtlDays: 14,
+      maxRefreshesPerRun: 20,
+      delayBetweenRequestsMs: 800,
+      skipGrounding: options.skipGrounding,
+    }),
+  ];
+}
+
+async function runProviders(
+  providers: EventsProvider[],
+  sourceFilter: Set<string> | null
+): Promise<{
+  snapshots: FeedSourceSnapshot[];
+  summaries: ProviderRunSummary[];
+}> {
+  const snapshots: FeedSourceSnapshot[] = [];
+  const summaries: ProviderRunSummary[] = [];
+
+  for (const provider of providers) {
+    const sourceId: EventSource = provider.sourceId;
+    if (sourceFilter && !sourceFilter.has(sourceId.toLowerCase())) {
+      summaries.push({
+        sourceId,
+        status: 'skipped',
+        rawEvents: 0,
+        rawVenues: 0,
+        durationMs: 0,
+      });
+      continue;
+    }
+
+    if (provider instanceof SkiddleEventsProvider && !provider.isConfigured()) {
+      summaries.push({
+        sourceId,
+        status: 'skipped',
+        rawEvents: 0,
+        rawVenues: 0,
+        durationMs: 0,
+        error: 'SKIDDLE_API_KEY not configured',
+      });
+      continue;
+    }
+
+    const startedAt = Date.now();
+    try {
+      const result = await provider.fetchUpcomingEvents();
+      const durationMs = Date.now() - startedAt;
+      snapshots.push({
+        sourceId,
+        events: result.events,
+        venues: result.venues,
+        artists: result.artists,
+      });
+      summaries.push({
+        sourceId,
+        status: 'ok',
+        rawEvents: result.events.length,
+        rawVenues: result.venues.length,
+        durationMs,
+      });
+    } catch (error) {
+      const durationMs = Date.now() - startedAt;
+      summaries.push({
+        sourceId,
+        status: 'error',
+        rawEvents: 0,
+        rawVenues: 0,
+        durationMs,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  return { snapshots, summaries };
+}
+
+async function main(): Promise<void> {
+  loadLocalEnv();
+  const options = parseCliArgs(process.argv.slice(2));
+  const now = new Date();
+
+  const providers = createConfiguredProviders(options);
+  const { snapshots, summaries } = await runProviders(
+    providers,
+    options.sourceFilter
+  );
+
+  const okProviders = summaries.filter((s) => s.status === 'ok').length;
+  if (okProviders === 0) {
+    console.error('[build-feed] All configured providers failed.');
+    for (const s of summaries) {
+      if (s.status === 'error') {
+        console.error(`  - ${s.sourceId}: ${s.error}`);
+      }
+    }
+    process.exitCode = 1;
+    return;
+  }
+
+  const assembled = assembleEventsFeed(snapshots, {
+    now,
+    includeCanonicalLocalVenues: true,
+  });
+
+  let finalPayload = assembled.payload;
+  let enrichmentStats: ArtistEnrichmentStats | null = null;
+  if (!options.skipEnrichment) {
+    const enriched = await enrichFeedArtists(assembled.payload, { now });
+    finalPayload = enriched.payload;
+    enrichmentStats = enriched.stats;
+  }
+
+  const validation = validateEventsFeedPayload(finalPayload, {
+    allowEmpty: options.allowEmpty,
+  });
+
+  const serialized = options.minify
+    ? JSON.stringify(finalPayload)
+    : `${JSON.stringify(finalPayload, null, 2)}\n`;
+
+  const metrics = computeFeedQualityMetrics({
+    payload: finalPayload,
+    serializedByteLength: Buffer.byteLength(serialized, 'utf8'),
+    providers: summaries,
+    rawEventCount: assembled.rawEventCount,
+    droppedPastCount: assembled.droppedPastCount,
+    droppedMockCount: assembled.droppedMockCount,
+    dedupe: assembled.dedupe,
+    validation,
+    now,
+  });
+
+  console.log(formatQualityReport(metrics, { verbose: options.verbose }));
+  if (enrichmentStats) {
+    console.log(
+      `[enrich-artists] ${enrichmentStats.artistsWithTagsBefore}/${enrichmentStats.totalArtists} -> ${enrichmentStats.artistsWithTagsAfter}/${enrichmentStats.totalArtists} tagged ` +
+        `(cache hits=${enrichmentStats.cacheHits}, skiddle=${enrichmentStats.skiddleHarvested}, itunes=${enrichmentStats.itunesMatches}, deezer=${enrichmentStats.deezerMatches}, gemini=${enrichmentStats.geminiEnriched}, cache size=${enrichmentStats.cacheTotalEntries}, ${enrichmentStats.durationMs}ms)`
+    );
+  }
+
+  if (!validation.valid) {
+    console.error(
+      `[build-feed] Refusing to write ${options.outputPath} due to ${validation.errors.length} validation error(s).`
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  if (options.reportPath) {
+    fs.mkdirSync(path.dirname(options.reportPath), { recursive: true });
+    fs.writeFileSync(
+      options.reportPath,
+      `${JSON.stringify(metrics, null, 2)}\n`,
+      'utf8'
+    );
+  }
+
+  if (options.dryRun) {
+    console.log('[build-feed] Dry run enabled; skipped writing output file.');
+    return;
+  }
+
+  fs.mkdirSync(path.dirname(options.outputPath), { recursive: true });
+  fs.writeFileSync(options.outputPath, serialized, 'utf8');
+  console.log(
+    `[build-feed] Wrote ${finalPayload.events.length} events to ${path.relative(process.cwd(), options.outputPath)} (${metrics.payloadSizeKb} KB).`
+  );
+}
+
+main().catch((error) => {
+  console.error('[build-feed] Fatal error:', error);
+  process.exitCode = 1;
+});

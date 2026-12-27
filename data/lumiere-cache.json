@@ -1,0 +1,56 @@
+{
+  "venue": "Lumiere Bilbao",
+  "lastVerifiedAt": "2026-12-27T12:25:00.000Z",
+  "events": [
+    {
+      "date": "2027-01-14",
+      "time": "20:15",
+      "title": "Tu-K",
+      "artists": ["Tu-K"],
+      "kind": "concert",
+      "tags": ["post-punk", "euskal-scene"],
+      "priceLabel": "Taquilla inversa"
+    },
+    {
+      "date": "2027-01-21",
+      "time": "20:15",
+      "title": "Gēre",
+      "artists": ["Gēre"],
+      "kind": "concert",
+      "tags": ["indie", "rock"],
+      "priceLabel": "8 €"
+    },
+    {
+      "date": "2027-02-13",
+      "time": "18:00",
+      "title": "Bilbao United Soul",
+      "artists": ["Bilbao United Soul"],
+      "kind": "club",
+      "tags": ["soul", "funk", "club"]
+    },
+    {
+      "date": "2027-02-19",
+      "time": "21:00",
+      "title": "La Rate Timide",
+      "artists": ["La Rate Timide"],
+      "kind": "concert",
+      "tags": ["indie", "rock"]
+    },
+    {
+      "date": "2027-02-25",
+      "time": "20:30",
+      "title": "La Amenaza Constante",
+      "artists": ["La Amenaza Constante"],
+      "kind": "concert",
+      "tags": ["rock", "indie"]
+    },
+    {
+      "date": "2027-06-10",
+      "time": "20:00",
+      "title": "La URSS",
+      "artists": ["La URSS"],
+      "kind": "concert",
+      "tags": ["punk", "post-punk", "synthpop"]
+    }
+  ]
+}

@@ -23,6 +23,8 @@ const KULTURKLIK_UPCOMING_ENDPOINT =
   'https://api.euskadi.eus/culture/events/v1.0/events/upcoming';
 
 const BIZKAIA_PROVINCE_CODE = '48';
+const GIPUZKOA_PROVINCE_CODE = '20';
+const ARABA_PROVINCE_CODE = '01';
 const CONCERT_TYPE_CODE = 1;
 
 export interface RawKulturklikImage {
@@ -73,6 +75,18 @@ export interface KulturklikEventsProviderOptions {
   timeoutMs?: number;
   elementsPerPage?: number;
   includeRestOfEuskadi?: boolean;
+  /** Number of Bizkaia (48) pages to fetch (default 2). */
+  bizkaiaPages?: number;
+  /** Number of Gipuzkoa (20) pages to fetch (default 0 for mobile, >0 for server feed). */
+  gipuzkoaPages?: number;
+  /** Number of Araba (01) pages to fetch (default 0 for mobile, >0 for server feed). */
+  arabaPages?: number;
+  /** Number of all-Euskadi pages to fetch when includeRestOfEuskadi is true (default 1). */
+  euskadiPages?: number;
+  /** Optional User-Agent header (recommended for server/CLI runs). */
+  userAgent?: string;
+  /** Optional pause in ms between sequential paginated fetches (default 0). */
+  pageDelayMs?: number;
 }
 
 function isMusicConcertItem(item: RawKulturklikEvent): boolean {
@@ -207,7 +221,27 @@ export function mapKulturklikItems(
         item.startDate,
         item.openingHoursEs || item.openingHoursEu
       );
-      if (!startsAt || !isUpcomingOrToday(startsAt, now)) {
+      if (!startsAt) {
+        continue;
+      }
+
+      const endsAtRaw = item.endDate
+        ? parseKulturklikStartDate(item.endDate, '23:59')
+        : null;
+      const spanDays =
+        endsAtRaw && endsAtRaw.slice(0, 10) > startsAt.slice(0, 10)
+          ? Math.round(
+              (Date.parse(`${endsAtRaw.slice(0, 10)}T12:00:00Z`) -
+                Date.parse(`${startsAt.slice(0, 10)}T12:00:00Z`)) /
+                (24 * 60 * 60 * 1000)
+            )
+          : 0;
+      // Treat multi-day ranges up to 7 days as genuine multi-day festivals/cycles;
+      // longer spans (e.g. 26-day tour/Christmas umbrella records) should not expand
+      // across every intermediate empty day or stay alive weeks past startDate.
+      const endsAt = spanDays >= 1 && spanDays <= 7 ? endsAtRaw ?? undefined : undefined;
+
+      if (!isUpcomingOrToday(endsAt ?? startsAt, now)) {
         continue;
       }
 
@@ -220,8 +254,11 @@ export function mapKulturklikItems(
       const lat = parseNumericCoord(item.municipalityLatitude);
       const lng = parseNumericCoord(item.municipalityLongitude);
 
+      const isStereorocksTitle = normalizeText(rawTitle).includes('stereorocks');
       const venue = resolveVenue({
-        rawVenueName: establishment || municipality || 'Euskadi',
+        rawVenueName: isStereorocksTitle
+          ? 'Stereorocks'
+          : establishment || municipality || 'Euskadi',
         municipality: municipality || undefined,
         lat,
         lng,
@@ -254,14 +291,6 @@ export function mapKulturklikItems(
             .map((img) => sanitizeHttpUrl(img?.imageUrl))
             .find((imgUrl): imgUrl is string => Boolean(imgUrl))
         : undefined;
-
-      const endsAtRaw = item.endDate
-        ? parseKulturklikStartDate(item.endDate, '23:59')
-        : null;
-      const endsAt =
-        endsAtRaw && endsAtRaw.slice(0, 10) > startsAt.slice(0, 10)
-          ? endsAtRaw
-          : undefined;
 
       const { priceLabel, soldOut } = cleanPriceAndSoldOut(
         item.priceEs || item.priceEu
@@ -330,24 +359,43 @@ export class KulturklikEventsProvider implements EventsProvider {
   private readonly timeoutMs: number;
   private readonly elementsPerPage: number;
   private readonly includeRestOfEuskadi: boolean;
+  private readonly bizkaiaPages: number;
+  private readonly gipuzkoaPages: number;
+  private readonly arabaPages: number;
+  private readonly euskadiPages: number;
+  private readonly userAgent?: string;
+  private readonly pageDelayMs: number;
 
   constructor(options?: KulturklikEventsProviderOptions) {
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
     this.elementsPerPage = options?.elementsPerPage ?? 50;
     this.includeRestOfEuskadi = options?.includeRestOfEuskadi ?? true;
+    this.bizkaiaPages = Math.max(1, options?.bizkaiaPages ?? 2);
+    this.gipuzkoaPages = Math.max(0, options?.gipuzkoaPages ?? 0);
+    this.arabaPages = Math.max(0, options?.arabaPages ?? 0);
+    this.euskadiPages = Math.max(1, options?.euskadiPages ?? 1);
+    this.userAgent = options?.userAgent;
+    this.pageDelayMs = Math.max(0, options?.pageDelayMs ?? 0);
   }
 
-  private async fetchPage(params: Record<string, string | number>): Promise<RawKulturklikEvent[]> {
+  private async fetchPage(
+    params: Record<string, string | number>
+  ): Promise<{ items: RawKulturklikEvent[]; totalPages?: number }> {
     const queryParts = Object.entries(params).map(
       ([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`
     );
     const url = `${KULTURKLIK_UPCOMING_ENDPOINT}?${queryParts.join('&')}`;
 
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    };
+    if (this.userAgent) {
+      headers['User-Agent'] = this.userAgent;
+    }
+
     const response = await fetchWithTimeout(url, {
       timeoutMs: this.timeoutMs,
-      headers: {
-        Accept: 'application/json',
-      },
+      headers,
     });
 
     if (!response.ok) {
@@ -356,59 +404,122 @@ export class KulturklikEventsProvider implements EventsProvider {
 
     const payload = (await response.json()) as KulturklikApiResponse;
     if (!payload || !Array.isArray(payload.items)) {
-      return [];
+      return { items: [], totalPages: payload?.totalPages };
     }
-    return payload.items;
+    return {
+      items: payload.items,
+      totalPages:
+        typeof payload.totalPages === 'number' ? payload.totalPages : undefined,
+    };
   }
 
-  async fetchUpcomingEvents(query?: EventsQuery): Promise<EventsProviderResult> {
-    const requests: Array<Promise<RawKulturklikEvent[]>> = [
-      // Prioritize Bizkaia (Bilbao + Gran Bilbao + Bizkaia) upcoming concerts
-      this.fetchPage({
-        _elements: this.elementsPerPage,
-        _page: 1,
-        type: CONCERT_TYPE_CODE,
-        provinceNoraCode: BIZKAIA_PROVINCE_CODE,
-      }),
-      this.fetchPage({
-        _elements: this.elementsPerPage,
-        _page: 2,
-        type: CONCERT_TYPE_CODE,
-        provinceNoraCode: BIZKAIA_PROVINCE_CODE,
-      }),
-    ];
-
-    if (this.includeRestOfEuskadi) {
-      // Also include nearby Euskadi concerts (Donostia, Vitoria-Gasteiz, etc.)
-      requests.push(
-        this.fetchPage({
-          _elements: this.elementsPerPage,
-          _page: 1,
-          type: CONCERT_TYPE_CODE,
-        })
-      );
-    }
-
-    const settled = await Promise.allSettled(requests);
-    const combinedItems: RawKulturklikEvent[] = [];
-    let succeededCount = 0;
+  private async fetchPaginatedSeries(
+    baseParams: Record<string, string | number>,
+    maxPages: number
+  ): Promise<{
+    items: RawKulturklikEvent[];
+    succeededPages: number;
+    firstError: unknown;
+  }> {
+    const items: RawKulturklikEvent[] = [];
+    let succeededPages = 0;
     let firstError: unknown = null;
 
-    for (const result of settled) {
-      if (result.status === 'fulfilled') {
-        succeededCount += 1;
-        combinedItems.push(...result.value);
-      } else if (!firstError) {
-        firstError = result.reason;
+    for (let page = 1; page <= maxPages; page += 1) {
+      if (page > 1 && this.pageDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, this.pageDelayMs));
+      }
+      try {
+        const res = await this.fetchPage({ ...baseParams, _page: page });
+        succeededPages += 1;
+        items.push(...res.items);
+        if (
+          res.items.length === 0 ||
+          res.items.length < this.elementsPerPage ||
+          (typeof res.totalPages === 'number' && page >= res.totalPages)
+        ) {
+          break;
+        }
+      } catch (err) {
+        if (!firstError) {
+          firstError = err;
+        }
+        if (page === 1) {
+          break;
+        }
       }
     }
 
-    if (succeededCount === 0) {
+    return { items, succeededPages, firstError };
+  }
+
+  async fetchUpcomingEvents(query?: EventsQuery): Promise<EventsProviderResult> {
+    const bizkaiaSeries = await this.fetchPaginatedSeries(
+      {
+        _elements: this.elementsPerPage,
+        type: CONCERT_TYPE_CODE,
+        provinceNoraCode: BIZKAIA_PROVINCE_CODE,
+      },
+      this.bizkaiaPages
+    );
+
+    const gipuzkoaSeries =
+      this.gipuzkoaPages > 0
+        ? await this.fetchPaginatedSeries(
+            {
+              _elements: this.elementsPerPage,
+              type: CONCERT_TYPE_CODE,
+              provinceNoraCode: GIPUZKOA_PROVINCE_CODE,
+            },
+            this.gipuzkoaPages
+          )
+        : { items: [], succeededPages: 0, firstError: null };
+
+    const arabaSeries =
+      this.arabaPages > 0
+        ? await this.fetchPaginatedSeries(
+            {
+              _elements: this.elementsPerPage,
+              type: CONCERT_TYPE_CODE,
+              provinceNoraCode: ARABA_PROVINCE_CODE,
+            },
+            this.arabaPages
+          )
+        : { items: [], succeededPages: 0, firstError: null };
+
+    const euskadiSeries = this.includeRestOfEuskadi
+      ? await this.fetchPaginatedSeries(
+          {
+            _elements: this.elementsPerPage,
+            type: CONCERT_TYPE_CODE,
+          },
+          this.euskadiPages
+        )
+      : { items: [], succeededPages: 0, firstError: null };
+
+    const totalSucceeded =
+      bizkaiaSeries.succeededPages +
+      gipuzkoaSeries.succeededPages +
+      arabaSeries.succeededPages +
+      euskadiSeries.succeededPages;
+    const firstError =
+      bizkaiaSeries.firstError ??
+      gipuzkoaSeries.firstError ??
+      arabaSeries.firstError ??
+      euskadiSeries.firstError;
+
+    if (totalSucceeded === 0) {
       throw firstError instanceof Error
         ? firstError
         : new Error('No se pudo conectar con la API de Kulturklik');
     }
 
+    const combinedItems = [
+      ...bizkaiaSeries.items,
+      ...gipuzkoaSeries.items,
+      ...arabaSeries.items,
+      ...euskadiSeries.items,
+    ];
     const mapped = mapKulturklikItems(combinedItems);
     const venuesById = new Map(mapped.venues.map((v) => [v.id, v]));
     const filteredEvents = filterEventsByQuery(mapped.events, venuesById, query);

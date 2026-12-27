@@ -9,7 +9,10 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test:scoring": "node --test src/scoring.test.ts"
+    "test:scoring": "node --test src/scoring.test.ts",
+    "test:feed": "node --import ./scripts/lib/ts-loader.mjs --test scripts/build-feed.test.ts",
+    "test": "npm run test:scoring && npm run test:feed",
+    "build:feed": "node --import ./scripts/lib/ts-loader.mjs scripts/build-feed.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

@@ -1,0 +1,1023 @@
+{
+  "data": {
+    "eventListings": {
+      "totalResults": 1565,
+      "data": [
+        {
+          "id": "12437470",
+          "listingDate": "2027-05-28T00:00:00.000",
+          "event": {
+            "id": "2437470",
+            "title": "GALA '27",
+            "date": "2027-05-28T00:00:00.000",
+            "startTime": "2027-05-28T14:00:00.000",
+            "endTime": "2027-05-30T22:30:00.000",
+            "contentUrl": "/events/2437470",
+            "images": [
+              {
+                "id": "2742777",
+                "filename": "https://images.ra.co/487aeeb6fa2b99a87afc4826d285a67a875a0889.jpg",
+                "type": "FLYERFRONT"
+              }
+            ],
+            "cost": "",
+            "isTicketed": false,
+            "attending": 11335,
+            "pick": null,
+            "venue": {
+              "id": "143848",
+              "name": "Peckham Rye Park",
+              "address": "34 Straker's Rd, London SE15 3UA, United Kingdom",
+              "contentUrl": "/clubs/143848",
+              "area": {
+                "id": "13",
+                "name": "London",
+                "country": {
+                  "name": "United Kingdom",
+                  "urlCode": "UK"
+                }
+              }
+            },
+            "artists": [
+              {
+                "id": "829",
+                "name": "Four Tet"
+              },
+              {
+                "id": "6275",
+                "name": "Benji B"
+              },
+              {
+                "id": "15979",
+                "name": "Blawan"
+              },
+              {
+                "id": "107217",
+                "name": "Introspekt"
+              },
+              {
+                "id": "134997",
+                "name": "Oppidan"
+              },
+              {
+                "id": "22360",
+                "name": "Shy FX"
+              },
+              {
+                "id": "79470",
+                "name": "Skin On Skin"
+              },
+              {
+                "id": "72669",
+                "name": "Verraco"
+              },
+              {
+                "id": "78331",
+                "name": "Angel D'lite"
+              },
+              {
+                "id": "8896",
+                "name": "Egyptian Lover"
+              },
+              {
+                "id": "93653",
+                "name": "FREAKENSTEIN"
+              },
+              {
+                "id": "66408",
+                "name": "HAAi"
+              },
+              {
+                "id": "85061",
+                "name": "Ogazón"
+              },
+              {
+                "id": "736",
+                "name": "Ryan Elliott"
+              },
+              {
+                "id": "64679",
+                "name": "Peach"
+              },
+              {
+                "id": "1513",
+                "name": "Prosumer"
+              },
+              {
+                "id": "13075",
+                "name": "Antal"
+              },
+              {
+                "id": "4561",
+                "name": "Hunee"
+              },
+              {
+                "id": "8452",
+                "name": "Chez Damier"
+              },
+              {
+                "id": "906",
+                "name": "DJ Harvey"
+              },
+              {
+                "id": "71996",
+                "name": "Gene On Earth"
+              },
+              {
+                "id": "67241",
+                "name": "Louise Chen"
+              },
+              {
+                "id": "21880",
+                "name": "Moxie"
+              },
+              {
+                "id": "58600",
+                "name": "Soichi Terada"
+              },
+              {
+                "id": "2897",
+                "name": "Tama Sumo"
+              },
+              {
+                "id": "1910",
+                "name": "Lakuti"
+              }
+            ],
+            "genres": []
+          }
+        },
+        {
+          "id": "22437470",
+          "listingDate": "2027-05-29T00:00:00.000",
+          "event": {
+            "id": "2437470",
+            "title": "GALA '27",
+            "date": "2027-05-28T00:00:00.000",
+            "startTime": "2027-05-28T14:00:00.000",
+            "endTime": "2027-05-30T22:30:00.000",
+            "contentUrl": "/events/2437470",
+            "images": [
+              {
+                "id": "2742777",
+                "filename": "https://images.ra.co/487aeeb6fa2b99a87afc4826d285a67a875a0889.jpg",
+                "type": "FLYERFRONT"
+              }
+            ],
+            "cost": "",
+            "isTicketed": false,
+            "attending": 11335,
+            "pick": null,
+            "venue": {
+              "id": "143848",
+              "name": "Peckham Rye Park",
+              "address": "34 Straker's Rd, London SE15 3UA, United Kingdom",
+              "contentUrl": "/clubs/143848",
+              "area": {
+                "id": "13",
+                "name": "London",
+                "country": {
+                  "name": "United Kingdom",
+                  "urlCode": "UK"
+                }
+              }
+            },
+            "artists": [
+              {
+                "id": "829",
+                "name": "Four Tet"
+              },
+              {
+                "id": "6275",
+                "name": "Benji B"
+              },
+              {
+                "id": "15979",
+                "name": "Blawan"
+              },
+              {
+                "id": "107217",
+                "name": "Introspekt"
+              },
+              {
+                "id": "134997",
+                "name": "Oppidan"
+              },
+              {
+                "id": "22360",
+                "name": "Shy FX"
+              },
+              {
+                "id": "79470",
+                "name": "Skin On Skin"
+              },
+              {
+                "id": "72669",
+                "name": "Verraco"
+              },
+              {
+                "id": "78331",
+                "name": "Angel D'lite"
+              },
+              {
+                "id": "8896",
+                "name": "Egyptian Lover"
+              },
+              {
+                "id": "93653",
+                "name": "FREAKENSTEIN"
+              },
+              {
+                "id": "66408",
+                "name": "HAAi"
+              },
+              {
+                "id": "85061",
+                "name": "Ogazón"
+              },
+              {
+                "id": "736",
+                "name": "Ryan Elliott"
+              },
+              {
+                "id": "64679",
+                "name": "Peach"
+              },
+              {
+                "id": "1513",
+                "name": "Prosumer"
+              },
+              {
+                "id": "13075",
+                "name": "Antal"
+              },
+              {
+                "id": "4561",
+                "name": "Hunee"
+              },
+              {
+                "id": "8452",
+                "name": "Chez Damier"
+              },
+              {
+                "id": "906",
+                "name": "DJ Harvey"
+              },
+              {
+                "id": "71996",
+                "name": "Gene On Earth"
+              },
+              {
+                "id": "67241",
+                "name": "Louise Chen"
+              },
+              {
+                "id": "21880",
+                "name": "Moxie"
+              },
+              {
+                "id": "58600",
+                "name": "Soichi Terada"
+              },
+              {
+                "id": "2897",
+                "name": "Tama Sumo"
+              },
+              {
+                "id": "1910",
+                "name": "Lakuti"
+              }
+            ],
+            "genres": []
+          }
+        },
+        {
+          "id": "32437470",
+          "listingDate": "2027-05-30T00:00:00.000",
+          "event": {
+            "id": "2437470",
+            "title": "GALA '27",
+            "date": "2027-05-28T00:00:00.000",
+            "startTime": "2027-05-28T14:00:00.000",
+            "endTime": "2027-05-30T22:30:00.000",
+            "contentUrl": "/events/2437470",
+            "images": [
+              {
+                "id": "2742777",
+                "filename": "https://images.ra.co/487aeeb6fa2b99a87afc4826d285a67a875a0889.jpg",
+                "type": "FLYERFRONT"
+              }
+            ],
+            "cost": "",
+            "isTicketed": false,
+            "attending": 11335,
+            "pick": null,
+            "venue": {
+              "id": "143848",
+              "name": "Peckham Rye Park",
+              "address": "34 Straker's Rd, London SE15 3UA, United Kingdom",
+              "contentUrl": "/clubs/143848",
+              "area": {
+                "id": "13",
+                "name": "London",
+                "country": {
+                  "name": "United Kingdom",
+                  "urlCode": "UK"
+                }
+              }
+            },
+            "artists": [
+              {
+                "id": "829",
+                "name": "Four Tet"
+              },
+              {
+                "id": "6275",
+                "name": "Benji B"
+              },
+              {
+                "id": "15979",
+                "name": "Blawan"
+              },
+              {
+                "id": "107217",
+                "name": "Introspekt"
+              },
+              {
+                "id": "134997",
+                "name": "Oppidan"
+              },
+              {
+                "id": "22360",
+                "name": "Shy FX"
+              },
+              {
+                "id": "79470",
+                "name": "Skin On Skin"
+              },
+              {
+                "id": "72669",
+                "name": "Verraco"
+              },
+              {
+                "id": "78331",
+                "name": "Angel D'lite"
+              },
+              {
+                "id": "8896",
+                "name": "Egyptian Lover"
+              },
+              {
+                "id": "93653",
+                "name": "FREAKENSTEIN"
+              },
+              {
+                "id": "66408",
+                "name": "HAAi"
+              },
+              {
+                "id": "85061",
+                "name": "Ogazón"
+              },
+              {
+                "id": "736",
+                "name": "Ryan Elliott"
+              },
+              {
+                "id": "64679",
+                "name": "Peach"
+              },
+              {
+                "id": "1513",
+                "name": "Prosumer"
+              },
+              {
+                "id": "13075",
+                "name": "Antal"
+              },
+              {
+                "id": "4561",
+                "name": "Hunee"
+              },
+              {
+                "id": "8452",
+                "name": "Chez Damier"
+              },
+              {
+                "id": "906",
+                "name": "DJ Harvey"
+              },
+              {
+                "id": "71996",
+                "name": "Gene On Earth"
+              },
+              {
+                "id": "67241",
+                "name": "Louise Chen"
+              },
+              {
+                "id": "21880",
+                "name": "Moxie"
+              },
+              {
+                "id": "58600",
+                "name": "Soichi Terada"
+              },
+              {
+                "id": "2897",
+                "name": "Tama Sumo"
+              },
+              {
+                "id": "1910",
+                "name": "Lakuti"
+              }
+            ],
+            "genres": []
+          }
+        },
+        {
+          "id": "12604206",
+          "listingDate": "2027-05-30T00:00:00.000",
+          "event": {
+            "id": "2604206",
+            "title": "FLOW Open Air London: Franky Rizardo ",
+            "date": "2027-05-30T00:00:00.000",
+            "startTime": "2027-05-30T14:00:00.000",
+            "endTime": "2027-05-30T22:30:00.000",
+            "contentUrl": "/events/2604206",
+            "images": [
+              {
+                "id": "2787177",
+                "filename": "https://images.ra.co/8f7a9e1ac31a9f5496da1f2352685a4434703f17.png",
+                "type": "FLYERFRONT"
+              }
+            ],
+            "cost": "",
+            "isTicketed": false,
+            "attending": 6802,
+            "pick": null,
+            "venue": {
+              "id": "209391",
+              "name": "High Lights - Barking Park",
+              "address": "Longbridge Road, Barking, East London",
+              "contentUrl": "/clubs/209391",
+              "area": {
+                "id": "13",
+                "name": "London",
+                "country": {
+                  "name": "United Kingdom",
+                  "urlCode": "UK"
+                }
+              }
+            },
+            "artists": [
+              {
+                "id": "17453",
+                "name": "Franky Rizardo"
+              }
+            ],
+            "genres": []
+          }
+        },
+        {
+          "id": "12597827",
+          "listingDate": "2027-08-14T00:00:00.000",
+          "event": {
+            "id": "2597827",
+            "title": "Solid Grooves London",
+            "date": "2027-08-14T00:00:00.000",
+            "startTime": "2027-08-14T13:00:00.000",
+            "endTime": "2027-08-14T22:00:00.000",
+            "contentUrl": "/events/2597827",
+            "images": [
+              {
+                "id": "2781086",
+                "filename": "https://images.ra.co/e8210f0cf8c90edbc0b72c0ae4fe3c92515689ae.jpg",
+                "type": "FLYERFRONT"
+              }
+            ],
+            "cost": "",
+            "isTicketed": false,
+            "attending": 4845,
+            "pick": null,
+            "venue": {
+              "id": "66670",
+              "name": "Gunnersbury Park",
+              "address": "Gunnersbury Park, London W3 8LQ, UK",
+              "contentUrl": "/clubs/66670",
+              "area": {
+                "id": "13",
+                "name": "London",
+                "country": {
+                  "name": "United Kingdom",
+                  "urlCode": "UK"
+                }
+              }
+            },
+            "artists": [],
+            "genres": []
+          }
+        },
+        {
+          "id": "12507660",
+          "listingDate": "2027-07-31T00:00:00.000",
+          "event": {
+            "id": "2507660",
+            "title": "Maiden Voyage Festival 2027",
+            "date": "2027-07-31T00:00:00.000",
+            "startTime": "2027-07-31T12:00:00.000",
+            "endTime": "2027-07-31T22:00:00.000",
+            "contentUrl": "/events/2507660",
+            "images": [
+              {
+                "id": "2743108",
+                "filename": "https://images.ra.co/33080399bd73a154ff3d0e8b6209cfceb79e5df1.jpg",
+                "type": "FLYERFRONT"
+              }
+            ],
+            "cost": "",
+            "isTicketed": true,
+            "attending": 3636,
+            "pick": null,
+            "venue": {
+              "id": "192553",
+              "name": "TBA",
+              "address": "",
+              "contentUrl": "/clubs/192553",
+              "area": {
+                "id": "13",
+                "name": "London",
+                "country": {
+                  "name": "United Kingdom",
+                  "urlCode": "UK"
+                }
+              }
+            },
+            "artists": [],
+            "genres": []
+          }
+        },
+        {
+          "id": "12331582",
+          "listingDate": "2026-12-31T00:00:00.000",
+          "event": {
+            "id": "2331582",
+            "title": "The Cause New Year's Festival: Double Trouble",
+            "date": "2026-12-31T00:00:00.000",
+            "startTime": "2026-12-31T14:00:00.000",
+            "endTime": "2027-01-01T07:30:00.000",
+            "contentUrl": "/events/2331582",
+            "images": [
+              {
+                "id": "2795438",
+                "filename": "https://images.ra.co/3e66fdfc2b62cab11b27a9ea0444b0b160a2af0f.jpg",
+                "type": "FLYERFRONT"
+              }
+            ],
+            "cost": "",
+            "isTicketed": true,
+            "attending": 4365,
+            "pick": {
+              "id": "63393"
+            },
+            "venue": {
+              "id": "198121",
+              "name": "The Cause",
+              "address": "60 Dock Road, London, E16 1YZ",
+              "contentUrl": "/clubs/198121",
+              "area": {
+                "id": "13",
+                "name": "London",
+                "country": {
+                  "name": "United Kingdom",
+                  "urlCode": "UK"
+                }
+              }
+            },
+            "artists": [
+              {
+                "id": "4561",
+                "name": "Hunee"
+              },
+              {
+                "id": "111083",
+                "name": "DJ Subaru"
+              },
+              {
+                "id": "93748",
+                "name": "TamTam"
+              },
+              {
+                "id": "153542",
+                "name": "Big Leg"
+              },
+              {
+                "id": "3684",
+                "name": "Edward"
+              },
+              {
+                "id": "75509",
+                "name": "Paquita Gordon"
+              },
+              {
+                "id": "572",
+                "name": "Ivan Smagghe"
+              },
+              {
+                "id": "1584",
+                "name": "Shonky"
+              },
+              {
+                "id": "124271",
+                "name": "Olita (UK)"
+              },
+              {
+                "id": "189792",
+                "name": "Nate Oldfield"
+              },
+              {
+                "id": "147898",
+                "name": "Josh Keit"
+              },
+              {
+                "id": "71996",
+                "name": "Gene On Earth"
+              },
+              {
+                "id": "139543",
+                "name": "Andre Zimmer"
+              },
+              {
+                "id": "94638",
+                "name": "Isaac Carter"
+              },
+              {
+                "id": "118862",
+                "name": "A For Alpha"
+              },
+              {
+                "id": "160009",
+                "name": "Isabelle Koci"
+              },
+              {
+                "id": "68296",
+                "name": "Checketts"
+              },
+              {
+                "id": "82423",
+                "name": "Adam Chapman"
+              },
+              {
+                "id": "31060",
+                "name": "DjRUM"
+              },
+              {
+                "id": "141806",
+                "name": "Lemon D"
+              },
+              {
+                "id": "73116",
+                "name": "re:ni"
+              },
+              {
+                "id": "9004",
+                "name": "Andy Martin"
+              },
+              {
+                "id": "102174",
+                "name": "mi-el"
+              },
+              {
+                "id": "101213",
+                "name": "Amaliah"
+              },
+              {
+                "id": "91200",
+                "name": "DJ SWISHA"
+              },
+              {
+                "id": "115951",
+                "name": "SDS (2)"
+              },
+              {
+                "id": "148745",
+                "name": "YDLR"
+              },
+              {
+                "id": "80974",
+                "name": "Bianca"
+              },
+              {
+                "id": "161967",
+                "name": "FEMMI"
+              },
+              {
+                "id": "155511",
+                "name": "JuicyJards"
+              },
+              {
+                "id": "136652",
+                "name": "Jake Reed"
+              },
+              {
+                "id": "97455",
+                "name": "Meg Ward"
+              },
+              {
+                "id": "106202",
+                "name": "IAMBP"
+              },
+              {
+                "id": "189822",
+                "name": "Solak"
+              },
+              {
+                "id": "128231",
+                "name": "Layson"
+              },
+              {
+                "id": "131376",
+                "name": "Marlon Baleci"
+              },
+              {
+                "id": "146297",
+                "name": "DARNS"
+              },
+              {
+                "id": "77365",
+                "name": "Cerpintxt"
+              },
+              {
+                "id": "61502",
+                "name": "Hems"
+              },
+              {
+                "id": "113189",
+                "name": "Deedee Licious"
+              },
+              {
+                "id": "107995",
+                "name": "Free Zing"
+              },
+              {
+                "id": "98491",
+                "name": "Jos"
+              },
+              {
+                "id": "5022",
+                "name": "Izzy"
+              },
+              {
+                "id": "189753",
+                "name": "Copes"
+              },
+              {
+                "id": "100324",
+                "name": "KT"
+              },
+              {
+                "id": "75684",
+                "name": "Matthias (1)"
+              },
+              {
+                "id": "169255",
+                "name": "Ryan Jones"
+              },
+              {
+                "id": "106217",
+                "name": "Darush"
+              },
+              {
+                "id": "104249",
+                "name": "Wallace"
+              }
+            ],
+            "genres": [
+              {
+                "id": "5",
+                "name": "Techno"
+              },
+              {
+                "id": "6",
+                "name": "House"
+              }
+            ]
+          }
+        },
+        {
+          "id": "12409209",
+          "listingDate": "2027-03-06T00:00:00.000",
+          "event": {
+            "id": "2409209",
+            "title": "Bloc 20 Year Reunion",
+            "date": "2027-03-06T00:00:00.000",
+            "startTime": "2027-03-06T12:00:00.000",
+            "endTime": "2027-03-07T08:00:00.000",
+            "contentUrl": "/events/2409209",
+            "images": [
+              {
+                "id": "2784751",
+                "filename": "https://images.ra.co/fb7204f5c2414c75e150c3aa35e6ff9fae1eb296.jpg",
+                "type": "FLYERFRONT"
+              }
+            ],
+            "cost": "10",
+            "isTicketed": true,
+            "attending": 3809,
+            "pick": null,
+            "venue": {
+              "id": "198121",
+              "name": "The Cause",
+              "address": "60 Dock Road, London, E16 1YZ",
+              "contentUrl": "/clubs/198121",
+              "area": {
+                "id": "13",
+                "name": "London",
+                "country": {
+                  "name": "United Kingdom",
+                  "urlCode": "UK"
+                }
+              }
+            },
+            "artists": [
+              {
+                "id": "188",
+                "name": "Jeff Mills"
+              },
+              {
+                "id": "1330",
+                "name": "A Guy Called Gerald"
+              },
+              {
+                "id": "32095",
+                "name": "British Murder Boys"
+              },
+              {
+                "id": "29883",
+                "name": "DJ Storm (2)"
+              },
+              {
+                "id": "31058",
+                "name": "Tasha"
+              },
+              {
+                "id": "8896",
+                "name": "Egyptian Lover"
+              },
+              {
+                "id": "3481",
+                "name": "Jane Fitz"
+              },
+              {
+                "id": "13377",
+                "name": "Leftfield"
+              },
+              {
+                "id": "1017",
+                "name": "Anthony Rother"
+              },
+              {
+                "id": "54184",
+                "name": "Blasha & Allatt"
+              },
+              {
+                "id": "35247",
+                "name": "Ceephax Acid Crew"
+              },
+              {
+                "id": "1823",
+                "name": "Miss Djax"
+              },
+              {
+                "id": "82150",
+                "name": "Naina"
+              },
+              {
+                "id": "608",
+                "name": "Radioactive Man"
+              },
+              {
+                "id": "2897",
+                "name": "Tama Sumo"
+              },
+              {
+                "id": "1910",
+                "name": "Lakuti"
+              },
+              {
+                "id": "93491",
+                "name": "Tia Cousins"
+              },
+              {
+                "id": "25446",
+                "name": "ADJ"
+              },
+              {
+                "id": "1796",
+                "name": "Alex Downey"
+              },
+              {
+                "id": "83958",
+                "name": "Ben Pest"
+              },
+              {
+                "id": "125",
+                "name": "Billy Nasty"
+              },
+              {
+                "id": "61527",
+                "name": "Charlie Bones"
+              },
+              {
+                "id": "17363",
+                "name": "Dan Beaumont"
+              },
+              {
+                "id": "106728",
+                "name": "Jay Duncan"
+              },
+              {
+                "id": "33147",
+                "name": "Jerome Hill"
+              },
+              {
+                "id": "41722",
+                "name": "Warlock"
+              },
+              {
+                "id": "27091",
+                "name": "Joe Hart"
+              },
+              {
+                "id": "5695",
+                "name": "Jonah Sharp"
+              },
+              {
+                "id": "158475",
+                "name": "Lusinda"
+              },
+              {
+                "id": "16422",
+                "name": "Mixmaster Morris"
+              },
+              {
+                "id": "102127",
+                "name": "mixtress"
+              },
+              {
+                "id": "113988",
+                "name": "MOY (UK)"
+              },
+              {
+                "id": "24377",
+                "name": "Nightwave"
+              },
+              {
+                "id": "24727",
+                "name": "No data available"
+              },
+              {
+                "id": "7429",
+                "name": "Placid"
+              },
+              {
+                "id": "16164",
+                "name": "Posthuman"
+              },
+              {
+                "id": "79283",
+                "name": "Princess P"
+              },
+              {
+                "id": "102060",
+                "name": "Rosy Ross"
+              },
+              {
+                "id": "3699",
+                "name": "Scott Fraser"
+              },
+              {
+                "id": "18664",
+                "name": "Sync24"
+              },
+              {
+                "id": "67211",
+                "name": "Wes Baggaley"
+              }
+            ],
+            "genres": [
+              {
+                "id": "5",
+                "name": "Techno"
+              },
+              {
+                "id": "16",
+                "name": "Electro"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

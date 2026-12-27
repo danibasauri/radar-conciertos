@@ -55,6 +55,8 @@ const CONCERT_LINE_REGEX =
 export interface UltrasonicosEventsProviderOptions {
   timeoutMs?: number;
   agendaUrl?: string;
+  /** Optional User-Agent header (recommended for server/CLI runs). */
+  userAgent?: string;
 }
 
 function extractPostBodyHtml(fullHtml: string): string {
@@ -324,8 +326,9 @@ export function parseUltrasonicosAgendaHtml(
       }
 
       const municipalityHint = inferMunicipalityFromVenueLabel(rawVenue);
+      const isStereorocksLine = normalizeText(bandText).includes('stereorocks');
       const venue = resolveVenue({
-        rawVenueName: rawVenue,
+        rawVenueName: isStereorocksLine ? 'Stereorocks' : rawVenue,
         municipality: municipalityHint,
       });
       venuesById.set(venue.id, venue);
@@ -389,18 +392,25 @@ export class UltrasonicosEventsProvider implements EventsProvider {
   readonly sourceId = 'ultrasonicos' as const;
   private readonly timeoutMs: number;
   private readonly agendaUrl: string;
+  private readonly userAgent?: string;
 
   constructor(options?: UltrasonicosEventsProviderOptions) {
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
     this.agendaUrl = options?.agendaUrl ?? ULTRASONICOS_AGENDA_URL;
+    this.userAgent = options?.userAgent;
   }
 
   async fetchUpcomingEvents(query?: EventsQuery): Promise<EventsProviderResult> {
+    const headers: Record<string, string> = {
+      Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+    };
+    if (this.userAgent) {
+      headers['User-Agent'] = this.userAgent;
+    }
+
     const response = await fetchWithTimeout(this.agendaUrl, {
       timeoutMs: this.timeoutMs,
-      headers: {
-        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
-      },
+      headers,
     });
 
     if (!response.ok) {

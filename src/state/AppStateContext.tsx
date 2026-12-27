@@ -124,8 +124,21 @@ function mergeSeedWithOverrides(
   const artistsById: Record<string, Artist> = {};
 
   for (const artist of [...bundle.seedArtists, ...bundle.feed.artists]) {
-    if (artistsById[artist.id]) continue;
+    const existing = artistsById[artist.id];
     const statusOverride = overrides.artistStatuses[artist.id];
+    if (existing) {
+      artistsById[artist.id] = {
+        ...existing,
+        tags: mergeArtistTags(existing.tags, artist.tags),
+        bio: existing.bio ?? artist.bio,
+        externalIds:
+          existing.externalIds || artist.externalIds
+            ? { ...(artist.externalIds ?? {}), ...(existing.externalIds ?? {}) }
+            : undefined,
+        status: statusOverride ?? existing.status,
+      };
+      continue;
+    }
     artistsById[artist.id] = {
       ...artist,
       tags: [...artist.tags],

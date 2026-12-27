@@ -1,0 +1,632 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { areArtistLabelsEquivalent } from '../../../src/adapters/shared/deduplication';
+import { normalizeText } from '../../../src/adapters/shared/normalization';
+import type { Artist, Event, EventsFeedPayload } from '../../../src/types';
+import { generateJsonWithGemini, getGeminiApiKey } from '../geminiGrounding';
+import { fetchWithRetry, RADAR_BOT_USER_AGENT, runSequentially } from '../http';
+import { normalizeGenreTags } from '../sources/shared';
+
+export const DEFAULT_ARTISTS_CACHE_PATH = path.resolve(
+  process.cwd(),
+  'data/artists-cache.json'
+);
+
+export type ArtistEnrichmentSource =
+  | 'skiddle'
+  | 'deezer'
+  | 'itunes'
+  | 'gemini'
+  | 'catalog';
+
+export interface CachedArtistEntry {
+  name: string;
+  tags: string[];
+  sources: ArtistEnrichmentSource[];
+  deezerId?: string;
+  spotifyId?: string;
+  updatedAt: string;
+}
+
+export interface ArtistsCacheFile {
+  schemaVersion: 1;
+  updatedAt: string;
+  artists: Record<string, CachedArtistEntry>;
+}
+
+export interface EnrichArtistsOptions {
+  cachePath?: string;
+  skipExternal?: boolean;
+  skipGemini?: boolean;
+  /** Max artists to query against Deezer + iTunes per run (default 100). */
+  maxDeezerItunesLookups?: number;
+  /** Max Gemini batches (each up to 28 artists) per run (default 15). */
+  maxGeminiBatches?: number;
+  geminiBatchSize?: number;
+  delayBetweenLookupsMs?: number;
+  now?: Date;
+}
+
+export interface ArtistEnrichmentStats {
+  totalArtists: number;
+  cacheHits: number;
+  skiddleHarvested: number;
+  deezerMatches: number;
+  itunesMatches: number;
+  geminiEnriched: number;
+  artistsWithTagsBefore: number;
+  artistsWithTagsAfter: number;
+  cacheTotalEntries: number;
+  durationMs: number;
+}
+
+/** Official Deezer top-level music genre IDs mapped to our canonical tag vocabulary. */
+const DEEZER_GENRE_ID_MAP: Record<number, string[]> = {
+  132: ['pop'],
+  116: ['rap'],
+  152: ['rock'],
+  106: ['electronic'],
+  85: ['indie'],
+  113: ['electronic', 'club'],
+  129: ['jazz'],
+  165: ['soul'],
+  144: ['reggae'],
+  464: ['metal'],
+  98: ['clásica'],
+  466: ['folk'],
+  153: ['blues'],
+  197: ['latin'],
+  169: ['soul', 'funk'],
+  173: ['clásica'],
+  95: ['infantil'],
+  2: ['world'],
+  12: ['world'],
+  16: ['world'],
+  75: ['world'],
+  81: ['world'],
+  52: ['cantautor'],
+};
+
+const BROAD_ONLY_TAGS = new Set([
+  'music',
+  'musica',
+  'pop',
+  'rock',
+  'alternative',
+  'indie',
+  'electronic',
+  'world',
+  'latin',
+]);
+
+const SKIP_LOOKUP_PATTERN =
+  /(?:symphonic\s+experience|concierto\s+de\s+navidad|conciertos?\s+corales?|jam\s+session|homenaje\s+a|tributo\s+a|antolog[ií]a\s+de|banda\s+municipal|orquesta\s+sinf[oó]nica|festival\s+de\s+|ciclo\s+)/i;
+
+function mergeUniqueTags(existing: string[], incoming: string[], maxTags = 8): string[] {
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  for (const tag of [...existing, ...incoming]) {
+    const cleaned = tag.trim();
+    const key = normalizeText(cleaned);
+    if (!key || key === 'music' || key === 'musica' || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(cleaned);
+    if (merged.length >= maxTags) break;
+  }
+  return merged;
+}
+
+function mergeSources(
+  existing: ArtistEnrichmentSource[],
+  incoming: ArtistEnrichmentSource[]
+): ArtistEnrichmentSource[] {
+  return Array.from(new Set([...existing, ...incoming]));
+}
+
+export function readArtistsCache(cachePath: string): ArtistsCacheFile {
+  try {
+    if (fs.existsSync(cachePath)) {
+      const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8')) as ArtistsCacheFile;
+      if (parsed && parsed.artists && typeof parsed.artists === 'object') {
+        return parsed;
+      }
+    }
+  } catch {
+    // Fallback to empty cache
+  }
+  return {
+    schemaVersion: 1,
+    updatedAt: new Date().toISOString(),
+    artists: {},
+  };
+}
+
+export function writeArtistsCache(cachePath: string, cache: ArtistsCacheFile): void {
+  const sortedArtists: Record<string, CachedArtistEntry> = {};
+  for (const key of Object.keys(cache.artists).sort((a, b) => a.localeCompare(b))) {
+    sortedArtists[key] = cache.artists[key];
+  }
+  const output: ArtistsCacheFile = {
+    schemaVersion: 1,
+    updatedAt: cache.updatedAt,
+    artists: sortedArtists,
+  };
+  fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+  fs.writeFileSync(cachePath, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
+}
+
+export interface RawDeezerArtistSearchResponse {
+  data?: Array<{
+    id?: number | string;
+    name?: string;
+    nb_fan?: number;
+  }>;
+}
+
+export interface RawDeezerAlbumsResponse {
+  data?: Array<{
+    id?: number | string;
+    genre_id?: number;
+  }>;
+}
+
+export interface RawItunesArtistSearchResponse {
+  results?: Array<{
+    artistId?: number;
+    artistName?: string;
+    primaryGenreName?: string;
+  }>;
+}
+
+/**
+ * Pure parser for iTunes Search API (`entity=musicArtist`) response.
+ */
+export function extractItunesTagsForArtist(
+  artistName: string,
+  payload: RawItunesArtistSearchResponse
+): string[] {
+  const results = Array.isArray(payload?.results) ? payload.results : [];
+  const exact = results.find(
+    (r) =>
+      r.artistName &&
+      (normalizeText(r.artistName) === normalizeText(artistName) ||
+        areArtistLabelsEquivalent(r.artistName, artistName))
+  );
+  if (!exact?.primaryGenreName) return [];
+  const rawGenre = exact.primaryGenreName.trim();
+  if (/^(?:music|m[uú]sica)$/i.test(rawGenre)) return [];
+
+  // Split composite iTunes genre strings like "Hip-Hop/Rap" or "R&B/Soul" or "Singer/Songwriter"
+  if (/singer\/songwriter/i.test(rawGenre)) {
+    return ['cantautor', 'folk'];
+  }
+  const parts = rawGenre.split(/\s*\/\s*/).filter(Boolean);
+  return normalizeGenreTags(parts, { maxTags: 3 });
+}
+
+/**
+ * Pure parser for Deezer artist search + albums `genre_id` responses.
+ */
+export function extractDeezerArtistMatch(
+  artistName: string,
+  searchPayload: RawDeezerArtistSearchResponse
+): { deezerId: string } | null {
+  const items = Array.isArray(searchPayload?.data) ? searchPayload.data : [];
+  const matched = items.find(
+    (item) =>
+      item.id != null &&
+      item.name &&
+      (normalizeText(item.name) === normalizeText(artistName) ||
+        areArtistLabelsEquivalent(item.name, artistName))
+  );
+  return matched ? { deezerId: String(matched.id) } : null;
+}
+
+export function extractDeezerTagsFromAlbums(
+  albumsPayload: RawDeezerAlbumsResponse
+): string[] {
+  const albums = Array.isArray(albumsPayload?.data) ? albumsPayload.data : [];
+  const found: string[] = [];
+  for (const album of albums) {
+    if (typeof album?.genre_id === 'number' && DEEZER_GENRE_ID_MAP[album.genre_id]) {
+      found.push(...DEEZER_GENRE_ID_MAP[album.genre_id]);
+    }
+  }
+  return mergeUniqueTags([], found, 3);
+}
+
+async function lookupItunesTags(artistName: string): Promise<string[]> {
+  try {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(artistName)}&entity=musicArtist&limit=5`;
+    const res = await fetchWithRetry(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      userAgent: RADAR_BOT_USER_AGENT,
+      timeoutMs: 5_000,
+      maxRetries: 1,
+      baseBackoffMs: 500,
+    });
+    if (!res.ok) return [];
+    const payload = (await res.json()) as RawItunesArtistSearchResponse;
+    return extractItunesTagsForArtist(artistName, payload);
+  } catch {
+    return [];
+  }
+}
+
+async function lookupDeezerTags(
+  artistName: string
+): Promise<{ tags: string[]; deezerId?: string }> {
+  try {
+    const searchUrl = `https://api.deezer.com/search/artist?q=${encodeURIComponent(artistName)}&limit=3`;
+    const searchRes = await fetchWithRetry(searchUrl, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      userAgent: RADAR_BOT_USER_AGENT,
+      timeoutMs: 5_000,
+      maxRetries: 1,
+      baseBackoffMs: 500,
+    });
+    if (!searchRes.ok) return { tags: [] };
+    const searchJson = (await searchRes.json()) as RawDeezerArtistSearchResponse;
+    const match = extractDeezerArtistMatch(artistName, searchJson);
+    if (!match) return { tags: [] };
+
+    const albumsUrl = `https://api.deezer.com/artist/${encodeURIComponent(match.deezerId)}/albums?limit=3`;
+    const albumsRes = await fetchWithRetry(albumsUrl, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      userAgent: RADAR_BOT_USER_AGENT,
+      timeoutMs: 5_000,
+      maxRetries: 1,
+      baseBackoffMs: 500,
+    });
+    if (!albumsRes.ok) return { tags: [], deezerId: match.deezerId };
+    const albumsJson = (await albumsRes.json()) as RawDeezerAlbumsResponse;
+    return {
+      tags: extractDeezerTagsFromAlbums(albumsJson),
+      deezerId: match.deezerId,
+    };
+  } catch {
+    return { tags: [] };
+  }
+}
+
+interface GeminiBatchTagResponse {
+  artists?: Array<{
+    name?: string;
+    tags?: string[];
+  }>;
+}
+
+async function enrichBatchWithGemini(
+  batch: Array<{ name: string; cityHint?: string; existingTags: string[] }>
+): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>();
+  const lines = batch
+    .map(
+      (item, idx) =>
+        `${idx + 1}. "${item.name}"${item.cityHint ? ` (ciudad bolo: ${item.cityHint})` : ''}${item.existingTags.length > 0 ? ` [tags actuales: ${item.existingTags.join(', ')}]` : ''}`
+    )
+    .join('\n');
+
+  const prompt = `Eres un experto en música independiente, electrónica, rock, escena vasca (Euskadi/Navarra) y española.
+Clasifica cada artista/proyecto de la lista con 2 a 4 tags concisos en minúsculas.
+
+Vocabulario preferente (puedes añadir micro-géneros limpios en minúsculas con guiones como "shoegaze", "dream-pop", "psychedelic", "uk-garage", "breakbeat", "synthpop", "americana", "garage-rock", "math-rock", "krautrock", "dub", "ska"):
+- Escena/categoría fuerte (MUY IMPORTANTE si aplica): "tributo", "coral", "clásica", "gospel", "infantil", "musical", "verbena", "euskal-scene", "spanish-indie"
+- Géneros: "electronic", "techno", "house", "club", "ambient", "experimental", "indie", "indie-rock", "indie-pop", "post-punk", "punk", "rock", "metal", "jazz", "blues", "soul", "funk", "folk", "rap", "flamenco", "cantautor", "reggae", "pop"
+
+Reglas:
+- Si es una banda tributo/covers (ej. tributo a ABBA, Queen, Fito, etc.), incluye SIEMPRE "tributo".
+- Si es coro/orquesta/banda sinfónica/música de cine, incluye "clásica" o "coral".
+- Si es una banda o artista de Euskadi/Navarra, añade "euskal-scene" junto a su género real.
+- Si realmente no reconoces el nombre en absoluto, devuelve "tags": [] (no inventes géneros al azar).
+
+Artistas:
+${lines}
+
+Devuelve ÚNICAMENTE JSON válido con este formato exacto:
+{
+  "artists": [
+    { "name": "Nombre exacto", "tags": ["tag1", "tag2"] }
+  ]
+}`;
+
+  const response = await generateJsonWithGemini<GeminiBatchTagResponse>(prompt, {
+    timeoutMs: 25_000,
+    temperature: 0.1,
+  });
+
+  for (const item of response?.artists ?? []) {
+    if (!item?.name || !Array.isArray(item.tags)) continue;
+    const normTags = normalizeGenreTags(item.tags, { maxTags: 5 });
+    result.set(normalizeText(item.name), normTags);
+  }
+  return result;
+}
+
+function isLookupEligibleArtist(name: string): boolean {
+  const trimmed = name.trim();
+  if (trimmed.length < 2 || trimmed.length > 52) return false;
+  if (SKIP_LOOKUP_PATTERN.test(trimmed)) return false;
+  if (/^["«“].*["»”]$/.test(trimmed)) return false;
+  return true;
+}
+
+function needsDeepTagging(tags: string[]): boolean {
+  if (tags.length === 0) return true;
+  if (tags.length === 1 && BROAD_ONLY_TAGS.has(normalizeText(tags[0]))) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Enriches `payload.artists` (and solo/duo `event.inferredTags`) using a persistent
+ * cache (`data/artists-cache.json`) combining:
+ * 1. Skiddle & provider genres already harvested (0 HTTP calls)
+ * 2. iTunes Search API + Deezer Search API (0 €, no API key)
+ * 3. Gemini (`gemini-3.5-flash-lite`) batched fallback for micro-genres & Basque/local bands
+ */
+export async function enrichFeedArtists(
+  payload: EventsFeedPayload,
+  options?: EnrichArtistsOptions
+): Promise<{
+  payload: EventsFeedPayload;
+  stats: ArtistEnrichmentStats;
+}> {
+  const startedAt = Date.now();
+  const now = options?.now ?? new Date();
+  const nowIso = now.toISOString();
+  const cachePath = options?.cachePath ?? DEFAULT_ARTISTS_CACHE_PATH;
+  const maxDeezerItunesLookups = options?.maxDeezerItunesLookups ?? 100;
+  const maxGeminiBatches = options?.maxGeminiBatches ?? 15;
+  const geminiBatchSize = options?.geminiBatchSize ?? 28;
+  const delayBetweenLookupsMs = options?.delayBetweenLookupsMs ?? 120;
+
+  const cache = readArtistsCache(cachePath);
+  const artistsWithTagsBefore = payload.artists.filter((a) => a.tags.length > 0).length;
+
+  // Map artistId -> first event city hint + whether artist appeared on Skiddle
+  const artistCityHint = new Map<string, string>();
+  const skiddleArtistIds = new Set<string>();
+  for (const event of payload.events) {
+    for (const entry of event.lineup) {
+      if (!artistCityHint.has(entry.artistId) && event.municipality) {
+        artistCityHint.set(entry.artistId, event.municipality);
+      }
+      if (event.source === 'skiddle') {
+        skiddleArtistIds.add(entry.artistId);
+      }
+    }
+  }
+
+  let cacheHits = 0;
+  let skiddleHarvested = 0;
+  let deezerMatches = 0;
+  let itunesMatches = 0;
+  let geminiEnriched = 0;
+  let cacheDirty = false;
+
+  // Stage 0: Apply existing cache & harvest Skiddle/curated tags into cache
+  const enrichedById = new Map<string, Artist>();
+  const lookupQueue: Artist[] = [];
+
+  for (const artist of payload.artists) {
+    const key = normalizeText(artist.name);
+    if (!key) {
+      enrichedById.set(artist.id, artist);
+      continue;
+    }
+
+    const cached = cache.artists[key];
+    let mergedTags = [...artist.tags];
+    let spotifyId = artist.externalIds?.spotifyId;
+
+    if (cached) {
+      cacheHits += 1;
+      mergedTags = mergeUniqueTags(mergedTags, cached.tags);
+      spotifyId = spotifyId ?? cached.spotifyId;
+    }
+
+    // Harvest Skiddle tags + Spotify IDs into cache for future reuse across providers
+    if (skiddleArtistIds.has(artist.id) && (artist.tags.length > 0 || spotifyId)) {
+      const nextTags = mergeUniqueTags(cached?.tags ?? [], artist.tags);
+      const nextSources = mergeSources(cached?.sources ?? [], ['skiddle']);
+      if (
+        !cached ||
+        nextTags.length > cached.tags.length ||
+        (spotifyId && !cached.spotifyId)
+      ) {
+        cache.artists[key] = {
+          name: artist.name,
+          tags: nextTags,
+          sources: nextSources,
+          deezerId: cached?.deezerId,
+          spotifyId: spotifyId ?? cached?.spotifyId,
+          updatedAt: nowIso,
+        };
+        skiddleHarvested += 1;
+        cacheDirty = true;
+      }
+    }
+
+    const updatedArtist: Artist = {
+      ...artist,
+      tags: mergedTags,
+      externalIds: spotifyId
+        ? { ...(artist.externalIds ?? {}), spotifyId }
+        : artist.externalIds,
+    };
+    enrichedById.set(artist.id, updatedArtist);
+
+    // Queue artists not yet externally looked up that still have 0 tags (or only 1 broad tag)
+    const alreadyLookedUpExternally = Boolean(
+      cached &&
+        cached.sources.some(
+          (s) => s === 'deezer' || s === 'itunes' || s === 'gemini'
+        )
+    );
+    if (
+      !options?.skipExternal &&
+      !alreadyLookedUpExternally &&
+      needsDeepTagging(mergedTags) &&
+      isLookupEligibleArtist(artist.name)
+    ) {
+      lookupQueue.push(updatedArtist);
+    }
+  }
+
+  // Prioritize 0-tag artists ahead of 1-broad-tag artists
+  lookupQueue.sort((a, b) => a.tags.length - b.tags.length || a.name.localeCompare(b.name));
+
+  // Stage 1: iTunes + Deezer lookups (0 €, no API key) for 0-tag artists first
+  const deezerItunesCandidates = lookupQueue
+    .filter((a) => a.tags.length === 0)
+    .slice(0, maxDeezerItunesLookups);
+
+  await runSequentially(
+    deezerItunesCandidates,
+    delayBetweenLookupsMs,
+    async (artist) => {
+      const key = normalizeText(artist.name);
+      const existing = cache.artists[key];
+      let tags = [...(existing?.tags ?? artist.tags)];
+      const sources: ArtistEnrichmentSource[] = [...(existing?.sources ?? [])];
+      let deezerId = existing?.deezerId;
+
+      const itunesTags = await lookupItunesTags(artist.name);
+      if (itunesTags.length > 0) {
+        tags = mergeUniqueTags(tags, itunesTags);
+        sources.push('itunes');
+        itunesMatches += 1;
+      }
+
+      if (tags.length === 0 || (tags.length === 1 && BROAD_ONLY_TAGS.has(tags[0]))) {
+        const deezer = await lookupDeezerTags(artist.name);
+        if (deezer.deezerId) deezerId = deezer.deezerId;
+        if (deezer.tags.length > 0) {
+          tags = mergeUniqueTags(tags, deezer.tags);
+          sources.push('deezer');
+          deezerMatches += 1;
+        }
+      }
+
+      if (tags.length > 0 || deezerId) {
+        cache.artists[key] = {
+          name: artist.name,
+          tags,
+          sources: mergeSources(sources, tags.length > 0 ? [] : ['catalog']),
+          deezerId,
+          spotifyId: artist.externalIds?.spotifyId ?? existing?.spotifyId,
+          updatedAt: nowIso,
+        };
+        cacheDirty = true;
+        enrichedById.set(artist.id, { ...artist, tags });
+      }
+    }
+  );
+
+  // Stage 2: Gemini batched fallback (`gemini-3.5-flash-lite`) for remaining untagged or broad-only local/micro-genre artists
+  if (!options?.skipExternal && !options?.skipGemini && getGeminiApiKey()) {
+    const geminiCandidates = lookupQueue
+      .map((a) => enrichedById.get(a.id) ?? a)
+      .filter((a) => needsDeepTagging(a.tags))
+      .slice(0, maxGeminiBatches * geminiBatchSize);
+
+    const batches: Artist[][] = [];
+    for (let i = 0; i < geminiCandidates.length; i += geminiBatchSize) {
+      batches.push(geminiCandidates.slice(i, i + geminiBatchSize));
+    }
+
+    await runSequentially(batches, 650, async (batch) => {
+      try {
+        const batchInput = batch.map((a) => ({
+          name: a.name,
+          cityHint: artistCityHint.get(a.id),
+          existingTags: a.tags,
+        }));
+        const tagMap = await enrichBatchWithGemini(batchInput);
+
+        for (const artist of batch) {
+          const key = normalizeText(artist.name);
+          const existing = cache.artists[key];
+          const geminiTags = tagMap.get(key) ?? [];
+          const mergedTags = mergeUniqueTags(
+            existing?.tags ?? artist.tags,
+            geminiTags
+          );
+
+          cache.artists[key] = {
+            name: artist.name,
+            tags: mergedTags,
+            sources: mergeSources(existing?.sources ?? [], ['gemini']),
+            deezerId: existing?.deezerId,
+            spotifyId: artist.externalIds?.spotifyId ?? existing?.spotifyId,
+            updatedAt: nowIso,
+          };
+          cacheDirty = true;
+
+          if (geminiTags.length > 0) {
+            geminiEnriched += 1;
+          }
+          enrichedById.set(artist.id, { ...artist, tags: mergedTags });
+        }
+      } catch {
+        // Non-fatal: retain Deezer/iTunes/existing tags and retry uncached artists on next run
+      }
+    });
+  }
+
+  if (cacheDirty) {
+    cache.updatedAt = nowIso;
+    writeArtistsCache(cachePath, cache);
+  }
+
+  // Stage 3: Propagate enriched artist tags back onto payload.artists and untagged solo/duo events
+  const finalArtists = payload.artists.map((a) => enrichedById.get(a.id) ?? a);
+  const finalEvents: Event[] = payload.events.map((event) => {
+    if (
+      (event.inferredTags && event.inferredTags.length > 0) ||
+      event.lineup.length > 2
+    ) {
+      return event;
+    }
+    const derived: string[] = [];
+    for (const entry of event.lineup) {
+      const artist = enrichedById.get(entry.artistId);
+      if (artist && artist.tags.length > 0) {
+        derived.push(...artist.tags);
+      }
+    }
+    const cleanDerived = mergeUniqueTags([], derived, 5);
+    if (cleanDerived.length === 0) return event;
+    return {
+      ...event,
+      inferredTags: cleanDerived,
+    };
+  });
+
+  const artistsWithTagsAfter = finalArtists.filter((a) => a.tags.length > 0).length;
+
+  return {
+    payload: {
+      ...payload,
+      artists: finalArtists,
+      events: finalEvents,
+    },
+    stats: {
+      totalArtists: finalArtists.length,
+      cacheHits,
+      skiddleHarvested,
+      deezerMatches,
+      itunesMatches,
+      geminiEnriched,
+      artistsWithTagsBefore,
+      artistsWithTagsAfter,
+      cacheTotalEntries: Object.keys(cache.artists).length,
+      durationMs: Date.now() - startedAt,
+    },
+  };
+}

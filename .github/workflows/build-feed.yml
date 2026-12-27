@@ -1,0 +1,71 @@
+name: Daily Events Feed (GitHub Pages)
+
+on:
+  schedule:
+    # Random minute (:23, never :00) per Skiddle API Client Guidelines (05:23 UTC daily)
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore persistent artist tags cache
+        uses: actions/cache@v4
+        with:
+          path: data/artists-cache.json
+          key: artists-cache-${{ hashFiles('data/artists-cache.json') }}-${{ github.run_id }}
+          restore-keys: |
+            artists-cache-${{ hashFiles('data/artists-cache.json') }}-
+            artists-cache-
+
+      - name: Typecheck and run offline tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build daily public/events.json feed
+        env:
+          SKIDDLE_API_KEY: ${{ secrets.SKIDDLE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npm run build:feed -- --minify --verbose
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload public/ artifact for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

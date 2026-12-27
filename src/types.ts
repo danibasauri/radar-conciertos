@@ -17,6 +17,7 @@ export type EventSource =
   | 'feed_json'
   | 'kulturklik'
   | 'ultrasonicos'
+  | 'resident_advisor'
   | 'skiddle'
   | 'jambase'
   | 'ticketmaster'

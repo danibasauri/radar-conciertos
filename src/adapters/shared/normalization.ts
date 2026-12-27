@@ -173,7 +173,13 @@ const PAREN_NOISE_REGEX =
   /\d{1,2}\s*(?:de\s+)?(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|urtarril|otsail|martxo|apiril|maiatz|ekain|uztail|abuztu|irail|urri|azaro|abendu)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\b20\d{2}\b|\b(?:bilbao|bilbo|bilboko|donostia|san\s+sebastian|vitoria|gasteiz|barakaldo|getxo|algorta|las\s+arenas|portugalete|santurtzi|basauri|galdakao|durango|ermua|gernika|bermeo|sopela|pamplona|iruna|euskadi|bizkaia|gipuzkoa|araba)\b|\b(?:kafe\s+antzokia|antzokia|aretoa|sala|teatro|auditorio|kultur\s+etxea|gaztetxe|taberna|bukowski|bokowski|dabadaba|bilborock|santana\s*27|euskalduna|campos\s+eliseos|muxikebarri|jimmy\s+jazz|helldorado|plateruena|nave\s*9|azkena|stage\s+live|hika\s+ateneo|cotton\s+club|jazzon|kurtzio)\b|\b(?:presentacion|fin\s+de\s+gira|gira|tour|tributo\s+a|antologia\s+de|concierto|kontzertua|zuzenean|agotadas|agotado|sold\s*out|entrada\s+libre|gratis)\b/i;
 
 const BOGUS_ACT_ONLY_REGEX =
-  /^(?:gastos?\/?|gastos?\s+de\s+gesti[oó]n|taquilla|anticipada|ant\.?|taq\.?|agotad[oa]s?|sold\s*out|entrada\s+libre|gratis|gratuita|\d+(?:[.,]\d+)?\s*[€£$]?\/?)+$/i;
+  /^(?:gastos?\/?|gastos?\s+de\s+gesti[oó]n|taquilla|anticipada|ant\.?|taq\.?|agotad[oa]s?|sold\s*out|entrada\s+libre|gratis|gratuita|banda\s+invitada|artista\s+invitad[oa]|artistas?\s+invitad[oa]s?|invitad[oa]s?|teloner[oa]s?|special\s+guest|tba|por\s+confirmar|\d+(?:[.,]\d+)?\s*[€£$]+\/?|\d+\s*\/\s*\d+\s*[€£$]?)+$/i;
+
+const LEADING_TICKET_PREFIX_REGEX =
+  /^(?:entradas?(?:\s+para(?:\s+el)?)?(?:\s+concierto(?:\s+de)?)?|sarrerak(?:\s+kontzertua)?)\s+/i;
+
+const TRAILING_TOUR_SUBTITLE_REGEX =
+  /\s*(?:[:\-–—]\s*(?:(?:gira|tour|bira)\b.*|[uú]ltimos?\s+conciertos?.*|fin\s+de\s+gira.*|en\s+concierto.*|presentando\b.*|presentaci[oó]n\b.*))$/i;
 
 function extractSignificantTokens(value?: string): string[] {
   if (!value) return [];
@@ -281,9 +287,17 @@ export function inferEventKind(params: {
       params.endsAt &&
       params.endsAt.slice(0, 10) > params.startsAt.slice(0, 10)
   );
+  // Single-day gigs that belong to a festival cycle ("Festival SantasPascuas 2026: Artist")
+  // are individual concerts, not full multi-day festivals.
+  const isSingleDayCycleConcert =
+    !isMultiDay && /^(?:festival|ciclo|negufest)[^:]{0,60}:\s*\S/.test(normalizedTitle);
+
   if (
     isMultiDay ||
-    /\b(?:festival|fest|bbk live|primavera sound|dekmantel|dantz)\b/.test(normalizedTitle)
+    (!isSingleDayCycleConcert &&
+      /\b(?:festival|fest|bbk live|primavera sound|dekmantel|dantz)\b/.test(
+        normalizedTitle
+      ))
   ) {
     return 'festival';
   }
@@ -304,7 +318,7 @@ export function extractArtistAndSupports(
 ): ExtractedArtistInfo {
   const cleanedTitle = stripLeftoverPriceFragments(
     stripTrailingParentheticalNoise(rawTitle.replace(/\s+/g, ' ').trim(), context)
-  );
+  ).replace(LEADING_TICKET_PREFIX_REGEX, '').trim();
   const title = cleanedTitle || rawTitle.replace(/\s+/g, ' ').trim();
   let working = title;
 
@@ -314,13 +328,16 @@ export function extractArtistAndSupports(
     working = cycleMatch[1].trim();
   }
 
-  // Handle Kulturklik titles like `Festival SantasPascuas 2026: MARTIN + LILO`
+  // Handle Kulturklik titles like `Festival SantasPascuas 2026: MARTIN + LILO` or `Aitzealdenk! Fest 2027: PERLATA`
   const festColonMatch = working.match(
-    /^(?:festival|ciclo|conciertos?\s+de|gaua|zuzeneko)[^:]{0,60}:\s*(.+)$/i
+    /^(?:(?:festival|ciclo|conciertos?\s+de|gaua|zuzeneko)[^:]{0,60}|[^:]{2,45}\bfest(?:\s+20\d{2})?):\s*(.+)$/i
   );
   if (festColonMatch && festColonMatch[1].trim().length >= 2) {
     working = festColonMatch[1].trim();
   }
+
+  // Strip leading "Entradas " / "Entradas concierto " even after a cycle prefix
+  working = working.replace(LEADING_TICKET_PREFIX_REGEX, '').trim();
 
   // Handle album/tour subtitles like `Smile: "Chispa"` or `Mirua: "Gazte eta lorios"`
   const quotedSubtitleMatch = working.match(/^([^:]{2,50}):\s*["«“][^"»”]+["»”]/);
@@ -328,12 +345,23 @@ export function extractArtistAndSupports(
     working = quotedSubtitleMatch[1].trim();
   }
 
+  // Strip trailing tour subtitles like `Nøgen - gira despedida` or `Pantxoa eta Peio: últimos conciertos`
+  working = working.replace(TRAILING_TOUR_SUBTITLE_REGEX, '').trim();
+
   working = stripLeftoverPriceFragments(
     stripTrailingParentheticalNoise(working, context)
   );
 
   const acts = splitSupportActs(working, context)
-    .map((name) => smartTitleCaseIfAllCaps(name.replace(/^[–—-]\s*/, '').trim()))
+    .map((name) =>
+      smartTitleCaseIfAllCaps(
+        name
+          .replace(LEADING_TICKET_PREFIX_REGEX, '')
+          .replace(TRAILING_TOUR_SUBTITLE_REGEX, '')
+          .replace(/^[–—-]\s*/, '')
+          .trim()
+      )
+    )
     .filter((name) => Boolean(name) && !BOGUS_ACT_ONLY_REGEX.test(normalizeText(name)));
 
   const uniqueActs: string[] = [];
@@ -413,9 +441,13 @@ const EVENT_TAG_RULES: TagKeywordRule[] = [
     keywords: [
       'orquesta',
       'orkestra',
+      'orchestra',
       'sinfonica',
       'sinfonikoa',
+      'symphonic',
+      'symphony',
       'filarmonica',
+      'philharmonic',
       'cuarteto de cuerda',
       'musica de camara',
       'camara',
@@ -700,12 +732,55 @@ const KNOWN_EXTRA_VENUES: Array<{
     neighborhood: 'Algorta',
   },
   {
-    patterns: ['campos eliseos', 'teatro campos'],
+    patterns: ['campos eliseos', 'teatro campos', 'sala cupula'],
     canonicalName: 'Teatro Campos Elíseos',
     city: 'Bilbao',
     lat: 43.2602,
     lng: -2.9317,
     neighborhood: 'Abando',
+  },
+  {
+    patterns: ['teatro arriaga', 'arriaga antzokia'],
+    canonicalName: 'Teatro Arriaga',
+    city: 'Bilbao',
+    lat: 43.2594,
+    lng: -2.9248,
+    neighborhood: 'Casco Viejo',
+  },
+  {
+    patterns: ['social antzokia'],
+    canonicalName: 'Social Antzokia',
+    city: 'Basauri',
+    lat: 43.2367,
+    lng: -2.8856,
+  },
+  {
+    patterns: ['barakaldo antzokia', 'teatro barakaldo'],
+    canonicalName: 'Teatro Barakaldo',
+    city: 'Barakaldo',
+    lat: 43.2957,
+    lng: -2.9885,
+  },
+  {
+    patterns: ['serantes kultur', 'ska santurtzi'],
+    canonicalName: 'Serantes Kultur Aretoa',
+    city: 'Santurtzi',
+    lat: 43.3282,
+    lng: -3.0328,
+  },
+  {
+    patterns: ['plateruena'],
+    canonicalName: 'Plateruena',
+    city: 'Durango',
+    lat: 43.1715,
+    lng: -2.6331,
+  },
+  {
+    patterns: ['kurtzio'],
+    canonicalName: 'Kurtzio Kultur Etxea',
+    city: 'Sopela',
+    lat: 43.3812,
+    lng: -2.9817,
   },
   {
     patterns: ['bilbao arena', 'miribilla'],
@@ -748,14 +823,6 @@ const KNOWN_EXTRA_VENUES: Array<{
     neighborhood: 'Abando',
   },
   {
-    patterns: ['lumiere'],
-    canonicalName: 'Lumiere',
-    city: 'Bilbao',
-    lat: 43.2588,
-    lng: -2.9242,
-    neighborhood: 'Casco Viejo',
-  },
-  {
     patterns: ['la nube'],
     canonicalName: 'La Nube Café Teatro',
     city: 'Bilbao',
@@ -780,15 +847,75 @@ const KNOWN_EXTRA_VENUES: Array<{
     neighborhood: 'Gros',
   },
   {
+    patterns: ['victoria eugenia'],
+    canonicalName: 'Teatro Victoria Eugenia',
+    city: 'Donostia',
+    lat: 43.3227,
+    lng: -1.981,
+    neighborhood: 'Centro',
+  },
+  {
+    patterns: ['tabakalera', 'kutxa fundazioa kluba', 'kluba tabakalera'],
+    canonicalName: 'Tabakalera',
+    city: 'Donostia',
+    lat: 43.3164,
+    lng: -1.9765,
+    neighborhood: 'Egia',
+  },
+  {
+    patterns: ['sanagustin'],
+    canonicalName: 'Sanagustin Kulturgunea',
+    city: 'Azpeitia',
+    lat: 43.184,
+    lng: -2.2654,
+  },
+  {
     patterns: ['helldorado'],
     canonicalName: 'Helldorado',
     city: 'Vitoria-Gasteiz',
     lat: 42.8427,
     lng: -2.6713,
   },
+  {
+    patterns: ['urban rock concept'],
+    canonicalName: 'Urban Rock Concept',
+    city: 'Vitoria-Gasteiz',
+    lat: 42.8576,
+    lng: -2.6606,
+  },
+  {
+    patterns: ['zentral pamplona', 'sala zentral', 'zentral kafe', 'zentral cafe'],
+    canonicalName: 'Zentral Pamplona',
+    city: 'Pamplona',
+    lat: 42.8172,
+    lng: -1.6441,
+  },
+  {
+    patterns: ['indara club', 'sala indara'],
+    canonicalName: 'Indara Club',
+    city: 'Pamplona',
+    lat: 42.8116,
+    lng: -1.6531,
+  },
+  {
+    patterns: ['auditorio baluarte', 'baluarte'],
+    canonicalName: 'Auditorio Baluarte',
+    city: 'Pamplona',
+    lat: 42.8141,
+    lng: -1.6462,
+  },
+  {
+    patterns: ['sala totem', 'totem aretoa'],
+    canonicalName: 'Sala Totem',
+    city: 'Villava',
+    lat: 42.8304,
+    lng: -1.6085,
+  },
 ];
 
 const MOCK_VENUE_ALIASES: Array<{ venueId: string; patterns: string[] }> = [
+  { venueId: 'v-stereorocks', patterns: ['stereorocks'] },
+  { venueId: 'v-lumiere', patterns: ['lumiere', 'bar lumiere'] },
   { venueId: 'v-kafe-antzokia', patterns: ['kafe antzokia', 'kafea antzokia'] },
   { venueId: 'v-santana-27', patterns: ['santana 27', 'fever bilbao'] },
   { venueId: 'v-sala-bbk', patterns: ['sala bbk', 'bbk sala'] },
@@ -808,6 +935,7 @@ const MOCK_VENUE_ALIASES: Array<{ venueId: string; patterns: string[] }> = [
   },
   { venueId: 'v-euskalduna', patterns: ['euskalduna'] },
   { venueId: 'v-dabadaba', patterns: ['dabadaba'] },
+  { venueId: 'v-dantz-donostia', patterns: ['anfiteatro miramon', 'miramon', 'recinto dantz'] },
   { venueId: 'v-jimmy-jazz', patterns: ['jimmy jazz'] },
 ];
 

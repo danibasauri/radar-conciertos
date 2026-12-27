@@ -1,0 +1,1185 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  areArtistLabelsEquivalent,
+  deduplicateEventsWithStats,
+} from '../src/adapters/shared/deduplication';
+import { mapKulturklikItems } from '../src/adapters/kulturklik/KulturklikEventsProvider';
+import {
+  RemoteEventsRepository,
+  type KeyValueStorage,
+} from '../src/adapters/remote/RemoteEventsRepository';
+import { parseUltrasonicosAgendaHtml } from '../src/adapters/ultrasonicos/UltrasonicosEventsProvider';
+import type { Event, EventsFeedPayload, Venue } from '../src/types';
+import { assembleEventsFeed } from './lib/catalog';
+import {
+  enrichFeedArtists,
+  extractDeezerArtistMatch,
+  extractDeezerTagsFromAlbums,
+  extractItunesTagsForArtist,
+} from './lib/enrichment/enrichArtists';
+import { extractJsonFromText } from './lib/geminiGrounding';
+import { fetchWithRetry, RADAR_BOT_USER_AGENT } from './lib/http';
+import {
+  computeFeedQualityMetrics,
+  formatQualityReport,
+  validateEventsFeedPayload,
+} from './lib/quality';
+import {
+  mapLumiereCacheEvents,
+  parseDantzAgendaHtml,
+  parseStereorocksHtml,
+} from './lib/sources/basqueVenues';
+import { mapWatchlistFestivalsToEvents } from './lib/sources/festivalsWatchlist';
+import {
+  DEFAULT_RA_AREAS,
+  mapResidentAdvisorListings,
+  type RawResidentAdvisorResponse,
+} from './lib/sources/residentAdvisor';
+import {
+  mapSkiddleEvents,
+  SkiddleEventsProvider,
+  type RawSkiddleResponse,
+} from './lib/sources/skiddle';
+
+const NOW = new Date('2027-02-10T10:00:00+01:00');
+
+test('dedupe merges Kulturklik + Ultrasónicos same gig keeping canonical venue, direct URL, image, explicit showtime, soldOut, and merged lineup', () => {
+  const kulturklikEvent: Event = {
+    id: 'kk-9901',
+    title: 'BELAKO (Fin de gira)',
+    kind: 'concert',
+    venueId: 'v-live-bilbao',
+    venueName: 'Bilbao',
+    municipality: 'Bilbao',
+    venueLat: 43.263,
+    venueLng: -2.935,
+    startsAt: '2027-02-20T20:00:00+01:00',
+    lineup: [{ artistId: 'a-live-belako', artistName: 'BELAKO', role: 'headliner' }],
+    url: 'https://www.kafeantzokia.eus/entradas/belako',
+    imageUrl: 'https://www.euskadi.eus/images/belako.jpg',
+    priceLabel: 'Consultar',
+    source: 'kulturklik',
+    inferredTags: ['rock'],
+  };
+
+  const ultrasonicosEvent: Event = {
+    id: 'us-2027-02-20-2130-v-kafe-antzokia-belako',
+    title: 'Belako + Ezpalak',
+    kind: 'concert',
+    venueId: 'v-kafe-antzokia',
+    venueName: 'Kafe Antzokia',
+    municipality: 'Bilbao',
+    venueLat: 43.2646,
+    venueLng: -2.9277,
+    startsAt: '2027-02-20T21:30:00+01:00',
+    lineup: [
+      { artistId: 'a-live-belako', artistName: 'Belako', role: 'headliner' },
+      { artistId: 'a-live-ezpalak', artistName: 'Ezpalak', role: 'support' },
+    ],
+    priceLabel: '18€ / 22€',
+    soldOut: true,
+    source: 'ultrasonicos',
+    inferredTags: ['punk'],
+  };
+
+  // Run in both input orders to verify deterministic merge output
+  const resAB = deduplicateEventsWithStats([kulturklikEvent, ultrasonicosEvent]);
+  const resBA = deduplicateEventsWithStats([ultrasonicosEvent, kulturklikEvent]);
+
+  assert.equal(resAB.events.length, 1);
+  assert.equal(resBA.events.length, 1);
+  assert.equal(resAB.mergedCount, 1);
+  assert.equal(resAB.crossSourceMerges, 1);
+  assert.equal(resAB.events[0].id, resBA.events[0].id);
+
+  const merged = resAB.events[0];
+  assert.equal(merged.venueId, 'v-kafe-antzokia');
+  assert.equal(merged.venueName, 'Kafe Antzokia');
+  assert.equal(merged.url, 'https://www.kafeantzokia.eus/entradas/belako');
+  assert.equal(merged.imageUrl, 'https://www.euskadi.eus/images/belako.jpg');
+  assert.equal(merged.startsAt, '2027-02-20T21:30:00+01:00');
+  assert.equal(merged.priceLabel, '18€ / 22€');
+  assert.equal(merged.soldOut, true);
+  assert.equal(merged.lineup.length, 2);
+  assert.deepEqual(
+    merged.lineup.map((l) => l.artistName),
+    ['Belako', 'Ezpalak']
+  );
+  assert.deepEqual([...(merged.inferredTags ?? [])].sort(), ['punk', 'rock']);
+
+  // Also verify Kulturklik-as-winner still adopts Ultrasónicos explicit showtime over default 20:00
+  const kkCanonical: Event = {
+    ...kulturklikEvent,
+    venueId: 'v-kafe-antzokia',
+    venueName: 'Kafe Antzokia',
+  };
+  const usSolo: Event = {
+    ...ultrasonicosEvent,
+    lineup: [{ artistId: 'a-live-belako', artistName: 'Belako', role: 'headliner' }],
+    soldOut: undefined,
+  };
+  const kkWins = deduplicateEventsWithStats([kkCanonical, usSolo]);
+  assert.equal(kkWins.events.length, 1);
+  assert.equal(kkWins.events[0].id, 'kk-9901');
+  assert.equal(kkWins.events[0].startsAt, '2027-02-20T21:30:00+01:00');
+});
+
+test('dedupe handles reversed multi-artist billing and bilingual venue aliases', () => {
+  const eventA: Event = {
+    id: 'kk-101',
+    title: 'Lukiek + Toc',
+    kind: 'concert',
+    venueId: 'v-live-arriaga-antzokia-bilbao',
+    venueName: 'Arriaga Antzokia',
+    municipality: 'Bilbao',
+    startsAt: '2027-03-05T20:00:00+01:00',
+    lineup: [
+      { artistId: 'a-live-lukiek', artistName: 'Lukiek', role: 'headliner' },
+      { artistId: 'a-live-toc', artistName: 'Toc', role: 'support' },
+    ],
+    source: 'kulturklik',
+  };
+
+  const eventB: Event = {
+    id: 'us-102',
+    title: 'Toc + Lukiek',
+    kind: 'concert',
+    venueId: 'v-live-teatro-arriaga-bilbao',
+    venueName: 'Teatro Arriaga',
+    municipality: 'Bilbao',
+    startsAt: '2027-03-05T20:30:00+01:00',
+    lineup: [
+      { artistId: 'a-live-toc', artistName: 'Toc', role: 'headliner' },
+      { artistId: 'a-live-lukiek', artistName: 'Lukiek', role: 'support' },
+    ],
+    source: 'ultrasonicos',
+  };
+
+  const result = deduplicateEventsWithStats([eventA, eventB]);
+  assert.equal(result.events.length, 1);
+  assert.equal(result.mergedCount, 1);
+  assert.equal(result.events[0].lineup.length, 2);
+});
+
+test('dedupe protects same-source double sessions, distinct artists sharing stopwords, and distinct canonical venues', () => {
+  const events: Event[] = [
+    // Same-source matinée & evening passes (3.5h apart) -> must remain 2 events
+    {
+      id: 'us-pase-1',
+      title: 'Ruper Ordorika',
+      kind: 'concert',
+      venueId: 'v-kafe-antzokia',
+      venueName: 'Kafe Antzokia',
+      municipality: 'Bilbao',
+      startsAt: '2027-03-14T18:00:00+01:00',
+      lineup: [{ artistId: 'a-live-ruper', artistName: 'Ruper Ordorika', role: 'headliner' }],
+      source: 'ultrasonicos',
+    },
+    {
+      id: 'us-pase-2',
+      title: 'Ruper Ordorika',
+      kind: 'concert',
+      venueId: 'v-kafe-antzokia',
+      venueName: 'Kafe Antzokia',
+      municipality: 'Bilbao',
+      startsAt: '2027-03-14T21:30:00+01:00',
+      lineup: [{ artistId: 'a-live-ruper', artistName: 'Ruper Ordorika', role: 'headliner' }],
+      source: 'ultrasonicos',
+    },
+    // Different bands sharing stopword "Los" at same venue/date -> must NOT merge
+    {
+      id: 'us-los-1',
+      title: 'Los Zigarros',
+      kind: 'concert',
+      venueId: 'v-santana-27',
+      venueName: 'Santana 27',
+      municipality: 'Bilbao',
+      startsAt: '2027-03-15T20:00:00+01:00',
+      lineup: [{ artistId: 'a-live-los-zigarros', artistName: 'Los Zigarros', role: 'headliner' }],
+      source: 'ultrasonicos',
+    },
+    {
+      id: 'kk-los-2',
+      title: 'Los Secretos',
+      kind: 'concert',
+      venueId: 'v-santana-27',
+      venueName: 'Santana 27',
+      municipality: 'Bilbao',
+      startsAt: '2027-03-15T20:00:00+01:00',
+      lineup: [{ artistId: 'a-live-los-secretos', artistName: 'Los Secretos', role: 'headliner' }],
+      source: 'kulturklik',
+    },
+    // Same artist on same day at two different canonical venues -> must NOT merge
+    {
+      id: 'kk-venue-a',
+      title: 'Hofe',
+      kind: 'concert',
+      venueId: 'v-kafe-antzokia',
+      venueName: 'Kafe Antzokia',
+      municipality: 'Bilbao',
+      startsAt: '2027-03-20T19:00:00+01:00',
+      lineup: [{ artistId: 'a-live-hofe', artistName: 'Hofe', role: 'headliner' }],
+      source: 'kulturklik',
+    },
+    {
+      id: 'us-venue-b',
+      title: 'Hofe',
+      kind: 'concert',
+      venueId: 'v-bilborock',
+      venueName: 'Bilborock',
+      municipality: 'Bilbao',
+      startsAt: '2027-03-20T22:00:00+01:00',
+      lineup: [{ artistId: 'a-live-hofe', artistName: 'Hofe', role: 'headliner' }],
+      source: 'ultrasonicos',
+    },
+  ];
+
+  assert.equal(areArtistLabelsEquivalent('Los Zigarros', 'Los Secretos'), false);
+  const res = deduplicateEventsWithStats(events);
+  assert.equal(res.mergedCount, 0);
+  assert.equal(res.events.length, 6);
+});
+
+test('assembleEventsFeed builds valid neutral EventsFeedPayload from real Kulturklik + Ultrasónicos mappers', () => {
+  const kulturklikMapped = mapKulturklikItems(
+    [
+      {
+        id: '5001',
+        type: 1,
+        typeEs: 'Concierto',
+        nameEs: 'BELAKO',
+        startDate: '2027-02-21T00:00:00Z',
+        openingHoursEs: '20:00',
+        establishmentEs: 'Kafe Antzokia',
+        municipalityEs: 'Bilbao',
+        provinceNoraCode: '48',
+        priceEs: '18 €',
+        purchaseUrlEs: 'https://www.kafeantzokia.eus/sarrerak/belako',
+        images: [{ imageUrl: 'https://www.euskadi.eus/img/belako.jpg' }],
+      },
+      {
+        id: '5002',
+        type: 1,
+        typeEs: 'Concierto',
+        nameEs: 'Concierto Pasado',
+        startDate: '2027-01-01T00:00:00Z',
+        establishmentEs: 'Sala BBK',
+        municipalityEs: 'Bilbao',
+        provinceNoraCode: '48',
+      },
+    ],
+    NOW
+  );
+
+  const ultrasonicosHtml = `
+    <div class="post-body">
+      <p>FEBRERO</p>
+      <p>DOMINGO 21 DE FEBRERO</p>
+      <p>Kafe Antzokia: 21:30h. Belako + Ezpalak. 18€ / 22€ (agotadas)</p>
+      <p>Social Antzokia (Basauri): 20:00h. Merina Gris. 12€</p>
+    </div>
+    <div style="clear: both;"></div>
+  `;
+  const ultrasonicosMapped = parseUltrasonicosAgendaHtml(ultrasonicosHtml, NOW);
+
+  const assembled = assembleEventsFeed(
+    [
+      { sourceId: 'kulturklik', ...kulturklikMapped },
+      { sourceId: 'ultrasonicos', ...ultrasonicosMapped },
+    ],
+    { now: NOW }
+  );
+
+  const { payload } = assembled;
+  assert.equal(payload.schemaVersion, 1);
+  assert.equal(payload.events.length, 2);
+  assert.equal(assembled.dedupe.mergedCount, 1);
+  assert.equal(assembled.dedupe.crossSourceMerges, 1);
+
+  // Known artists canonicalized with curated tags & neutral status
+  const belako = payload.artists.find((a) => a.id === 'a-belako');
+  const merinaGris = payload.artists.find((a) => a.id === 'a-merina-gris');
+  assert.ok(belako, 'Expected Belako to resolve to canonical a-belako');
+  assert.equal(belako.status, 'neutral');
+  assert.ok(belako.tags.includes('post-punk'));
+  assert.ok(merinaGris, 'Expected Merina Gris to resolve to canonical a-merina-gris');
+
+  // Local canonical venues preserved; distant mock venues (e.g. Berghain) excluded
+  assert.ok(payload.venues.some((v) => v.id === 'v-kafe-antzokia'));
+  assert.ok(payload.venues.some((v) => v.id === 'v-dabadaba'));
+  assert.ok(!payload.venues.some((v) => v.id === 'v-berghain'));
+
+  // Validation and quality report pass cleanly
+  const validation = validateEventsFeedPayload(payload);
+  assert.equal(validation.valid, true, validation.errors.join('; '));
+  assert.equal(validation.errors.length, 0);
+
+  const serialized = JSON.stringify(payload);
+  const metrics = computeFeedQualityMetrics({
+    payload,
+    serializedByteLength: Buffer.byteLength(serialized, 'utf8'),
+    providers: [
+      {
+        sourceId: 'kulturklik',
+        status: 'ok',
+        rawEvents: kulturklikMapped.events.length,
+        rawVenues: kulturklikMapped.venues.length,
+        durationMs: 120,
+      },
+      {
+        sourceId: 'ultrasonicos',
+        status: 'ok',
+        rawEvents: ultrasonicosMapped.events.length,
+        rawVenues: ultrasonicosMapped.venues.length,
+        durationMs: 95,
+      },
+    ],
+    rawEventCount: assembled.rawEventCount,
+    droppedPastCount: assembled.droppedPastCount,
+    droppedMockCount: assembled.droppedMockCount,
+    dedupe: assembled.dedupe,
+    validation,
+    now: NOW,
+  });
+
+  assert.equal(metrics.totals.finalEvents, 2);
+  assert.equal(metrics.coverage.soldOut.count, 1);
+  const reportText = formatQualityReport(metrics, { verbose: true });
+  assert.ok(reportText.includes('Validation: PASS'));
+});
+
+test('validateEventsFeedPayload rejects broken schema, leaked mock events, non-neutral artists, and missing references', () => {
+  const validVenue: Venue = {
+    id: 'v-test',
+    name: 'Sala Test',
+    city: 'Bilbao',
+    country: 'España',
+    lat: 43.26,
+    lng: -2.93,
+    followed: false,
+  };
+
+  const brokenPayload = {
+    schemaVersion: 1 as const,
+    generatedAt: '2027-02-10T10:00:00Z',
+    sources: ['mock' as const],
+    venues: [
+      validVenue,
+      { ...validVenue, id: 'v-bad-coords', lat: 0, lng: 0 },
+    ],
+    artists: [
+      {
+        id: 'a-love-leak',
+        name: 'Leaked Artist',
+        status: 'love' as const,
+        source: 'manual' as const,
+        tags: [],
+      },
+    ],
+    events: [
+      {
+        id: 'ev-1',
+        title: 'Broken Event',
+        kind: 'concert' as const,
+        venueId: 'v-missing',
+        startsAt: '2027-03-01T20:00:00+01:00',
+        lineup: [{ artistId: 'a-missing', artistName: 'Missing' }],
+        source: 'mock' as const,
+        intent: 'interested' as const,
+      },
+    ],
+  } satisfies EventsFeedPayload;
+
+  const report = validateEventsFeedPayload(brokenPayload);
+  assert.equal(report.valid, false);
+  assert.ok(report.errors.some((e) => e.includes('Invalid coordinates')));
+  assert.ok(report.errors.some((e) => e.includes('non-neutral status')));
+  assert.ok(report.errors.some((e) => e.includes('Mock event leaked')));
+  assert.ok(report.errors.some((e) => e.includes('User state leaked')));
+  assert.ok(report.errors.some((e) => e.includes('missing venueId')));
+  assert.ok(report.errors.some((e) => e.includes('missing artistId')));
+});
+
+test('real-world Kulturklik cleanup: strips Entradas prefixes, filters Banda invitada, keeps numeric band names, dedupes Pantxoa/Pantxo, and caps umbrella spans', () => {
+  const mapped = mapKulturklikItems(
+    [
+      {
+        id: '7001',
+        type: 1,
+        typeEs: 'Concierto',
+        nameEs: 'Entradas Hofe + Naxker',
+        startDate: '2027-02-22T00:00:00Z',
+        openingHoursEs: '21:00',
+        establishmentEs: 'Zentral Cafe Teatro',
+        municipalityEs: 'Pamplona/Iruña',
+      },
+      {
+        id: '7002',
+        type: 1,
+        typeEs: 'Concierto',
+        nameEs: 'Entradas LENDAKARIS MUERTOS + Banda invitada',
+        startDate: '2027-02-23T00:00:00Z',
+        openingHoursEs: '21:00',
+        establishmentEs: 'Santana 27',
+        municipalityEs: 'Bilbao',
+        provinceNoraCode: '48',
+      },
+      {
+        id: '7003',
+        type: 1,
+        typeEs: 'Concierto',
+        nameEs: 'Entradas Zilibito Records + 48280',
+        startDate: '2027-02-24T00:00:00Z',
+        openingHoursEs: '21:00',
+        establishmentEs: 'Kafe Antzokia',
+        municipalityEs: 'Bilbao',
+        provinceNoraCode: '48',
+      },
+      {
+        id: '7004',
+        type: 1,
+        typeEs: 'Concierto',
+        nameEs: 'Festival SantasPascuas 2026: Entradas RODRIGO CUEVAS',
+        startDate: '2027-02-25T00:00:00Z',
+        openingHoursEs: '20:00',
+        establishmentEs: 'Auditorio Baluarte',
+        municipalityEs: 'Pamplona/Iruña',
+      },
+      {
+        id: '7005',
+        type: 1,
+        typeEs: 'Concierto',
+        nameEs: 'Entradas Pantxoa eta Peio: últimos conciertos',
+        startDate: '2027-02-26T00:00:00Z',
+        openingHoursEs: '20:00',
+        establishmentEs: 'Bizkaia Arena (BEC!)',
+        municipalityEs: 'Barakaldo',
+        provinceNoraCode: '48',
+      },
+      {
+        id: '7006',
+        type: 1,
+        typeEs: 'Concierto',
+        nameEs: 'Gira larga ya empezada',
+        startDate: '2027-01-15T00:00:00Z',
+        endDate: '2027-02-20T00:00:00Z',
+        establishmentEs: 'Kafe Antzokia',
+        municipalityEs: 'Bilbao',
+        provinceNoraCode: '48',
+      },
+    ],
+    NOW
+  );
+
+  // Stale 36-day umbrella record (started Jan 15) should not remain active on Feb 10
+  assert.equal(
+    mapped.events.some((e) => e.id === 'kk-7006'),
+    false
+  );
+
+  const hofeEvent = mapped.events.find((e) => e.id === 'kk-7001')!;
+  assert.deepEqual(
+    hofeEvent.lineup.map((l) => l.artistName),
+    ['Hofe', 'Naxker']
+  );
+  assert.equal(hofeEvent.venueName, 'Zentral Pamplona');
+
+  const lendakaris = mapped.events.find((e) => e.id === 'kk-7002')!;
+  assert.deepEqual(
+    lendakaris.lineup.map((l) => l.artistName),
+    ['Lendakaris Muertos']
+  );
+
+  const zilibito = mapped.events.find((e) => e.id === 'kk-7003')!;
+  assert.deepEqual(
+    zilibito.lineup.map((l) => l.artistName),
+    ['Zilibito Records', '48280']
+  );
+
+  const cuevas = mapped.events.find((e) => e.id === 'kk-7004')!;
+  assert.equal(cuevas.kind, 'concert');
+  assert.deepEqual(
+    cuevas.lineup.map((l) => l.artistName),
+    ['Rodrigo Cuevas']
+  );
+
+  const usPantxo: Event = {
+    id: 'us-pantxo',
+    title: 'Pantxo eta Peio',
+    kind: 'concert',
+    venueId: 'v-bec',
+    venueName: 'Bizkaia Arena (BEC!)',
+    municipality: 'Barakaldo',
+    startsAt: '2027-02-26T20:30:00+01:00',
+    lineup: [{ artistId: 'a-live-pantxo-eta-peio', artistName: 'Pantxo eta Peio', role: 'headliner' }],
+    source: 'ultrasonicos',
+  };
+
+  const assembled = assembleEventsFeed(
+    [
+      { sourceId: 'kulturklik', ...mapped },
+      { sourceId: 'ultrasonicos', events: [usPantxo], venues: [] },
+    ],
+    { now: NOW }
+  );
+
+  assert.equal(assembled.dedupe.crossSourceMerges, 1);
+  assert.ok(assembled.payload.artists.some((a) => a.id === 'a-hofe'));
+  assert.equal(
+    assembled.payload.artists.some((a) => /^entradas\b/i.test(a.name)),
+    false
+  );
+});
+
+test('Resident Advisor mapper collapses multi-day listings, cleans artist suffixes, formats prices, and filters 0-artist distant rows using local fixture', () => {
+  const fixturePath = path.resolve(process.cwd(), 'scripts/fixtures/ra-sample.json');
+  const raw = JSON.parse(fs.readFileSync(fixturePath, 'utf8')) as RawResidentAdvisorResponse;
+  const rows = raw.data?.eventListings?.data ?? [];
+  const londonArea = DEFAULT_RA_AREAS.find((a) => a.areaId === 13)!;
+
+  const mapped = mapResidentAdvisorListings(rows, londonArea, new Date('2026-12-27T10:00:00Z'));
+
+  // GALA '27 appears 3 times in fixture (one per day) -> collapsed into 1 multi-day festival
+  const galaEvents = mapped.events.filter((e) => e.id === 'ra-2437470');
+  assert.equal(galaEvents.length, 1);
+  assert.equal(galaEvents[0].kind, 'festival');
+  assert.equal(galaEvents[0].startsAt.slice(0, 10), '2027-05-28');
+  assert.equal(galaEvents[0].endsAt?.slice(0, 10), '2027-05-30');
+  assert.equal(galaEvents[0].source, 'resident_advisor');
+  assert.equal(galaEvents[0].url, 'https://ra.co/events/2437470');
+  assert.ok(galaEvents[0].lineup.some((l) => l.artistName === 'Four Tet'));
+
+  // Bloc 20 Year Reunion cleans "DJ Storm (2)" -> "DJ Storm", maps genres, appends £ to bare cost "10"
+  const bloc = mapped.events.find((e) => e.id === 'ra-2409209');
+  assert.ok(bloc);
+  assert.equal(bloc.priceLabel, '10 £');
+  assert.equal(bloc.endsAt, undefined, 'Overnight single-night club event must not become multi-day');
+  assert.ok(bloc.lineup.some((l) => l.artistName === 'DJ Storm'));
+  assert.ok(!bloc.lineup.some((l) => l.artistName === 'DJ Storm (2)'));
+  assert.ok(bloc.inferredTags?.includes('techno'));
+
+  // 0-artist listings (Solid Grooves, Maiden Voyage) skipped for distant London hub
+  assert.equal(mapped.events.some((e) => e.id === 'ra-2597827'), false);
+  assert.equal(mapped.events.some((e) => e.id === 'ra-2507660'), false);
+
+  // Feed assembly links Four Tet to canonical a-four-tet and passes schema validation
+  const assembled = assembleEventsFeed(
+    [{ sourceId: 'resident_advisor', ...mapped }],
+    { now: new Date('2026-12-27T10:00:00Z') }
+  );
+  assert.ok(assembled.payload.artists.some((a) => a.id === 'a-four-tet'));
+  const validation = validateEventsFeedPayload(assembled.payload);
+  assert.equal(validation.valid, true, validation.errors.join('; '));
+});
+
+test('Skiddle mapper parses local fixture with artists, spotifyIds, genres, pricing, overnight guard, and cancelled filtering', () => {
+  const fixturePath = path.resolve(process.cwd(), 'scripts/fixtures/skiddle-sample.json');
+  const raw = JSON.parse(fs.readFileSync(fixturePath, 'utf8')) as RawSkiddleResponse;
+  const fixtureItems = raw.results ?? [];
+
+  const withCancelled = [
+    ...fixtureItems,
+    {
+      ...fixtureItems[0],
+      id: '99999999',
+      cancelled: '1',
+      eventname: 'Cancelled Show',
+    },
+  ];
+
+  const mapped = mapSkiddleEvents(withCancelled, new Date('2026-12-27T10:00:00Z'));
+
+  // Cancelled show excluded
+  assert.equal(mapped.events.some((e) => e.id === 'sk-99999999'), false);
+
+  // SOTA Wembley LIVE event: exact coords, normalized genres, Spotify ID, preserved link, no fake 2-day endsAt
+  const sota = mapped.events.find((e) => e.id === 'sk-42668435');
+  assert.ok(sota);
+  assert.equal(sota.source, 'skiddle');
+  assert.equal(sota.kind, 'concert');
+  assert.equal(sota.endsAt, undefined, '19:00 -> 00:00 concert must not become 2-day event');
+  assert.equal(sota.priceLabel, '38.05-40.55 £');
+  assert.equal(sota.municipality, 'Londres');
+  assert.ok(sota.url?.startsWith('https://www.skiddle.com/'));
+  assert.ok(sota.inferredTags?.includes('drum-and-bass'));
+  assert.ok(sota.inferredTags?.includes('electronic'));
+
+  const sotaArtist = mapped.artists?.find((a) => a.name === 'Sota');
+  assert.equal(sotaArtist?.externalIds?.spotifyId, '78UYwUXnotbqcp2NTxjujP');
+
+  // Run Away Festival: EventCode FEST -> kind festival, 15:00 -> 01:00 stays 1-day, rich multi-artist lineup
+  const runAway = mapped.events.find((e) => e.id === 'sk-43145503');
+  assert.ok(runAway);
+  assert.equal(runAway.kind, 'festival');
+  assert.equal(runAway.endsAt, undefined);
+  assert.ok(runAway.lineup.length >= 10);
+
+  // HTML entities decoded in artist names
+  assert.equal(
+    mapped.artists?.some((a) => a.name.includes('&#39;')),
+    false
+  );
+
+  // Feed assembly validates cleanly with 0 errors
+  const assembled = assembleEventsFeed(
+    [{ sourceId: 'skiddle', ...mapped }],
+    { now: new Date('2026-12-27T10:00:00Z') }
+  );
+  const validation = validateEventsFeedPayload(assembled.payload);
+  assert.equal(validation.valid, true, validation.errors.join('; '));
+});
+
+test('Skiddle client enforces guidelines: stable User-Agent, strictly sequential calls, no retry on 4xx, retry on 429, and redacts API key', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    // 1. Verify fetchWithRetry never retries 400/401/403/404, and retries 429 respecting Retry-After
+    let attempts403 = 0;
+    globalThis.fetch = (async () => {
+      attempts403 += 1;
+      return new Response('Forbidden', { status: 403 });
+    }) as typeof fetch;
+
+    const res403 = await fetchWithRetry('https://example.test/403', {
+      maxRetries: 2,
+      baseBackoffMs: 10,
+    });
+    assert.equal(res403.status, 403);
+    assert.equal(attempts403, 1, 'Must never retry HTTP 403');
+
+    let attempts429 = 0;
+    globalThis.fetch = (async () => {
+      attempts429 += 1;
+      if (attempts429 === 1) {
+        return new Response('Rate limited', {
+          status: 429,
+          headers: { 'Retry-After': '0' },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch;
+
+    const res429 = await fetchWithRetry('https://example.test/429', {
+      maxRetries: 2,
+      baseBackoffMs: 10,
+    });
+    assert.equal(res429.status, 200);
+    assert.equal(attempts429, 2, 'Should retry once on 429');
+
+    // 2. Verify SkiddleEventsProvider executes strictly sequentially (concurrency === 1) with Bot UA
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const seenUserAgents: string[] = [];
+
+    globalThis.fetch = (async (_input, init) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      const headers = init?.headers as Record<string, string> | undefined;
+      seenUserAgents.push(headers?.['User-Agent'] ?? '');
+      await new Promise((r) => setTimeout(r, 15));
+      inFlight -= 1;
+      return new Response(
+        JSON.stringify({ error: 0, totalcount: '0', pagecount: 0, results: [] }),
+        { status: 200 }
+      );
+    }) as typeof fetch;
+
+    const provider = new SkiddleEventsProvider({
+      apiKey: 'SUPER_SECRET_TEST_KEY_123',
+      delayBetweenRequestsMs: 5,
+      timeoutMs: 5000,
+      slices: [
+        { label: 'Slice 1', eventcode: 'LIVE', country: 'GB', limit: 5, order: 'date' },
+        { label: 'Slice 2', eventcode: 'CLUB', country: 'GB', limit: 5, order: 'date' },
+        { label: 'Slice 3', eventcode: 'FEST', country: 'GB', limit: 5, order: 'date' },
+      ],
+    });
+    await provider.fetchUpcomingEvents();
+    assert.equal(maxInFlight, 1, 'Skiddle requests must be strictly sequential');
+    assert.equal(seenUserAgents.length, 3);
+    assert.ok(seenUserAgents.every((ua) => ua === RADAR_BOT_USER_AGENT));
+
+    // 3. Verify API key is redacted from thrown errors
+    globalThis.fetch = (async (input) => {
+      throw new Error(`Network failure for ${String(input)}`);
+    }) as typeof fetch;
+
+    const failingProvider = new SkiddleEventsProvider({
+      apiKey: 'SUPER_SECRET_TEST_KEY_123',
+      delayBetweenRequestsMs: 0,
+      maxRetries: 0,
+      slices: [{ label: 'Fail Slice', eventcode: 'LIVE', country: 'GB', limit: 5, order: 'date' }],
+    });
+    await assert.rejects(
+      () => failingProvider.fetchUpcomingEvents(),
+      (err: Error) => {
+        assert.ok(!err.message.includes('SUPER_SECRET_TEST_KEY_123'));
+        assert.ok(err.message.includes('[REDACTED]'));
+        return true;
+      }
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Stereorocks, Dantz Agenda, and Lumiere extractors parse real HTML fixtures and cache cleanly', () => {
+  const srHtml = fs.readFileSync(
+    path.resolve(process.cwd(), 'scripts/fixtures/stereorocks-sample.html'),
+    'utf8'
+  );
+  const kaSnippet = `
+    <h2>Enero 2027</h2>
+    <table>
+      <tr>
+        <td class="data"><p><span class="data_handia">15</span><br/>viernes<br/>00:30</p></td>
+        <td class="zerrenda_izenburua"><a href="https://www.kafeantzokia.eus/es/agenda/distopia/">Stereorocks - Distopia Club: Adriana Lopez + Traversable Message (En la sala de arriba) (Entradas agotadas)</a></td>
+      </tr>
+    </table>
+  `;
+  const sr = parseStereorocksHtml(srHtml, kaSnippet, new Date('2026-12-27T10:00:00Z'));
+  assert.equal(sr.events.length, 3);
+  assert.ok(sr.events.every((e) => e.venueId === 'v-stereorocks' && e.kind === 'club'));
+
+  const distopia = sr.events.find((e) => e.id === 'vn-stereorocks-2027-01-15');
+  assert.ok(distopia);
+  assert.equal(distopia.soldOut, true);
+  assert.equal(distopia.startsAt.slice(11, 16), '00:30');
+  assert.deepEqual(
+    distopia.lineup.map((l) => l.artistName),
+    ['Adriana Lopez', 'Traversable Message']
+  );
+
+  // Dantz Agenda fixture: captures Dantz Point Ciudadela + Dantz Festival (multi-day), skips Dantz Congress
+  const dantzHtml = fs.readFileSync(
+    path.resolve(process.cwd(), 'scripts/fixtures/dantz-agenda-sample.html'),
+    'utf8'
+  );
+  const dantz = parseDantzAgendaHtml(dantzHtml, new Date('2026-12-27T10:00:00Z'));
+  assert.equal(dantz.events.length, 2);
+  const point = dantz.events.find((e) => e.id === 'vn-dantz-dantz-point-ciudadela-2027');
+  const fest = dantz.events.find((e) => e.id === 'vn-dantz-dantz-festival-2027');
+  assert.ok(point);
+  assert.equal(point.kind, 'club');
+  assert.equal(point.startsAt.slice(0, 16), '2027-06-12T16:00');
+  assert.equal(point.municipality, 'Pamplona');
+  assert.ok(fest);
+  assert.equal(fest.kind, 'festival');
+  assert.equal(fest.venueId, 'v-dantz-donostia');
+  assert.equal(fest.startsAt.slice(0, 10), '2027-09-03');
+  assert.equal(fest.endsAt?.slice(0, 10), '2027-09-04');
+
+  // Lumiere cached events resolve to canonical v-lumiere at Calle Ripa
+  const lumiere = mapLumiereCacheEvents(
+    [
+      {
+        date: '2027-02-13',
+        time: '18:00',
+        title: 'Bilbao United Soul',
+        artists: ['Bilbao United Soul'],
+        kind: 'club',
+        tags: ['soul', 'club'],
+      },
+      {
+        date: '2026-01-01',
+        title: 'Past Event',
+        artists: ['Old'],
+      },
+    ],
+    new Date('2026-12-27T10:00:00Z')
+  );
+  assert.equal(lumiere.events.length, 1);
+  assert.equal(lumiere.events[0].venueId, 'v-lumiere');
+  assert.equal(lumiere.events[0].kind, 'club');
+});
+
+test('Festivals watchlist mapper & dedupe drop placeholder festival title when real lineup exists, and extractJsonFromText handles fenced JSON', () => {
+  assert.deepEqual(
+    extractJsonFromText('Here is the result:\n```json\n{"confirmed": true, "lineup": ["Four Tet"]}\n```'),
+    { confirmed: true, lineup: ['Four Tet'] }
+  );
+
+  const wl = mapWatchlistFestivalsToEvents(
+    [
+      {
+        id: 'fest-dekmantel',
+        name: 'Dekmantel Festival',
+        city: 'Ámsterdam',
+        country: 'Países Bajos',
+        venueId: 'v-amsterdamse-bos',
+        venueName: 'Amsterdamse Bos',
+        lat: 52.3136,
+        lng: 4.8303,
+        officialUrl: 'https://dekmantelfestival.com',
+        defaultTags: ['electronic', 'techno', 'house'],
+        editionYear: 2027,
+        startDate: '2027-07-30',
+        endDate: '2027-08-01',
+        lineup: ['Four Tet', 'Ben UFO', 'Avalon Emerson'],
+        priceLabel: '215 €',
+      },
+      {
+        id: 'fest-sonar-barcelona',
+        name: 'Sónar Barcelona',
+        city: 'Barcelona',
+        country: 'España',
+        venueName: 'Fira Montjuïc',
+        lat: 41.3728,
+        lng: 2.1516,
+        officialUrl: 'https://sonar.es',
+        defaultTags: ['electronic', 'techno'],
+        startDate: '2027-06-17',
+        endDate: '2027-06-19',
+        lineup: [],
+      },
+    ],
+    new Date('2026-12-27T10:00:00Z')
+  );
+  assert.equal(wl.events.length, 2);
+
+  // Dedupe: Skiddle "Sonar Festival" + Watchlist "Sónar Barcelona" -> merges into 1 festival keeping real lineup
+  const skiddleSonar: Event = {
+    id: 'sk-sonar-1',
+    title: 'Sonar Festival',
+    kind: 'festival',
+    venueId: 'v-skiddle-999',
+    venueName: 'Fira Gran Via',
+    municipality: 'Barcelona',
+    startsAt: '2027-06-17T15:00:00Z',
+    endsAt: '2027-06-19T23:59:00Z',
+    lineup: [
+      { artistId: 'a-live-bicep', artistName: 'Bicep', role: 'headliner' },
+      { artistId: 'a-live-overmono', artistName: 'Overmono', role: 'artist' },
+    ],
+    url: 'https://www.skiddle.com/festivals/sonar/',
+    source: 'skiddle',
+  };
+  const deduped = deduplicateEventsWithStats([skiddleSonar, wl.events[1]]);
+  assert.equal(deduped.events.length, 1);
+  assert.deepEqual(
+    deduped.events[0].lineup.map((l) => l.artistName),
+    ['Bicep', 'Overmono']
+  );
+});
+
+test('Artist enrichment combines Skiddle, iTunes, Deezer, and Gemini into persistent cache and never re-queries cached artists', async () => {
+  assert.deepEqual(
+    extractItunesTagsForArtist('Rufus T. Firefly', {
+      results: [
+        { artistId: 1, artistName: 'Rufus T. Firefly', primaryGenreName: 'Alternative' },
+      ],
+    }),
+    ['indie']
+  );
+  assert.deepEqual(
+    extractItunesTagsForArtist('Amaia Miranda', {
+      results: [
+        { artistId: 2, artistName: 'Amaia Miranda', primaryGenreName: 'Singer/Songwriter' },
+      ],
+    }),
+    ['cantautor', 'folk']
+  );
+  assert.deepEqual(
+    extractDeezerArtistMatch('Akauzazte', {
+      data: [{ id: 777, name: 'Akauzazte' }],
+    }),
+    { deezerId: '777' }
+  );
+  assert.deepEqual(
+    extractDeezerTagsFromAlbums({ data: [{ id: 1, genre_id: 106 }, { id: 2, genre_id: 152 }] }),
+    ['electronic', 'rock']
+  );
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-enrich-test-'));
+  const cachePath = path.join(tmpDir, 'artists-cache.json');
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = 'TEST_KEY_FOR_MOCK';
+
+  let fetchCount = 0;
+  try {
+    globalThis.fetch = (async (input) => {
+      fetchCount += 1;
+      const url = String(input);
+      if (url.includes('itunes.apple.com')) {
+        if (url.includes('Rufus')) {
+          return new Response(
+            JSON.stringify({
+              results: [{ artistId: 10, artistName: 'Rufus T. Firefly', primaryGenreName: 'Alternative' }],
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({ results: [] }), { status: 200 });
+      }
+      if (url.includes('api.deezer.com/search/artist')) {
+        if (url.includes('Rufus')) {
+          return new Response(
+            JSON.stringify({ data: [{ id: 501, name: 'Rufus T. Firefly' }] }),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }
+      if (url.includes('api.deezer.com/artist/501/albums')) {
+        return new Response(JSON.stringify({ data: [{ id: 1, genre_id: 152 }] }), { status: 200 });
+      }
+      if (url.includes('generativelanguage.googleapis.com')) {
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        artists: [
+                          { name: 'Akauzazte', tags: ['post-punk', 'experimental', 'euskal-scene'] },
+                          { name: 'Abborn', tags: ['tributo', 'pop'] },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+
+    const samplePayload: EventsFeedPayload = {
+      schemaVersion: 1,
+      generatedAt: '2027-01-01T00:00:00Z',
+      sources: ['kulturklik', 'skiddle'],
+      venues: [
+        {
+          id: 'v-kafe-antzokia',
+          name: 'Kafe Antzokia',
+          city: 'Bilbao',
+          country: 'España',
+          lat: 43.2646,
+          lng: -2.9277,
+          followed: true,
+        },
+      ],
+      artists: [
+        {
+          id: 'a-live-rufus',
+          name: 'Rufus T. Firefly',
+          status: 'neutral',
+          source: 'manual',
+          tags: [],
+        },
+        {
+          id: 'a-live-akauzazte',
+          name: 'Akauzazte',
+          status: 'neutral',
+          source: 'manual',
+          tags: [],
+        },
+        {
+          id: 'a-live-abborn',
+          name: 'Abborn',
+          status: 'neutral',
+          source: 'manual',
+          tags: [],
+        },
+        {
+          id: 'a-live-sota',
+          name: 'Sota',
+          status: 'neutral',
+          source: 'manual',
+          tags: ['drum-and-bass', 'electronic'],
+          externalIds: { spotifyId: '78UYwUXnotbqcp2NTxjujP' },
+        },
+      ],
+      events: [
+        {
+          id: 'kk-1',
+          title: 'Rufus T. Firefly',
+          kind: 'concert',
+          venueId: 'v-kafe-antzokia',
+          startsAt: '2027-02-01T21:00:00+01:00',
+          lineup: [{ artistId: 'a-live-rufus', artistName: 'Rufus T. Firefly' }],
+          source: 'kulturklik',
+          municipality: 'Bilbao',
+        },
+        {
+          id: 'kk-2',
+          title: 'Akauzazte',
+          kind: 'concert',
+          venueId: 'v-kafe-antzokia',
+          startsAt: '2027-02-02T21:00:00+01:00',
+          lineup: [{ artistId: 'a-live-akauzazte', artistName: 'Akauzazte' }],
+          source: 'kulturklik',
+          municipality: 'Bilbao',
+        },
+        {
+          id: 'kk-3',
+          title: 'Abborn',
+          kind: 'concert',
+          venueId: 'v-kafe-antzokia',
+          startsAt: '2027-02-03T21:00:00+01:00',
+          lineup: [{ artistId: 'a-live-abborn', artistName: 'Abborn' }],
+          source: 'kulturklik',
+          municipality: 'Bilbao',
+        },
+        {
+          id: 'sk-1',
+          title: 'Sota',
+          kind: 'concert',
+          venueId: 'v-kafe-antzokia',
+          startsAt: '2027-02-04T21:00:00+01:00',
+          lineup: [{ artistId: 'a-live-sota', artistName: 'Sota' }],
+          source: 'skiddle',
+          municipality: 'Londres',
+        },
+      ],
+    };
+
+    // First run: enriches from Skiddle + iTunes + Deezer + Gemini and persists cache
+    const first = await enrichFeedArtists(samplePayload, {
+      cachePath,
+      delayBetweenLookupsMs: 0,
+    });
+    assert.equal(first.stats.artistsWithTagsBefore, 1);
+    assert.equal(first.stats.artistsWithTagsAfter, 4);
+    assert.equal(first.stats.skiddleHarvested, 1);
+    assert.equal(first.stats.itunesMatches, 1);
+    assert.equal(first.stats.deezerMatches, 1);
+    assert.equal(first.stats.geminiEnriched, 2);
+
+    const akauzazteEvent = first.payload.events.find((e) => e.id === 'kk-2')!;
+    assert.ok(akauzazteEvent.inferredTags?.includes('post-punk'));
+    const abbornEvent = first.payload.events.find((e) => e.id === 'kk-3')!;
+    assert.ok(abbornEvent.inferredTags?.includes('tributo'));
+
+    // Second run against same cache: 0 external HTTP requests!
+    const callsBeforeSecond = fetchCount;
+    const second = await enrichFeedArtists(samplePayload, {
+      cachePath,
+      delayBetweenLookupsMs: 0,
+    });
+    assert.equal(fetchCount, callsBeforeSecond, 'Cached artists must never be re-queried');
+    assert.equal(second.stats.artistsWithTagsAfter, 4);
+    assert.equal(second.stats.cacheHits, 4);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('RemoteEventsRepository uses real remote feed, caches offline in storage, serves offline cache on error, and uses mock only as emergency fallback', async () => {
+  const store = new Map<string, string>();
+  const memoryStorage: KeyValueStorage = {
+    async getItem(key) {
+      return store.get(key) ?? null;
+    },
+    async setItem(key, value) {
+      store.set(key, value);
+    },
+  };
+
+  const realFeed: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2027-01-15T05:23:00Z',
+    sources: ['kulturklik', 'resident_advisor'],
+    venues: [
+      {
+        id: 'v-kafe-antzokia',
+        name: 'Kafe Antzokia',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.2646,
+        lng: -2.9277,
+        followed: true,
+      },
+    ],
+    artists: [
+      {
+        id: 'a-live-belako',
+        name: 'Belako',
+        status: 'neutral',
+        source: 'manual',
+        tags: ['post-punk', 'euskal-scene'],
+      },
+    ],
+    events: [
+      {
+        id: 'kk-real-1',
+        title: 'Belako',
+        kind: 'concert',
+        venueId: 'v-kafe-antzokia',
+        startsAt: '2027-02-20T21:30:00+01:00',
+        lineup: [{ artistId: 'a-live-belako', artistName: 'Belako' }],
+        source: 'kulturklik',
+      },
+    ],
+  };
+
+  // 1. Live remote succeeds -> serves 100% real data & populates offline storage cache
+  const repoOnline = new RemoteEventsRepository({
+    feedUrl: 'https://example.test/events.json',
+    storage: memoryStorage,
+    fetcher: async () =>
+      new Response(JSON.stringify(realFeed), { status: 200 }),
+  });
+  const feed1 = await repoOnline.getFeed();
+  assert.equal(repoOnline.getLastOrigin(), 'remote');
+  assert.equal(feed1.events.length, 1);
+  assert.equal(feed1.events[0].id, 'kk-real-1');
+  assert.ok(!feed1.sources.includes('mock'));
+  // Wait a tick for non-blocking cache write
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(store.size, 1);
+
+  // 2. Network fails on next cold boot -> serves cached real feed (NOT mock!)
+  const repoOfflineWithCache = new RemoteEventsRepository({
+    feedUrl: 'https://example.test/events.json',
+    storage: memoryStorage,
+    fetcher: async () => {
+      throw new Error('Offline');
+    },
+  });
+  const feed2 = await repoOfflineWithCache.getFeed();
+  assert.equal(repoOfflineWithCache.getLastOrigin(), 'offline_cache');
+  assert.equal(feed2.events.length, 1);
+  assert.equal(feed2.events[0].id, 'kk-real-1');
+
+  // 3. Invalid remote schema -> falls back cleanly to offline cache
+  const repoCorruptRemote = new RemoteEventsRepository({
+    feedUrl: 'https://example.test/events.json',
+    storage: memoryStorage,
+    fetcher: async () =>
+      new Response(JSON.stringify({ schemaVersion: 99, events: [] }), { status: 200 }),
+  });
+  const feed3 = await repoCorruptRemote.getFeed();
+  assert.equal(repoCorruptRemote.getLastOrigin(), 'offline_cache');
+  assert.equal(feed3.events[0].id, 'kk-real-1');
+
+  // 4. Both network AND offline cache unavailable -> emergency mock fallback
+  const emptyStorage: KeyValueStorage = {
+    async getItem() {
+      return null;
+    },
+    async setItem() {},
+  };
+  const repoEmergency = new RemoteEventsRepository({
+    feedUrl: 'https://example.test/events.json',
+    storage: emptyStorage,
+    fetcher: async () => {
+      throw new Error('Airplane mode');
+    },
+  });
+  const feed4 = await repoEmergency.getFeed();
+  assert.equal(repoEmergency.getLastOrigin(), 'emergency_mock');
+  assert.ok(feed4.events.length > 0);
+});

@@ -43,7 +43,10 @@ interface ResolvedLineupRow {
 function getSourceLabel(source: EventSource): string | null {
   if (source === 'kulturklik') return 'Kulturklik';
   if (source === 'ultrasonicos') return 'Ultrasónicos';
+  if (source === 'resident_advisor') return 'Resident Advisor';
   if (source === 'skiddle') return 'Skiddle';
+  if (source === 'venues_json') return 'Sala oficial';
+  if (source === 'gemini_search') return 'Festivales';
   if (source === 'jambase') return 'JamBase';
   if (source === 'ticketmaster') return 'Ticketmaster';
   if (source === 'mock') return 'Demo';

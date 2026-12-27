@@ -1,0 +1,412 @@
+import { MOCK_ARTISTS } from '../../src/data/mockArtists';
+import { MOCK_VENUES } from '../../src/data/mockVenues';
+import {
+  deduplicateEventsWithStats,
+  type DeduplicationResult,
+} from '../../src/adapters/shared/deduplication';
+import {
+  isUpcomingOrToday,
+  normalizeText,
+  resolveVenue,
+  slugify,
+} from '../../src/adapters/shared/normalization';
+import type {
+  Artist,
+  Event,
+  EventLineupEntry,
+  EventsFeedPayload,
+  EventSource,
+  Venue,
+} from '../../src/types';
+
+export interface FeedSourceSnapshot {
+  sourceId: EventSource;
+  events: Event[];
+  venues: Venue[];
+  artists?: Artist[];
+}
+
+export interface AssembleFeedOptions {
+  now?: Date;
+  includeCanonicalLocalVenues?: boolean;
+  knownArtists?: Artist[];
+}
+
+export interface AssembleFeedResult {
+  payload: EventsFeedPayload;
+  dedupe: DeduplicationResult;
+  rawEventCount: number;
+  droppedPastCount: number;
+  droppedMockCount: number;
+}
+
+const LOCAL_CANONICAL_CITIES = new Set([
+  'bilbao',
+  'barakaldo',
+  'donostia',
+  'vitoria-gasteiz',
+  'pamplona',
+  'getxo',
+  'basauri',
+]);
+
+function isLocalCanonicalVenue(venue: Venue): boolean {
+  return LOCAL_CANONICAL_CITIES.has(normalizeText(venue.city));
+}
+
+function preferMixedCaseName(a: string, b: string): string {
+  const aAllCaps = a.length > 4 && a === a.toUpperCase() && a !== a.toLowerCase();
+  const bAllCaps = b.length > 4 && b === b.toUpperCase() && b !== b.toLowerCase();
+  if (aAllCaps && !bAllCaps) return b;
+  if (bAllCaps && !aAllCaps) return a;
+  return a;
+}
+
+function mergeTags(existing: string[], incoming?: string[]): string[] {
+  if (!incoming || incoming.length === 0) return existing;
+  const seen = new Set(existing.map(normalizeText));
+  const merged = [...existing];
+  for (const tag of incoming) {
+    const trimmed = tag.trim();
+    const key = normalizeText(trimmed);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(trimmed);
+    if (merged.length >= 10) break;
+  }
+  return merged;
+}
+
+function stripUndefinedFields<T extends object>(obj: T): T {
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned as T;
+}
+
+function mergeVenueRecord(existing: Venue | undefined, incoming: Venue): Venue {
+  if (!existing) {
+    return stripUndefinedFields({ ...incoming });
+  }
+  return stripUndefinedFields({
+    ...existing,
+    name: existing.name || incoming.name,
+    city: existing.city || incoming.city,
+    country: existing.country || incoming.country,
+    neighborhood: existing.neighborhood ?? incoming.neighborhood,
+    capacity: existing.capacity ?? incoming.capacity,
+    sourceUrl: existing.sourceUrl ?? incoming.sourceUrl,
+  });
+}
+
+function sanitizeEventForFeed(event: Event): Event {
+  const cleanUrl =
+    event.url &&
+    /^https?:\/\/\S+$/i.test(event.url.trim()) &&
+    !/conciertosultrasonicos\.blogspot\./i.test(event.url)
+      ? event.url.trim()
+      : undefined;
+
+  const cleanImageUrl =
+    event.imageUrl && /^https?:\/\/\S+$/i.test(event.imageUrl.trim())
+      ? event.imageUrl.trim()
+      : undefined;
+
+  return stripUndefinedFields({
+    id: event.id,
+    title: event.title.trim(),
+    kind: event.kind,
+    venueId: event.venueId,
+    startsAt: event.startsAt,
+    endsAt: event.endsAt,
+    lineup: event.lineup.map((entry) =>
+      stripUndefinedFields({
+        artistId: entry.artistId,
+        artistName: entry.artistName?.trim() || undefined,
+        day: entry.day,
+        role: entry.role,
+      })
+    ),
+    url: cleanUrl,
+    source: event.source,
+    priceLabel: event.priceLabel?.trim() || undefined,
+    soldOut: event.soldOut ? true : undefined,
+    imageUrl: cleanImageUrl,
+    inferredTags:
+      event.inferredTags && event.inferredTags.length > 0
+        ? event.inferredTags
+        : undefined,
+    venueName: event.venueName?.trim() || undefined,
+    municipality: event.municipality?.trim() || undefined,
+    venueLat: event.venueLat,
+    venueLng: event.venueLng,
+  });
+}
+
+/**
+ * Consolidates raw multi-source snapshots into a clean, neutral, referentially
+ * valid `EventsFeedPayload` (schemaVersion: 1).
+ */
+export function assembleEventsFeed(
+  snapshots: FeedSourceSnapshot[],
+  options?: AssembleFeedOptions
+): AssembleFeedResult {
+  const now = options?.now ?? new Date();
+  const includeCanonicalLocalVenues =
+    options?.includeCanonicalLocalVenues ?? true;
+  const knownArtists = options?.knownArtists ?? MOCK_ARTISTS;
+
+  let rawEventCount = 0;
+  let droppedPastCount = 0;
+  let droppedMockCount = 0;
+
+  const candidateEvents: Event[] = [];
+  const providerVenuesById = new Map<string, Venue>();
+  const providerArtistsById = new Map<string, Artist>();
+
+  for (const snapshot of snapshots) {
+    for (const venue of snapshot.venues) {
+      providerVenuesById.set(
+        venue.id,
+        mergeVenueRecord(providerVenuesById.get(venue.id), venue)
+      );
+    }
+
+    for (const artist of snapshot.artists ?? []) {
+      const existing = providerArtistsById.get(artist.id);
+      providerArtistsById.set(artist.id, {
+        ...artist,
+        status: 'neutral',
+        tags: mergeTags(existing?.tags ?? [], artist.tags),
+      });
+    }
+
+    for (const event of snapshot.events) {
+      rawEventCount += 1;
+      if (event.source === 'mock') {
+        droppedMockCount += 1;
+        continue;
+      }
+      if (!isUpcomingOrToday(event.endsAt ?? event.startsAt, now)) {
+        droppedPastCount += 1;
+        continue;
+      }
+      if (!event.lineup || event.lineup.length === 0) {
+        continue;
+      }
+      candidateEvents.push(sanitizeEventForFeed(event));
+    }
+  }
+
+  const dedupe = deduplicateEventsWithStats(candidateEvents);
+
+  // 1. Canonical venues map:
+  // Always keep canonical local Basque venues so the Salas tab stays complete,
+  // plus every canonical/live venue actually referenced by an event in the feed.
+  const canonicalVenuesById = new Map<string, Venue>(
+    MOCK_VENUES.map((venue) => [venue.id, { ...venue }])
+  );
+  const venuesById = new Map<string, Venue>();
+
+  if (includeCanonicalLocalVenues) {
+    for (const venue of MOCK_VENUES) {
+      if (isLocalCanonicalVenue(venue)) {
+        venuesById.set(venue.id, stripUndefinedFields({ ...venue }));
+      }
+    }
+  }
+
+  // 2. Seed canonical artist name lookup (forced neutral so the feed never injects tastes)
+  // Merges tags and externalIds (e.g. Spotify IDs from Skiddle) across curated + provider artists.
+  const knownByNormalizedName = new Map<string, Artist>();
+  const knownById = new Map<string, Artist>();
+  for (const artist of [...knownArtists, ...providerArtistsById.values()]) {
+    const cleanName = artist.name.trim();
+    const normName = normalizeText(cleanName);
+    if (!normName) continue;
+
+    const existing = knownById.get(artist.id) ?? knownByNormalizedName.get(normName);
+    if (existing) {
+      const mergedExternalIds =
+        existing.externalIds || artist.externalIds
+          ? stripUndefinedFields({
+              ...artist.externalIds,
+              ...existing.externalIds,
+            })
+          : undefined;
+      const mergedArtist: Artist = stripUndefinedFields({
+        ...existing,
+        tags: mergeTags(existing.tags, artist.tags),
+        bio: existing.bio ?? artist.bio,
+        externalIds: mergedExternalIds,
+      });
+      knownById.set(mergedArtist.id, mergedArtist);
+      knownById.set(artist.id, mergedArtist);
+      knownByNormalizedName.set(normName, mergedArtist);
+    } else {
+      const neutralArtist: Artist = stripUndefinedFields({
+        id: artist.id,
+        name: cleanName,
+        status: 'neutral',
+        source: artist.source ?? 'manual',
+        tags: [...(artist.tags ?? [])],
+        bio: artist.bio,
+        externalIds: artist.externalIds,
+      });
+      knownById.set(neutralArtist.id, neutralArtist);
+      knownByNormalizedName.set(normName, neutralArtist);
+    }
+  }
+
+  const artistsById = new Map<string, Artist>();
+  const artistIdByNormName = new Map<string, string>();
+  const finalizedEvents: Event[] = [];
+
+  for (const event of dedupe.events) {
+    // Ensure venue exists in venuesById and keep event venue metadata in sync
+    let venue =
+      venuesById.get(event.venueId) ??
+      canonicalVenuesById.get(event.venueId) ??
+      providerVenuesById.get(event.venueId);
+
+    if (!venue) {
+      venue = resolveVenue({
+        rawVenueName: event.venueName ?? event.municipality ?? 'Euskadi',
+        municipality: event.municipality,
+        lat: event.venueLat,
+        lng: event.venueLng,
+      });
+    } else if (providerVenuesById.has(venue.id)) {
+      venue = mergeVenueRecord(venue, providerVenuesById.get(venue.id)!);
+    }
+
+    venuesById.set(venue.id, stripUndefinedFields({ ...venue }));
+
+    // Canonicalize lineup artists and populate neutral artist catalog
+    const canonicalLineup: EventLineupEntry[] = [];
+    const seenInEvent = new Set<string>();
+
+    for (const entry of event.lineup) {
+      const rawName = (
+        entry.artistName ??
+        knownById.get(entry.artistId)?.name ??
+        entry.artistId.replace(/^a-(?:live-)?/, '').replace(/-/g, ' ')
+      ).trim();
+      const normName = normalizeText(rawName);
+      if (!normName) continue;
+
+      const known =
+        knownById.get(entry.artistId) ?? knownByNormalizedName.get(normName);
+
+      let resolvedId: string;
+      if (known) {
+        resolvedId = known.id;
+      } else if (artistIdByNormName.has(normName)) {
+        resolvedId = artistIdByNormName.get(normName)!;
+      } else {
+        const slug = slugify(rawName) || 'concierto';
+        resolvedId =
+          entry.artistId && !entry.artistId.startsWith('a-live-')
+            ? entry.artistId
+            : `a-live-${slug}`;
+      }
+
+      artistIdByNormName.set(normName, resolvedId);
+
+      const existingArtist = artistsById.get(resolvedId);
+      const eventDerivedTags =
+        event.lineup.length <= 2 ? event.inferredTags : undefined;
+
+      if (!existingArtist) {
+        const baseTags = known ? [...known.tags] : [];
+        artistsById.set(
+          resolvedId,
+          stripUndefinedFields({
+            id: resolvedId,
+            name: known ? known.name : rawName,
+            status: 'neutral',
+            source: 'manual',
+            tags: mergeTags(baseTags, eventDerivedTags),
+            bio: known?.bio,
+            externalIds: known?.externalIds,
+          })
+        );
+      } else {
+        artistsById.set(
+          resolvedId,
+          stripUndefinedFields({
+            ...existingArtist,
+            name: preferMixedCaseName(existingArtist.name, rawName),
+            tags: mergeTags(existingArtist.tags, eventDerivedTags),
+          })
+        );
+      }
+
+      const lineupDedupKey = `${resolvedId}::${entry.day ?? ''}`;
+      if (seenInEvent.has(lineupDedupKey)) continue;
+      seenInEvent.add(lineupDedupKey);
+
+      canonicalLineup.push(
+        stripUndefinedFields({
+          artistId: resolvedId,
+          artistName: artistsById.get(resolvedId)!.name,
+          day: entry.day,
+          role: entry.role,
+        })
+      );
+    }
+
+    if (canonicalLineup.length === 0) continue;
+
+    finalizedEvents.push(
+      stripUndefinedFields({
+        ...event,
+        venueId: venue.id,
+        venueName: venue.name,
+        municipality: venue.city,
+        venueLat: venue.lat,
+        venueLng: venue.lng,
+        lineup: canonicalLineup,
+      })
+    );
+  }
+
+  const sources = Array.from(
+    new Set(finalizedEvents.map((event) => event.source))
+  ).sort((a, b) => a.localeCompare(b));
+
+  const venues = Array.from(venuesById.values()).sort((a, b) => {
+    if (a.followed !== b.followed) return a.followed ? -1 : 1;
+    const cityDiff = a.city.localeCompare(b.city);
+    if (cityDiff !== 0) return cityDiff;
+    const nameDiff = a.name.localeCompare(b.name);
+    if (nameDiff !== 0) return nameDiff;
+    return a.id.localeCompare(b.id);
+  });
+
+  const artists = Array.from(artistsById.values()).sort((a, b) => {
+    const nameDiff = a.name.localeCompare(b.name);
+    if (nameDiff !== 0) return nameDiff;
+    return a.id.localeCompare(b.id);
+  });
+
+  const payload: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: now.toISOString(),
+    sources,
+    venues,
+    artists,
+    events: finalizedEvents,
+  };
+
+  return {
+    payload,
+    dedupe,
+    rawEventCount,
+    droppedPastCount,
+    droppedMockCount,
+  };
+}
