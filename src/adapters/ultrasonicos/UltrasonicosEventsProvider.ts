@@ -409,13 +409,33 @@ export class UltrasonicosEventsProvider implements EventsProvider {
       headers['User-Agent'] = this.userAgent;
     }
 
-    const response = await fetchWithTimeout(this.agendaUrl, {
-      timeoutMs: this.timeoutMs,
-      headers,
-    });
+    const maxAttempts = 2;
+    let response: Response | null = null;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      response = await fetchWithTimeout(this.agendaUrl, {
+        timeoutMs: this.timeoutMs,
+        headers,
+      });
+      if (
+        response.ok ||
+        (response.status !== 429 && response.status < 500) ||
+        attempt === maxAttempts
+      ) {
+        break;
+      }
+      const retryAfterRaw = response.headers?.get('retry-after');
+      const retryAfterSec = retryAfterRaw ? Number.parseFloat(retryAfterRaw) : Number.NaN;
+      const delayMs = Number.isFinite(retryAfterSec)
+        ? Math.min(5_000, Math.max(500, Math.round(retryAfterSec * 1000)))
+        : 1_500;
+      await response.text().catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
 
-    if (!response.ok) {
-      throw new Error(`Conciertos Ultrasónicos HTTP ${response.status}`);
+    if (!response || !response.ok) {
+      throw new Error(
+        `Conciertos Ultrasónicos HTTP ${response?.status ?? 'unknown'}`
+      );
     }
 
     const html = await response.text();

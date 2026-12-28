@@ -159,7 +159,11 @@ export const VENUES_JSON_FALLBACK_PREFIXES = [
   'vn-kafe-antzokia-',
   'vn-stereorocks-',
   'vn-dantz-',
+  'vn-lumiere-',
 ] as const;
+
+const PARTIAL_OUTAGE_RATIO_THRESHOLD = 0.35;
+const PARTIAL_OUTAGE_MIN_PREV_EVENTS = 20;
 
 export interface PreviousFeedFallbackResult {
   snapshots: FeedSourceSnapshot[];
@@ -250,6 +254,20 @@ export function applyPreviousFeedFallback(params: {
         freshBySource.set(sourceId, fallbackSnapshot);
       }
       preservedByKey[sourceId] = prevEvents.length;
+    } else if (
+      prevEvents.length >= PARTIAL_OUTAGE_MIN_PREV_EVENTS &&
+      fresh.events.length < prevEvents.length * PARTIAL_OUTAGE_RATIO_THRESHOLD
+    ) {
+      // Partial outage guard (e.g. mid-run 429 dropped a multi-page/multi-area source by >65%)
+      const freshIds = new Set(fresh.events.map((ev) => ev.id));
+      const missingPrev = prevEvents.filter((ev) => !freshIds.has(ev.id));
+      if (missingPrev.length > 0) {
+        const refs = collectReferenced(missingPrev);
+        fresh.events.push(...missingPrev);
+        fresh.venues.push(...refs.venues);
+        fresh.artists = [...(fresh.artists ?? []), ...refs.artists];
+        preservedByKey[`${sourceId}:partial`] = missingPrev.length;
+      }
     }
   }
 

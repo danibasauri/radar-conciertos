@@ -1984,3 +1984,57 @@ test('applyPreviousFeedFallback preserves upcoming Skiddle and venues_json sub-s
     false
   );
 });
+
+test('applyPreviousFeedFallback preserves ultrasonicos on 429 and protects against >65% partial outages', () => {
+  const mkEvent = (id: string, source: Event['source']): Event => ({
+    id,
+    title: `Show ${id}`,
+    kind: 'concert',
+    venueId: 'v-kafe-antzokia',
+    venueName: 'Kafe Antzokia',
+    municipality: 'Bilbao',
+    startsAt: '2027-02-15T21:00:00+01:00',
+    lineup: [{ artistId: `a-${id}`, artistName: `Artist ${id}`, role: 'headliner' }],
+    source,
+  });
+
+  const prevKkEvents = Array.from({ length: 30 }, (_, i) =>
+    mkEvent(`kk-${i}`, 'kulturklik')
+  );
+  const prevUsEvents = [mkEvent('us-1', 'ultrasonicos'), mkEvent('us-2', 'ultrasonicos')];
+  const previousPayload: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2026-12-28T08:00:00Z',
+    sources: ['kulturklik', 'ultrasonicos'],
+    venues: [
+      {
+        id: 'v-kafe-antzokia',
+        name: 'Kafe Antzokia',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.2646,
+        lng: -2.9277,
+        followed: false,
+      },
+    ],
+    artists: [],
+    events: [...prevKkEvents, ...prevUsEvents],
+  };
+
+  // Fresh run: ultrasonicos absent (HTTP 429 error), kulturklik severely truncated (5 of 30)
+  const fallback = applyPreviousFeedFallback({
+    freshSnapshots: [
+      {
+        sourceId: 'kulturklik',
+        events: prevKkEvents.slice(0, 5),
+        venues: previousPayload.venues,
+        artists: [],
+      },
+    ],
+    previousPayload,
+    now: new Date('2026-12-28T12:00:00Z'),
+  });
+
+  assert.equal(fallback.preservedByKey['ultrasonicos'], 2);
+  assert.equal(fallback.preservedByKey['kulturklik:partial'], 25);
+});
