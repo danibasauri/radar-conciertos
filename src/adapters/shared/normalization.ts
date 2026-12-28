@@ -275,6 +275,9 @@ export interface ExtractedArtistInfo {
   inferredKind: EventKind;
 }
 
+const KNOWN_FESTIVAL_BRAND_REGEX =
+  /\b(?:bbk\s+live|primavera\s+sound|dekmantel|dantz\s+festival|azkena\s+rock|sonar|kalorama|field\s+day|tomavistas|mad\s+cool|resurrection\s+fest|cruilla|low\s+festival|arenal\s+sound|bilbao\s+bbk|kappa\s+futur|glastonbury|coachella|sziget|nos\s+alive|all\s+points\s+east)\b/;
+
 export function inferEventKind(params: {
   title?: string;
   inferredTags?: string[];
@@ -296,17 +299,27 @@ export function inferEventKind(params: {
       normalizedTitle
     );
 
-  const hasExplicitFestivalTitle =
+  const isTributeOrSingleActFestNoise =
+    /\b(?:tributo|tributos|tribute|homenaje|covers?)\b/.test(normalizedTitle);
+
+  const hasKnownFestivalBrand = KNOWN_FESTIVAL_BRAND_REGEX.test(normalizedTitle);
+  const hasGenericFestivalWord =
     !isSingleDayCycleConcert &&
-    /\b(?:festival|fest|bbk live|primavera sound|dekmantel|dantz festival|azkena rock|sonar|kalorama)\b/.test(
-      normalizedTitle
-    );
+    !isTributeOrSingleActFestNoise &&
+    /\b(?:festival|fest|weekender)\b/.test(normalizedTitle);
 
   const lineupCount = params.lineupCount ?? 1;
 
-  // Multi-day single-artist residencies (e.g. Olaia Inziarte 2 nights, BOS, ZETAK)
-  // are concerts, NOT festivals, unless they have >= 3 acts or an explicit festival title.
-  if (hasExplicitFestivalTitle || (isMultiDay && lineupCount >= 3)) {
+  // Single-day shows with <= 2 acts (e.g. "Masters Of Rock XL - Festival de Tributos",
+  // "Brit Festival by NEON COLLECTIVE", "Aitzealdenk! Fest: PERLATA + LUMI") are concerts,
+  // NOT festivals, unless they match a known major festival brand.
+  // Multi-day single-artist residencies (e.g. Olaia Inziarte 2 nights, BOS) are also concerts
+  // unless they have >= 3 acts or an explicit festival title.
+  if (
+    hasKnownFestivalBrand ||
+    (isMultiDay && (lineupCount >= 3 || hasGenericFestivalWord)) ||
+    (!isMultiDay && lineupCount >= 3 && hasGenericFestivalWord)
+  ) {
     return 'festival';
   }
   const tags = new Set((params.inferredTags ?? []).map(normalizeText));

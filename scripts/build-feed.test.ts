@@ -2122,3 +2122,80 @@ test('enrichFeedArtists matches canonical artist variants in cache and upgrades 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('single-day 1-2 artist tribute/generic "festival" titles are classified as concert, not festival', () => {
+  const assembled = assembleEventsFeed(
+    [
+      {
+        sourceId: 'venues_json',
+        venues: [
+          {
+            id: 'v-kafe-antzokia',
+            name: 'Kafe Antzokia',
+            city: 'Bilbao',
+            country: 'España',
+            lat: 43.2646,
+            lng: -2.9277,
+            followed: false,
+          },
+        ],
+        artists: [
+          {
+            id: 'a-live-masters',
+            name: 'Masters Of Rock XL-Festival de Tributos',
+            status: 'neutral',
+            source: 'manual',
+            tags: ['tributo', 'rock'],
+          },
+          {
+            id: 'a-live-brit',
+            name: 'Brit Festival by NEON COLLECTIVE',
+            status: 'neutral',
+            source: 'manual',
+            tags: ['rock'],
+          },
+        ],
+        events: [
+          {
+            id: 'vn-tribute-fest',
+            title: 'Masters Of Rock XL-Festival de Tributos',
+            kind: 'festival',
+            venueId: 'v-kafe-antzokia',
+            startsAt: '2027-04-03T21:30:00+02:00',
+            lineup: [
+              {
+                artistId: 'a-live-masters',
+                artistName: 'Masters Of Rock XL-Festival de Tributos',
+                role: 'headliner',
+              },
+            ],
+            source: 'venues_json',
+          },
+          {
+            id: 'vn-single-day-generic-fest',
+            title: 'Brit Festival by NEON COLLECTIVE',
+            kind: 'festival',
+            venueId: 'v-kafe-antzokia',
+            startsAt: '2027-05-08T21:30:00+02:00',
+            lineup: [
+              {
+                artistId: 'a-live-brit',
+                artistName: 'Brit Festival by NEON COLLECTIVE',
+                role: 'headliner',
+              },
+            ],
+            source: 'venues_json',
+          },
+        ],
+      },
+    ],
+    { now: NOW }
+  );
+
+  const masters = assembled.payload.events.find((e) => e.id === 'vn-tribute-fest');
+  const brit = assembled.payload.events.find(
+    (e) => e.id === 'vn-single-day-generic-fest'
+  );
+  assert.equal(masters?.kind, 'concert');
+  assert.equal(brit?.kind, 'concert');
+});

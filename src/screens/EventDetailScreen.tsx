@@ -6,7 +6,14 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   FlatList,
   Modal,
@@ -92,12 +99,13 @@ function statusSortRank(artist: Artist): number {
 interface LineupArtistCardProps {
   row: ResolvedLineupRow;
   showDays: boolean;
+  showRoleBadge: boolean;
   onPressArtist: (artistId: string) => void;
   onChangeStatus: (artistId: string, status: ArtistStatus) => void;
 }
 
 const LineupArtistCard = React.memo<LineupArtistCardProps>(
-  ({ row, showDays, onPressArtist, onChangeStatus }) => {
+  ({ row, showDays, showRoleBadge, onPressArtist, onChangeStatus }) => {
     const { artist, role, days, contributionPoints } = row;
     const isMuted = artist.status === 'muted';
     return (
@@ -109,7 +117,7 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
           <View style={styles.artistInfo}>
             <View style={styles.artistNameRow}>
               <Text style={styles.artistName}>{artist.name}</Text>
-              {role === 'headliner' && (
+              {showRoleBadge && role === 'headliner' && (
                 <View style={styles.rolePill}>
                   <Text style={styles.rolePillText}>Headliner</Text>
                 </View>
@@ -223,7 +231,7 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
               <Text style={styles.modalTitle} numberOfLines={1}>
                 Desglose de puntuación
               </Text>
-              <Text style={styles.modalSubtitle} numberOfLines={1}>
+              <Text style={styles.modalSubtitle} numberOfLines={2}>
                 {eventTitle}
                 {activeDayFilter ? ` · ${formatShortDateKey(activeDayFilter)}` : ''}
                 {` · ${formatDistanceKm(distanceKm)}`}
@@ -416,7 +424,7 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
               </View>
             )}
 
-            {/* 10. Aporte por artista (especialmente útil en eventos multi-artista) */}
+            {/* 10. Aporte por artista */}
             {isMultiArtist && contributingArtists.length > 0 && (
               <View style={styles.bkArtistsBlock}>
                 <Text style={styles.bkSectionLabel}>
@@ -495,6 +503,12 @@ export const EventDetailScreen: React.FC = () => {
   const event = state.eventsById[route.params.eventId];
   const venue = event ? state.venuesById[event.venueId] : undefined;
 
+  useLayoutEffect(() => {
+    if (event?.title) {
+      navigation.setOptions({ title: event.title });
+    }
+  }, [navigation, event?.title]);
+
   const dayTabs = useMemo(() => {
     if (!event) return [];
     const distinctEntryDays = Array.from(
@@ -556,6 +570,10 @@ export const EventDetailScreen: React.FC = () => {
   const [scoreModalVisible, setScoreModalVisible] = useState(false);
   const [cuadraBurstKey, setCuadraBurstKey] = useState(0);
   const prevIntentRef = useRef(event?.intent);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [event?.id, event?.imageUrl]);
 
   useEffect(() => {
     const intent = event?.intent;
@@ -679,17 +697,19 @@ export const EventDetailScreen: React.FC = () => {
     []
   );
 
-  const showRowDays = !activeDayFilter;
+  const isMultiArtist = lineupRows.length > 1;
+  const showRowDays = !activeDayFilter && dayTabs.length > 0;
   const renderLineupRow = useCallback(
     ({ item }: { item: ResolvedLineupRow }) => (
       <LineupArtistCard
         row={item}
         showDays={showRowDays}
+        showRoleBadge={isMultiArtist}
         onPressArtist={handleOpenArtist}
         onChangeStatus={setArtistStatus}
       />
     ),
-    [showRowDays, handleOpenArtist, setArtistStatus]
+    [showRowDays, isMultiArtist, handleOpenArtist, setArtistStatus]
   );
 
   if (!event || !venue) {
@@ -725,15 +745,7 @@ export const EventDetailScreen: React.FC = () => {
   const ticketInfo = parseTicketInfo(event.priceLabel, event.soldOut);
   const hasTicketUrl = Boolean(isDirectTicketUrl(event.url) && event.url);
 
-  const isSoloArtist = lineupRows.length === 1 && dayTabs.length === 0;
-  const soloRow = isSoloArtist ? lineupRows[0] : null;
-  const soloTags = soloRow
-    ? soloRow.artist.tags.length > 0
-      ? soloRow.artist.tags
-      : (event.inferredTags ?? [])
-    : [];
-
-  const renderScoreButton = () => {
+  const renderScoreButton = (tall = false) => {
     if (typeof score !== 'number') return null;
     const canInspect = Boolean(breakdown);
     return (
@@ -742,6 +754,7 @@ export const EventDetailScreen: React.FC = () => {
         disabled={!canInspect}
         style={({ pressed }) => [
           styles.scoreBox,
+          tall && styles.scoreBoxTall,
           { borderColor: scoreColor },
           pressed && canInspect && styles.pressed,
         ]}
@@ -750,7 +763,9 @@ export const EventDetailScreen: React.FC = () => {
           canInspect ? `${score} puntos. Ver desglose` : `${score} puntos`
         }
       >
-        <Text style={styles.scoreValue}>{score}</Text>
+        <Text style={[styles.scoreValue, tall && styles.scoreValueTall]}>
+          {score}
+        </Text>
         <View style={styles.scoreSubRow}>
           <Text style={styles.scoreLabel}>pts</Text>
           {canInspect && (
@@ -765,12 +780,12 @@ export const EventDetailScreen: React.FC = () => {
     );
   };
 
-  const renderVenueBox = (compact = false) => (
+  const renderVenueBox = (fillFlex = false) => (
     <Pressable
       onPress={() => navigation.navigate('VenueDetail', { venueId: venue.id })}
       style={({ pressed }) => [
         styles.venueBox,
-        compact && styles.venueBoxCompact,
+        fillFlex && styles.venueBoxFlex,
         pressed && styles.pressed,
       ]}
     >
@@ -802,6 +817,13 @@ export const EventDetailScreen: React.FC = () => {
           <Text style={styles.dateText} numberOfLines={1}>
             {dateLabel}
           </Text>
+          {isPast && (
+            <View style={styles.pastYearPill}>
+              <Text style={styles.pastYearPillText}>
+                PASADO · {Number.isNaN(eventYear) ? '' : eventYear}
+              </Text>
+            </View>
+          )}
         </View>
         {(ticketInfo.label || ticketInfo.soldOut) && (
           <View style={styles.priceWrap}>
@@ -824,326 +846,189 @@ export const EventDetailScreen: React.FC = () => {
     </Pressable>
   );
 
-  const renderEventActions = (compact = false) => {
-    if (isPast) {
-      return (
-        <View style={styles.actionsRow}>
-          <Pressable
-            onPress={() => toggleEventIntent(event.id, 'attended')}
-            style={({ pressed }) => [
-              styles.intentBtn,
-              compact && styles.intentBtnCompact,
-              event.intent === 'attended' && {
-                backgroundColor: COLORS.wouldGoSoft,
-                borderColor: COLORS.wouldGo,
-              },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Ionicons
-              name={
-                event.intent === 'attended'
-                  ? 'checkmark-circle'
-                  : 'checkmark-circle-outline'
-              }
-              size={16}
-              color={
-                event.intent === 'attended' ? COLORS.wouldGo : COLORS.textMuted
-              }
-            />
-            <Text
-              style={[
-                styles.intentText,
-                event.intent === 'attended' && {
-                  color: COLORS.wouldGo,
-                  fontWeight: '700',
-                },
-              ]}
-            >
-              {event.intent === 'attended'
-                ? 'Fui a este evento'
-                : 'Marcar que fui'}
-            </Text>
-          </Pressable>
-        </View>
-      );
-    }
-
-    return (
-      <View style={styles.actionsRow}>
-        <Pressable
-          onPress={() => toggleEventIntent(event.id, 'interested')}
-          style={({ pressed }) => [
-            styles.intentBtn,
-            compact && styles.intentBtnCompact,
-            event.intent === 'interested' && {
-              backgroundColor: COLORS.goingSoft,
-              borderColor: COLORS.going,
-            },
-            pressed && styles.pressed,
-          ]}
-        >
-          <PopScale active={event.intent === 'interested'}>
-            <MaterialCommunityIcons
-              name="horse-variant"
-              size={16}
-              color={
-                event.intent === 'interested' ? COLORS.going : COLORS.textMuted
-              }
-            />
-          </PopScale>
-          <MicroSparkBurst burstKey={cuadraBurstKey} color={COLORS.going} />
-          <Text
-            style={[
-              styles.intentText,
-              event.intent === 'interested' && {
-                color: COLORS.going,
-                fontWeight: '700',
-              },
-            ]}
-            numberOfLines={1}
-          >
-            Me cuadra
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => toggleEventIntent(event.id, 'passed')}
-          style={({ pressed }) => [
-            styles.intentBtn,
-            styles.intentBtnPass,
-            compact && styles.intentBtnCompact,
-            event.intent === 'passed' && {
-              backgroundColor: COLORS.passedSoft,
-              borderColor: COLORS.passed,
-            },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Ionicons
-            name="close-circle-outline"
-            size={15}
-            color={event.intent === 'passed' ? COLORS.passed : COLORS.textMuted}
-          />
-          <Text
-            style={[
-              styles.intentText,
-              event.intent === 'passed' && {
-                color: COLORS.passed,
-                fontWeight: '700',
-              },
-            ]}
-            numberOfLines={1}
-          >
-            Paso
-          </Text>
-        </Pressable>
-
-        {hasTicketUrl && (
-          <Pressable
-            onPress={() => {
-              void openExternalUrl(event.url!);
-            }}
-            style={({ pressed }) => [
-              styles.webInlineBtn,
-              compact && styles.intentBtnCompact,
-              ticketInfo.soldOut && styles.webBtnSoldOut,
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="link"
-            accessibilityLabel={
-              ticketInfo.soldOut
-                ? 'Entradas agotadas, ver enlace'
-                : 'Entradas y web oficial'
-            }
-          >
-            <Ionicons
-              name="open-outline"
-              size={14}
-              color={ticketInfo.soldOut ? COLORS.muted : '#D8CEFF'}
-            />
-            <Text
-              style={[
-                styles.webBtnText,
-                ticketInfo.soldOut && styles.webBtnTextSoldOut,
-              ]}
-              numberOfLines={1}
-            >
-              {ticketInfo.soldOut ? 'Info' : 'Entradas'}
-            </Text>
-          </Pressable>
-        )}
-      </View>
-    );
-  };
-
-  const scoreModal =
-    typeof score === 'number' && breakdown ? (
-      <ScoreBreakdownModal
-        visible={scoreModalVisible}
-        onClose={() => setScoreModalVisible(false)}
-        eventTitle={event.title}
-        score={score}
-        scoreColor={scoreColor}
-        breakdown={breakdown}
-        distanceKm={distanceKm}
-        sourceLabel={sourceLabel}
-        activeDayFilter={activeDayFilter}
-        isMultiArtist={!isSoloArtist}
-        bottomInset={insets.bottom}
-        onPressArtist={handleOpenArtist}
-      />
-    ) : null;
-
-  // FORMATO 1: Concierto de un solo artista (todo integrado, sin "Cartel completo (1)" ni tarjeta duplicada)
-  if (isSoloArtist && soloRow) {
-    const soloArtist = soloRow.artist;
-    const titleMatchesArtist =
-      event.title.trim().toLowerCase() === soloArtist.name.trim().toLowerCase();
-
-    return (
-      <View style={styles.container}>
-        <ScrollView
-          contentContainerStyle={[
-            styles.soloContent,
-            { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.heroCard}>
-            {showImage && event.imageUrl && (
-              <Image
-                source={{ uri: event.imageUrl }}
-                style={styles.soloHeroImage}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={120}
-                onError={() => setImageError(true)}
-              />
-            )}
-
-            <View style={styles.heroTopRow}>
-              <View style={styles.heroTitleCol}>
-                {isPast && (
-                  <View style={styles.badgeRow}>
-                    <View style={styles.pastYearPill}>
-                      <Text style={styles.pastYearPillText}>
-                        PASADO · {Number.isNaN(eventYear) ? '' : eventYear}
-                      </Text>
-                    </View>
-                  </View>
-                )}
-
-                <Text style={styles.soloTitle}>{event.title}</Text>
-
-                {!titleMatchesArtist && (
-                  <Text style={styles.soloArtistSubtitle} numberOfLines={1}>
-                    {soloArtist.name}
-                  </Text>
-                )}
-
-                {soloTags.length > 0 && (
-                  <Text style={styles.soloTags} numberOfLines={2}>
-                    {soloTags.slice(0, 5).join(' · ')}
-                  </Text>
-                )}
-              </View>
-
-              {renderScoreButton()}
-            </View>
-
-            {renderVenueBox(false)}
-
-            {/* Controles del artista integrados directamente en la ficha */}
-            <View style={styles.soloArtistSection}>
-              <View style={styles.soloArtistActionsRow}>
-                <ArtistPreviewButton artistName={soloArtist.name} size="md" />
-
-                <Pressable
-                  onPress={() => handleOpenArtist(soloArtist.id)}
-                  style={({ pressed }) => [
-                    styles.artistProfileLink,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.artistProfileLinkText} numberOfLines={1}>
-                    Ver ficha de {soloArtist.name}
-                  </Text>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={14}
-                    color={COLORS.accent}
-                  />
-                </Pressable>
-              </View>
-
-              <ArtistPreviewInlineBar artistNames={soloArtist.name} />
-
-              <ArtistStatusBar
-                status={soloArtist.status}
-                onChange={(nextStatus) =>
-                  setArtistStatus(soloArtist.id, nextStatus)
-                }
-              />
-            </View>
-
-            <View style={styles.actionsDivider} />
-
-            {renderEventActions(false)}
-          </View>
-        </ScrollView>
-
-        {scoreModal}
-      </View>
-    );
-  }
-
-  // FORMATO 2: Evento multi-artista / festival (cabecera compacta fija arriba + scroll independiente de artistas abajo)
+  // Layout unificado para eventos de 1 o N artistas:
+  // Cabecera fija compacta: [Foto 4/5 + Pts 1/5] -> [Lugar y fecha] -> [Me cuadra / Paso / Entradas]
+  // Abajo: sección con scroll independiente para el 1..N artistas
   return (
     <View style={styles.container}>
-      <View style={styles.multiFixedHeader}>
-        <View style={styles.multiHeroCard}>
-          <View style={styles.multiTopRow}>
-            {showImage && event.imageUrl && (
-              <Image
-                source={{ uri: event.imageUrl }}
-                style={styles.multiThumb}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={120}
-                onError={() => setImageError(true)}
-              />
-            )}
+      <View style={styles.fixedHeader}>
+        <View style={styles.heroCard}>
+          {showImage && event.imageUrl ? (
+            <>
+              {/* Fila 1: Foto (~4/5) + Puntuación clicable (~1/5) */}
+              <View style={styles.photoScoreRow}>
+                <Image
+                  source={{ uri: event.imageUrl }}
+                  style={styles.heroImage}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  transition={120}
+                  onError={() => setImageError(true)}
+                />
+                {renderScoreButton(true)}
+              </View>
 
-            <View style={styles.heroTitleCol}>
-              {(event.kind === 'festival' || isPast) && (
-                <View style={styles.badgeRow}>
-                  {event.kind === 'festival' && (
-                    <View style={styles.kindPill}>
-                      <Text style={styles.kindPillText}>FESTIVAL</Text>
-                    </View>
-                  )}
-                  {isPast && (
-                    <View style={styles.pastYearPill}>
-                      <Text style={styles.pastYearPillText}>
-                        PASADO · {Number.isNaN(eventYear) ? '' : eventYear}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              )}
-
-              <Text style={styles.multiTitle} numberOfLines={2}>
-                {event.title}
-              </Text>
+              {/* Fila 2: Lugar y día (clicable -> VenueDetail) */}
+              {renderVenueBox(false)}
+            </>
+          ) : (
+            /* Sin foto: lugar/fecha a la izquierda + puntuación a la derecha sin huecos */
+            <View style={styles.venueScoreRow}>
+              {renderVenueBox(true)}
+              {renderScoreButton(false)}
             </View>
+          )}
 
-            {renderScoreButton()}
-          </View>
+          {/* Fila 3: Acciones del evento */}
+          {isPast ? (
+            <View style={styles.actionsRow}>
+              <Pressable
+                onPress={() => toggleEventIntent(event.id, 'attended')}
+                style={({ pressed }) => [
+                  styles.intentBtn,
+                  event.intent === 'attended' && {
+                    backgroundColor: COLORS.wouldGoSoft,
+                    borderColor: COLORS.wouldGo,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name={
+                    event.intent === 'attended'
+                      ? 'checkmark-circle'
+                      : 'checkmark-circle-outline'
+                  }
+                  size={16}
+                  color={
+                    event.intent === 'attended' ? COLORS.wouldGo : COLORS.textMuted
+                  }
+                />
+                <Text
+                  style={[
+                    styles.intentText,
+                    event.intent === 'attended' && {
+                      color: COLORS.wouldGo,
+                      fontWeight: '700',
+                    },
+                  ]}
+                >
+                  {event.intent === 'attended'
+                    ? 'Fui a este evento'
+                    : 'Marcar que fui'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.actionsRow}>
+              <Pressable
+                onPress={() => toggleEventIntent(event.id, 'interested')}
+                style={({ pressed }) => [
+                  styles.intentBtn,
+                  event.intent === 'interested' && {
+                    backgroundColor: COLORS.goingSoft,
+                    borderColor: COLORS.going,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <PopScale active={event.intent === 'interested'}>
+                  <MaterialCommunityIcons
+                    name="horse-variant"
+                    size={16}
+                    color={
+                      event.intent === 'interested'
+                        ? COLORS.going
+                        : COLORS.textMuted
+                    }
+                  />
+                </PopScale>
+                <MicroSparkBurst
+                  burstKey={cuadraBurstKey}
+                  color={COLORS.going}
+                />
+                <Text
+                  style={[
+                    styles.intentText,
+                    event.intent === 'interested' && {
+                      color: COLORS.going,
+                      fontWeight: '700',
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Me cuadra
+                </Text>
+              </Pressable>
 
-          {renderVenueBox(true)}
+              <Pressable
+                onPress={() => toggleEventIntent(event.id, 'passed')}
+                style={({ pressed }) => [
+                  styles.intentBtn,
+                  styles.intentBtnPass,
+                  event.intent === 'passed' && {
+                    backgroundColor: COLORS.passedSoft,
+                    borderColor: COLORS.passed,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="close-circle-outline"
+                  size={15}
+                  color={
+                    event.intent === 'passed' ? COLORS.passed : COLORS.textMuted
+                  }
+                />
+                <Text
+                  style={[
+                    styles.intentText,
+                    event.intent === 'passed' && {
+                      color: COLORS.passed,
+                      fontWeight: '700',
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Paso
+                </Text>
+              </Pressable>
 
-          {renderEventActions(true)}
+              {hasTicketUrl && (
+                <Pressable
+                  onPress={() => {
+                    void openExternalUrl(event.url!);
+                  }}
+                  style={({ pressed }) => [
+                    styles.webInlineBtn,
+                    ticketInfo.soldOut && styles.webBtnSoldOut,
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="link"
+                  accessibilityLabel={
+                    ticketInfo.soldOut
+                      ? 'Entradas agotadas, ver enlace'
+                      : 'Entradas y web oficial'
+                  }
+                >
+                  <Ionicons
+                    name="open-outline"
+                    size={14}
+                    color={ticketInfo.soldOut ? COLORS.muted : '#D8CEFF'}
+                  />
+                  <Text
+                    style={[
+                      styles.webBtnText,
+                      ticketInfo.soldOut && styles.webBtnTextSoldOut,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {ticketInfo.soldOut ? 'Info' : 'Entradas'}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
         </View>
 
         {dayTabs.length > 0 && (
@@ -1193,42 +1078,49 @@ export const EventDetailScreen: React.FC = () => {
           </ScrollView>
         )}
 
-        {/* Barrita minimalista encima del scroll de artistas */}
-        <View style={styles.lineupMiniBar}>
-          <Text style={styles.lineupMiniCount}>
-            {lineupRows.length}{' '}
-            {lineupRows.length === 1 ? 'artista' : 'artistas'}
-          </Text>
-          <View style={styles.statsRow}>
-            {counts.love > 0 && (
-              <View style={[styles.statPill, { backgroundColor: COLORS.loveSoft }]}>
-                <Text style={[styles.statPillText, { color: COLORS.love }]}>
-                  {counts.love} ❤️
-                </Text>
-              </View>
-            )}
-            {counts.like > 0 && (
-              <View style={[styles.statPill, { backgroundColor: COLORS.likeSoft }]}>
-                <Text style={[styles.statPillText, { color: COLORS.like }]}>
-                  {counts.like} 👍
-                </Text>
-              </View>
-            )}
-            {counts.muted > 0 && (
-              <View style={[styles.statPill, { backgroundColor: COLORS.mutedSoft }]}>
-                <Text style={[styles.statPillText, { color: COLORS.muted }]}>
-                  {counts.muted} 🚫
-                </Text>
-              </View>
-            )}
+        {/* Mini-barra de conteo solo en eventos con varios artistas */}
+        {isMultiArtist && (
+          <View style={styles.lineupMiniBar}>
+            <Text style={styles.lineupMiniCount}>
+              {lineupRows.length} artistas
+            </Text>
+            <View style={styles.statsRow}>
+              {counts.love > 0 && (
+                <View
+                  style={[styles.statPill, { backgroundColor: COLORS.loveSoft }]}
+                >
+                  <Text style={[styles.statPillText, { color: COLORS.love }]}>
+                    {counts.love} ❤️
+                  </Text>
+                </View>
+              )}
+              {counts.like > 0 && (
+                <View
+                  style={[styles.statPill, { backgroundColor: COLORS.likeSoft }]}
+                >
+                  <Text style={[styles.statPillText, { color: COLORS.like }]}>
+                    {counts.like} 👍
+                  </Text>
+                </View>
+              )}
+              {counts.muted > 0 && (
+                <View
+                  style={[styles.statPill, { backgroundColor: COLORS.mutedSoft }]}
+                >
+                  <Text style={[styles.statPillText, { color: COLORS.muted }]}>
+                    {counts.muted} 🚫
+                  </Text>
+                </View>
+              )}
+            </View>
           </View>
-        </View>
+        )}
       </View>
 
       <FlatList
-        style={styles.multiLineupList}
+        style={styles.lineupList}
         contentContainerStyle={[
-          styles.multiLineupContent,
+          styles.lineupContent,
           { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
         ]}
         data={lineupRows}
@@ -1240,7 +1132,22 @@ export const EventDetailScreen: React.FC = () => {
         removeClippedSubviews
       />
 
-      {scoreModal}
+      {typeof score === 'number' && breakdown && (
+        <ScoreBreakdownModal
+          visible={scoreModalVisible}
+          onClose={() => setScoreModalVisible(false)}
+          eventTitle={event.title}
+          score={score}
+          scoreColor={scoreColor}
+          breakdown={breakdown}
+          distanceKm={distanceKm}
+          sourceLabel={sourceLabel}
+          activeDayFilter={activeDayFilter}
+          isMultiArtist={isMultiArtist}
+          bottomInset={insets.bottom}
+          onPressArtist={handleOpenArtist}
+        />
+      )}
     </View>
   );
 };
@@ -1249,9 +1156,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.bg,
-  },
-  soloContent: {
-    padding: SPACING.md,
   },
   missing: {
     flex: 1,
@@ -1263,76 +1167,38 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontSize: 15,
   },
+  fixedHeader: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.xs,
+    gap: SPACING.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
   heroCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: SPACING.md,
-    gap: SPACING.md,
+    padding: 10,
+    gap: 8,
   },
-  soloHeroImage: {
-    width: '100%',
-    height: 114,
+  photoScoreRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 8,
+  },
+  heroImage: {
+    flex: 1,
+    height: 92,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.surfaceElevated,
   },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  heroTitleCol: {
-    flex: 1,
-    gap: 4,
-  },
-  badgeRow: {
+  venueScoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  kindPill: {
-    backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: RADIUS.pill,
-  },
-  kindPillText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#D8CEFF',
-    letterSpacing: 0.4,
-  },
-  pastYearPill: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 185, 66, 0.45)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: RADIUS.pill,
-  },
-  pastYearPillText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: COLORS.wouldGo,
-    letterSpacing: 0.4,
-  },
-  soloTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: COLORS.text,
-    lineHeight: 26,
-  },
-  soloArtistSubtitle: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  soloTags: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    lineHeight: 16,
+    gap: 8,
   },
   scoreBox: {
     alignItems: 'center',
@@ -1340,38 +1206,44 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: RADIUS.md,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderWidth: 1.5,
-    minWidth: 52,
+    minWidth: 56,
+    flexShrink: 0,
+  },
+  scoreBoxTall: {
+    width: 66,
+    height: 92,
   },
   scoreValue: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
     color: COLORS.text,
     fontVariant: ['tabular-nums'],
+  },
+  scoreValueTall: {
+    fontSize: 22,
   },
   scoreSubRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    marginTop: -2,
+    marginTop: -1,
   },
   scoreLabel: {
-    fontSize: 9.5,
+    fontSize: 10,
     color: COLORS.textSubtle,
     fontWeight: '600',
   },
   venueBox: {
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 10,
-    gap: 5,
-  },
-  venueBoxCompact: {
     paddingHorizontal: 10,
     paddingVertical: 8,
     gap: 4,
+  },
+  venueBoxFlex: {
+    flex: 1,
   },
   venueRow: {
     flexDirection: 'row',
@@ -1406,6 +1278,20 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     flexShrink: 1,
   },
+  pastYearPill: {
+    backgroundColor: COLORS.wouldGoSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 185, 66, 0.45)',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: RADIUS.pill,
+  },
+  pastYearPillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: COLORS.wouldGo,
+    letterSpacing: 0.3,
+  },
   priceWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1431,37 +1317,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     overflow: 'hidden',
   },
-  soloArtistSection: {
-    gap: SPACING.sm,
-  },
-  soloArtistActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  artistProfileLink: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    gap: 6,
-  },
-  artistProfileLinkText: {
-    flex: 1,
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#D8CEFF',
-  },
-  actionsDivider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
   actionsRow: {
     flexDirection: 'row',
     gap: SPACING.xs,
@@ -1472,7 +1327,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 9,
+    paddingVertical: 8,
     paddingHorizontal: 8,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -1481,9 +1336,6 @@ const styles = StyleSheet.create({
   },
   intentBtnPass: {
     flex: 0.85,
-  },
-  intentBtnCompact: {
-    paddingVertical: 7.5,
   },
   intentText: {
     fontSize: 12.5,
@@ -1496,7 +1348,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingVertical: 9,
+    paddingVertical: 8,
     paddingHorizontal: 8,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -1514,42 +1366,6 @@ const styles = StyleSheet.create({
   },
   webBtnTextSoldOut: {
     color: COLORS.muted,
-  },
-  // Multi-artist fixed top section + scrollable bottom list
-  multiFixedHeader: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.xs,
-    gap: SPACING.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-  },
-  multiHeroCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 11,
-    gap: 8,
-  },
-  multiTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  multiThumb: {
-    width: 56,
-    height: 56,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceElevated,
-    flexShrink: 0,
-  },
-  multiTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.text,
-    lineHeight: 22,
   },
   dayTabsRow: {
     gap: 6,
@@ -1603,10 +1419,10 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '700',
   },
-  multiLineupList: {
+  lineupList: {
     flex: 1,
   },
-  multiLineupContent: {
+  lineupContent: {
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
   },

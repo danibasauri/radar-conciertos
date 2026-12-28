@@ -210,7 +210,7 @@ export const AppNavigator: React.FC = () => {
         screenOptions={{
           headerStyle: { backgroundColor: COLORS.surface },
           headerTintColor: COLORS.text,
-          headerTitleStyle: { fontWeight: '700' },
+          headerTitleStyle: { fontWeight: '700', fontSize: 16.5 },
           contentStyle: { backgroundColor: COLORS.bg },
           freezeOnBlur: true,
         }}

@@ -1,8 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import {
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { haversineDistanceKm } from '../scoring';
@@ -10,20 +27,28 @@ import { useAppState } from '../state/AppStateContext';
 import { isEventPast } from '../state/search';
 import { selectEventsForVenue } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
-import { openExternalUrl } from '../utils/deepLinks';
+import type { ScoredEvent } from '../types';
+import { openExternalUrl, openVenueInMaps } from '../utils/deepLinks';
 import { formatDistanceKm, getTodayDateKey } from '../utils/format';
 
 type VenueRoute = RouteProp<RootStackParamList, 'VenueDetail'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
+type EventsTab = 'upcoming' | 'past';
 
 export const VenueDetailScreen: React.FC = () => {
   const route = useRoute<VenueRoute>();
   const navigation = useNavigation<NavProp>();
+  const insets = useSafeAreaInsets();
   const { state, toggleArtistStatus, toggleEventIntent } = useAppState();
 
   const venue = state.venuesById[route.params.venueId];
   const todayKey = useMemo(() => getTodayDateKey(), []);
-  const [showAllPast, setShowAllPast] = useState(false);
+
+  useLayoutEffect(() => {
+    if (venue?.name) {
+      navigation.setOptions({ title: venue.name });
+    }
+  }, [navigation, venue?.name]);
 
   const allVenueEvents = useMemo(
     () =>
@@ -50,8 +75,8 @@ export const VenueDetailScreen: React.FC = () => {
   );
 
   const { upcomingEvents, pastEvents } = useMemo(() => {
-    const upcoming: typeof allVenueEvents = [];
-    const past: typeof allVenueEvents = [];
+    const upcoming: ScoredEvent[] = [];
+    const past: ScoredEvent[] = [];
     for (const item of allVenueEvents) {
       if (isEventPast(item.event, todayKey)) {
         past.push(item);
@@ -62,6 +87,16 @@ export const VenueDetailScreen: React.FC = () => {
     past.sort((a, b) => b.event.startsAt.localeCompare(a.event.startsAt));
     return { upcomingEvents: upcoming, pastEvents: past };
   }, [allVenueEvents, todayKey]);
+
+  const [activeTab, setActiveTab] = useState<EventsTab>(() =>
+    upcomingEvents.length === 0 && pastEvents.length > 0 ? 'past' : 'upcoming'
+  );
+
+  useEffect(() => {
+    setActiveTab(
+      upcomingEvents.length === 0 && pastEvents.length > 0 ? 'past' : 'upcoming'
+    );
+  }, [route.params.venueId]);
 
   const handleOpenEvent = useCallback(
     (eventId: string, forDay?: string) => {
@@ -79,6 +114,56 @@ export const VenueDetailScreen: React.FC = () => {
 
   const noopPressVenue = useCallback(() => {}, []);
 
+  const keyExtractor = useCallback((item: ScoredEvent) => item.event.id, []);
+
+  const renderEventItem = useCallback(
+    ({ item }: { item: ScoredEvent }) => (
+      <EventCard
+        scored={item}
+        homeCity={state.homeLocation.city}
+        onPressEvent={handleOpenEvent}
+        onPressArtist={handleOpenArtist}
+        onPressVenue={noopPressVenue}
+        onToggleArtistStatus={toggleArtistStatus}
+        onToggleIntent={toggleEventIntent}
+      />
+    ),
+    [
+      state.homeLocation.city,
+      handleOpenEvent,
+      handleOpenArtist,
+      noopPressVenue,
+      toggleArtistStatus,
+      toggleEventIntent,
+    ]
+  );
+
+  const topVenueTags = useMemo(() => {
+    const sourceEvents =
+      upcomingEvents.length > 0 ? upcomingEvents : allVenueEvents;
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const item of sourceEvents) {
+      const seenInEvent = new Set<string>();
+      const rawTags: string[] = [
+        ...(item.event.inferredTags ?? []),
+        ...item.lineupArtists.slice(0, 3).flatMap((a) => a.tags),
+      ];
+      for (const raw of rawTags) {
+        const trimmed = raw.trim();
+        const key = trimmed.toLowerCase();
+        if (!key || seenInEvent.has(key)) continue;
+        seenInEvent.add(key);
+        const prev = counts.get(key);
+        if (prev) prev.count += 1;
+        else counts.set(key, { label: trimmed, count: 1 });
+      }
+    }
+    return Array.from(counts.values())
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+      .slice(0, 4)
+      .map((t) => t.label);
+  }, [upcomingEvents, allVenueEvents]);
+
   if (!venue) {
     return (
       <View style={styles.missing}>
@@ -88,97 +173,156 @@ export const VenueDetailScreen: React.FC = () => {
   }
 
   const distanceKm = haversineDistanceKm(state.homeLocation, venue);
+  const hasPastEvents = pastEvents.length > 0;
+  const effectiveTab: EventsTab = hasPastEvents ? activeTab : 'upcoming';
+  const displayedEvents =
+    effectiveTab === 'upcoming' ? upcomingEvents : pastEvents;
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-    >
-      <View style={styles.heroCard}>
-        <Text style={styles.name}>{venue.name}</Text>
-        <Text style={styles.location}>
-          {venue.neighborhood ? `${venue.neighborhood}, ` : ''}
-          {venue.city}, {venue.country} · {formatDistanceKm(distanceKm)}
-        </Text>
-        {venue.capacity && (
-          <Text style={styles.capacity}>
-            Aforo aproximado: {venue.capacity.toLocaleString('es-ES')} personas
-          </Text>
-        )}
+    <View style={styles.container}>
+      {/* Cabecera fija compacta (el nombre de la sala ya está en el header nativo) */}
+      <View style={styles.fixedHeader}>
+        <View style={styles.infoCard}>
+          <View style={styles.infoLeft}>
+            <View style={styles.locationRow}>
+              <Ionicons
+                name="location-outline"
+                size={14}
+                color={COLORS.textMuted}
+              />
+              <Text style={styles.location} numberOfLines={1}>
+                {venue.neighborhood ? `${venue.neighborhood}, ` : ''}
+                {venue.city}
+                {venue.country && venue.country !== 'España'
+                  ? `, ${venue.country}`
+                  : ''}
+                {' · '}
+                {formatDistanceKm(distanceKm)}
+              </Text>
+            </View>
+            {venue.capacity && (
+              <Text style={styles.metaSubLine}>
+                Aforo aproximado: {venue.capacity.toLocaleString('es-ES')}{' '}
+                personas
+              </Text>
+            )}
+            {topVenueTags.length > 0 && (
+              <Text style={styles.metaSubLine} numberOfLines={1}>
+                Suele programar: {topVenueTags.join(' · ')}
+              </Text>
+            )}
+          </View>
 
-        {venue.sourceUrl && (
-          <View style={styles.actionsRow}>
+          <View style={styles.venueActions}>
             <Pressable
-              onPress={() => openExternalUrl(venue.sourceUrl!)}
-              style={({ pressed }) => [styles.webBtn, pressed && styles.pressed]}
+              onPress={() => void openVenueInMaps(venue)}
+              style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+              accessibilityRole="link"
+              accessibilityLabel={`Abrir ubicación de ${venue.name} en Maps`}
             >
-              <Ionicons name="open-outline" size={16} color={COLORS.accent} />
-              <Text style={styles.webBtnText}>Web oficial</Text>
+              <Ionicons name="map-outline" size={14} color="#D8CEFF" />
+              <Text style={styles.actionBtnText}>Mapa</Text>
             </Pressable>
+
+            {venue.sourceUrl && (
+              <Pressable
+                onPress={() => void openExternalUrl(venue.sourceUrl!)}
+                style={({ pressed }) => [
+                  styles.actionBtn,
+                  styles.webBtn,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="link"
+                accessibilityLabel={`Web oficial de ${venue.name}`}
+              >
+                <Ionicons
+                  name="open-outline"
+                  size={14}
+                  color={COLORS.textMuted}
+                />
+                <Text style={styles.webBtnText}>Web</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+
+        {/* Selector de 2 pestañas solo si hay pasados; si no, encabezado fino */}
+        {hasPastEvents ? (
+          <View style={styles.tabsRow}>
+            <Pressable
+              onPress={() => setActiveTab('upcoming')}
+              style={[
+                styles.tabBtn,
+                effectiveTab === 'upcoming' && styles.tabBtnActive,
+              ]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: effectiveTab === 'upcoming' }}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  effectiveTab === 'upcoming' && styles.tabTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                Próximos ({upcomingEvents.length})
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setActiveTab('past')}
+              style={[
+                styles.tabBtn,
+                effectiveTab === 'past' && styles.tabBtnActive,
+              ]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: effectiveTab === 'past' }}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  effectiveTab === 'past' && styles.tabTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                Pasados ({pastEvents.length})
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.singleTabHeader}>
+            <Text style={styles.singleTabHeaderText}>
+              Próxima programación ({upcomingEvents.length})
+            </Text>
           </View>
         )}
       </View>
 
-      <Text style={styles.sectionTitle}>
-        Próxima programación ({upcomingEvents.length})
-      </Text>
-
-      {upcomingEvents.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <Text style={styles.emptyText}>
-            No hay conciertos próximos activos en {venue.name}.
-          </Text>
-        </View>
-      ) : (
-        upcomingEvents.map((item) => (
-          <EventCard
-            key={item.event.id}
-            scored={item}
-            homeCity={state.homeLocation.city}
-            onPressEvent={handleOpenEvent}
-            onPressArtist={handleOpenArtist}
-            onPressVenue={noopPressVenue}
-            onToggleArtistStatus={toggleArtistStatus}
-            onToggleIntent={toggleEventIntent}
-          />
-        ))
-      )}
-
-      {pastEvents.length > 0 && (
-        <View style={styles.pastSection}>
-          <Text style={styles.sectionTitle}>
-            Ediciones / eventos pasados ({pastEvents.length})
-          </Text>
-          {(showAllPast ? pastEvents : pastEvents.slice(0, 5)).map((item) => (
-            <EventCard
-              key={item.event.id}
-              scored={item}
-              homeCity={state.homeLocation.city}
-              onPressEvent={handleOpenEvent}
-              onPressArtist={handleOpenArtist}
-              onPressVenue={noopPressVenue}
-              onToggleArtistStatus={toggleArtistStatus}
-              onToggleIntent={toggleEventIntent}
-            />
-          ))}
-          {pastEvents.length > 5 && (
-            <Pressable
-              onPress={() => setShowAllPast((prev) => !prev)}
-              style={({ pressed }) => [
-                styles.showMorePastBtn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.showMorePastText}>
-                {showAllPast
-                  ? 'Mostrar menos'
-                  : `Ver los ${pastEvents.length} eventos pasados`}
-              </Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-    </ScrollView>
+      {/* Lista inferior fija con scroll independiente */}
+      <FlatList
+        style={styles.eventsList}
+        contentContainerStyle={[
+          styles.eventsListContent,
+          { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
+        ]}
+        data={displayedEvents}
+        keyExtractor={keyExtractor}
+        renderItem={renderEventItem}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>
+              {effectiveTab === 'upcoming'
+                ? `No hay conciertos próximos activos en ${venue.name}.`
+                : `No hay eventos pasados registrados en ${venue.name}.`}
+            </Text>
+          </View>
+        }
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews
+      />
+    </View>
   );
 };
 
@@ -186,10 +330,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.bg,
-  },
-  content: {
-    padding: SPACING.lg,
-    paddingBottom: SPACING.xl,
   },
   missing: {
     flex: 1,
@@ -201,76 +341,124 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontSize: 15,
   },
-  heroCard: {
+  fixedHeader: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.xs,
+    gap: SPACING.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  infoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: SPACING.sm,
-    marginBottom: SPACING.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  name: {
-    fontSize: 25,
-    fontWeight: '800',
-    color: COLORS.text,
+  infoLeft: {
+    flex: 1,
+    gap: 3,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   location: {
-    fontSize: 14,
-    color: COLORS.textMuted,
-  },
-  capacity: {
-    fontSize: 12,
-    color: COLORS.textSubtle,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginTop: SPACING.sm,
-  },
-  followBtn: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surfaceElevated,
-  },
-  followBtnActive: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderColor: COLORS.wouldGo,
-  },
-  followBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     color: COLORS.text,
   },
-  webBtn: {
+  metaSubLine: {
+    fontSize: 11.5,
+    color: COLORS.textSubtle,
+    paddingLeft: 19,
+  },
+  venueActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.accent,
     backgroundColor: COLORS.accentSoft,
   },
-  webBtnText: {
-    fontSize: 14,
+  actionBtnText: {
+    fontSize: 12,
     fontWeight: '700',
     color: '#D8CEFF',
   },
-  sectionTitle: {
-    fontSize: 16,
+  webBtn: {
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  webBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 3,
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
+    borderRadius: RADIUS.sm,
+  },
+  tabBtnActive: {
+    backgroundColor: COLORS.accent,
+  },
+  tabText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  tabTextActive: {
+    color: '#FFFFFF',
     fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: SPACING.md,
+  },
+  singleTabHeader: {
+    paddingHorizontal: 2,
+    paddingTop: 2,
+  },
+  singleTabHeaderText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSubtle,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  eventsList: {
+    flex: 1,
+  },
+  eventsListContent: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
   },
   emptyBox: {
     backgroundColor: COLORS.surface,
@@ -283,24 +471,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 13,
     color: COLORS.textMuted,
-  },
-  pastSection: {
-    marginTop: SPACING.lg,
-  },
-  showMorePastBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-    marginTop: SPACING.xs,
-  },
-  showMorePastText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.accent,
+    textAlign: 'center',
   },
   pressed: {
     opacity: 0.78,

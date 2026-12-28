@@ -47,6 +47,7 @@ interface PersistedPreviewMetaEntry {
   deezerArtistId?: string;
   deezerArtistName?: string;
   deezerArtistSavedAt?: number;
+  artistImageUrl?: string;
   itunesTracks?: PreviewTrack[];
   itunesSavedAt?: number;
   emptyUntil?: number;
@@ -69,6 +70,7 @@ type FetchJsonOutcome<T> =
     };
 
 const previewCache = new Map<string, ArtistPreviewResult>();
+const artistImageMemoryCache = new Map<string, string | null>();
 const inFlightRequests = new Map<string, InFlightPreviewEntry>();
 
 let persistedMetaMap: Map<string, PersistedPreviewMetaEntry> | null = null;
@@ -91,6 +93,7 @@ export function getPreviewErrorMessage(code: PreviewFetchErrorCode): string {
 
 export async function clearArtistPreviewCache(): Promise<void> {
   previewCache.clear();
+  artistImageMemoryCache.clear();
   persistedMetaMap = new Map();
   if (persistWriteTimer !== null) {
     clearTimeout(persistWriteTimer);
@@ -161,6 +164,10 @@ async function loadPersistedMeta(): Promise<
                       itunesTracks: entry.itunesTracks,
                       itunesSavedAt: entry.itunesSavedAt,
                     }
+                  : {}),
+                ...(typeof entry.artistImageUrl === 'string' &&
+                /^https?:\/\//i.test(entry.artistImageUrl)
+                  ? { artistImageUrl: entry.artistImageUrl }
                   : {}),
                 ...(hasValidEmpty ? { emptyUntil: entry.emptyUntil } : {}),
               });
@@ -366,6 +373,8 @@ interface RawDeezerArtistSearch {
     id?: number | string;
     name?: string;
     nb_fan?: number;
+    picture_big?: string;
+    picture_medium?: string;
   }>;
 }
 
@@ -440,7 +449,7 @@ async function fetchDeezerPreviews(
   cachedArtist?: { id: string; name?: string }
 ): Promise<{
   tracks: PreviewTrack[];
-  resolvedArtist?: { id: string; name: string };
+  resolvedArtist?: { id: string; name: string; imageUrl?: string };
   errorCode?: PreviewFetchErrorCode;
 }> {
   if (signal?.aborted) return { tracks: [] };
@@ -518,6 +527,8 @@ async function fetchDeezerPreviews(
 
   const bestId = String(bestArtist.id);
   const bestName = bestArtist.name || queryName;
+  const bestImageUrl =
+    bestArtist.picture_big || bestArtist.picture_medium || undefined;
   const topUrl = `https://api.deezer.com/artist/${encodeURIComponent(
     bestId
   )}/top?limit=${Math.max(limit * 2, 8)}`;
@@ -526,7 +537,7 @@ async function fetchDeezerPreviews(
     if (topRes.aborted) return { tracks: [] };
     return {
       tracks: [],
-      resolvedArtist: { id: bestId, name: bestName },
+      resolvedArtist: { id: bestId, name: bestName, imageUrl: bestImageUrl },
       errorCode: topRes.errorCode,
     };
   }
@@ -534,14 +545,14 @@ async function fetchDeezerPreviews(
   if (topPayloadErr) {
     return {
       tracks: [],
-      resolvedArtist: { id: bestId, name: bestName },
+      resolvedArtist: { id: bestId, name: bestName, imageUrl: bestImageUrl },
       errorCode: topPayloadErr,
     };
   }
 
   return {
     tracks: extractDeezerPreviewTracks(bestName, topRes.data, limit),
-    resolvedArtist: { id: bestId, name: bestName },
+    resolvedArtist: { id: bestId, name: bestName, imageUrl: bestImageUrl },
   };
 }
 
@@ -826,10 +837,19 @@ export async function fetchArtistPreviews(
         providerErrors.push(deezerRes.errorCode);
       }
       if (deezerRes.resolvedArtist) {
+        if (deezerRes.resolvedArtist.imageUrl) {
+          artistImageMemoryCache.set(
+            artistKey,
+            deezerRes.resolvedArtist.imageUrl
+          );
+        }
         upsertPersistedMeta(artistKey, {
           deezerArtistId: deezerRes.resolvedArtist.id,
           deezerArtistName: deezerRes.resolvedArtist.name,
           deezerArtistSavedAt: Date.now(),
+          ...(deezerRes.resolvedArtist.imageUrl
+            ? { artistImageUrl: deezerRes.resolvedArtist.imageUrl }
+            : {}),
           emptyUntil: undefined,
         });
       }
@@ -924,4 +944,94 @@ export async function fetchArtistPreviews(
   };
   inFlightRequests.set(artistKey, entry);
   return attachCallerAbort(entry, callerSignal);
+}
+
+/**
+ * Synchronous check for an already-cached artist photo (Deezer portrait or preview artwork).
+ */
+export function getCachedArtistImageUrl(artistName: string): string | null {
+  const artistKey = normalizeArtistPreviewKey(artistName);
+  if (!artistKey) return null;
+  const mem = artistImageMemoryCache.get(artistKey);
+  if (mem) return mem;
+  const persisted = persistedMetaMap?.get(artistKey)?.artistImageUrl;
+  if (persisted) {
+    artistImageMemoryCache.set(artistKey, persisted);
+    return persisted;
+  }
+  const previewArt = previewCache.get(artistKey)?.tracks[0]?.artworkUrl;
+  if (previewArt) return previewArt;
+  return null;
+}
+
+/**
+ * Fetches an official square artist portrait from Deezer (0 €, no API key) and caches it
+ * alongside the Deezer artist ID so subsequent audio previews also hit the fast path.
+ */
+export async function fetchArtistImageUrl(
+  artistName: string,
+  signal?: AbortSignal
+): Promise<string | null> {
+  const cleanedName = cleanArtistSearchQuery(artistName);
+  const artistKey = normalizeText(cleanedName);
+  if (!artistKey) return null;
+
+  if (artistImageMemoryCache.has(artistKey)) {
+    return artistImageMemoryCache.get(artistKey) ?? null;
+  }
+
+  const metaMap = await loadPersistedMeta();
+  if (signal?.aborted) return null;
+
+  const meta = metaMap.get(artistKey);
+  if (meta?.artistImageUrl) {
+    artistImageMemoryCache.set(artistKey, meta.artistImageUrl);
+    return meta.artistImageUrl;
+  }
+
+  // Deezer blocks browser CORS; on web fall back to cached iTunes track artwork if present
+  if (Platform.OS === 'web') {
+    const itunesArt = meta?.itunesTracks?.[0]?.artworkUrl ?? null;
+    if (itunesArt) artistImageMemoryCache.set(artistKey, itunesArt);
+    return itunesArt;
+  }
+
+  const searchUrl = `https://api.deezer.com/search/artist?q=${encodeURIComponent(
+    cleanedName
+  )}&limit=5`;
+  const res = await fetchJsonWithTimeout<RawDeezerArtistSearch>(
+    searchUrl,
+    signal
+  );
+  if (!res.ok || signal?.aborted) {
+    return null;
+  }
+  if (classifyDeezerPayloadError(res.data?.error)) {
+    return null;
+  }
+
+  const candidates = Array.isArray(res.data?.data) ? res.data.data : [];
+  const exactMatches = candidates
+    .filter(
+      (item) =>
+        item.id != null &&
+        typeof item.name === 'string' &&
+        scoreArtistNameMatch(item.name, cleanedName) === 2
+    )
+    .sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0));
+
+  const best = exactMatches[0];
+  const imageUrl = best?.picture_big || best?.picture_medium || null;
+
+  if (best?.id) {
+    upsertPersistedMeta(artistKey, {
+      deezerArtistId: String(best.id),
+      deezerArtistName: best.name || cleanedName,
+      deezerArtistSavedAt: Date.now(),
+      ...(imageUrl ? { artistImageUrl: imageUrl } : {}),
+    });
+  }
+
+  artistImageMemoryCache.set(artistKey, imageUrl);
+  return imageUrl;
 }

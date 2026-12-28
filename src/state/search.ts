@@ -373,9 +373,38 @@ function buildFallbackMutedScoredEvent(
   };
 }
 
+interface CachedEventText {
+  venueId: string;
+  primaryNorm: string;
+  primaryWords: string[];
+  lineupNormNames: string[];
+  venuePrimaryNorm: string;
+  secondaryNorm: string;
+  allNorm: string;
+}
+
+interface CachedArtistText {
+  primaryNorm: string;
+  primaryWords: string[];
+  secondaryNorm: string;
+  allNorm: string;
+}
+
+interface CachedVenueText {
+  primaryNorm: string;
+  primaryWords: string[];
+  secondaryNorm: string;
+  allNorm: string;
+}
+
+const eventTextCache = new WeakMap<Event, CachedEventText>();
+const artistTextCache = new WeakMap<Artist, CachedArtistText>();
+const venueTextCache = new WeakMap<Venue, CachedVenueText>();
+
 /**
  * Builds a pre-normalized, memoizable search index for the entire catalog.
- * Designed to run only when catalog entities, homeLocation, or day changes.
+ * Static normalized text is cached per entity reference via WeakMap so voting
+ * an artist or event never re-normalizes thousands of unchanged strings.
  */
 export function buildSearchIndex(
   input: Pick<
@@ -423,6 +452,9 @@ export function buildSearchIndex(
       );
     }
 
+    const cachedText = eventTextCache.get(event);
+    const needsTextBuild = !cachedText || cachedText.venueId !== venue.id;
+
     const lineupNormNames: string[] = [];
     const lineupRawTags: string[] = [];
     const seenArtistInEvent = new Set<string>();
@@ -432,10 +464,18 @@ export function buildSearchIndex(
       seenArtistInEvent.add(entry.artistId);
 
       const artist = artistsById[entry.artistId];
-      const displayName = artist?.name ?? entry.artistName ?? '';
-      if (displayName) {
-        const normName = normalizeSearchText(displayName);
-        if (normName) lineupNormNames.push(normName);
+
+      if (needsTextBuild) {
+        const displayName = artist?.name ?? entry.artistName ?? '';
+        if (displayName) {
+          const normName = normalizeSearchText(displayName);
+          if (normName) lineupNormNames.push(normName);
+        }
+        if (artist && artist.tags.length > 0 && lineupRawTags.length < 24) {
+          for (const tag of artist.tags.slice(0, 3)) {
+            lineupRawTags.push(tag);
+          }
+        }
       }
 
       if (artist) {
@@ -454,65 +494,75 @@ export function buildSearchIndex(
             artistNearestDist.set(artist.id, { km: distanceKm, city: venue.city });
           }
         }
-
-        if (artist.tags.length > 0 && lineupRawTags.length < 24) {
-          for (const tag of artist.tags.slice(0, 3)) {
-            lineupRawTags.push(tag);
-          }
-        }
       }
     }
 
-    const dateKeys = getEventDateKeys(event);
-    const monthTokens = new Set<string>();
-    const yearTokens = new Set<string>();
-    for (const key of dateKeys) {
-      const year = key.slice(0, 4);
-      const month = Number.parseInt(key.slice(5, 7), 10);
-      if (year) yearTokens.add(year);
-      if (MONTH_KEYWORDS_ES[month]) monthTokens.add(MONTH_KEYWORDS_ES[month]);
+    let resolvedText: CachedEventText;
+    if (!needsTextBuild && cachedText) {
+      resolvedText = cachedText;
+    } else {
+      const dateKeys = getEventDateKeys(event);
+      const monthTokens = new Set<string>();
+      const yearTokens = new Set<string>();
+      for (const key of dateKeys) {
+        const year = key.slice(0, 4);
+        const month = Number.parseInt(key.slice(5, 7), 10);
+        if (year) yearTokens.add(year);
+        if (MONTH_KEYWORDS_ES[month]) monthTokens.add(MONTH_KEYWORDS_ES[month]);
+      }
+
+      const kindKeyword =
+        event.kind === 'festival'
+          ? 'festival'
+          : event.kind === 'club'
+          ? 'club'
+          : 'concierto';
+
+      const primaryNorm = normalizeSearchText(event.title);
+      const primaryWords = tokenizeSearchQuery(primaryNorm);
+      const venuePrimaryNorm = normalizeSearchText(venue.name);
+
+      const rawSecondaryParts = [
+        venue.name,
+        venue.neighborhood ?? '',
+        venue.city,
+        venue.country,
+        event.municipality ?? '',
+        kindKeyword,
+        ...Array.from(monthTokens),
+        ...Array.from(yearTokens),
+        ...(event.inferredTags ?? []),
+        ...lineupRawTags,
+        ...lineupNormNames,
+      ];
+      const secondaryNorm = expandWithAliases(
+        normalizeSearchText(rawSecondaryParts.join(' '))
+      );
+      const allNorm = `${primaryNorm} ${secondaryNorm}`.trim();
+
+      resolvedText = {
+        venueId: venue.id,
+        primaryNorm,
+        primaryWords,
+        lineupNormNames,
+        venuePrimaryNorm,
+        secondaryNorm,
+        allNorm,
+      };
+      eventTextCache.set(event, resolvedText);
     }
-
-    const kindKeyword =
-      event.kind === 'festival'
-        ? 'festival'
-        : event.kind === 'club'
-        ? 'club'
-        : 'concierto';
-
-    const primaryNorm = normalizeSearchText(event.title);
-    const primaryWords = tokenizeSearchQuery(primaryNorm);
-    const venuePrimaryNorm = normalizeSearchText(venue.name);
-
-    const rawSecondaryParts = [
-      venue.name,
-      venue.neighborhood ?? '',
-      venue.city,
-      venue.country,
-      event.municipality ?? '',
-      kindKeyword,
-      ...Array.from(monthTokens),
-      ...Array.from(yearTokens),
-      ...(event.inferredTags ?? []),
-      ...lineupRawTags,
-      ...lineupNormNames,
-    ];
-    const secondaryNorm = expandWithAliases(
-      normalizeSearchText(rawSecondaryParts.join(' '))
-    );
-    const allNorm = `${primaryNorm} ${secondaryNorm}`.trim();
 
     indexedEvents.push({
       event,
       venue,
       isPast: past,
       distanceKm,
-      primaryNorm,
-      primaryWords,
-      lineupNormNames,
-      venuePrimaryNorm,
-      secondaryNorm,
-      allNorm,
+      primaryNorm: resolvedText.primaryNorm,
+      primaryWords: resolvedText.primaryWords,
+      lineupNormNames: resolvedText.lineupNormNames,
+      venuePrimaryNorm: resolvedText.venuePrimaryNorm,
+      secondaryNorm: resolvedText.secondaryNorm,
+      allNorm: resolvedText.allNorm,
     });
   }
 
@@ -532,21 +582,26 @@ export function buildSearchIndex(
       }
     }
 
-    const primaryNorm = normalizeSearchText(artist.name);
-    const primaryWords = tokenizeSearchQuery(primaryNorm);
-    const secondaryNorm = expandWithAliases(
-      normalizeSearchText(artist.tags.join(' '))
-    );
-    const allNorm = secondaryNorm
-      ? `${primaryNorm} ${secondaryNorm}`
-      : primaryNorm;
+    let text = artistTextCache.get(artist);
+    if (!text) {
+      const primaryNorm = normalizeSearchText(artist.name);
+      const primaryWords = tokenizeSearchQuery(primaryNorm);
+      const secondaryNorm = expandWithAliases(
+        normalizeSearchText(artist.tags.join(' '))
+      );
+      const allNorm = secondaryNorm
+        ? `${primaryNorm} ${secondaryNorm}`
+        : primaryNorm;
+      text = { primaryNorm, primaryWords, secondaryNorm, allNorm };
+      artistTextCache.set(artist, text);
+    }
 
     indexedArtists.push({
       artist,
-      primaryNorm,
-      primaryWords,
-      secondaryNorm,
-      allNorm,
+      primaryNorm: text.primaryNorm,
+      primaryWords: text.primaryWords,
+      secondaryNorm: text.secondaryNorm,
+      allNorm: text.allNorm,
       upcomingCount: upcoming,
       pastCount: past,
       nearestUpcomingDistanceKm: nearest ? nearest.km : null,
@@ -561,26 +616,31 @@ export function buildSearchIndex(
     const upcoming = venueUpcomingCount.get(venue.id) ?? 0;
     const past = venuePastCount.get(venue.id) ?? 0;
 
-    const primaryNorm = normalizeSearchText(venue.name);
-    const primaryWords = tokenizeSearchQuery(primaryNorm);
-    const secondaryNorm = expandWithAliases(
-      normalizeSearchText(
-        [venue.neighborhood ?? '', venue.city, venue.country].join(' ')
-      )
-    );
-    const allNorm = secondaryNorm
-      ? `${primaryNorm} ${secondaryNorm}`
-      : primaryNorm;
+    let text = venueTextCache.get(venue);
+    if (!text) {
+      const primaryNorm = normalizeSearchText(venue.name);
+      const primaryWords = tokenizeSearchQuery(primaryNorm);
+      const secondaryNorm = expandWithAliases(
+        normalizeSearchText(
+          [venue.neighborhood ?? '', venue.city, venue.country].join(' ')
+        )
+      );
+      const allNorm = secondaryNorm
+        ? `${primaryNorm} ${secondaryNorm}`
+        : primaryNorm;
+      text = { primaryNorm, primaryWords, secondaryNorm, allNorm };
+      venueTextCache.set(venue, text);
+    }
 
     indexedVenues.push({
       venue,
       distanceKm,
       upcomingCount: upcoming,
       pastCount: past,
-      primaryNorm,
-      primaryWords,
-      secondaryNorm,
-      allNorm,
+      primaryNorm: text.primaryNorm,
+      primaryWords: text.primaryWords,
+      secondaryNorm: text.secondaryNorm,
+      allNorm: text.allNorm,
     });
   }
 
@@ -686,6 +746,11 @@ function computeEventMatchScore(
 
 export interface ExecuteGlobalSearchOptions {
   includePast?: boolean;
+  /**
+   * Optional active UI scope to avoid scoring/sorting unused categories
+   * (especially critical when query is empty on the Search tab).
+   */
+  scope?: SearchScope;
   /** Limits applied to non-empty query results to keep rendering snappy */
   maxArtists?: number;
   maxVenues?: number;
@@ -704,6 +769,7 @@ export function executeGlobalSearch(
   options?: ExecuteGlobalSearchOptions
 ): GlobalSearchResult {
   const includePast = Boolean(options?.includePast);
+  const scope = options?.scope;
   const maxArtists = options?.maxArtists ?? 80;
   const maxVenues = options?.maxVenues ?? 80;
   const maxEvents = options?.maxEvents ?? 100;
@@ -714,14 +780,41 @@ export function executeGlobalSearch(
   const hasQuery = tokens.length > 0;
   const mentionsYear = /\b(19|20)\d{2}\b/.test(trimmed);
 
-  const scoringCtx = buildScoringContext(selectorInput);
   const weights = selectorInput.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
+
+  // Fast exit: zero-state `all` screen only displays recent searches + genre tags (0 scoring!)
+  if (!hasQuery && scope === 'all') {
+    return {
+      query: rawQuery,
+      hasQuery: false,
+      artists: [],
+      venues: [],
+      events: [],
+      festivals: [],
+      totalArtists: 0,
+      totalVenues: index.venues.length,
+      totalEvents: 0,
+      totalFestivals: 0,
+      sectionOrder: ['artists', 'venues', 'events'],
+      hiddenPastEventCount: 0,
+      hiddenPastFestivalCount: 0,
+      mentionsYear,
+    };
+  }
+
+  let cachedScoringCtx: ReturnType<typeof buildScoringContext> | null = null;
+  const getScoringCtx = () => {
+    if (!cachedScoringCtx) {
+      cachedScoringCtx = buildScoringContext(selectorInput);
+    }
+    return cachedScoringCtx;
+  };
 
   const scoreEventCandidate = (
     item: IndexedEvent,
     matchScore: number
   ): SearchEventResult | null => {
-    const scoredRaw = scoreEvent(item.event, scoringCtx, weights, {
+    const scoredRaw = scoreEvent(item.event, getScoringCtx(), weights, {
       includeDistantNoise: true,
       includePassed: true,
     });
@@ -752,99 +845,116 @@ export function executeGlobalSearch(
     };
   };
 
-  // --- Empty query: curated browse views per scope ---
+  // --- Empty query: curated browse views per scope (only computes the active scope) ---
   if (!hasQuery) {
-    const browseVenues: SearchVenueResult[] = index.venues
-      .map((item) => ({
-        venue: item.venue,
-        distanceKm: item.distanceKm,
-        upcomingCount: item.upcomingCount,
-        pastCount: item.pastCount,
-        matchScore: 0,
-        rankScore: computeVenueRankScore(item, 0),
-      }))
-      .sort((a, b) => {
-        const aLocal = a.distanceKm <= weights.nearbyMaxDistanceKm;
-        const bLocal = b.distanceKm <= weights.nearbyMaxDistanceKm;
-        if (aLocal !== bLocal) return aLocal ? -1 : 1;
-        if (b.upcomingCount !== a.upcomingCount) {
-          return b.upcomingCount - a.upcomingCount;
-        }
-        return a.distanceKm - b.distanceKm;
-      })
-      .slice(0, maxVenues);
+    const needVenues = !scope || scope === 'venues';
+    const needArtists = !scope || scope === 'artists';
+    const needEvents = !scope || scope === 'events';
+    const needFestivals = !scope || scope === 'festivals';
 
-    const browseArtists: SearchArtistResult[] = index.artists
-      .filter(
-        (item) =>
-          item.artist.status !== 'muted' &&
-          (item.upcomingCount > 0 ||
-            item.artist.status === 'love' ||
-            item.artist.status === 'like')
-      )
-      .map((item) => ({
-        artist: item.artist,
-        upcomingCount: item.upcomingCount,
-        pastCount: item.pastCount,
-        nearestUpcomingDistanceKm: item.nearestUpcomingDistanceKm,
-        nearestUpcomingCity: item.nearestUpcomingCity,
-        matchScore: 0,
-        rankScore: computeArtistRankScore(item, 0),
-      }))
-      .sort((a, b) => {
-        if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
-        return a.artist.name.localeCompare(b.artist.name);
-      })
-      .slice(0, maxArtists);
+    const browseVenues: SearchVenueResult[] = needVenues
+      ? index.venues
+          .map((item) => ({
+            venue: item.venue,
+            distanceKm: item.distanceKm,
+            upcomingCount: item.upcomingCount,
+            pastCount: item.pastCount,
+            matchScore: 0,
+            rankScore: computeVenueRankScore(item, 0),
+          }))
+          .sort((a, b) => {
+            const aLocal = a.distanceKm <= weights.nearbyMaxDistanceKm;
+            const bLocal = b.distanceKm <= weights.nearbyMaxDistanceKm;
+            if (aLocal !== bLocal) return aLocal ? -1 : 1;
+            if (b.upcomingCount !== a.upcomingCount) {
+              return b.upcomingCount - a.upcomingCount;
+            }
+            return a.distanceKm - b.distanceKm;
+          })
+          .slice(0, maxVenues)
+      : [];
+
+    const browseArtists: SearchArtistResult[] = needArtists
+      ? index.artists
+          .filter(
+            (item) =>
+              item.artist.status !== 'muted' &&
+              (item.upcomingCount > 0 ||
+                item.artist.status === 'love' ||
+                item.artist.status === 'like')
+          )
+          .map((item) => ({
+            artist: item.artist,
+            upcomingCount: item.upcomingCount,
+            pastCount: item.pastCount,
+            nearestUpcomingDistanceKm: item.nearestUpcomingDistanceKm,
+            nearestUpcomingCity: item.nearestUpcomingCity,
+            matchScore: 0,
+            rankScore: computeArtistRankScore(item, 0),
+          }))
+          .sort((a, b) => {
+            if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
+            return a.artist.name.localeCompare(b.artist.name);
+          })
+          .slice(0, maxArtists)
+      : [];
 
     let hiddenPastEventCount = 0;
     let hiddenPastFestivalCount = 0;
-    const eligibleEvents: IndexedEvent[] = [];
-
-    for (const item of index.events) {
-      if (item.isPast && !includePast) {
-        hiddenPastEventCount += 1;
-        if (item.event.kind === 'festival') hiddenPastFestivalCount += 1;
-        continue;
-      }
-      if (!includePast && item.event.intent === 'passed') continue;
-      eligibleEvents.push(item);
-    }
-
     const scoredBrowseEvents: SearchEventResult[] = [];
-    for (const item of eligibleEvents) {
-      const res = scoreEventCandidate(item, 0);
-      if (res && !res.allMuted) {
-        scoredBrowseEvents.push(res);
+    let allBrowseFestivals: SearchEventResult[] = [];
+
+    if (needEvents || needFestivals) {
+      const onlyFestivals = needFestivals && !needEvents;
+      const eligibleEvents: IndexedEvent[] = [];
+
+      for (const item of index.events) {
+        if (onlyFestivals && item.event.kind !== 'festival') continue;
+        if (item.isPast && !includePast) {
+          hiddenPastEventCount += 1;
+          if (item.event.kind === 'festival') hiddenPastFestivalCount += 1;
+          continue;
+        }
+        if (!includePast && item.event.intent === 'passed') continue;
+        eligibleEvents.push(item);
       }
+
+      for (const item of eligibleEvents) {
+        const res = scoreEventCandidate(item, 0);
+        if (res && !res.allMuted) {
+          scoredBrowseEvents.push(res);
+        }
+      }
+
+      scoredBrowseEvents.sort((a, b) => {
+        if (a.isPast !== b.isPast) return a.isPast ? 1 : -1;
+        if (a.isPast && b.isPast) {
+          return compareIso(b.scored.event.startsAt, a.scored.event.startsAt);
+        }
+        if (b.scored.score !== a.scored.score) {
+          return b.scored.score - a.scored.score;
+        }
+        return compareIso(a.scored.event.startsAt, b.scored.event.startsAt);
+      });
+
+      allBrowseFestivals = onlyFestivals
+        ? scoredBrowseEvents
+        : scoredBrowseEvents.filter(
+            (item) => item.scored.event.kind === 'festival'
+          );
     }
-
-    scoredBrowseEvents.sort((a, b) => {
-      if (a.isPast !== b.isPast) return a.isPast ? 1 : -1;
-      if (a.isPast && b.isPast) {
-        return compareIso(b.scored.event.startsAt, a.scored.event.startsAt);
-      }
-      if (b.scored.score !== a.scored.score) {
-        return b.scored.score - a.scored.score;
-      }
-      return compareIso(a.scored.event.startsAt, b.scored.event.startsAt);
-    });
-
-    const allBrowseFestivals = scoredBrowseEvents.filter(
-      (item) => item.scored.event.kind === 'festival'
-    );
 
     return {
       query: rawQuery,
       hasQuery: false,
       artists: browseArtists,
       venues: browseVenues,
-      events: scoredBrowseEvents.slice(0, maxEvents),
-      festivals: allBrowseFestivals.slice(0, maxEvents),
+      events: needEvents ? scoredBrowseEvents.slice(0, maxEvents) : [],
+      festivals: needFestivals ? allBrowseFestivals.slice(0, maxEvents) : [],
       totalArtists: browseArtists.length,
       totalVenues: index.venues.length,
-      totalEvents: scoredBrowseEvents.length,
-      totalFestivals: allBrowseFestivals.length,
+      totalEvents: needEvents ? scoredBrowseEvents.length : 0,
+      totalFestivals: needFestivals ? allBrowseFestivals.length : 0,
       sectionOrder: ['artists', 'venues', 'events'],
       hiddenPastEventCount,
       hiddenPastFestivalCount,
@@ -993,40 +1103,60 @@ export function executeGlobalSearch(
     }
   }
 
-  // Pre-cap extreme broad 1-char queries before running full event scoring
-  rawEventMatches.sort((a, b) => {
-    if (a.item.isPast !== b.item.isPast) return a.item.isPast ? 1 : -1;
-    if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
-    if (a.item.isPast && b.item.isPast) {
-      return compareIso(b.item.event.startsAt, a.item.event.startsAt);
-    }
-    return compareIso(a.item.event.startsAt, b.item.event.startsAt);
-  });
+  // Pre-cap extreme broad 1-char queries before running full event scoring.
+  // When searching in `artists` or `venues` scope, skip scoring events entirely
+  // while keeping accurate badge counts (`totalEvents` / `totalFestivals`).
+  const rawFestivalMatchesCount = rawEventMatches.reduce(
+    (acc, m) => acc + (m.item.event.kind === 'festival' ? 1 : 0),
+    0
+  );
 
-  const eventsToScore = rawEventMatches.slice(0, Math.max(maxEvents * 3, 360));
+  const shouldScoreEvents =
+    !scope || scope === 'all' || scope === 'events' || scope === 'festivals';
+
   const matchedEvents: SearchEventResult[] = [];
-  for (const candidate of eventsToScore) {
-    const scoredRes = scoreEventCandidate(candidate.item, candidate.matchScore);
-    if (scoredRes) {
-      matchedEvents.push(scoredRes);
+  if (shouldScoreEvents) {
+    const candidatesPool =
+      scope === 'festivals'
+        ? rawEventMatches.filter((m) => m.item.event.kind === 'festival')
+        : rawEventMatches;
+
+    candidatesPool.sort((a, b) => {
+      if (a.item.isPast !== b.item.isPast) return a.item.isPast ? 1 : -1;
+      if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
+      if (a.item.isPast && b.item.isPast) {
+        return compareIso(b.item.event.startsAt, a.item.event.startsAt);
+      }
+      return compareIso(a.item.event.startsAt, b.item.event.startsAt);
+    });
+
+    const scoreCap =
+      scope === 'all' ? Math.min(maxEvents, 60) : Math.max(maxEvents * 2, 180);
+    const eventsToScore = candidatesPool.slice(0, scoreCap);
+    for (const candidate of eventsToScore) {
+      const scoredRes = scoreEventCandidate(candidate.item, candidate.matchScore);
+      if (scoredRes) {
+        matchedEvents.push(scoredRes);
+      }
     }
+
+    matchedEvents.sort((a, b) => {
+      if (a.isPast !== b.isPast) return a.isPast ? 1 : -1;
+      if (a.isPast && b.isPast) {
+        if (Math.abs(b.matchScore - a.matchScore) >= 8) {
+          return b.matchScore - a.matchScore;
+        }
+        return compareIso(b.scored.event.startsAt, a.scored.event.startsAt);
+      }
+      if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
+      return compareIso(a.scored.event.startsAt, b.scored.event.startsAt);
+    });
   }
 
-  matchedEvents.sort((a, b) => {
-    if (a.isPast !== b.isPast) return a.isPast ? 1 : -1;
-    if (a.isPast && b.isPast) {
-      if (Math.abs(b.matchScore - a.matchScore) >= 8) {
-        return b.matchScore - a.matchScore;
-      }
-      return compareIso(b.scored.event.startsAt, a.scored.event.startsAt);
-    }
-    if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
-    return compareIso(a.scored.event.startsAt, b.scored.event.startsAt);
-  });
-
-  const allMatchedFestivals = matchedEvents.filter(
-    (item) => item.scored.event.kind === 'festival'
-  );
+  const allMatchedFestivals =
+    scope === 'festivals'
+      ? matchedEvents
+      : matchedEvents.filter((item) => item.scored.event.kind === 'festival');
 
   const finalArtists = matchedArtists.slice(0, maxArtists);
   const finalVenues = matchedVenues.slice(0, maxVenues);
@@ -1071,7 +1201,9 @@ export function executeGlobalSearch(
     totalArtists: matchedArtists.length,
     totalVenues: matchedVenues.length,
     totalEvents: rawEventMatches.length,
-    totalFestivals: allMatchedFestivals.length,
+    totalFestivals: shouldScoreEvents
+      ? allMatchedFestivals.length
+      : rawFestivalMatchesCount,
     sectionOrder: sectionStrength.map((s) => s.key),
     hiddenPastEventCount,
     hiddenPastFestivalCount,

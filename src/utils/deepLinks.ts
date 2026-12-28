@@ -1,4 +1,4 @@
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 export function buildSpotifySearchUrl(artistName: string): string {
   return `https://open.spotify.com/search/${encodeURIComponent(artistName.trim())}`;
@@ -7,6 +7,50 @@ export function buildSpotifySearchUrl(artistName: string): string {
 export function buildYouTubeLiveSearchUrl(artistName: string): string {
   const query = `${artistName.trim()} live`;
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+}
+
+export function buildVenueMapsUrls(venue: {
+  name: string;
+  city?: string;
+  lat: number;
+  lng: number;
+}): { primary: string; fallback: string } {
+  const label = [venue.name, venue.city].filter(Boolean).join(', ');
+  const encodedLabel = encodeURIComponent(label);
+  const coords = `${venue.lat},${venue.lng}`;
+  const webFallback = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name} ${venue.city ?? ''}`.trim() || coords)}`;
+
+  if (Platform.OS === 'ios') {
+    return {
+      primary: `http://maps.apple.com/?ll=${coords}&q=${encodedLabel}`,
+      fallback: webFallback,
+    };
+  }
+  if (Platform.OS === 'android') {
+    return {
+      primary: `geo:${coords}?q=${coords}(${encodedLabel})`,
+      fallback: webFallback,
+    };
+  }
+  return {
+    primary: webFallback,
+    fallback: webFallback,
+  };
+}
+
+export async function openVenueInMaps(venue: {
+  name: string;
+  city?: string;
+  lat: number;
+  lng: number;
+}): Promise<boolean> {
+  const { primary, fallback } = buildVenueMapsUrls(venue);
+  const openedPrimary = await openExternalUrl(primary);
+  if (openedPrimary) return true;
+  if (fallback !== primary) {
+    return openExternalUrl(fallback);
+  }
+  return false;
 }
 
 export async function openExternalUrl(url: string): Promise<boolean> {

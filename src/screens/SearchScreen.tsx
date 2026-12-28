@@ -67,7 +67,6 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 const ALL_PREVIEW_ARTISTS = 4;
 const ALL_PREVIEW_VENUES = 4;
 const ALL_PREVIEW_EVENTS = 6;
-const ZERO_STATE_VENUES_PREVIEW = 5;
 
 interface ScopeOption {
   id: SearchScope;
@@ -390,10 +389,23 @@ export const SearchScreen: React.FC = () => {
   const todayKey = useMemo(() => getTodayDateKey(), []);
 
   const [query, setQuery] = useState('');
-  const deferredQuery = useDeferredValue(query);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const deferredQuery = useDeferredValue(debouncedQuery);
   const [scope, setScope] = useState<SearchScope>('all');
   const [includePast, setIncludePast] = useState(false);
   const [inputFocused, setInputFocused] = useState(false);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query);
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   const [history, setHistory] = useState<string[]>([]);
   const [remoteArtists, setRemoteArtists] = useState<string[]>([]);
@@ -497,8 +509,9 @@ export const SearchScreen: React.FC = () => {
     () =>
       executeGlobalSearch(searchIndex, selectorInput, deferredQuery, {
         includePast: effectiveIncludePast,
+        scope,
       }),
-    [searchIndex, selectorInput, deferredQuery, effectiveIncludePast]
+    [searchIndex, selectorInput, deferredQuery, effectiveIncludePast, scope]
   );
 
   const learnedTags = useMemo(
@@ -527,12 +540,11 @@ export const SearchScreen: React.FC = () => {
 
   const knownArtistNormNames = useMemo(() => {
     const set = new Set<string>();
-    for (const artist of Object.values(state.artistsById)) {
-      const norm = normalizeSearchText(artist.name);
-      if (norm) set.add(norm);
+    for (const entry of searchIndex.artists) {
+      if (entry.primaryNorm) set.add(entry.primaryNorm);
     }
     return set;
-  }, [state.artistsById]);
+  }, [searchIndex.artists]);
 
   // Remote artist autocomplete (iTunes API + local curated fallback) for acts without gigs yet
   const shouldFetchRemoteArtists =
@@ -590,6 +602,7 @@ export const SearchScreen: React.FC = () => {
 
   const handleApplySuggestionTerm = useCallback((term: string) => {
     setQuery(term);
+    setDebouncedQuery(term);
     setScope('all');
     Keyboard.dismiss();
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -672,28 +685,13 @@ export const SearchScreen: React.FC = () => {
       mentionsYear,
     } = searchResults;
 
-    // 1. Zero-state discovery hub (`Todo` without query)
+    // 1. Zero-state discovery hub (`Todo` without query): búsquedas recientes + explorar por género
     if (!hasQuery && scope === 'all') {
       if (history.length > 0) {
         items.push({ type: 'zero_recent', id: 'zero-recent', items: history });
       }
       if (exploreTags.length > 0) {
         items.push({ type: 'zero_tags', id: 'zero-tags', tags: exploreTags });
-      }
-
-      const previewVenues = venues.slice(0, ZERO_STATE_VENUES_PREVIEW);
-      if (previewVenues.length > 0) {
-        items.push({
-          type: 'section_header',
-          id: 'zero-venues-hdr',
-          title: 'Salas locales',
-          subtitle: 'Ordenadas por cercanía y programación próxima',
-          actionLabel: `Ver todas (${totalVenues})`,
-          targetScope: 'venues',
-        });
-        for (const v of previewVenues) {
-          items.push({ type: 'venue', id: `zero-v-${v.venue.id}`, item: v });
-        }
       }
       return items;
     }
