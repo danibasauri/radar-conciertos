@@ -585,7 +585,23 @@ export class SkiddleEventsProvider implements EventsProvider {
       throw new Error(`Skiddle HTTP ${response.status} (${slice.label})`);
     }
 
-    const payload = (await response.json()) as RawSkiddleResponse;
+    const rawBody = await response.text();
+    if (!rawBody.trim()) {
+      const ct = response.headers.get('content-type') ?? 'none';
+      throw new Error(
+        `Skiddle empty body (HTTP ${response.status}, content-type: ${ct}, ${slice.label})`
+      );
+    }
+
+    let payload: RawSkiddleResponse;
+    try {
+      payload = JSON.parse(rawBody) as RawSkiddleResponse;
+    } catch {
+      const ct = response.headers.get('content-type') ?? 'none';
+      throw new Error(
+        `Skiddle non-JSON response (HTTP ${response.status}, content-type: ${ct}, len=${rawBody.length}, ${slice.label})`
+      );
+    }
     if (payload.error && payload.error !== 0) {
       throw new Error(
         `Skiddle API error ${payload.error} (${slice.label}): ${payload.errormessage ?? 'unknown'}`
