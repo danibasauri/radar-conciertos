@@ -217,6 +217,15 @@ export function mapKulturklikItems(
         continue;
       }
 
+      // Skip cancelled / suspended events published by Kulturklik
+      if (
+        /\b(?:suspendid[oa]|cancelad[oa]|bertan\s+behera|anulad[oa])\b/i.test(
+          normalizeText(rawTitle)
+        )
+      ) {
+        continue;
+      }
+
       const startsAt = parseKulturklikStartDate(
         item.startDate,
         item.openingHoursEs || item.openingHoursEu

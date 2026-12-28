@@ -4,6 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  areArtistNamesTypoVariants,
+  buildArtistCanonicalMap,
+  canonicalArtistKey,
+} from '../src/adapters/shared/artistCanonicalization';
+import {
   areArtistLabelsEquivalent,
   deduplicateEventsWithStats,
 } from '../src/adapters/shared/deduplication';
@@ -1471,4 +1476,341 @@ test('inferEventTags does not misclassify Peiremans + (member Txiki / ambiente f
     description: 'Ikuskizuna haurrentzat eta txikientzat.',
   });
   assert.ok(basqueKidsTags.includes('infantil'));
+});
+
+test('dedupe absorbs standalone festival slots (Pixies @ BBK Live, Wilco/Barrrk @ Azkena) while keeping other cities (Sevilla) and regular venues (Sala BBK) separate', () => {
+  const bbkFest: Event = {
+    id: 'sk-42801453',
+    title: 'Bilbao BBK Live',
+    kind: 'festival',
+    venueId: 'v-kobetamendi',
+    venueName: 'Kobetamendi',
+    municipality: 'Bilbao',
+    venueLat: 43.2591,
+    venueLng: -2.9639,
+    startsAt: '2027-07-08T11:00:00+00:00',
+    endsAt: '2027-07-10T23:59:00Z',
+    lineup: [
+      { artistId: 'a-live-teddy-swims', artistName: 'Teddy Swims', role: 'headliner' },
+      { artistId: 'a-live-pixies', artistName: 'Pixies', role: 'artist' },
+    ],
+    url: 'https://www.skiddle.com/festivals/bilbao-bbk-live/',
+    source: 'skiddle',
+  };
+
+  const lastTourBbkPixies: Event = {
+    id: 'vn-lasttour-2027-07-08-bilbao-pixies',
+    title: 'Pixies',
+    kind: 'concert',
+    venueId: 'v-live-bilbao-bbk-live-bilbao',
+    venueName: 'Bilbao BBK Live',
+    municipality: 'Bilbao',
+    venueLat: 43.263,
+    venueLng: -2.935,
+    startsAt: '2027-07-08T21:00:00+02:00',
+    lineup: [{ artistId: 'a-live-pixies', artistName: 'Pixies', role: 'headliner' }],
+    url: 'https://feverup.com/m/683042',
+    source: 'venues_json',
+  };
+
+  const lastTourSevillaPixies: Event = {
+    id: 'vn-lasttour-2027-07-08-sevilla-pixies',
+    title: 'Pixies',
+    kind: 'concert',
+    venueId: 'v-live-iconica-occident-sevilla-fest-sevilla',
+    venueName: 'Icónica Occident Sevilla Fest',
+    municipality: 'Sevilla',
+    venueLat: 37.3891,
+    venueLng: -5.9845,
+    startsAt: '2027-07-08T21:00:00+02:00',
+    lineup: [{ artistId: 'a-live-pixies', artistName: 'Pixies', role: 'headliner' }],
+    url: 'https://iconicafest.com/pixies',
+    source: 'venues_json',
+  };
+
+  const salaBbkConcert: Event = {
+    id: 'kk-sala-bbk-same-day',
+    title: 'Local Band',
+    kind: 'concert',
+    venueId: 'v-sala-bbk',
+    venueName: 'Sala BBK',
+    municipality: 'Bilbao',
+    venueLat: 43.2621,
+    venueLng: -2.9317,
+    startsAt: '2027-07-08T20:30:00+02:00',
+    lineup: [{ artistId: 'a-live-local-band', artistName: 'Local Band', role: 'headliner' }],
+    source: 'kulturklik',
+  };
+
+  const azkenaFest: Event = {
+    id: 'sk-43194364',
+    title: 'Azkena Rock Festival',
+    kind: 'festival',
+    venueId: 'v-live-mendizabala-vitoria-gasteiz',
+    venueName: 'Mendizabala',
+    municipality: 'Vitoria-Gasteiz',
+    venueLat: 42.8384,
+    venueLng: -2.6852,
+    startsAt: '2027-06-17T14:00:00+00:00',
+    endsAt: '2027-06-19T23:59:00Z',
+    lineup: [{ artistId: 'a-live-wilco', artistName: 'Wilco', role: 'headliner' }],
+    url: 'https://www.skiddle.com/festivals/azkena/',
+    source: 'skiddle',
+  };
+
+  const lastTourAzkenaWilcoDay2: Event = {
+    id: 'vn-lasttour-2027-06-18-vitoria-gasteiz-wilco',
+    title: 'Wilco',
+    kind: 'concert',
+    venueId: 'v-live-azkena-rock-festival-vitoria-gasteiz',
+    venueName: 'Azkena Rock Festival',
+    municipality: 'Vitoria-Gasteiz',
+    venueLat: 42.8467,
+    venueLng: -2.6716,
+    startsAt: '2027-06-18T21:00:00+02:00',
+    lineup: [{ artistId: 'a-live-wilco', artistName: 'Wilco', role: 'headliner' }],
+    url: 'https://feverup.com/m/665023',
+    source: 'venues_json',
+  };
+
+  const lastTourAzkenaBarrrk: Event = {
+    id: 'vn-lasttour-2027-06-17-vitoria-gasteiz-barrrk',
+    title: 'Barrrk',
+    kind: 'concert',
+    venueId: 'v-live-azkena-rock-festival-vitoria-gasteiz',
+    venueName: 'Azkena Rock Festival',
+    municipality: 'Vitoria-Gasteiz',
+    venueLat: 42.8467,
+    venueLng: -2.6716,
+    startsAt: '2027-06-17T21:00:00+02:00',
+    lineup: [{ artistId: 'a-live-barrrk', artistName: 'Barrrk', role: 'headliner' }],
+    url: 'https://azkenarockfestival.com/tickets/',
+    source: 'venues_json',
+  };
+
+  const res = deduplicateEventsWithStats([
+    lastTourBbkPixies,
+    bbkFest,
+    lastTourSevillaPixies,
+    salaBbkConcert,
+    lastTourAzkenaWilcoDay2,
+    lastTourAzkenaBarrrk,
+    azkenaFest,
+  ]);
+
+  assert.equal(res.events.length, 4);
+  const keptBbk = res.events.find((e) => e.id === 'sk-42801453');
+  assert.ok(keptBbk);
+  assert.equal(keptBbk.title, 'Bilbao BBK Live');
+  assert.equal(keptBbk.venueId, 'v-kobetamendi');
+  assert.equal(keptBbk.url, 'https://www.skiddle.com/festivals/bilbao-bbk-live/');
+  assert.equal(
+    res.events.some((e) => e.id === 'vn-lasttour-2027-07-08-bilbao-pixies'),
+    false
+  );
+  // Sevilla Pixies concert and Sala BBK unrelated concert must stay intact
+  assert.ok(res.events.some((e) => e.id === 'vn-lasttour-2027-07-08-sevilla-pixies'));
+  assert.ok(res.events.some((e) => e.id === 'kk-sala-bbk-same-day'));
+
+  // Azkena Rock Festival absorbed both Day 1 Barrrk (enriching lineup!) and Day 2 Wilco
+  const keptAzkena = res.events.find((e) => e.id === 'sk-43194364');
+  assert.ok(keptAzkena);
+  assert.equal(keptAzkena.title, 'Azkena Rock Festival');
+  assert.deepEqual(
+    keptAzkena.lineup.map((l) => l.artistName),
+    ['Wilco', 'Barrrk']
+  );
+});
+
+test('dedupe handles midnight rollover across sources, multi-pass transitive merges, and filters cancelled Kulturklik events', () => {
+  // 1. Midnight rollover: RA 23:59Z on Jan 8 vs Dabadaba 00:34+01:00 on Jan 9
+  const raLateNight: Event = {
+    id: 'ra-2615721',
+    title: 'RAK$ Club: Dn.Aire + Perko + Katana',
+    kind: 'club',
+    venueId: 'v-dabadaba',
+    venueName: 'Dabadaba',
+    municipality: 'Donostia',
+    startsAt: '2027-01-08T23:59:00Z',
+    lineup: [{ artistId: 'a-live-perko', artistName: 'Perko', role: 'headliner' }],
+    source: 'resident_advisor',
+  };
+  const dabadabaAfterMidnight: Event = {
+    id: 'vn-dabadaba-2027-01-09-rak-club',
+    title: 'RAK$ Club: Dn.Aire + Perko + Katana',
+    kind: 'club',
+    venueId: 'v-dabadaba',
+    venueName: 'Dabadaba',
+    municipality: 'Donostia',
+    startsAt: '2027-01-09T00:34:00+01:00',
+    lineup: [{ artistId: 'a-live-perko', artistName: 'Perko', role: 'headliner' }],
+    source: 'venues_json',
+  };
+  const midnightRes = deduplicateEventsWithStats([raLateNight, dabadabaAfterMidnight]);
+  assert.equal(midnightRes.events.length, 1);
+
+  // 2. Transitive 3-way merge: Santana27 ("Acero | Antología...") + Ultrasonicos ("Acero") + Kulturklik ("De Acero")
+  const santanaRaw: Event = {
+    id: 'vn-santana-acero',
+    title: 'Acero | Antología de Robe Extremoduro',
+    kind: 'concert',
+    venueId: 'v-santana-27',
+    venueName: 'Santana 27',
+    municipality: 'Bilbao',
+    startsAt: '2027-01-16T20:30:00+01:00',
+    lineup: [
+      {
+        artistId: 'a-live-acero-antologia',
+        artistName: 'Acero | Antología de Robe Extremoduro',
+        role: 'headliner',
+      },
+    ],
+    source: 'venues_json',
+  };
+  const kkDeAcero: Event = {
+    id: 'kk-de-acero',
+    title: 'De Acero',
+    kind: 'concert',
+    venueId: 'v-santana-27',
+    venueName: 'Santana 27',
+    municipality: 'Bilbao',
+    startsAt: '2027-01-16T20:30:00+01:00',
+    lineup: [{ artistId: 'a-live-de-acero', artistName: 'De Acero', role: 'headliner' }],
+    source: 'kulturklik',
+  };
+  const usAcero: Event = {
+    id: 'us-acero',
+    title: 'Acero',
+    kind: 'concert',
+    venueId: 'v-santana-27',
+    venueName: 'Santana 27',
+    municipality: 'Bilbao',
+    startsAt: '2027-01-16T20:30:00+01:00',
+    lineup: [{ artistId: 'a-live-acero', artistName: 'Acero', role: 'headliner' }],
+    source: 'ultrasonicos',
+  };
+  const transitiveRes = deduplicateEventsWithStats([santanaRaw, kkDeAcero, usAcero]);
+  assert.equal(transitiveRes.events.length, 1);
+
+  // 3. Cancelled / suspended Kulturklik items are dropped
+  const kkMapped = mapKulturklikItems(
+    [
+      {
+        id: '2026092514121209',
+        type: 1,
+        nameEs: '(suspendido) LA FRONTERA + LOS MISTERIOS',
+        startDate: '2027-01-09T00:00:00Z',
+        openingHoursEs: '21:30',
+        municipalityEs: 'Vitoria-Gasteiz',
+        establishmentEs: 'Helldorado',
+      },
+      {
+        id: '2026102609313282',
+        type: 1,
+        nameEs: 'Sex Museum + Los Misterios',
+        startDate: '2027-01-09T00:00:00Z',
+        openingHoursEs: '21:30',
+        municipalityEs: 'Vitoria-Gasteiz',
+        establishmentEs: 'Helldorado',
+      },
+    ],
+    new Date('2026-12-28T10:00:00Z')
+  );
+  assert.equal(kkMapped.events.length, 1);
+  assert.equal(kkMapped.events[0].id, 'kk-2026102609313282');
+});
+
+test('artist canonicalization merges spelling typos & formatting variants while protecting distinct artists', () => {
+  // Tier 1 deterministic keys
+  assert.equal(canonicalArtistKey("2 Many DJ's"), canonicalArtistKey('2manydjs'));
+  assert.equal(canonicalArtistKey('Fontaines D.C.'), canonicalArtistKey('Fontaines DC'));
+  assert.equal(canonicalArtistKey('Fito & Fitipaldis'), canonicalArtistKey('Fito y Fitipaldis'));
+  assert.equal(
+    canonicalArtistKey('Florence + The Machine'),
+    canonicalArtistKey('Florence and the Machine')
+  );
+  assert.equal(canonicalArtistKey('Julian Anthony (DJ)'), canonicalArtistKey('Julian Anthony'));
+  // Short ambiguous names stay distinct
+  assert.notEqual(canonicalArtistKey('KI/KI'), canonicalArtistKey('Kiki'));
+  assert.notEqual(canonicalArtistKey('M.o.E'), canonicalArtistKey('moe.'));
+  assert.notEqual(canonicalArtistKey('DJ S'), canonicalArtistKey('DJs'));
+
+  // Tier 2 high-precision spelling typos
+  assert.equal(areArtistNamesTypoVariants('Red Hot Chili Peppers', 'Red Hot Chilli Peppers'), true);
+  assert.equal(areArtistNamesTypoVariants('The Smashing Pumpkins', 'The Smashing Pumkpins'), true);
+  assert.equal(areArtistNamesTypoVariants('Dropkick Murphys', 'Dropkick Muphys'), true);
+  assert.equal(areArtistNamesTypoVariants('Chris Stussy', 'CHRIS STASSY'), true);
+  assert.equal(areArtistNamesTypoVariants('Nina Kraviz', 'Nina Kravitz'), true);
+  assert.equal(areArtistNamesTypoVariants('Viva Belgrado', 'Viva Blegrado'), true);
+  assert.equal(areArtistNamesTypoVariants('The Black Eyed Peas', 'The Black Eyes Peas'), true);
+
+  // Distinct real artists must NEVER be falsely merged
+  assert.equal(areArtistNamesTypoVariants('Moodymanc', 'Moodymann'), false);
+  assert.equal(areArtistNamesTypoVariants('Miguel Campbell', 'Miguel Campello'), false);
+  assert.equal(areArtistNamesTypoVariants('Patrick Watson', 'Patrick Mason'), false);
+  assert.equal(areArtistNamesTypoVariants('Clouds', 'Cloudy'), false);
+  assert.equal(areArtistNamesTypoVariants('Stella K', 'Stella Z'), false);
+  assert.equal(areArtistNamesTypoVariants('Supergloss', 'Supergrass'), false);
+
+  // Cluster picks canonical display name (frequent spelling / clean mixed case)
+  const canon = buildArtistCanonicalMap([
+    { name: 'Red Hot Chili Peppers', weight: 4 },
+    { name: 'Red Hot Chilli Peppers', weight: 1 },
+    { name: 'CHRIS STASSY', weight: 1 },
+    { name: 'Chris Stussy', weight: 1 },
+    { name: 'Moodymanc', weight: 1 },
+    { name: 'Moodymann', weight: 1 },
+  ]);
+  const chiliKey = canon.keyToCanonicalKey.get(canonicalArtistKey('Red Hot Chilli Peppers'))!;
+  assert.equal(canon.canonicalNameByKey.get(chiliKey), 'Red Hot Chili Peppers');
+  const stussyKey = canon.keyToCanonicalKey.get(canonicalArtistKey('CHRIS STASSY'))!;
+  assert.equal(canon.canonicalNameByKey.get(stussyKey), 'Chris Stussy');
+  assert.notEqual(
+    canon.keyToCanonicalKey.get(canonicalArtistKey('Moodymanc')),
+    canon.keyToCanonicalKey.get(canonicalArtistKey('Moodymann'))
+  );
+});
+
+test('Skiddle festivals do not pollute individual artists with aggregate festival genres', () => {
+  const mapped = mapSkiddleEvents(
+    [
+      {
+        id: '42801453',
+        EventCode: 'FEST',
+        eventname: 'Bilbao BBK Live',
+        startdate: '2027-07-08T11:00:00+00:00',
+        enddate: '2027-07-10T23:59:00+00:00',
+        link: 'https://www.skiddle.com/festivals/bilbao-bbk-live/',
+        venue: {
+          id: '100',
+          name: 'Kobetamendi',
+          town: 'Bilbao',
+          country: 'ES',
+          latitude: 43.2591,
+          longitude: -2.9639,
+        },
+        genres: [
+          { genreid: 1, name: 'House' },
+          { genreid: 2, name: 'Rock' },
+          { genreid: 3, name: 'Pop' },
+          { genreid: 4, name: 'Rap' },
+        ],
+        artists: [
+          { artistid: 1, name: 'Pixies', spotifyartisturl: 'https://open.spotify.com/artist/6zvul52xwTWzilBZl6BUbT' },
+          { artistid: 2, name: 'Amelie Lens' },
+          { artistid: 3, name: 'The XX' },
+        ],
+      },
+    ],
+    new Date('2026-12-28T10:00:00Z')
+  );
+
+  const fest = mapped.events[0];
+  assert.equal(fest.kind, 'festival');
+  assert.ok(fest.inferredTags?.includes('house'));
+
+  const pixies = mapped.artists?.find((a) => a.name === 'Pixies');
+  assert.ok(pixies);
+  assert.deepEqual(pixies.tags, [], 'Festival aggregate tags must not be stamped onto Pixies');
+  assert.equal(pixies.externalIds?.spotifyId, '6zvul52xwTWzilBZl6BUbT');
 });

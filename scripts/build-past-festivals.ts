@@ -1,5 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  buildArtistCanonicalMap,
+  canonicalArtistKey,
+  type ArtistNameObservation,
+} from '../src/adapters/shared/artistCanonicalization';
 import { normalizeText } from '../src/adapters/shared/normalization';
 import type {
   EventsFeedPayload,
@@ -847,6 +852,106 @@ function readExistingArchive(): PastFestivalsArchiveFile {
   ) as PastFestivalsArchiveFile;
 }
 
+/**
+ * Canonicalizes artist spellings across all historical festival editions and `artistTags`
+ * using the shared Tier 1 + Tier 2 artist canonicalizer (removing Wikipedia typos like
+ * "Red Hot Chilli Peppers" -> "Red Hot Chili Peppers" and formatting variants like
+ * "2 Many DJ's" / "2ManyDJs" -> "2manydjs").
+ */
+export function canonicalizePastFestivalsArchive(
+  archive: PastFestivalsArchiveFile,
+  extraObservations: ArtistNameObservation[] = []
+): {
+  archive: PastFestivalsArchiveFile;
+  replacedSlots: number;
+  mergedClustersCount: number;
+} {
+  const observations: ArtistNameObservation[] = [...extraObservations];
+  for (const series of archive.festivals ?? []) {
+    for (const edition of series.editions ?? []) {
+      for (const rawName of edition.lineup ?? []) {
+        const clean = rawName.replace(/\s+/g, ' ').trim();
+        if (clean) observations.push({ name: clean, weight: 1 });
+      }
+    }
+  }
+
+  const canonMap = buildArtistCanonicalMap(observations);
+  let replacedSlots = 0;
+
+  const festivals: PastFestivalSeries[] = (archive.festivals ?? []).map(
+    (series) => ({
+      ...series,
+      editions: (series.editions ?? []).map((edition) => {
+        const nextLineup: string[] = [];
+        const seenKeys = new Set<string>();
+        for (const rawName of edition.lineup ?? []) {
+          const clean = rawName.replace(/\s+/g, ' ').trim();
+          if (!clean) continue;
+          const rawKey = canonicalArtistKey(clean);
+          const clusterKey =
+            (rawKey && canonMap.keyToCanonicalKey.get(rawKey)) || rawKey;
+          const canonicalName =
+            (clusterKey && canonMap.canonicalNameByKey.get(clusterKey)) || clean;
+          const dedupKey = clusterKey || normalizeText(canonicalName);
+          if (canonicalName !== clean) replacedSlots += 1;
+          if (seenKeys.has(dedupKey)) continue;
+          seenKeys.add(dedupKey);
+          nextLineup.push(canonicalName);
+        }
+        return {
+          ...edition,
+          lineup: nextLineup,
+        };
+      }),
+    })
+  );
+
+  // Re-key and merge artistTags under canonical normalized names
+  const nextArtistTags: Record<string, string[]> = {};
+  for (const [rawKey, tags] of Object.entries(archive.artistTags ?? {})) {
+    if (!Array.isArray(tags) || tags.length === 0) continue;
+    const cKey = canonicalArtistKey(rawKey);
+    const clusterKey = (cKey && canonMap.keyToCanonicalKey.get(cKey)) || cKey;
+    const canonicalName = clusterKey
+      ? canonMap.canonicalNameByKey.get(clusterKey)
+      : undefined;
+    const targetKey = canonicalName ? normalizeText(canonicalName) : rawKey;
+    if (!targetKey) continue;
+
+    const existing = nextArtistTags[targetKey] ?? [];
+    const seen = new Set(existing.map(normalizeText));
+    const merged = [...existing];
+    for (const tag of tags) {
+      const tk = normalizeText(tag);
+      if (!tk || seen.has(tk)) continue;
+      seen.add(tk);
+      merged.push(tag);
+      if (merged.length >= 5) break;
+    }
+    if (merged.length > 0) {
+      nextArtistTags[targetKey] = merged;
+    }
+  }
+
+  const sortedArtistTags: Record<string, string[]> = {};
+  for (const key of Object.keys(nextArtistTags).sort((a, b) => a.localeCompare(b))) {
+    sortedArtistTags[key] = nextArtistTags[key];
+  }
+
+  return {
+    archive: {
+      ...archive,
+      festivals,
+      ...(Object.keys(sortedArtistTags).length > 0
+        ? { artistTags: sortedArtistTags }
+        : {}),
+    },
+    replacedSlots,
+    mergedClustersCount: canonMap.mergedClusters.length,
+  };
+}
+
 function writeArchive(archive: PastFestivalsArchiveFile): void {
   fs.mkdirSync(path.dirname(ARCHIVE_PATH), { recursive: true });
   fs.writeFileSync(ARCHIVE_PATH, `${JSON.stringify(archive, null, 2)}\n`, 'utf8');
@@ -859,6 +964,7 @@ async function main(): Promise<void> {
   const fillShort = argv.includes('--fill-short');
   const tagsOnly = argv.includes('--tags-only');
   const skipTags = argv.includes('--skip-tags');
+  const cleanOnly = argv.includes('--clean-only');
   const onlyIdx = argv.indexOf('--only');
   const onlyIds =
     onlyIdx >= 0 && argv[onlyIdx + 1]
@@ -869,6 +975,22 @@ async function main(): Promise<void> {
             .filter(Boolean)
         )
       : null;
+
+  if (cleanOnly) {
+    const existingArchive = readExistingArchive();
+    const cleaned = canonicalizePastFestivalsArchive(existingArchive);
+    writeArchive({
+      ...cleaned.archive,
+      generatedAt: new Date().toISOString(),
+    });
+    console.log(
+      `[clean-only] Canonicalized ${cleaned.mergedClustersCount} artist variant cluster(s) (${cleaned.replacedSlots} lineup slots normalized) in ${path.relative(
+        process.cwd(),
+        ARCHIVE_PATH
+      )}`
+    );
+    return;
+  }
 
   if (!getGeminiApiKey()) {
     console.error(
@@ -1037,14 +1159,20 @@ async function main(): Promise<void> {
     });
   }
 
-  const finalArchive = readExistingArchive();
+  const finalArchiveRaw = readExistingArchive();
+  const { archive: finalArchive, mergedClustersCount, replacedSlots } =
+    canonicalizePastFestivalsArchive(finalArchiveRaw);
+  writeArchive({
+    ...finalArchive,
+    generatedAt: new Date().toISOString(),
+  });
   const totalEditions = finalArchive.festivals.reduce(
     (sum, f) => sum + f.editions.length,
     0
   );
   const taggedArtistCount = Object.keys(finalArchive.artistTags ?? {}).length;
   console.log(
-    `[done] Saved ${finalArchive.festivals.length} festivals / ${totalEditions} historical editions / ${taggedArtistCount} tagged artists to ${path.relative(
+    `[done] Saved ${finalArchive.festivals.length} festivals / ${totalEditions} historical editions / ${taggedArtistCount} tagged artists (${mergedClustersCount} variant clusters, ${replacedSlots} normalized slots) to ${path.relative(
       process.cwd(),
       ARCHIVE_PATH
     )}`

@@ -506,3 +506,60 @@ test('mapPastFestivalsArchiveToBundle converts compact archive JSON into normali
   const florence = bundle.artists.find((a) => a.name === 'Florence + The Machine');
   assert.deepEqual(florence?.tags, []);
 });
+
+test('mapPastFestivalsArchiveToBundle consolidates artist spelling typos and formatting variants', () => {
+  const sample: PastFestivalsArchiveFile = {
+    schemaVersion: 1,
+    generatedAt: '2026-12-28T00:00:00Z',
+    festivals: [
+      {
+        id: 'fest-mad-cool',
+        name: 'Mad Cool Festival',
+        city: 'Madrid',
+        country: 'España',
+        venueName: 'Iberdrola Music',
+        lat: 40.3413,
+        lng: -3.7117,
+        officialUrl: 'https://madcoolfestival.es',
+        defaultTags: ['rock', 'indie'],
+        editions: [
+          {
+            year: 2023,
+            startDate: '2023-07-06',
+            endDate: '2023-07-08',
+            lineup: [
+              'Red Hot Chili Peppers',
+              'Red Hot Chilli Peppers',
+              "2 Many DJ's",
+              'Fontaines DC',
+            ],
+          },
+          {
+            year: 2024,
+            startDate: '2024-07-10',
+            endDate: '2024-07-13',
+            lineup: ['Red Hot Chili Peppers', '2manydjs', 'Fontaines D.C.'],
+          },
+        ],
+      },
+    ],
+    artistTags: {
+      'red hot chili peppers': ['rock', 'funk'],
+      'fontaines dc': ['post-punk', 'indie-rock'],
+    },
+  };
+
+  const bundle = mapPastFestivalsArchiveToBundle(sample);
+  assert.equal(bundle.artists.length, 3);
+  const chili = bundle.artists.find((a) => a.name === 'Red Hot Chili Peppers');
+  assert.ok(chili);
+  assert.deepEqual(chili.tags, ['rock', 'funk']);
+
+  const fontaines = bundle.artists.find((a) => /fontaines/i.test(a.name));
+  assert.ok(fontaines);
+  assert.deepEqual(fontaines.tags, ['post-punk', 'indie-rock']);
+
+  // 2023 edition should not list Red Hot Chili Peppers twice
+  const ed2023 = bundle.events.find((e) => e.editionYear === 2023);
+  assert.equal(ed2023?.lineup.length, 3);
+});

@@ -388,16 +388,26 @@ export async function enrichFeedArtists(
   const cache = readArtistsCache(cachePath);
   const artistsWithTagsBefore = payload.artists.filter((a) => a.tags.length > 0).length;
 
-  // Map artistId -> first event city hint + whether artist appeared on Skiddle
+  // Map artistId -> first event city hint + Skiddle eligibility.
+  // Only harvest Skiddle tags from focused small-lineup (<= 2) non-festival shows
+  // so broad festival genres (e.g. "house, rock, pop, rap") never pollute individual artists.
   const artistCityHint = new Map<string, string>();
-  const skiddleArtistIds = new Set<string>();
+  const skiddleFocusedTagArtistIds = new Set<string>();
+  const skiddleAnyArtistIds = new Set<string>();
   for (const event of payload.events) {
+    const isFocusedSkiddleShow =
+      event.source === 'skiddle' &&
+      event.kind !== 'festival' &&
+      event.lineup.length <= 2;
     for (const entry of event.lineup) {
       if (!artistCityHint.has(entry.artistId) && event.municipality) {
         artistCityHint.set(entry.artistId, event.municipality);
       }
       if (event.source === 'skiddle') {
-        skiddleArtistIds.add(entry.artistId);
+        skiddleAnyArtistIds.add(entry.artistId);
+        if (isFocusedSkiddleShow) {
+          skiddleFocusedTagArtistIds.add(entry.artistId);
+        }
       }
     }
   }
@@ -430,10 +440,19 @@ export async function enrichFeedArtists(
       spotifyId = spotifyId ?? cached.spotifyId;
     }
 
-    // Harvest Skiddle tags + Spotify IDs into cache for future reuse across providers
-    if (skiddleArtistIds.has(artist.id) && (artist.tags.length > 0 || spotifyId)) {
-      const nextTags = mergeUniqueTags(cached?.tags ?? [], artist.tags);
-      const nextSources = mergeSources(cached?.sources ?? [], ['skiddle']);
+    // Harvest focused Skiddle tags + Spotify IDs into cache for future reuse across providers
+    const harvestableTags = skiddleFocusedTagArtistIds.has(artist.id)
+      ? artist.tags
+      : [];
+    if (
+      skiddleAnyArtistIds.has(artist.id) &&
+      (harvestableTags.length > 0 || spotifyId)
+    ) {
+      const nextTags = mergeUniqueTags(cached?.tags ?? [], harvestableTags);
+      const nextSources = mergeSources(
+        cached?.sources ?? [],
+        harvestableTags.length > 0 ? ['skiddle'] : []
+      );
       if (
         !cached ||
         nextTags.length > cached.tags.length ||
@@ -447,7 +466,9 @@ export async function enrichFeedArtists(
           spotifyId: spotifyId ?? cached?.spotifyId,
           updatedAt: nowIso,
         };
-        skiddleHarvested += 1;
+        if (harvestableTags.length > 0) {
+          skiddleHarvested += 1;
+        }
         cacheDirty = true;
       }
     }

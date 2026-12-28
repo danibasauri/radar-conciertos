@@ -1,4 +1,9 @@
 import rawPastFestivals from '../../data/past-festivals.json';
+import {
+  buildArtistCanonicalMap,
+  canonicalArtistKey,
+  type ArtistNameObservation,
+} from '../adapters/shared/artistCanonicalization';
 import { normalizeText, slugify } from '../adapters/shared/normalization';
 import type {
   Artist,
@@ -30,6 +35,39 @@ export function mapPastFestivalsArchiveToBundle(
   const artistsById = new Map<string, Artist>();
   const events: Event[] = [];
   const archiveArtistTags = archive.artistTags ?? {};
+
+  // Pre-build canonical artist map across all editions so Wikipedia typos & variants
+  // (e.g. "Red Hot Chilli Peppers" vs "Red Hot Chili Peppers", "2 Many DJ's" vs "2manydjs")
+  // collapse into a single canonical artist record.
+  const observations: ArtistNameObservation[] = [];
+  for (const series of archive.festivals ?? []) {
+    for (const edition of series?.editions ?? []) {
+      for (const rawName of edition?.lineup ?? []) {
+        const cleaned = rawName.trim();
+        if (cleaned) observations.push({ name: cleaned, weight: 1 });
+      }
+    }
+  }
+  const canonMap = buildArtistCanonicalMap(observations);
+
+  // Merge archiveArtistTags by canonical cluster key so tags from any variant carry over
+  const tagsByCanonicalKey = new Map<string, string[]>();
+  for (const [normKey, rawTags] of Object.entries(archiveArtistTags)) {
+    if (!Array.isArray(rawTags) || rawTags.length === 0) continue;
+    const rawCanon = canonicalArtistKey(normKey);
+    const clusterKey = (rawCanon && canonMap.keyToCanonicalKey.get(rawCanon)) || rawCanon || normKey;
+    const prev = tagsByCanonicalKey.get(clusterKey) ?? [];
+    const seen = new Set(prev.map(normalizeText));
+    const merged = [...prev];
+    for (const t of rawTags) {
+      const k = normalizeText(t);
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      merged.push(t);
+      if (merged.length >= 5) break;
+    }
+    tagsByCanonicalKey.set(clusterKey, merged);
+  }
 
   for (const series of archive.festivals ?? []) {
     if (!series?.id || !series?.name || !Array.isArray(series.editions)) {
@@ -77,8 +115,13 @@ export function mapPastFestivalsArchiveToBundle(
       const seenInEdition = new Set<string>();
 
       edition.lineup.forEach((rawName, idx) => {
-        const cleanName = rawName.trim();
-        if (!cleanName) return;
+        const trimmedName = rawName.trim();
+        if (!trimmedName) return;
+        const rawCanon = canonicalArtistKey(trimmedName);
+        const clusterKey =
+          (rawCanon && canonMap.keyToCanonicalKey.get(rawCanon)) || rawCanon;
+        const cleanName =
+          (clusterKey && canonMap.canonicalNameByKey.get(clusterKey)) || trimmedName;
         const slug = slugify(cleanName);
         if (!slug) return;
         const artistId = `a-live-${slug}`;
@@ -87,9 +130,11 @@ export function mapPastFestivalsArchiveToBundle(
 
         if (!artistsById.has(artistId)) {
           const normKey = normalizeText(cleanName);
-          const resolvedTags = Array.isArray(archiveArtistTags[normKey])
-            ? archiveArtistTags[normKey].slice(0, 5)
-            : [];
+          const resolvedTags =
+            (clusterKey ? tagsByCanonicalKey.get(clusterKey) : undefined) ??
+            (Array.isArray(archiveArtistTags[normKey])
+              ? archiveArtistTags[normKey].slice(0, 5)
+              : []);
           artistsById.set(artistId, {
             id: artistId,
             name: cleanName,

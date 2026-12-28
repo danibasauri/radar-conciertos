@@ -1,6 +1,11 @@
 import { MOCK_ARTISTS } from '../../src/data/mockArtists';
 import { MOCK_VENUES } from '../../src/data/mockVenues';
 import {
+  buildArtistCanonicalMap,
+  canonicalArtistKey,
+  type ArtistNameObservation,
+} from '../../src/adapters/shared/artistCanonicalization';
+import {
   deduplicateEventsWithStats,
   type DeduplicationResult,
 } from '../../src/adapters/shared/deduplication';
@@ -220,15 +225,51 @@ export function assembleEventsFeed(
   }
 
   // 2. Seed canonical artist name lookup (forced neutral so the feed never injects tastes)
-  // Merges tags and externalIds (e.g. Spotify IDs from Skiddle) across curated + provider artists.
-  const knownByNormalizedName = new Map<string, Artist>();
+  // Merges tags and externalIds (e.g. Spotify IDs from Skiddle) across curated + provider artists,
+  // and consolidates formatting/typo variants (e.g. "Fito & Fitipaldis" vs "Fito y Fitipaldis",
+  // "CHRIS STASSY" vs "Chris Stussy", "Julian Anthony (DJ)" vs "Julian Anthony").
+  const artistObservations: ArtistNameObservation[] = [];
+  for (const artist of knownArtists) {
+    if (artist.name.trim()) {
+      artistObservations.push({ name: artist.name, weight: 5, preferred: true });
+    }
+  }
+  for (const artist of providerArtistsById.values()) {
+    if (artist.name.trim()) {
+      artistObservations.push({ name: artist.name, weight: 2 });
+    }
+  }
+  for (const event of dedupe.events) {
+    for (const entry of event.lineup) {
+      if (entry.artistName?.trim()) {
+        artistObservations.push({ name: entry.artistName, weight: 1 });
+      }
+    }
+  }
+
+  const artistCanonMap = buildArtistCanonicalMap(artistObservations);
+  const resolveCanonicalArtist = (
+    rawName: string
+  ): { canonicalKey: string; canonicalName: string } => {
+    const rawKey = canonicalArtistKey(rawName);
+    if (!rawKey) {
+      return { canonicalKey: normalizeText(rawName), canonicalName: rawName };
+    }
+    const clusterKey = artistCanonMap.keyToCanonicalKey.get(rawKey) ?? rawKey;
+    const canonicalName =
+      artistCanonMap.canonicalNameByKey.get(clusterKey) ?? rawName;
+    return { canonicalKey: clusterKey, canonicalName };
+  };
+
+  const knownByCanonicalKey = new Map<string, Artist>();
   const knownById = new Map<string, Artist>();
   for (const artist of [...knownArtists, ...providerArtistsById.values()]) {
     const cleanName = artist.name.trim();
-    const normName = normalizeText(cleanName);
-    if (!normName) continue;
+    const { canonicalKey, canonicalName } = resolveCanonicalArtist(cleanName);
+    if (!canonicalKey) continue;
 
-    const existing = knownById.get(artist.id) ?? knownByNormalizedName.get(normName);
+    const existing =
+      knownById.get(artist.id) ?? knownByCanonicalKey.get(canonicalKey);
     if (existing) {
       const mergedExternalIds =
         existing.externalIds || artist.externalIds
@@ -245,11 +286,15 @@ export function assembleEventsFeed(
       });
       knownById.set(mergedArtist.id, mergedArtist);
       knownById.set(artist.id, mergedArtist);
-      knownByNormalizedName.set(normName, mergedArtist);
+      knownByCanonicalKey.set(canonicalKey, mergedArtist);
     } else {
+      const isCuratedId = Boolean(artist.id && !artist.id.startsWith('a-live-'));
+      const resolvedKnownId = isCuratedId
+        ? artist.id
+        : `a-live-${slugify(canonicalName) || slugify(cleanName) || 'concierto'}`;
       const neutralArtist: Artist = stripUndefinedFields({
-        id: artist.id,
-        name: cleanName,
+        id: resolvedKnownId,
+        name: isCuratedId ? cleanName : canonicalName,
         status: 'neutral',
         source: artist.source ?? 'manual',
         tags: [...(artist.tags ?? [])],
@@ -257,12 +302,13 @@ export function assembleEventsFeed(
         externalIds: artist.externalIds,
       });
       knownById.set(neutralArtist.id, neutralArtist);
-      knownByNormalizedName.set(normName, neutralArtist);
+      knownById.set(artist.id, neutralArtist);
+      knownByCanonicalKey.set(canonicalKey, neutralArtist);
     }
   }
 
   const artistsById = new Map<string, Artist>();
-  const artistIdByNormName = new Map<string, string>();
+  const artistIdByCanonicalKey = new Map<string, string>();
   const finalizedEvents: Event[] = [];
 
   for (const event of dedupe.events) {
@@ -295,26 +341,26 @@ export function assembleEventsFeed(
         knownById.get(entry.artistId)?.name ??
         entry.artistId.replace(/^a-(?:live-)?/, '').replace(/-/g, ' ')
       ).trim();
-      const normName = normalizeText(rawName);
-      if (!normName) continue;
+      const { canonicalKey, canonicalName } = resolveCanonicalArtist(rawName);
+      if (!canonicalKey) continue;
 
       const known =
-        knownById.get(entry.artistId) ?? knownByNormalizedName.get(normName);
+        knownById.get(entry.artistId) ?? knownByCanonicalKey.get(canonicalKey);
 
       let resolvedId: string;
       if (known) {
         resolvedId = known.id;
-      } else if (artistIdByNormName.has(normName)) {
-        resolvedId = artistIdByNormName.get(normName)!;
+      } else if (artistIdByCanonicalKey.has(canonicalKey)) {
+        resolvedId = artistIdByCanonicalKey.get(canonicalKey)!;
       } else {
-        const slug = slugify(rawName) || 'concierto';
+        const slug = slugify(canonicalName) || slugify(rawName) || 'concierto';
         resolvedId =
           entry.artistId && !entry.artistId.startsWith('a-live-')
             ? entry.artistId
             : `a-live-${slug}`;
       }
 
-      artistIdByNormName.set(normName, resolvedId);
+      artistIdByCanonicalKey.set(canonicalKey, resolvedId);
 
       const existingArtist = artistsById.get(resolvedId);
       const eventDerivedTags =
@@ -326,7 +372,7 @@ export function assembleEventsFeed(
           resolvedId,
           stripUndefinedFields({
             id: resolvedId,
-            name: known ? known.name : rawName,
+            name: known ? known.name : canonicalName,
             status: 'neutral',
             source: 'manual',
             tags: mergeTags(baseTags, eventDerivedTags),
@@ -339,7 +385,7 @@ export function assembleEventsFeed(
           resolvedId,
           stripUndefinedFields({
             ...existingArtist,
-            name: preferMixedCaseName(existingArtist.name, rawName),
+            name: preferMixedCaseName(existingArtist.name, canonicalName),
             tags: mergeTags(existingArtist.tags, eventDerivedTags),
           })
         );

@@ -387,6 +387,8 @@ export function mapSkiddleEvents(
     );
 
     const rawArtists = Array.isArray(item.artists) ? item.artists : [];
+    const shouldAttachEventTagsToArtists =
+      !isSkiddleFestCandidate && rawArtists.length <= 2;
     const lineup: EventLineupEntry[] = [];
     const seenArtistNorms = new Set<string>();
 
@@ -400,20 +402,34 @@ export function mapSkiddleEvents(
       const artistId = `a-live-${slugify(name) || 'artist'}`;
       const spotifyId = extractSpotifyArtistId(rawArtist?.spotifyartisturl);
       const existing = artistsById.get(artistId);
+      const artistTags = shouldAttachEventTagsToArtists
+        ? inferredTags.slice(0, 4)
+        : [];
       if (!existing) {
         artistsById.set(artistId, {
           id: artistId,
           name,
           status: 'neutral',
           source: 'manual',
-          tags: inferredTags.slice(0, 4),
+          tags: artistTags,
           externalIds: spotifyId ? { spotifyId } : undefined,
         });
-      } else if (spotifyId && !existing.externalIds?.spotifyId) {
-        artistsById.set(artistId, {
-          ...existing,
-          externalIds: { ...existing.externalIds, spotifyId },
-        });
+      } else {
+        const nextTags =
+          existing.tags.length === 0 && artistTags.length > 0
+            ? artistTags
+            : existing.tags;
+        const nextExternalIds =
+          spotifyId && !existing.externalIds?.spotifyId
+            ? { ...existing.externalIds, spotifyId }
+            : existing.externalIds;
+        if (nextTags !== existing.tags || nextExternalIds !== existing.externalIds) {
+          artistsById.set(artistId, {
+            ...existing,
+            tags: nextTags,
+            externalIds: nextExternalIds,
+          });
+        }
       }
 
       lineup.push({

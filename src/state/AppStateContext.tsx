@@ -10,6 +10,12 @@ import React, {
 } from 'react';
 import { AppState as RNAppState } from 'react-native';
 import { createDefaultAdapters, type AppAdapters } from '../adapters';
+import {
+  areArtistNamesTypoVariants,
+  buildArtistCanonicalMap,
+  canonicalArtistKey,
+  type ArtistNameObservation,
+} from '../adapters/shared/artistCanonicalization';
 import { getBundledPastFestivalsArchive } from '../data/pastFestivals';
 import { DEFAULT_SCORING_WEIGHTS, normalizeTag } from '../scoring';
 import {
@@ -95,9 +101,34 @@ function findArtistByIdOrName(
   }
   const target = candidate.name ? normalizeArtistName(candidate.name) : '';
   if (!target) return undefined;
-  return Object.values(artistsById).find(
+  const all = Object.values(artistsById);
+  const exact = all.find(
     (existing) => normalizeArtistName(existing.name) === target
   );
+  if (exact) return exact;
+
+  const targetKey = canonicalArtistKey(candidate.name!);
+  if (!targetKey) return undefined;
+  const canonicalMatch = all.find(
+    (existing) => canonicalArtistKey(existing.name) === targetKey
+  );
+  if (canonicalMatch) return canonicalMatch;
+
+  return all.find((existing) =>
+    areArtistNamesTypoVariants(existing.name, candidate.name!)
+  );
+}
+
+const ARTIST_STATUS_PRECEDENCE: Record<ArtistStatus, number> = {
+  love: 3,
+  like: 2,
+  muted: 1,
+  neutral: 0,
+};
+
+function mergeArtistStatus(a: ArtistStatus, b?: ArtistStatus): ArtistStatus {
+  if (!b) return a;
+  return ARTIST_STATUS_PRECEDENCE[b] > ARTIST_STATUS_PRECEDENCE[a] ? b : a;
 }
 
 interface RawSeedBundle {
@@ -132,13 +163,53 @@ function mergeSeedWithOverrides(
 ): Pick<AppState, 'artistsById' | 'venuesById' | 'eventsById'> {
   const archiveBundle = getBundledPastFestivalsArchive();
   const artistsById: Record<string, Artist> = {};
-  const artistsByNormName = new Map<string, Artist>();
+  const artistsByCanonKey = new Map<string, Artist>();
+  const artistIdAlias = new Map<string, string>();
+
+  // Build unified canonical artist map across seed, live feed, past archive, and user overrides
+  const observations: ArtistNameObservation[] = [];
+  for (const artist of bundle.seedArtists) {
+    if (artist.name.trim()) {
+      observations.push({ name: artist.name, weight: 5, preferred: true });
+    }
+  }
+  for (const artist of bundle.feed.artists) {
+    if (artist.name.trim()) {
+      observations.push({ name: artist.name, weight: 3 });
+    }
+  }
+  for (const artist of archiveBundle.artists) {
+    if (artist.name.trim()) {
+      observations.push({ name: artist.name, weight: 1 });
+    }
+  }
+  for (const added of Object.values(overrides.addedArtists)) {
+    if (added?.name?.trim()) {
+      observations.push({ name: added.name, weight: 1 });
+    }
+  }
+  for (const event of [...bundle.feed.events, ...archiveBundle.events]) {
+    for (const entry of event.lineup) {
+      if (entry.artistName?.trim()) {
+        observations.push({ name: entry.artistName, weight: 1 });
+      }
+    }
+  }
+
+  const canonMap = buildArtistCanonicalMap(observations);
+  const resolveCanonKey = (name?: string): string => {
+    if (!name) return '';
+    const rawKey = canonicalArtistKey(name);
+    if (!rawKey) return normalizeArtistName(name);
+    return canonMap.keyToCanonicalKey.get(rawKey) ?? rawKey;
+  };
 
   const registerArtist = (artist: Artist) => {
     artistsById[artist.id] = artist;
-    const norm = normalizeArtistName(artist.name);
-    if (norm && !artistsByNormName.has(norm)) {
-      artistsByNormName.set(norm, artist);
+    artistIdAlias.set(artist.id, artist.id);
+    const canonKey = resolveCanonKey(artist.name);
+    if (canonKey && !artistsByCanonKey.has(canonKey)) {
+      artistsByCanonKey.set(canonKey, artist);
     }
   };
 
@@ -147,43 +218,84 @@ function mergeSeedWithOverrides(
     ...bundle.feed.artists,
     ...archiveBundle.artists,
   ]) {
-    const normIncoming = normalizeArtistName(artist.name);
+    const canonKey = resolveCanonKey(artist.name);
+    const aliasedId = artistIdAlias.get(artist.id);
     const existing =
+      (aliasedId ? artistsById[aliasedId] : undefined) ??
       artistsById[artist.id] ??
-      (normIncoming ? artistsByNormName.get(normIncoming) : undefined);
-    const statusOverride =
-      overrides.artistStatuses[existing?.id ?? artist.id] ??
-      overrides.artistStatuses[artist.id];
+      (canonKey ? artistsByCanonKey.get(canonKey) : undefined);
+
+    const statusOverride = mergeArtistStatus(
+      overrides.artistStatuses[existing?.id ?? artist.id] ?? 'neutral',
+      overrides.artistStatuses[artist.id]
+    );
+    const effectiveOverride =
+      overrides.artistStatuses[existing?.id ?? artist.id] !== undefined ||
+      overrides.artistStatuses[artist.id] !== undefined
+        ? statusOverride
+        : undefined;
+
     if (existing) {
+      const canonicalDisplayName =
+        (canonKey && canonMap.canonicalNameByKey.get(canonKey)) || existing.name;
       const merged: Artist = {
         ...existing,
+        name: existing.id.startsWith('a-live-')
+          ? canonicalDisplayName
+          : existing.name,
         tags: mergeArtistTags(existing.tags, artist.tags),
         bio: existing.bio ?? artist.bio,
         externalIds:
           existing.externalIds || artist.externalIds
             ? { ...(artist.externalIds ?? {}), ...(existing.externalIds ?? {}) }
             : undefined,
-        status: statusOverride ?? existing.status,
+        status: effectiveOverride ?? mergeArtistStatus(existing.status, artist.status),
       };
       artistsById[existing.id] = merged;
-      const norm = normalizeArtistName(merged.name);
-      if (norm) artistsByNormName.set(norm, merged);
+      artistIdAlias.set(artist.id, existing.id);
+      if (canonKey) artistsByCanonKey.set(canonKey, merged);
       continue;
     }
+
+    const canonicalDisplayName =
+      artist.id.startsWith('a-live-') && canonKey
+        ? canonMap.canonicalNameByKey.get(canonKey) ?? artist.name
+        : artist.name;
     registerArtist({
       ...artist,
+      name: canonicalDisplayName,
       tags: [...artist.tags],
-      status: statusOverride ?? artist.status,
+      status: effectiveOverride ?? artist.status,
     });
   }
 
   for (const [id, addedArtist] of Object.entries(overrides.addedArtists)) {
-    const norm = normalizeArtistName(addedArtist.name);
+    const canonKey = resolveCanonKey(addedArtist.name);
+    const aliasedId = artistIdAlias.get(addedArtist.id) ?? artistIdAlias.get(id);
     const existing =
+      (aliasedId ? artistsById[aliasedId] : undefined) ??
       artistsById[addedArtist.id] ??
-      (norm ? artistsByNormName.get(norm) : undefined);
-    if (!existing) {
-      const statusOverride = overrides.artistStatuses[id];
+      (canonKey ? artistsByCanonKey.get(canonKey) : undefined);
+
+    const statusOverride =
+      overrides.artistStatuses[id] ?? overrides.artistStatuses[addedArtist.id];
+
+    if (existing) {
+      // Carry over user rating/tags if the user previously rated a typo/variant spelling
+      const nextStatus = mergeArtistStatus(
+        existing.status,
+        statusOverride ?? addedArtist.status
+      );
+      const updated: Artist = {
+        ...existing,
+        tags: mergeArtistTags(existing.tags, addedArtist.tags),
+        status: nextStatus,
+      };
+      artistsById[existing.id] = updated;
+      artistIdAlias.set(id, existing.id);
+      artistIdAlias.set(addedArtist.id, existing.id);
+      if (canonKey) artistsByCanonKey.set(canonKey, updated);
+    } else {
       registerArtist({
         ...addedArtist,
         tags: [...addedArtist.tags],
@@ -217,25 +329,28 @@ function mergeSeedWithOverrides(
       };
     }
 
-    // Resolve every artist in event.lineup against rated/catalog artists by ID or name
+    // Resolve every artist in event.lineup against rated/catalog artists by ID or canonical name
     const resolvedLineup: EventLineupEntry[] = [];
     const seenInEvent = new Set<string>();
 
     for (const entry of event.lineup) {
-      let resolvedArtistId = entry.artistId;
-      let existing = entry.artistId ? artistsById[entry.artistId] : undefined;
+      let resolvedArtistId = artistIdAlias.get(entry.artistId) ?? entry.artistId;
+      let existing = resolvedArtistId ? artistsById[resolvedArtistId] : undefined;
       if (!existing && entry.artistName) {
-        const norm = normalizeArtistName(entry.artistName);
-        if (norm) existing = artistsByNormName.get(norm);
+        const canonKey = resolveCanonKey(entry.artistName);
+        if (canonKey) existing = artistsByCanonKey.get(canonKey);
       }
 
       if (existing) {
         resolvedArtistId = existing.id;
       } else if (entry.artistName) {
+        const canonKey = resolveCanonKey(entry.artistName);
+        const canonicalName =
+          (canonKey && canonMap.canonicalNameByKey.get(canonKey)) || entry.artistName;
         const statusOverride = overrides.artistStatuses[resolvedArtistId];
         registerArtist({
           id: resolvedArtistId,
-          name: entry.artistName,
+          name: canonicalName,
           status: statusOverride ?? 'neutral',
           source: 'manual',
           tags:
@@ -260,8 +375,8 @@ function mergeSeedWithOverrides(
             tags: enrichedTags,
           };
           artistsById[resolvedArtistId] = updated;
-          const norm = normalizeArtistName(updated.name);
-          if (norm) artistsByNormName.set(norm, updated);
+          const canonKey = resolveCanonKey(updated.name);
+          if (canonKey) artistsByCanonKey.set(canonKey, updated);
         }
       }
 
@@ -269,9 +384,11 @@ function mergeSeedWithOverrides(
       if (seenInEvent.has(dedupKey)) continue;
       seenInEvent.add(dedupKey);
 
+      const resolvedArtist = artistsById[resolvedArtistId];
       resolvedLineup.push({
         ...entry,
         artistId: resolvedArtistId,
+        artistName: resolvedArtist?.name ?? entry.artistName,
       });
     }
 

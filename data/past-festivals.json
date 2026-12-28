@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T10:16:12.927Z",
+  "generatedAt": "2026-12-28T11:29:28.273Z",
   "festivals": [
     {
       "id": "fest-bilbao-bbk-live",
@@ -27,8 +27,8 @@
           "lineup": [
             "Calvin Harris",
             "Robbie Williams",
-            "IDLES",
-            "FKA twigs",
+            "Idles",
+            "FKA Twigs",
             "David Byrne",
             "Alabama Shakes",
             "Interpol",
@@ -106,7 +106,7 @@
             "Amaia",
             "The Blessed Madonna",
             "L'Impératrice",
-            "Ca7riel y Paco Amoroso",
+            "Ca7riel & Paco Amoroso",
             "Japanese Breakfast",
             "Judeline",
             "Cala Vento",
@@ -172,7 +172,7 @@
             "Underworld",
             "Slowdive",
             "Overmono",
-            "AIR",
+            "Air",
             "Parcels",
             "Khruangbin",
             "Los Planetas",
@@ -183,7 +183,7 @@
             "Ralphie Choo",
             "Mulatu Astatke",
             "Cymande",
-            "Death from Above 1979",
+            "Death From Above 1979",
             "Sen Senra",
             "Shygirl",
             "El Columpio Asesino",
@@ -240,7 +240,7 @@
           "endDate": "2023-07-08",
           "lineup": [
             "Arctic Monkeys",
-            "Florence + The Machine",
+            "Florence and the Machine",
             "The Chemical Brothers",
             "Pavement",
             "Phoenix",
@@ -249,7 +249,7 @@
             "M83",
             "Röyksopp",
             "Fever Ray",
-            "IDLES",
+            "Idles",
             "Róisín Murphy",
             "Duki",
             "Love of Lesbian",
@@ -405,7 +405,7 @@
             "Vince Staples",
             "Vetusta Morla",
             "Brockhampton",
-            "2 Many DJ's DJ Set",
+            "2manydjs",
             "John Grant",
             "Idles",
             "Cut Copy",
@@ -436,7 +436,7 @@
             "Biig Piig",
             "Jonathan Bree",
             "Charlotte Adigéry",
-            "DELAPORTE",
+            "Delaporte",
             "The Intergalactic Republic of Kongo",
             "Cupido",
             "Derby Motoreta's Burrito Kachimba",
@@ -455,7 +455,7 @@
             "Oso Leone",
             "Viagra Boys",
             "SUA",
-            "UNIFORMS",
+            "Uniforms",
             "The Psychotic Monks",
             "Zaza",
             "Honey Dijon",
@@ -469,15 +469,13 @@
           "startDate": "2018-07-12",
           "endDate": "2018-07-14",
           "lineup": [
-            "Florence + The Machine",
+            "Florence and the Machine",
             "The xx",
             "Gorillaz",
-            "Noel Gallagher’s High Flying Birds",
+            "Noel Gallagher's High Flying Birds",
             "Alt-J",
             "David Byrne",
-            "Florence and the Machine",
             "The Chemical Brothers",
-            "Noel Gallagher's High Flying Birds",
             "Childish Gambino",
             "My Bloody Valentine",
             "Benjamin Clementine",
@@ -530,7 +528,7 @@
             "Yonaka",
             "Edu Anmu",
             "Hal9000",
-            "DaniLess",
+            "Daniless",
             "Inmir",
             "Rock Nights",
             "Dj Mato",
@@ -604,7 +602,7 @@
             "Daniless B2B Dark DJ",
             "JotaPop DJ",
             "Dj Maadraassoo",
-            "The Horrors DJ Set",
+            "The Horrors",
             "marc Dorian DJ set",
             "Dixon",
             "Daphni",
@@ -643,11 +641,11 @@
             "Grimes",
             "Soulwax",
             "Years & Years",
-            "José GonzáLez",
+            "José González",
             "Courtney Barnett",
             "Blood Red Shoes",
             "We Are Standard",
-            "2Manydjs DJ Set",
+            "2manydjs",
             "Hola a Todo el Mundo",
             "Belako",
             "Wolf Alice",
@@ -679,12 +677,12 @@
             "Inheaven",
             "Yellow Big Machine",
             "Them flying monkeys",
-            "Green Class",
+            "GreenClass",
             "Correos",
             "Ochoymedio DJs",
             "David Kano",
             "Dekot",
-            "Dark DJ",
+            "Dark Dj",
             "Daniless",
             "Bilbadino DJ",
             "Four Tet",
@@ -713,7 +711,7 @@
             "Mumford & Sons",
             "Of Monsters and Men",
             "Counting Crows",
-            "Ben Harper and the Innocent Criminals",
+            "Ben Harper & The Innocent Criminals",
             "SBTRKT",
             "Azealia Banks",
             "Kodaline",
@@ -721,7 +719,7 @@
             "James Bay",
             "The Cat Empire",
             "Capital Cities",
-            "Chromeo Dj Set",
+            "Chromeo",
             "Vintage Trouble",
             "Of Montreal",
             "Catfish and the Bottlemen",
@@ -755,7 +753,7 @@
             "The Parrots",
             "Músculo!",
             "Der Panther",
-            "Elyella DJs",
+            "Elyella Djs",
             "Larregi (banden lehia)",
             "Siesta!",
             "Sau Poler",
@@ -767,7 +765,7 @@
             "Muñik",
             "Exxasens",
             "Grises",
-            "Caveliers of Fun",
+            "Cavaliers of Fun",
             "Nueva Vulcano",
             "Champs",
             "John Grvy",
@@ -811,10 +809,10 @@
             "Kuroma",
             "Allen Stone",
             "Izal",
-            "La M.O.D.A",
+            "La M.O.D.A.",
             "Dorian",
             "Chet Faker",
-            "Elliott Brood",
+            "Elliot Brood",
             "Future of the Left",
             "The 1975",
             "The Rebels",
@@ -830,7 +828,7 @@
             "This not many djs",
             "Anímic",
             "Fira Fem",
-            "Za!",
+            "Za",
             "Lasers",
             "Kresy",
             "Los Pilotos",
@@ -864,7 +862,7 @@
             "Mark Lanegan Band",
             "White Denim",
             "Billy Talent",
-            "2ManyDJs",
+            "2manydjs",
             "We Are Standard",
             "Charles Bradley & his extraordinaires",
             "Benjamin Biolay with special guest Carl Barat",
@@ -953,7 +951,7 @@
             "La Habitación Roja",
             "Amós y LoSantos",
             "Supersubmarina",
-            "McEnroe",
+            "Mcenroe",
             "Namek Planet",
             "Onda Vaga",
             "Varry Brava",
@@ -998,7 +996,7 @@
             "TV on the Radio",
             "Noisettes",
             "Zarama",
-            "CatPeople",
+            "Catpeople",
             "Mamba Beat",
             "Radiofunkens",
             "The Zombie Kids",
@@ -1041,7 +1039,7 @@
             "Coheed and Cambria",
             "Biffy Clyro",
             "Dropkick Murphys",
-            "Gómez",
+            "Gomez",
             "Wild Beasts",
             "Cápsula",
             "Jeff Tweedy",
@@ -1061,11 +1059,10 @@
           "endDate": "2009-07-11",
           "lineup": [
             "Depeche Mode",
-            "Jane’s Addiction",
+            "Jane's Addiction",
             "Primal Scream",
             "Basement Jaxx",
             "Babyshambles",
-            "Jane's Addiction",
             "Kaiser Chiefs",
             "Editors",
             "Placebo",
@@ -1074,7 +1071,7 @@
             "The Gaslight Anthem",
             "Motor",
             "Lain",
-            "Echo and the Bunnymen",
+            "Echo & the Bunnymen",
             "Dave Matthews Band",
             "Chris Cornell",
             "Supergrass",
@@ -1174,7 +1171,7 @@
             "Ben Harper",
             "The Pretenders",
             "Andrés Calamaro y Ariel Rot",
-            "Ben Harper and the Innocent Criminals",
+            "Ben Harper & The Innocent Criminals",
             "The Cult",
             "Ladytron",
             "Ojos de Brujo",
@@ -1510,15 +1507,13 @@
             "Proyección documental Rocknrollers",
             "Documental Rocknrollers",
             "Lucha Extrema Sin Indulto y Sin Empate",
-            "Lucha Extrema. Sin Indulto y Sin Empate",
             "Pat Briggs (Psychotica)",
             "Dj Mr.Howard",
             "DJs",
             "The Old Fox & The Hen",
-            "The Bears.",
+            "The Bears",
             "Lost Angeles",
-            "Bob Cosby",
-            "The Bears"
+            "Bob Cosby"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Azkena_Rock_Festival"
         },
@@ -1636,7 +1631,7 @@
           "lineup": [
             "The Black Crowes",
             "The Gaslight Anthem",
-            "The Smashing Pumkpins",
+            "The Smashing Pumpkins",
             "Gov't Mule",
             "M Clan",
             "Rocket from the Crypt",
@@ -1653,8 +1648,7 @@
             "The Socks",
             "Heaven's Basement",
             "Quaoar",
-            "Los Zigarros",
-            "The Smashing Pumpkins"
+            "Los Zigarros"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Azkena_Rock_Festival"
         },
@@ -1668,7 +1662,7 @@
             "Rich Robinson Band",
             "Lisabö",
             "Willis Drumoond",
-            "Dropkick Muphys",
+            "Dropkick Murphys",
             "Pentagram",
             "Status Quo",
             "Twisted Sister",
@@ -1683,7 +1677,7 @@
             "Black Label Society",
             "Gun",
             "Drick Brave & The Blackbeats",
-            "Luger",
+            "Lüger",
             "Gallows",
             "The Screaming Tribesmen",
             "The Amazing",
@@ -1691,13 +1685,13 @@
             "The Darkness",
             "My Morning Jacket",
             "Lynyrd Skynyrd",
-            "Frank Turner & The Sleeping Souls",
+            "Frank Turner & The sleeping souls",
             "Brian Jonestown Massacre",
             "Hank 3",
             "M. Ward",
             "North Mississippi Alistars Duo",
             "Triggerfinger",
-            "Charles Bradley & His Extraordinaires",
+            "Charles Bradley & his extraordinaires",
             "The Union",
             "Ben Kweller",
             "Lee Fields & The Expressions",
@@ -1712,7 +1706,7 @@
           "lineup": [
             "Ozzy Osbourne",
             "Queens of the Stone Age",
-            "Brian Setzer's Rockabilly Riot",
+            "Brian Setzer' Rockabilly Riot",
             "Rob Zombie",
             "The Cult",
             "Eels",
@@ -1741,9 +1735,7 @@
             "The Whybirds",
             "The Knockouts",
             "Juke Box Racket",
-            "Reverendo Horton Heat",
             "Danzig",
-            "Brian Setzer' Rockabilly Riot",
             "The Aves Brothers",
             "The Knocknouts"
           ],
@@ -1777,7 +1769,7 @@
             "El Vez",
             "Dan Baird & Homemade Sin",
             "The Hot Dogs",
-            "77'",
+            "'77",
             "Toilet Boys",
             "Robert Gordon & the Gang they Couldn't Hang",
             "NRBQ",
@@ -1788,7 +1780,6 @@
             "Slash featuring Myles Kennedy",
             "The Legendary Shack Shackers",
             "Bronze",
-            "'77",
             "NRQB"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Azkena_Rock_Festival"
@@ -1813,36 +1804,29 @@
             "UK Subs",
             "Eli \"Paperboy\" Reed",
             "Electric Eel Shock",
-            "Dr. Dog",
+            "Dr Dog",
             "The Fabolous Thunderbirds",
             "Elliot Brood",
             "Howlin Rain",
             "Jon Ulecia",
             "Molly Hatchet",
-            "Fun' Loving Criminals",
+            "Fun Lovin' Criminals",
             "The Toy Dolls",
-            "TSOOL",
+            "Tsool",
             "Mike Farris",
-            "Wovenhand",
+            "Woven Hand",
             "Jonny Kaplan",
             "The New Christs",
             "Dan Auerbach",
-            "Reverendo Parker",
+            "Reverend Parker",
             "Juliette & The New Romantics",
             "The Freaks",
             "The Inspector Cluzo",
-            "Jenny Dee & The Deelinquents",
             "El Paperboy Reed",
             "Bad Brains",
-            "Dr Dog",
-            "The Fabulous Thunderbirds",
-            "Elliot Blood",
             "Jon Ulecia & Cantina Bizarro",
-            "Fun Lovin Criminals",
             "Mike Farris & TRRR",
-            "Woven Hand",
-            "Jonny Kaplan and The Lazy Stars",
-            "Reverend Parker"
+            "Jonny Kaplan & The Lazy Stars"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Azkena_Rock_Festival"
         },
@@ -1894,13 +1878,13 @@
             "Tool",
             "DKT/MC5",
             "Hoodoo Gurus",
-            "The Money Suzuki",
+            "The Mooney Suzuki",
             "The Cynics",
             "The Answer",
             "Clawfinger",
-            "Quique González y la Aristocracia del barrio",
+            "Quique González & La Aristocracia del Barrio",
             "Super 400",
-            "Sexty Sexsers",
+            "Sexty Sexers",
             "Hoey & The Mussels",
             "Heavy Trash",
             "Roky Erickson & the Explosives",
@@ -1910,9 +1894,7 @@
             "Josele Santiago",
             "Los Coronas",
             "Las Furias",
-            "The Mooney Suzuki",
-            "Brant Bjork & The Bross",
-            "Sexty Sexers"
+            "Brant Bjork & The Bros"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Azkena_Rock_Festival"
         },
@@ -1935,7 +1917,7 @@
             "Redd Kross",
             "Big Star",
             "Eagles of Death Metal",
-            "Gang Of Four",
+            "Gang of Four",
             "The Bottle Rockets",
             "Marah",
             "Uzzhuaia",
@@ -2013,7 +1995,7 @@
             "Mike Farris",
             "Walter Salas Humara",
             "Velvet Revolver",
-            "The Soundtrack Of Our Lives",
+            "The Soundtrack of Our Lives",
             "Hoodoo Gurus",
             "Redd Kross",
             "The Screamin' Cheetah Wheelies",
@@ -2050,8 +2032,7 @@
             "Paniks",
             "Combo",
             "Of Freedom",
-            "The Stooges",
-            "Zein?"
+            "The Stooges"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Azkena_Rock_Festival"
         },
@@ -2188,7 +2169,7 @@
             "Charli XCX & Troye Sivan",
             "FKA Twigs",
             "Beabadoobee",
-            "AMORE",
+            "Amore",
             "ANOTR",
             "Beach House",
             "Wolf Alice",
@@ -2217,7 +2198,7 @@
             "Confidence Man",
             "Anohni and the Johnsons",
             "Black Country, New Road",
-            "Kokoscha",
+            "Kokoshca",
             "Armand van Helden",
             "Denzel Curry",
             "Spiritualized",
@@ -2378,7 +2359,6 @@
             "Black Country, New Road",
             "Los Hacheros",
             "NxWorries",
-            "Fred again..",
             "Japanese Breakfast",
             "Alison Goldfrapp",
             "Rema",
@@ -2402,7 +2382,7 @@
             "The Moldy Peaches",
             "The Delgados",
             "Bala",
-            "DJ Coco",
+            "Dj Coco",
             "Two Shell",
             "Nia Archives",
             "Maggie Rogers",
@@ -2423,7 +2403,7 @@
             "The National",
             "Gorillaz",
             "Jorja Smith",
-            "Nick Cave & the Bad Seeds",
+            "Nick Cave and the Bad Seeds",
             "Tyler, the Creator",
             "Dua Lipa",
             "Interpol",
@@ -2435,7 +2415,6 @@
             "Massive Attack",
             "Dreamcatcher",
             "King Gizzard & the Lizard Wizard",
-            "Nick Cave and the Bad Seeds",
             "Alizzz",
             "Amaia",
             "Bad Gyal",
@@ -2475,7 +2454,7 @@
             "Gabriela Richardson",
             "Ferran Palau",
             "Khruangbin",
-            "Run the Jewels",
+            "Run The Jewels",
             "Brittany Howard",
             "Soleá Morente",
             "Joey Bada$$",
@@ -2521,7 +2500,7 @@
             "Charli XCX",
             "Lizzo",
             "Cupcakke",
-            "Nina Kravitz",
+            "Nina Kraviz",
             "Nas",
             "Suede",
             "James Blake",
@@ -2593,7 +2572,7 @@
             "Slayer",
             "Miguel",
             "Grace Jones",
-            "Run the Jewels",
+            "Run The Jewels",
             "Solange",
             "Jarvis Cocker",
             "Steve Mackey"
@@ -2646,7 +2625,6 @@
             "Foxygen",
             "Orchestral Manoeuvres in the Dark",
             "The Replacements",
-            "Anthony and the Johnsons",
             "Einstürzende Neubauten",
             "Tori Amos",
             "Antony",
@@ -2666,15 +2644,15 @@
             "Caribou",
             "The Juan MacLean",
             "Dan Deacon",
-            "Tyler, The Creator",
+            "Tyler, the Creator",
             "Run The Jewels",
             "Shabazz Palaces",
             "Nueva Vulcano",
             "Christina Rosenvinge",
-            "MOURN",
+            "Mourn",
             "Núria Graham",
             "Der Panther",
-            "The Suicide Of Western Culture",
+            "The Suicide of Western Culture",
             "Exxasens",
             "Los Punsetes",
             "Sr. Chinarro",
@@ -2805,7 +2783,7 @@
             "Pegasvs",
             "John Talabot",
             "Refree",
-            "Grupo De Expertos Solynieve",
+            "Grupo de Expertos Solynieve",
             "Marianne Faithfull",
             "The Chameleons",
             "The Afghan Whigs",
@@ -2835,11 +2813,10 @@
             "M. Ward",
             "Low",
             "Jarvis Cocker",
-            "Belle and Sebastian",
             "Julia Kent",
             "Nick Cave",
             "Caribou",
-            "Echo & The Bunnymen",
+            "Echo & the Bunnymen",
             "Comet Gain",
             "Nisennenmondai",
             "BMX Bandits",
@@ -2847,7 +2824,7 @@
             "Me and the Bees",
             "The Monochrome Set",
             "Pere Ubu",
-            "P.I.L.",
+            "PiL",
             "BCN216",
             "James Blake",
             "Twin Shadow",
@@ -2860,7 +2837,7 @@
             "Desmond",
             "Vistalegre",
             "Darren Hayman",
-            "Eli Paperboy Reed"
+            "Eli \"Paperboy\" Reed"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/Primavera_Sound"
         },
@@ -2894,7 +2871,7 @@
             "No Age",
             "Atlas Sound",
             "Pony Bravo",
-            "El Mató A Un Policía Motorizado",
+            "Él Mató a un Policía Motorizado",
             "Monotonix",
             "Beach House",
             "Standstill",
@@ -2909,12 +2886,12 @@
             "Ganglians",
             "Real Estate",
             "The King Khan & BBQ Show",
-            "McEnroe",
+            "Mcenroe",
             "Diploide",
             "Maika Makovski",
             "Los Campesinos!",
             "Toundra",
-            "Me And The Bees",
+            "Me and the Bees",
             "Internet2",
             "The Nu Niles"
           ],
@@ -2946,7 +2923,7 @@
             "The Horrors",
             "Art Brut",
             "Damien Jurado",
-            "Herman Dune",
+            "Herman Düne",
             "Deerhunter",
             "Simian Mobile Disco",
             "Liars",
@@ -3029,7 +3006,7 @@
             "Awesome Color",
             "Digital Mystikz",
             "DM Smith",
-            "Explosions In The Sky",
+            "Explosions in the Sky",
             "Clipse",
             "Holly Golightly & The Brakeoffs",
             "Kelley Stoltz",
@@ -3071,12 +3048,11 @@
             "Low",
             "Blonde Redhead",
             "Isis",
-            "DJ Coco",
+            "Dj Coco",
             "Smashing Pumpkins",
             "Comets On Fire",
             "Herman Düne",
             "Múm",
-            "The Good The Bad And The Queen",
             "Dirty Three",
             "Black Mountain",
             "Nathan Fake",
@@ -3084,7 +3060,7 @@
             "Architecture In Helsinki",
             "Kimya Dawson",
             "Shannon Wright",
-            "Robyn Hitchcock And The Venus 3",
+            "Robyn Hitchcook & The Venus 3",
             "Ted Leo and the Pharmacists",
             "Grizzly Bear",
             "Girls Against Boys",
@@ -3103,7 +3079,7 @@
             "The Light Brigada",
             "Coconot",
             "Las Dolores",
-            "Internet 2",
+            "Internet2",
             "Brielah",
             "Sedaiós",
             "Decibelios Joe",
@@ -3171,7 +3147,6 @@
             "The Brian Jonestown Massacre",
             "Centro-Matic",
             "Lambchop",
-            "Sleater Kinney",
             "ESG",
             "Surfin Bichos",
             "12Twelve",
@@ -3220,7 +3195,7 @@
             "The Human League",
             "Arcade Fire",
             "Tortoise",
-            "Antony & The Johnsons",
+            "Antony and the Johnsons",
             "Vic Chesnutt",
             "Stooges",
             "The Stooges",
@@ -3229,7 +3204,7 @@
             "Brigitte Fontaine",
             "Psychic TV",
             "The Wedding Present",
-            "Echo & The Bunnymen",
+            "Echo & the Bunnymen",
             "The Dirtbombs",
             "American Music Club",
             "They Might Be Giants",
@@ -3291,7 +3266,6 @@
             "Chicks on Speed",
             "Julie Delpy",
             "Devendra Banhart",
-            "(Smog)",
             "Dayna Kurtz",
             "Plaid",
             "Nina Nastasia",
@@ -3308,7 +3282,7 @@
             "Erol Alkan",
             "Numbers",
             "Kid 606",
-            "2 Many Dj's",
+            "2manydjs",
             "James Murphy",
             "Miss Kittin",
             "Luke Slater",
@@ -3334,7 +3308,7 @@
           "startDate": "2003-05-23",
           "endDate": "2003-05-24",
           "lineup": [
-            "Belle and Sebastian",
+            "Belle & Sebastian",
             "Sonic Youth",
             "Godspeed You! Black Emperor",
             "The Streets",
@@ -3351,7 +3325,7 @@
             "Wire",
             "I Am Kloot",
             "Beef",
-            "2 Many Dj’s",
+            "2manydjs",
             "Definitive Jux Live!",
             "Baxter Dury",
             "Super Collider",
@@ -3547,8 +3521,7 @@
           "startDate": "2006-06-01",
           "lineup": [
             "Scissor Sisters",
-            "Ryuichi Sakamoto",
-            "Scissors Sisters"
+            "Ryuichi Sakamoto"
           ],
           "sourceUrl": "https://ca.wikipedia.org/wiki/S%C3%B3nar"
         },
@@ -3639,11 +3612,10 @@
             "Laurent Garnier",
             "Sven Väth",
             "Atom Heart",
-            "Trans Global Underground",
+            "Transglobal Underground",
             "Vapour Space",
             "Eat Meat",
             "Phonos",
-            "Transglobal Underground",
             "Esplendor Geométrico",
             "Teddy Bautista",
             "Nando Discontrol"
@@ -3681,7 +3653,7 @@
             "Ride",
             "Bonobo",
             "Blossoms",
-            "Tyler the Creator",
+            "Tyler, the Creator",
             "Los Planetas",
             "Deadmau5",
             "Love of Lesbian",
@@ -3731,7 +3703,7 @@
             "Bob Dylan",
             "The Stone Roses",
             "New Order",
-            "At the Drive-In",
+            "At The Drive-In",
             "The Horrors",
             "Example",
             "Pony Bravo",
@@ -3782,7 +3754,7 @@
             "Agoria Presents: Forms",
             "Stevie Jackson",
             "Spector",
-            "Maya Janes Coles",
+            "Maya Jane Coles",
             "The Crookes",
             "Juanita Y Los Feds",
             "Django Django",
@@ -3818,7 +3790,7 @@
             "Friendly Fires",
             "Nudozurdo",
             "Atom Rhumba",
-            "Mumford and Sons",
+            "Mumford & Sons",
             "Primal Scream",
             "Lori Meyers",
             "Tame Impala",
@@ -3831,7 +3803,7 @@
             "Lesser Gods",
             "Henry Saiz",
             "Jack Beats",
-            "Chase and Status",
+            "Chase & Status",
             "Congotronics vs. Rockers",
             "Julieta Venegas",
             "Antilles",
@@ -3840,7 +3812,7 @@
             "The Juan MacLean",
             "James Murphy",
             "The Stranglers",
-            "Herman Dune",
+            "Herman Düne",
             "The Paris Riots",
             "Ainara LeGardon",
             "Jane Joyd",
@@ -3858,7 +3830,7 @@
             "The Go! Team",
             "Professor Green",
             "The Joy Formidable",
-            "Antonia Font",
+            "Antònia Font",
             "Los Eterno",
             "Crystal Fighters",
             "Dorian",
@@ -3894,7 +3866,7 @@
             "DJ Shadow",
             "Julian Casablancas",
             "Fionn Regan",
-            "Triángulo De Amor Bizarro",
+            "Triángulo de Amor Bizarro",
             "The Specials",
             "Ian Brown",
             "Klaxons",
@@ -3906,7 +3878,7 @@
             "The Courteeners",
             "Standstill",
             "The Temper Trap",
-            "Love Of Lesbian",
+            "Love of Lesbian",
             "Magnetic Man",
             "El Hijo",
             "Skream",
@@ -3929,7 +3901,7 @@
             "The Japanese Popstars",
             "Chuchillo",
             "The Ruskins",
-            "Echo & The Bunnymen",
+            "Echo & the Bunnymen",
             "Foals",
             "Midnight Juggernauts",
             "Efterklang",
@@ -3976,7 +3948,7 @@
             "Boys Noize",
             "Fight Like Apes",
             "The Horrors",
-            "Joe Crepusculo",
+            "Joe Crepúsculo",
             "Magazine",
             "Maxïmo Park",
             "Nacho Vegas",
@@ -3989,7 +3961,7 @@
             "Elbow",
             "Gui Boratto",
             "Foals",
-            "2 Many DJ's",
+            "2manydjs",
             "Jose Santiago",
             "Lily Allen",
             "The Mighty Stef",
@@ -4049,7 +4021,7 @@
             "Danton Eeprom",
             "Tricky",
             "American Music Club",
-            "John Acquaviva",
+            "Jhon Acquaviva",
             "Booka Shade",
             "Heavy Trash",
             "Ivan Smagghe",
@@ -4083,7 +4055,7 @@
             "Bracken",
             "Lori Meyers",
             "Dapuntobeat",
-            "Manos De Topo",
+            "Manos de Topo",
             "Tiefschwarz",
             "Enrique Morente"
           ],
@@ -4094,7 +4066,7 @@
           "startDate": "2007-07-19",
           "endDate": "2007-07-22",
           "lineup": [
-            "Iggy & the Stooges",
+            "Iggy & The Stooges",
             "Devo",
             "Arctic Monkeys",
             "Muse",
@@ -4136,14 +4108,14 @@
             "WhoMadeWho",
             "Oliver Huntemann",
             "The Human League",
-            "Ellen Allien",
+            "Ellen Alien",
             "Cansei de Ser Sexy",
             "DJ Hoze",
             "Damien Lazarus",
-            "Armand Van Helden",
+            "Armand van Helden",
             "Amy Winehouse",
             "Matthew Dear",
-            "DJ Yoda",
+            "Dj Yoda",
             "Simian Mobile Disco",
             "The Horrors",
             "Kiko Veneno",
@@ -4167,8 +4139,7 @@
             "Pixies",
             "The Strokes",
             "Franz Ferdinand",
-            "Depeche Mode",
-            "Iggy and the Stooges"
+            "Depeche Mode"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/Festival_Internacional_de_Benic%C3%A0ssim"
         },
@@ -4343,7 +4314,6 @@
             "Noah Kahan",
             "Gracie Abrams",
             "Alanis Morissette",
-            "Alanis Morrisette",
             "Weezer",
             "Nine Inch Nails",
             "Benson Boone",
@@ -4392,12 +4362,11 @@
             "Lizzo",
             "Lil Nas X",
             "Machine Gun Kelly",
-            "Red Hot Chilli Peppers",
+            "Red Hot Chili Peppers",
             "Sam Smith",
             "Robbie Williams",
             "Queens of the Stone Age",
             "The Black Keys",
-            "Red Hot Chili Peppers",
             "Liam Gallagher",
             "M.I.A.",
             "The Prodigy",
@@ -4459,10 +4428,10 @@
             "The Killers",
             "Foals",
             "Imagine Dragons",
-            "St Vincent",
+            "St. Vincent",
             "La Femme",
             "Mother Mother",
-            "Amyl and The Sniffers",
+            "Amyl and the Sniffers",
             "Nothing But Thieves",
             "Modest Mouse",
             "London Grammar",
@@ -4480,7 +4449,7 @@
             "The comet is coming",
             "High Vis",
             "Alyona Alyone",
-            "Viva Blegrado",
+            "Viva Belgrado",
             "Highly Suspect",
             "Reignwolf",
             "Andreew",
@@ -4498,8 +4467,7 @@
             "CL",
             "Kings of Leon",
             "Pixies",
-            "Florence and The Machine",
-            "St. Vincent",
+            "Florence and the Machine",
             "Leon Bridges"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Mad_Cool"
@@ -4514,7 +4482,7 @@
             "Lykke Li",
             "The Cat Empire",
             "Metronomy",
-            "DON BROCO",
+            "Don Broco",
             "The Amazons",
             "Griz",
             "Viagra Boys",
@@ -4528,7 +4496,7 @@
             "Vampire Weekend",
             "The Chemical Brothers",
             "Ms. Lauryn Hill",
-            "Disclosure DJ Set",
+            "Disclosure",
             "Iggy Pop",
             "Noel Gallagher's High Flying Birds",
             "Perry Farrell's Kind Heaven Orchestra",
@@ -4579,7 +4547,6 @@
             "Milk Teeth",
             "The Slow Readers Club",
             "Saoirse",
-            "Noel Gallagher’s High Flying Birds",
             "The Cure",
             "Prophets of Rage",
             "Robyn",
@@ -4628,7 +4595,7 @@
             "Ylia",
             "Carolina Durante",
             "Bifannah",
-            "Repion",
+            "Repión",
             "Frank's white canvas",
             "Los Ramblings",
             "Arctic Monkeys",
@@ -4636,7 +4603,7 @@
             "Massive Attack",
             "Franz Ferdinand",
             "Snow Patrol",
-            "Alice In Chains",
+            "Alice in Chains",
             "James Bay",
             "At The Drive-In",
             "Ben Howard",
@@ -4677,12 +4644,12 @@
           "lineup": [
             "Foo Fighters",
             "Foals",
-            "Belle and Sebastian",
+            "Belle & Sebastian",
             "The Lumineers",
             "Catfish and the Bottlemen",
             "Quique González & Los detectives",
             "George Ezra",
-            "Kurt Vile & The Violators",
+            "Kurt Vile & the Violators",
             "Warpaint",
             "Trentemøller",
             "Jagwar Ma",
@@ -4725,7 +4692,7 @@
             "Moderat",
             "Dinosaur Jr.",
             "Savages",
-            "Sbtrkt",
+            "SBTRKT",
             "Fuel Fandango",
             "Floating Points",
             "Depedro",
@@ -4808,7 +4775,7 @@
             "Xoel López",
             "Woods",
             "Corizonas",
-            "The Londos Souls",
+            "The London Souls",
             "Lucy Rose",
             "Public Service Broadcasting",
             "Ben Miller Band",
@@ -4851,9 +4818,9 @@
             "Barry Can't Swim",
             "Benson Boone",
             "Finneas",
-            "Foster The People",
+            "Foster the People",
             "Future Islands",
-            "Girl In Red",
+            "Girl in Red",
             "Glass Animals",
             "Justice",
             "Mark Ambor",
@@ -4971,7 +4938,7 @@
             "The War on Drugs",
             "Jungle",
             "Mallu Magalhães",
-            "alt-J",
+            "Alt-J",
             "Florence and the Machine",
             "Jorja Smith",
             "Celeste",
@@ -5011,7 +4978,6 @@
             "Hope Tala",
             "Los Invaders",
             "Tourjets",
-            "Florence + The Machine",
             "Glass Animals"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/NOS_Alive_line-ups"
@@ -5191,20 +5157,20 @@
             "Radiohead",
             "Arcade Fire",
             "Pixies",
-            "Robert Plant and the Sensational Space Shifters",
+            "Robert Plant & The Sensational Space Shifters",
             "Biffy Clyro",
             "The 1975",
             "Tame Impala",
             "Foals",
             "Years & Years",
             "M83",
-            "Band Of Horses",
+            "Band of Horses",
             "Agir",
             "Vetusta Morla",
             "Wolf Alice",
             "John Grant",
             "Vintage Trouble",
-            "2manyDJs",
+            "2manydjs",
             "Soulwax",
             "Sean Riley & The Slowriders",
             "L.A.",
@@ -5224,7 +5190,7 @@
             "99Plajo",
             "PAUS",
             "Four Tet",
-            "Them Flying Monkeys",
+            "Them flying monkeys",
             "Junior Boys",
             "Branko",
             "SG Lewis",
@@ -5256,8 +5222,7 @@
             "João Seabra",
             "Diogo Batáguas",
             "David Almeida",
-            "Joana Machado",
-            "Robert Plant & The Sensational Space Shifters"
+            "Joana Machado"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/NOS_Alive_line-ups"
         },
@@ -5269,7 +5234,7 @@
             "Muse",
             "The Prodigy",
             "Disclosure",
-            "alt-J",
+            "Alt-J",
             "Ben Harper & The Innocent Criminals",
             "James Bay",
             "The Wombats",
@@ -5356,7 +5321,7 @@
             "MGMT",
             "The Last Internationale",
             "The Vicious Five",
-            "Foster The People",
+            "Foster the People",
             "Bastille",
             "The Black Mamba",
             "You Can't Win, Charlie Brown",
@@ -5442,14 +5407,14 @@
             "Marky Ramone's Blitzkrieg with Andrew W.K.",
             "Crystal Fighters",
             "Vampire Weekend",
-            "Edward Sharpe & The Magnetic Zeros",
+            "Edward Sharpe and the Magnetic Zeros",
             "Dead Combo",
             "Japandroids",
             "Deap Vally",
             "Jamie N Commons",
             "Quelle Dead Gazelle",
             "Crystal Castles",
-            "Hercules & Love Affair",
+            "Hercules and Love Affair",
             "SoundSystem",
             "The Legendary Tigerman",
             "Jamie Lidell",
@@ -5495,7 +5460,6 @@
             "Max Drum",
             "Mad Called Honey",
             "Death From Above 1979",
-            "Edward Sharpe and the Magnetic Zeros",
             "Icona Pop"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/NOS_Alive_line-ups"
@@ -5647,7 +5611,6 @@
             "Diamond Bass",
             "Atari Teenage Riot",
             "The Bloody Beetroots Death Crew 77",
-            "Iggy and the Stooges",
             "Steve Aoki"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/NOS_Alive_line-ups"
@@ -5676,7 +5639,7 @@
             "Calvin Harris",
             "La Roux",
             "The xx",
-            "Florence + the Machine",
+            "Florence and the Machine",
             "Devendra Banhart",
             "The Drums",
             "Local Natives",
@@ -5789,8 +5752,7 @@
             "Linda Martini",
             "Madame Godard",
             "The Pragmatic",
-            "Olive Tree Dance",
-            "The Black Eyes Peas"
+            "Olive Tree Dance"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/NOS_Alive_line-ups"
         },
@@ -5840,7 +5802,7 @@
             "Gossip",
             "Róisín Murphy",
             "Midnight Juggernauts",
-            "The Juan Maclean",
+            "The Juan MacLean",
             "Sizo",
             "CSS"
           ],
@@ -5877,7 +5839,7 @@
             "Dapunksportif",
             "Buraka Som Sistema",
             "The (International) Noise Conspiracy",
-            "WrayGunn",
+            "Wraygunn",
             "The Vicious Five",
             "Nigga Poison",
             "Tora Tora Big Band"
@@ -5913,7 +5875,7 @@
             "Brian Wilson",
             "Beach House",
             "Animal Collective",
-            "Explosions In The Sky",
+            "Explosions in the Sky",
             "Moderat",
             "Deerhunter",
             "Ty Segall and The Muggers",
@@ -5994,7 +5956,7 @@
           "startDate": "2013-05-30",
           "endDate": "2013-06-01",
           "lineup": [
-            "Nick Cave & The Bad Seeds",
+            "Nick Cave and the Bad Seeds",
             "Blur",
             "James Blake",
             "The Breeders",
@@ -6104,7 +6066,7 @@
             "The Blaze",
             "Pixies",
             "Arlo Parks",
-            "BadBadNotGood",
+            "Badbadnotgood",
             "Idles",
             "L'Impératrice",
             "Parquet Courts",
@@ -6128,7 +6090,7 @@
             "Spiritualized",
             "Deerhunter",
             "Car Seat Headrest",
-            "Freddie Gibbs and Madlib"
+            "Freddie Gibbs & Madlib"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/Paredes_de_Coura_Festival"
         },
@@ -6144,7 +6106,7 @@
             "Slowdive",
             "Jungle",
             "Big Thief",
-            "King Gizzard and the Lizard Wizard",
+            "King Gizzard & the Lizard Wizard",
             "Linda Martini"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/Paredes_de_Coura_Festival"
@@ -6173,13 +6135,13 @@
           "lineup": [
             "Unknown Mortal Orchestra",
             "LCD Soundsystem",
-            "Cage The Elephant",
+            "Cage the Elephant",
             "Chvrches",
             "Portugal. The Man",
             "The Vaccines",
             "The Tallest Man on Earth",
             "Sleaford Mods",
-            "King Gizzard and the Lizard Wizard"
+            "King Gizzard & the Lizard Wizard"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/Paredes_de_Coura_Festival"
         },
@@ -6211,7 +6173,7 @@
             "James Blake",
             "Janelle Monáe",
             "Cut Copy",
-            "Cage The Elephant",
+            "Cage the Elephant",
             "Chvrches",
             "Mac DeMarco"
           ],
@@ -6224,7 +6186,7 @@
           "lineup": [
             "The Knife",
             "Echo & the Bunnymen",
-            "Belle and Sebastian",
+            "Belle & Sebastian",
             "Justice",
             "Simian Mobile Disco",
             "Alabama Shakes",
@@ -6326,7 +6288,7 @@
             "Sonic Youth",
             "M.I.A.",
             "New York Dolls",
-            "Peter, Bjorn and John",
+            "Peter Bjorn and John",
             "Mando Diao",
             "CSS"
           ],
@@ -6636,7 +6598,7 @@
             "Devil in Me",
             "Archivo Adxunto",
             "Back in Town",
-            "Bandera Negra DJs",
+            "Banderanegra DJs",
             "Slayer (Final show in Spain)",
             "Batushka",
             "The Adicts",
@@ -6701,8 +6663,7 @@
             "Cult of Luna",
             "Slayer",
             "Within Temptation",
-            "Lamb Of God",
-            "Cro!",
+            "Lamb of God",
             "Bones of Minerva"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Resurrection_Fest"
@@ -6753,7 +6714,7 @@
             "Abaixo Cu Sistema (tributo)",
             "Scorpions",
             "Paradise Lost",
-            "Sick of It All",
+            "Sick of it All",
             "God Is An Astronaut",
             "Megadeth",
             "Leprous",
@@ -6792,7 +6753,7 @@
           "lineup": [
             "Sepultura",
             "CJ Ramone",
-            "Here Comes the Kraken",
+            "Here comes the Kraken",
             "We Ride",
             "Aphonnic",
             "Parazit",
@@ -6848,7 +6809,7 @@
             "Boira",
             "Killus",
             "Holocausto Canibal",
-            "CRIM",
+            "Crim",
             "One For Apocalypse",
             "Teething",
             "Brothers Till We Die",
@@ -6872,7 +6833,7 @@
             "Narco",
             "Eskimo Callboy",
             "Siberian Meat Grinder",
-            "For The Glory",
+            "For the Glory",
             "Hyde Abbey",
             "Volbeat",
             "Brujeria",
@@ -7023,8 +6984,6 @@
             "Dawn of the Maya",
             "Defclones",
             "Abaixo Cu Sistema",
-            "Dr. Living Dead!",
-            "7 Seconds",
             "The Everlongs"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Resurrection_Fest"
@@ -7169,8 +7128,6 @@
             "The Exploited",
             "Your Demise",
             "Street Dogs",
-            "Possession",
-            "Thirteen Bleed Promises",
             "Amenaza de Muerte",
             "1906",
             "CVLT",
@@ -7196,7 +7153,7 @@
             "Suicidal Tendencies",
             "Dead Kennedys",
             "Nasum",
-            "glassjaw",
+            "Glassjaw",
             "Hatebreed",
             "H2O",
             "Soziedad Alkoholika",
@@ -7217,7 +7174,7 @@
             "MXPX Allstar",
             "Skarhead",
             "More Than a Thousand",
-            "Proud´z",
+            "Proud'Z",
             "Deez Nuts",
             "Adrift",
             "Grankapo",
@@ -7229,7 +7186,6 @@
             "Primitive",
             "Tim Vantol",
             "Back to 1984",
-            "Proud'Z",
             "Nasty Mondays",
             "Ninja Kore"
           ],
@@ -7241,11 +7197,11 @@
           "endDate": "2011-07-30",
           "lineup": [
             "Comeback Kid",
-            "Bullet for my Valentine",
+            "Bullet for My Valentine",
             "Pennywise",
             "CIV",
             "Gorilla Biscuits",
-            "Bring me the Horizon",
+            "Bring Me the Horizon",
             "Kvelertak",
             "The Adicts",
             "Meshuggah",
@@ -7258,7 +7214,7 @@
             "Misconduct",
             "Sworn Enemy",
             "Authority Zero",
-            "Vera Cruz",
+            "Veracruz",
             "Sylosis",
             "Angelus Apatrida",
             "This Drama",
@@ -7284,8 +7240,7 @@
             "Tragic Vision",
             "Death Will Come",
             "Freygolo",
-            "Six ft Dich",
-            "For Ophelia's Death"
+            "Six ft Dich"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Resurrection_Fest"
         },
@@ -7316,7 +7271,7 @@
             "Kylesa",
             "Escuela de Odio",
             "Shoot Again",
-            "More than a Thousand",
+            "More Than a Thousand",
             "Black Friday 29",
             "Fresh Trash",
             "Polar Bear Club",
@@ -7328,7 +7283,6 @@
             "Onesta",
             "Aphonnic",
             "Vortice",
-            "Twenty Inch Burial",
             "Truth Through Fight"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Resurrection_Fest"
@@ -7364,9 +7318,7 @@
             "By theface",
             "No Humano",
             "Toy Dolls",
-            "Black Friday 29",
-            "L'Espirit du Clan",
-            "By the Face"
+            "Black Friday 29"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Resurrection_Fest"
         },
@@ -7410,7 +7362,7 @@
             "Blackfire",
             "Madball",
             "Angel Crew",
-            "Devil in me",
+            "Devil in Me",
             "Grankapo",
             "The Awake",
             "Twenty Fighters",
@@ -7426,7 +7378,7 @@
           "year": 2006,
           "startDate": "2006-11-18",
           "lineup": [
-            "Sick Of It All",
+            "Sick of it All",
             "Walls of Jericho",
             "Twenty Fighters",
             "Anal Hard",
@@ -7711,7 +7663,7 @@
             "Charli XCX",
             "Skepta",
             "Ezra Collective",
-            "Amyl & The Sniffers",
+            "Amyl and the Sniffers",
             "Weezer",
             "Beabadoobee",
             "Good Neighbours",
@@ -7728,7 +7680,7 @@
             "Badbadnotgood",
             "Denzel Curry",
             "En Vogue",
-            "Vieux Farka Toure",
+            "Vieux Farka Touré",
             "Glass Beams",
             "Ca7riel & Paco Amoroso",
             "corto.alto",
@@ -7813,7 +7765,7 @@
             "Masego",
             "Black Pumas",
             "Nitin Sawhney",
-            "Corrine Bailey Rae",
+            "Corinne Bailey Rae",
             "Alogte Oho & His Sounds of Joy",
             "The Skatalites",
             "47SOUL",
@@ -7855,7 +7807,7 @@
             "Sophie Ellis-Bextor",
             "Bristol Reggae Orchestra and Windrush Choir",
             "Wizkid",
-            "Fred Again..",
+            "Fred Again",
             "Chvrches",
             "Krept and Konan",
             "Carly Rae Jepsen",
@@ -7945,13 +7897,13 @@
             "Olivia Rodrigo",
             "Glass Animals",
             "Metronomy",
-            "Skunk Ananise",
+            "Skunk Anansie",
             "Tems",
             "Hak Baker",
             "Pet Shop Boys",
             "Years & Years",
             "Kacey Musgraves",
-            "Fontaines DC",
+            "Fontaines D.C.",
             "Declan McKenna",
             "Lianne La Havas",
             "Sea Girls",
@@ -7964,7 +7916,7 @@
             "Greentea Peng",
             "Arooj Aftab",
             "Nubiyan Twist",
-            "Roisin Murphy",
+            "Róisín Murphy",
             "Caribou",
             "Leon Bridges",
             "Celeste",
@@ -8032,7 +7984,7 @@
             "Boy Better Know",
             "Emeli Sandé",
             "The Courteeners",
-            "HAIM",
+            "Haim",
             "Kodaline",
             "Rag'n'Bone Man",
             "Dropkick Murphys",
@@ -8192,7 +8144,7 @@
             "Paolo Nutini",
             "Interpol",
             "Foster the People",
-            "HAIM",
+            "Haim",
             "Band of Skulls",
             "John Newman",
             "Blondie",
@@ -8231,7 +8183,7 @@
             "Professor Green",
             "Rita Ora",
             "Jake Bugg",
-            "HAIM",
+            "Haim",
             "Jupiter & Okwess International",
             "Primal Scream",
             "Elvis Costello And The Imposters",
@@ -8305,7 +8257,7 @@
             "The Low Anthem",
             "Fisherman's Friends",
             "Primal Scream",
-            "Mumford and Sons",
+            "Mumford & Sons",
             "Fleet Foxes",
             "Bright Eyes",
             "The Wombats",
@@ -8501,7 +8453,7 @@
             "The Gossip",
             "The Feeling",
             "KT Tunstall",
-            "Get Cape. Wear Cape. Fly",
+            "Get Cape, Wear Cape, Fly",
             "The Subways",
             "Kate Nash",
             "Jay-Z",
@@ -8736,7 +8688,7 @@
             "My Morning Jacket",
             "Keane",
             "Simple Kid",
-            "22-20's",
+            "22-20s",
             "The Duke Spirit",
             "Rilo Kiley",
             "The Subways",
@@ -8883,7 +8835,7 @@
             "Dog",
             "Air",
             "Groove Armada",
-            "Belle and Sebastian",
+            "Belle & Sebastian",
             "Elbow",
             "Black Rebel Motorcycle Club",
             "Hundred Reasons",
@@ -8930,7 +8882,7 @@
             "Gomez",
             "Pavement",
             "Wilco",
-            "dEUS",
+            "Deus",
             "Gay Dad",
             "Heather Nova",
             "Queens of the Stone Age",
@@ -9174,7 +9126,7 @@
             "Steeleye Span",
             "Evan Dando",
             "The Dolmen",
-            "G Love and Special Sauce",
+            "G Love & Special Sauce",
             "Autechre",
             "Eat Static"
           ],
@@ -9185,7 +9137,7 @@
           "startDate": "1994-07-01",
           "lineup": [
             "The Levellers",
-            "Elvis Costello & The Attractions",
+            "Elvis Costello And The Attractions",
             "Peter Gabriel",
             "Rage Against the Machine",
             "Spin Doctors",
@@ -9195,7 +9147,7 @@
             "Ian McNabb",
             "Dreadzone",
             "Paul Weller",
-            "Nick Cave And The Bad Seeds",
+            "Nick Cave and the Bad Seeds",
             "Galliano",
             "Dwight Yoakam",
             "Ride",
@@ -9221,7 +9173,7 @@
             "Green Apple Quick Step",
             "Madder Rose",
             "Luscious Jackson",
-            "dEUS",
+            "Deus",
             "Wishplants",
             "Re-Generation",
             "Co-Creators",
@@ -9316,7 +9268,7 @@
             "Come",
             "Sebadoh",
             "Back To The Planet",
-            "Dr Phibes & The House Of Wax Equations",
+            "Dr Phibes & the House of Wax Equations",
             "Senser",
             "Ultramarine",
             "The Sea",
@@ -9395,7 +9347,7 @@
             "Ned's Atomic Dustbin",
             "Blur",
             "Spiritualized",
-            "P J Harvey",
+            "PJ Harvey",
             "The Frank and Walters",
             "Kitchens of Distinction",
             "The Family Cat",
@@ -9421,7 +9373,7 @@
             "Jesus Jones",
             "Adamski",
             "The Neville Brothers",
-            "Green on Red",
+            "Green On Red",
             "Lush",
             "Pale Saints",
             "Galaxie 500",
@@ -9505,7 +9457,7 @@
             "Eduardo Niebla & Antonio Forcione",
             "The Chesterfields",
             "Automatic Dlamini",
-            "Misty In Roots",
+            "Misty in Roots",
             "The Weather Prophets",
             "The Triffids",
             "The Chills",
@@ -9623,7 +9575,7 @@
             "OVA",
             "Chevalier Brothers",
             "Misty in Roots",
-            "Doctor and The Medics",
+            "Doctor and the Medics",
             "Hank Wangford",
             "The Men They Couldn't Hang",
             "James",
@@ -9830,12 +9782,6 @@
       "post-hardcore",
       "alternative-rock"
     ],
-    "(smog)": [
-      "indie",
-      "folk",
-      "americana",
-      "cantautor"
-    ],
     "070 shake": [
       "rap",
       "electronic",
@@ -9846,20 +9792,6 @@
       "experimental",
       "jazz"
     ],
-    "2 many dj's": [
-      "electronic",
-      "club",
-      "mashup"
-    ],
-    "2 many dj’s": [
-      "electronic",
-      "club",
-      "mashup"
-    ],
-    "2 many dj's dj set": [
-      "electronic",
-      "club"
-    ],
     "2hollis": [
       "electronic",
       "experimental",
@@ -9868,18 +9800,13 @@
     "2manydjs": [
       "electronic",
       "club",
+      "mashup",
       "house",
       "techno"
     ],
     "47soul": [
       "electronic",
       "reggae",
-      "experimental"
-    ],
-    "a place to bury strangers": [
-      "rock",
-      "indie",
-      "grunge",
       "experimental"
     ],
     "a. g. cook": [
@@ -9937,12 +9864,6 @@
       "sludge",
       "spanish-indie"
     ],
-    "agnostic front": [
-      "rock",
-      "metal",
-      "indie",
-      "hardcore-punk"
-    ],
     "aiko el grupo": [
       "punk",
       "rock",
@@ -9986,12 +9907,6 @@
       "alternative-rock",
       "cantautor"
     ],
-    "alanis morrisette": [
-      "rock",
-      "pop",
-      "alternative-rock",
-      "cantautor"
-    ],
     "albaialeix": [
       "euskal-scene",
       "folk",
@@ -10011,11 +9926,6 @@
       "spanish-indie",
       "post-punk"
     ],
-    "alcest": [
-      "rock",
-      "metal",
-      "indie"
-    ],
     "alec benjamin": [
       "indie",
       "pop",
@@ -10025,11 +9935,6 @@
       "indie",
       "pop",
       "indie-pop"
-    ],
-    "alestorm": [
-      "rock",
-      "metal",
-      "hard-rock"
     ],
     "alex fx": [
       "electronic",
@@ -10122,12 +10027,6 @@
       "folk",
       "indie-pop"
     ],
-    "alt-j": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
-    ],
     "alta avenue": [
       "indie",
       "pop"
@@ -10176,12 +10075,6 @@
       "dream-pop",
       "indie-rock"
     ],
-    "amelie lens": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
-    ],
     "american authors": [
       "indie",
       "pop",
@@ -10195,12 +10088,6 @@
     "amine": [
       "rap"
     ],
-    "amon amarth": [
-      "rock",
-      "metal",
-      "indie",
-      "nu-metal"
-    ],
     "amor liquido": [
       "spanish-indie",
       "synthpop",
@@ -10211,14 +10098,10 @@
       "synthpop",
       "spanish-indie"
     ],
-    "amyl & the sniffers": [
+    "amyl and the sniffers": [
       "punk",
       "garage-rock",
       "rock"
-    ],
-    "amyl and the sniffers": [
-      "punk",
-      "garage-rock"
     ],
     "ana curra": [
       "spanish-indie",
@@ -10320,7 +10203,7 @@
       "spanish-indie",
       "pop"
     ],
-    "antony & the johnsons": [
+    "antony and the johnsons": [
       "experimental",
       "soul",
       "chamber-pop"
@@ -10350,22 +10233,10 @@
       "indie-rock",
       "slowcore"
     ],
-    "arca": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
-    ],
     "arcade fire": [
       "indie",
       "indie-rock",
       "rock"
-    ],
-    "arch enemy": [
-      "rock",
-      "metal",
-      "indie",
-      "nu-metal"
     ],
     "archivo adxunto": [
       "electronic",
@@ -10383,17 +10254,6 @@
       "indie",
       "indie-pop",
       "soul"
-    ],
-    "armand van helden": [
-      "house",
-      "trance",
-      "old-skool"
-    ],
-    "armin van buuren": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
     ],
     "arooj aftab": [
       "experimental",
@@ -10421,9 +10281,6 @@
       "rap",
       "electronic"
     ],
-    "aswad": [
-      "reggae"
-    ],
     "at swim two birds": [
       "spanish-indie",
       "indie-pop",
@@ -10438,12 +10295,6 @@
       "indie",
       "indie-pop",
       "rock"
-    ],
-    "atlas sound": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "atom heart": [
       "electronic",
@@ -10521,10 +10372,6 @@
       "pop",
       "electronic"
     ],
-    "bad religion": [
-      "rock",
-      "metal"
-    ],
     "badbadnotgood": [
       "jazz",
       "experimental",
@@ -10560,14 +10407,10 @@
       "rock",
       "folk"
     ],
-    "bandera negra djs": [
+    "banderanegra djs": [
       "electronic",
       "club",
       "rock"
-    ],
-    "banderanegra djs": [
-      "electronic",
-      "club"
     ],
     "barrington levy": [
       "reggae",
@@ -10586,10 +10429,6 @@
     "barry gibb": [
       "pop",
       "folk"
-    ],
-    "basement jaxx": [
-      "electronic",
-      "house"
     ],
     "bashment": [
       "electronic",
@@ -10778,12 +10617,6 @@
       "uk-electronic",
       "live-av"
     ],
-    "biffy clyro": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "big freedia": [
       "electronic",
       "club",
@@ -10808,14 +10641,6 @@
       "pop",
       "indie",
       "electronic"
-    ],
-    "billy bragg": [
-      "rock",
-      "metal"
-    ],
-    "billy talent": [
-      "rock",
-      "metal"
     ],
     "biok": [
       "euskal-scene",
@@ -10908,12 +10733,6 @@
     "blaze the trail": [
       "metal",
       "punk"
-    ],
-    "bleachers": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "bleed from within": [
       "metal"
@@ -11057,12 +10876,6 @@
       "indie",
       "rock"
     ],
-    "boys noize": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
-    ],
     "brand new": [
       "indie-rock",
       "punk",
@@ -11105,12 +10918,6 @@
       "pop",
       "chanson"
     ],
-    "bring me the horizon": [
-      "rock",
-      "metal",
-      "indie",
-      "nu-metal"
-    ],
     "bristol reggae orchestra and windrush choir": [
       "reggae",
       "coral"
@@ -11142,18 +10949,6 @@
       "rock",
       "americana"
     ],
-    "brutalismus 3000": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
-    ],
-    "brutus": [
-      "rock",
-      "indie",
-      "grunge",
-      "experimental"
-    ],
     "budino": [
       "electronic",
       "house",
@@ -11162,12 +10957,6 @@
     "bulego": [
       "pop",
       "euskal-scene"
-    ],
-    "bullet for my valentine": [
-      "rock",
-      "metal",
-      "indie",
-      "nu-metal"
     ],
     "burna boy": [
       "afrobeats",
@@ -11217,11 +11006,6 @@
       "experimental",
       "electronic"
     ],
-    "ca7riel y paco amoroso": [
-      "rap",
-      "experimental",
-      "electronic"
-    ],
     "cabeza de caballo": [
       "rock",
       "stoner-rock",
@@ -11251,12 +11035,6 @@
       "club",
       "uk-electronic",
       "ambient"
-    ],
-    "calvin harris": [
-      "house",
-      "trance",
-      "techno",
-      "hardcore-hardstyle"
     ],
     "camera obscura": [
       "indie",
@@ -11493,11 +11271,6 @@
       "euskal-scene",
       "metal"
     ],
-    "children of bodom": [
-      "rock",
-      "metal",
-      "indie"
-    ],
     "chill mafia": [
       "euskal-scene",
       "rap",
@@ -11523,22 +11296,10 @@
       "americana",
       "cantautor"
     ],
-    "christine and the queens": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "chucho": [
       "spanish-indie",
       "indie-rock",
       "pop"
-    ],
-    "chvrches": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "cigarettes after sex": [
       "dream-pop",
@@ -11603,10 +11364,6 @@
       "experimental",
       "folk"
     ],
-    "clutch": [
-      "metal",
-      "hard-rock"
-    ],
     "cmat": [
       "indie-pop",
       "country",
@@ -11621,12 +11378,6 @@
       "spanish-indie",
       "indie-pop",
       "lo-fi"
-    ],
-    "cold cave": [
-      "rock",
-      "indie",
-      "punk",
-      "electronic"
     ],
     "cold war kids": [
       "indie-rock",
@@ -11664,12 +11415,6 @@
       "punk",
       "spanish-indie"
     ],
-    "converge": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
-    ],
     "cooper": [
       "spanish-indie",
       "pop",
@@ -11691,10 +11436,6 @@
       "house",
       "club"
     ],
-    "corrine bailey rae": [
-      "soul",
-      "jazz"
-    ],
     "corrosion of conformity": [
       "metal",
       "heavy-metal",
@@ -11715,12 +11456,6 @@
       "post-punk",
       "electronic",
       "indie"
-    ],
-    "cradle of filth": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "craig david": [
       "electronic",
@@ -11752,11 +11487,6 @@
       "club"
     ],
     "cro": [
-      "rap",
-      "pop",
-      "electronic"
-    ],
-    "cro!": [
       "rap",
       "pop",
       "electronic"
@@ -11865,12 +11595,6 @@
     "daniless": [
       "electronic",
       "indie"
-    ],
-    "danko jones": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "danny brown": [
       "rap",
@@ -11992,12 +11716,6 @@
       "indie-rock",
       "noise-rock"
     ],
-    "declan mckenna": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "dee diggs": [
       "electronic",
       "club"
@@ -12082,11 +11800,6 @@
       "psychedelic",
       "rock"
     ],
-    "dermot kennedy": [
-      "rock",
-      "indie",
-      "electronic"
-    ],
     "derrick carter": [
       "electronic",
       "house",
@@ -12147,12 +11860,6 @@
       "rock",
       "garage-rock"
     ],
-    "diiv": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
-    ],
     "dijon": [
       "indie",
       "soul",
@@ -12192,22 +11899,11 @@
       "house",
       "club"
     ],
-    "disclosure dj set": [
-      "electronic",
-      "house",
-      "club"
-    ],
     "dixon": [
       "electronic",
       "club",
       "pop",
       "indie"
-    ],
-    "dizzee rascal": [
-      "rock",
-      "old-skool",
-      "pop",
-      "metal"
     ],
     "dj coco": [
       "electronic",
@@ -12248,12 +11944,6 @@
       "techno",
       "electronic",
       "club"
-    ],
-    "dj shadow": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
     ],
     "dj sta": [
       "electronic",
@@ -12296,12 +11986,6 @@
     "djs": [
       "electronic",
       "club"
-    ],
-    "doechii": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "doja cat": [
       "pop",
@@ -12354,12 +12038,6 @@
     "dreamcatcher": [
       "electronic",
       "pop"
-    ],
-    "dropkick murphys": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "drummie": [
       "electronic",
@@ -12488,22 +12166,12 @@
       "indie-pop",
       "electronic"
     ],
-    "ella eyre": [
-      "drum-and-bass",
-      "pop",
-      "electronic",
-      "reggae"
-    ],
     "ellen alien": [
       "electronic",
       "techno",
-      "club"
-    ],
-    "ellen allien": [
-      "electronic",
+      "club",
       "electro",
-      "acid",
-      "techno"
+      "acid"
     ],
     "ellen allien & apparat": [
       "electronic",
@@ -12557,18 +12225,6 @@
       "indie",
       "shoegaze",
       "ambient"
-    ],
-    "english teacher": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
-    ],
-    "enter shikari": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "erabatera": [
       "euskal-scene",
@@ -12674,17 +12330,6 @@
       "techno",
       "house"
     ],
-    "faith no more": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
-    "faithless": [
-      "house",
-      "trance",
-      "old-skool"
-    ],
     "fat dog": [
       "house",
       "rock",
@@ -12710,11 +12355,6 @@
       "spanish-indie",
       "rock",
       "indie-rock"
-    ],
-    "fear factory": [
-      "rock",
-      "metal",
-      "indie"
     ],
     "feeble little horse": [
       "indie-rock",
@@ -12757,12 +12397,6 @@
     ],
     "ferran palau": [
       "folk"
-    ],
-    "fever 333": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "fever ray": [
       "electronic",
@@ -12823,15 +12457,11 @@
       "ambient",
       "experimental"
     ],
-    "florence + the machine": [
-      "indie",
-      "pop",
-      "folk"
-    ],
     "florence and the machine": [
       "indie",
-      "indie-rock",
-      "pop"
+      "pop",
+      "folk",
+      "indie-rock"
     ],
     "florence arman": [
       "pop",
@@ -12852,9 +12482,6 @@
       "indie",
       "indie-pop"
     ],
-    "folamour": [
-      "techno"
-    ],
     "folamour (a/v)": [
       "electronic",
       "house",
@@ -12869,12 +12496,8 @@
       "post-punk",
       "indie-rock",
       "irish",
-      "pop"
-    ],
-    "fontaines dc": [
-      "post-punk",
-      "rock",
-      "indie-rock"
+      "pop",
+      "rock"
     ],
     "foo fighters": [
       "rock",
@@ -12922,17 +12545,10 @@
     ],
     "fred again": [
       "electronic",
-      "club"
-    ],
-    "fred again..": [
-      "electronic",
       "club",
       "ambient"
     ],
     "freddie gibbs & madlib": [
-      "rap"
-    ],
-    "freddie gibbs and madlib": [
       "rap"
     ],
     "free city": [
@@ -13016,12 +12632,6 @@
       "experimental",
       "electronic",
       "indie"
-    ],
-    "gang of youths": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
     ],
     "garbage": [
       "rock",
@@ -13118,10 +12728,6 @@
       "indie-pop",
       "bedroom-pop"
     ],
-    "girls against boys": [
-      "rock",
-      "metal"
-    ],
     "girlschool": [
       "metal",
       "hard-rock"
@@ -13195,12 +12801,6 @@
       "indie-pop",
       "pop"
     ],
-    "gorilla biscuits": [
-      "rock",
-      "metal",
-      "indie",
-      "hardcore-punk"
-    ],
     "gorillaz": [
       "indie",
       "electronic",
@@ -13230,9 +12830,6 @@
       "pop",
       "indie-pop",
       "cantautor"
-    ],
-    "graeme park": [
-      "house"
     ],
     "graveyard": [
       "rock",
@@ -13271,10 +12868,6 @@
       "electronic",
       "funk",
       "experimental"
-    ],
-    "groove armada": [
-      "electronic",
-      "house"
     ],
     "grupo de expertos sol y nieve": [
       "spanish-indie",
@@ -13321,12 +12914,6 @@
       "euskal-scene",
       "indie-rock",
       "post-hardcore"
-    ],
-    "hallas": [
-      "rock",
-      "indie",
-      "grunge",
-      "experimental"
     ],
     "halsey": [
       "pop",
@@ -13411,12 +12998,6 @@
       "indie",
       "rock"
     ],
-    "highly suspect": [
-      "rock",
-      "metal",
-      "indie",
-      "nu-metal"
-    ],
     "hinds": [
       "spanish-indie",
       "indie-rock",
@@ -13438,11 +13019,6 @@
       "experimental",
       "krautrock",
       "ambient"
-    ],
-    "holly humberstone": [
-      "rock",
-      "indie",
-      "electronic"
     ],
     "hombre lobo internacional": [
       "garage-rock",
@@ -13505,10 +13081,6 @@
       "folk",
       "americana",
       "indie"
-    ],
-    "hurts": [
-      "techno",
-      "hardcore-hardstyle"
     ],
     "hvob live": [
       "electronic",
@@ -13623,7 +13195,7 @@
       "clasica",
       "experimental"
     ],
-    "internet 2": [
+    "internet2": [
       "spanish-indie",
       "indie-pop"
     ],
@@ -13675,12 +13247,6 @@
       "rock",
       "americana"
     ],
-    "jack johnson": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "jackson browne": [
       "folk",
       "americana",
@@ -13704,12 +13270,6 @@
       "rock",
       "indie-rock",
       "pop"
-    ],
-    "james blake": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
     ],
     "james chance & the contortions": [
       "post-punk",
@@ -13827,12 +13387,6 @@
       "electrónica",
       "pop"
     ],
-    "jinjer": [
-      "rock",
-      "metal",
-      "indie",
-      "nu-metal"
-    ],
     "joan jett & the blackhearts": [
       "rock",
       "punk"
@@ -13881,12 +13435,6 @@
       "electronic",
       "techno",
       "experimental"
-    ],
-    "john newman": [
-      "house",
-      "trance",
-      "techno",
-      "hardcore-hardstyle"
     ],
     "john parish": [
       "indie-rock",
@@ -13941,9 +13489,6 @@
       "experimental",
       "ambient",
       "folk"
-    ],
-    "joris voorn": [
-      "techno"
     ],
     "jorja smith": [
       "soul",
@@ -14006,12 +13551,6 @@
       "pop",
       "electronic"
     ],
-    "jungle": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "junkie xl": [
       "electronic",
       "breakbeat",
@@ -14039,10 +13578,6 @@
       "rap",
       "spoken-word",
       "experimental"
-    ],
-    "kaiser chiefs": [
-      "rock",
-      "pop"
     ],
     "kali uchis": [
       "pop",
@@ -14170,10 +13705,6 @@
       "rock",
       "experimental"
     ],
-    "killswitch engage": [
-      "metal",
-      "hard-rock"
-    ],
     "kim deal": [
       "indie-rock",
       "rock",
@@ -14224,12 +13755,6 @@
       "rockabilly",
       "rhythm-and-blues"
     ],
-    "kneecap": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "knocked loose": [
       "metal",
       "punk"
@@ -14243,15 +13768,12 @@
       "soul",
       "electronic"
     ],
-    "kokoscha": [
+    "kokoshca": [
       "spanish-indie",
       "indie-pop",
-      "post-punk"
-    ],
-    "kokoshca": [
+      "post-punk",
       "euskal-scene",
-      "indie-rock",
-      "rock"
+      "indie-rock"
     ],
     "kompakt sound system": [
       "electronic",
@@ -14261,17 +13783,6 @@
     "kontrust": [
       "metal",
       "alternative-metal"
-    ],
-    "korpiklaani": [
-      "rock",
-      "metal",
-      "hard-rock"
-    ],
-    "kreator": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "krept and konan": [
       "rap"
@@ -14295,12 +13806,6 @@
       "metal",
       "punk",
       "rock"
-    ],
-    "kylesa": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "kylie minogue": [
       "pop",
@@ -14533,12 +14038,6 @@
       "indie-rock",
       "rock"
     ],
-    "leon bridges": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "lepoka": [
       "metal",
       "folk"
@@ -14546,12 +14045,6 @@
     "lepora": [
       "rock",
       "euskal-scene"
-    ],
-    "leprous": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "les amazones d'afrique": [
       "world",
@@ -14679,12 +14172,6 @@
       "indie-rock",
       "pop"
     ],
-    "los bitchos": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
-    ],
     "los carradine": [
       "spanish-indie",
       "indie-rock",
@@ -14727,10 +14214,6 @@
     "los ronaldos": [
       "spanish-indie",
       "rock"
-    ],
-    "los straitjackets": [
-      "rock",
-      "metal"
     ],
     "los torontos": [
       "rock",
@@ -14807,12 +14290,6 @@
       "indie-rock",
       "rock",
       "indie"
-    ],
-    "lykke li": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
     ],
     "m.i.a.": [
       "electronic",
@@ -14914,12 +14391,6 @@
     "malko": [
       "euskal-scene",
       "rock"
-    ],
-    "mall grab": [
-      "techno",
-      "hard-house",
-      "hard-trance",
-      "hard-dance"
     ],
     "mallu magalhaes": [
       "folk",
@@ -15078,18 +14549,6 @@
       "jazz",
       "funk"
     ],
-    "massive attack": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
-    ],
-    "master boot record": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
-    ],
     "master musicians of joujouka": [
       "world-music",
       "experimental",
@@ -15178,12 +14637,6 @@
       "punk",
       "spanish-indie"
     ],
-    "melvins": [
-      "rock",
-      "indie",
-      "grunge",
-      "experimental"
-    ],
     "men i trust": [
       "indie",
       "dream-pop",
@@ -15216,12 +14669,6 @@
     "metrika": [
       "rap",
       "urban"
-    ],
-    "metronomy": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "meu": [
       "spanish-indie",
@@ -15277,12 +14724,6 @@
       "slowcore",
       "folk"
     ],
-    "mike servito": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
-    ],
     "miles kane": [
       "rock",
       "indie-rock",
@@ -15300,11 +14741,6 @@
       "punk",
       "rock",
       "grunge"
-    ],
-    "millencolin": [
-      "punk",
-      "hardcore-punk",
-      "hard-rock"
     ],
     "mind enterprises": [
       "electronic",
@@ -15528,11 +14964,6 @@
       "disco",
       "club"
     ],
-    "muse": [
-      "rock",
-      "indie",
-      "electronic"
-    ],
     "mute": [
       "rock"
     ],
@@ -15586,12 +15017,6 @@
     ],
     "nas": [
       "rap"
-    ],
-    "nasty": [
-      "rock",
-      "metal",
-      "indie",
-      "hardcore-punk"
     ],
     "natalia lacunza": [
       "euskal-scene",
@@ -15662,19 +15087,10 @@
       "breakbeat",
       "club"
     ],
-    "nick cave & the bad seeds": [
-      "rock",
-      "post-punk",
-      "experimental"
-    ],
     "nick cave and the bad seeds": [
       "rock",
       "post-punk",
       "experimental"
-    ],
-    "nick lowe": [
-      "rock",
-      "metal"
     ],
     "nicki nicole": [
       "rap",
@@ -15699,11 +15115,6 @@
       "experimental",
       "club"
     ],
-    "nightmares on wax": [
-      "house",
-      "trance",
-      "old-skool"
-    ],
     "nile rodgers & chic": [
       "funk",
       "soul",
@@ -15723,27 +15134,16 @@
       "metal",
       "rock"
     ],
-    "nina kravitz": [
-      "techno",
-      "electronic",
-      "house"
-    ],
     "nina kraviz": [
-      "electronic",
-      "club",
       "techno",
-      "house"
+      "electronic",
+      "house",
+      "club"
     ],
     "nina nastasia": [
       "folk",
       "indie",
       "cantautor"
-    ],
-    "ninajirachi": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "nine inch nails": [
       "rock",
@@ -15771,10 +15171,6 @@
     "noel gallagher's high flying birds": [
       "rock",
       "indie",
-      "pop"
-    ],
-    "noel gallagher’s high flying birds": [
-      "rock",
       "pop",
       "spanish-indie"
     ],
@@ -15796,12 +15192,6 @@
       "jazz",
       "folk",
       "cantautor"
-    ],
-    "nothing but thieves": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
     ],
     "nourished by time": [
       "electronic",
@@ -15880,12 +15270,6 @@
       "electro-house",
       "electronic"
     ],
-    "of monsters and men": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
-    ],
     "off!": [
       "punk",
       "rock"
@@ -15956,9 +15340,6 @@
       "metal",
       "progressive"
     ],
-    "optimo": [
-      "house"
-    ],
     "oques grasses": [
       "pop",
       "reggae",
@@ -16015,12 +15396,6 @@
       "techno",
       "house"
     ],
-    "ozric tentacles": [
-      "folk",
-      "funk",
-      "indie",
-      "world"
-    ],
     "pablopablo": [
       "pop",
       "electronic",
@@ -16050,32 +15425,15 @@
       "rap",
       "electronic"
     ],
-    "paradise lost": [
-      "rock",
-      "metal",
-      "indie"
-    ],
     "parcels": [
       "indie",
       "pop",
       "funk"
     ],
-    "paris paloma": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "parker & lily": [
       "indie",
       "dream-pop",
       "folk"
-    ],
-    "parkway drive": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "parov stelar": [
       "electronic",
@@ -16103,10 +15461,6 @@
       "indie",
       "experimental"
     ],
-    "patti smith": [
-      "rock",
-      "metal"
-    ],
     "paul carrack": [
       "pop",
       "soul",
@@ -16117,18 +15471,10 @@
       "indie",
       "cantautor"
     ],
-    "paul kalkbrenner": [
-      "techno"
-    ],
     "paul mccartney": [
       "rock",
       "pop",
       "classic-rock"
-    ],
-    "paul oakenfold": [
-      "house",
-      "clásica",
-      "disco-house"
     ],
     "paul simon": [
       "folk",
@@ -16144,12 +15490,6 @@
       "spanish-indie",
       "indie-pop",
       "folk"
-    ],
-    "pavement": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "pavvla": [
       "indie",
@@ -16206,12 +15546,6 @@
       "rock",
       "indie",
       "experimental"
-    ],
-    "persefone": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
     ],
     "pet fennec": [
       "spanish-indie",
@@ -16272,22 +15606,10 @@
       "indie-pop",
       "electronic"
     ],
-    "pixies": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
-    ],
     "pj harvey": [
       "indie",
       "rock",
       "experimental"
-    ],
-    "placebo": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
     ],
     "plaid": [
       "electronic",
@@ -16354,12 +15676,6 @@
       "rock",
       "indie-rock",
       "electronic"
-    ],
-    "primus": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
     ],
     "prin’ la la": [
       "spanish-indie",
@@ -16512,12 +15828,6 @@
       "soul",
       "indie"
     ],
-    "raye": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "razorlight": [
       "indie-rock",
       "rock",
@@ -16546,11 +15856,6 @@
       "alternative-rock",
       "funk-rock"
     ],
-    "red hot chilli peppers": [
-      "rock",
-      "alternative-rock",
-      "funk-rock"
-    ],
     "red velvet": [
       "pop"
     ],
@@ -16558,12 +15863,6 @@
       "indie",
       "rock",
       "garage-rock"
-    ],
-    "reef": [
-      "house",
-      "rock",
-      "pop",
-      "indie"
     ],
     "regina spektor": [
       "indie-pop",
@@ -16642,10 +15941,6 @@
       "pop",
       "indie"
     ],
-    "rick astley": [
-      "rock",
-      "pop"
-    ],
     "ride": [
       "indie-rock",
       "shoegaze"
@@ -16675,10 +15970,6 @@
       "dance-pop",
       "soul"
     ],
-    "rival sons": [
-      "rock",
-      "metal"
-    ],
     "rizzle kicks": [
       "pop",
       "rap",
@@ -16705,12 +15996,6 @@
       "post-punk",
       "rock",
       "indie"
-    ],
-    "robyn": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "roc marciano": [
       "rap"
@@ -16802,12 +16087,6 @@
       "indie",
       "folk",
       "euskal-scene"
-    ],
-    "rudimental": [
-      "drum-and-bass",
-      "pop",
-      "electronic",
-      "reggae"
     ],
     "rufus du sol": [
       "electronic",
@@ -17140,21 +16419,10 @@
       "house",
       "deep-house"
     ],
-    "simian mobile disco": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
-    ],
     "simona": [
       "electronic",
       "pop",
       "club"
-    ],
-    "sister sledge": [
-      "soul",
-      "funk",
-      "disco"
     ],
     "six burning knives": [
       "metal",
@@ -17165,12 +16433,6 @@
       "rap",
       "electronic",
       "club"
-    ],
-    "skindred": [
-      "rock",
-      "metal",
-      "indie",
-      "nu-metal"
     ],
     "skinny pelembe": [
       "electronic",
@@ -17193,7 +16455,7 @@
       "rap",
       "electro"
     ],
-    "skunk ananise": [
+    "skunk anansie": [
       "rock",
       "alternative-rock",
       "metal"
@@ -17206,16 +16468,6 @@
     "sky ferreira": [
       "indie-pop",
       "synthpop"
-    ],
-    "slam": [
-      "techno",
-      "hard-house",
-      "hard-trance",
-      "hard-dance"
-    ],
-    "slash": [
-      "rock",
-      "metal"
     ],
     "slaves": [
       "punk",
@@ -17233,14 +16485,10 @@
       "electronic",
       "punk"
     ],
-    "sleater kinney": [
+    "sleater-kinney": [
       "indie",
       "punk",
-      "indie-rock"
-    ],
-    "sleater-kinney": [
       "indie-rock",
-      "punk",
       "rock"
     ],
     "sleepytheprince": [
@@ -17251,12 +16499,6 @@
       "metal",
       "nu-metal",
       "alternative-rock"
-    ],
-    "slowdive": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
     ],
     "slowthai": [
       "rap",
@@ -17270,6 +16512,8 @@
     "smog": [
       "indie",
       "folk",
+      "americana",
+      "cantautor",
       "experimental"
     ],
     "snail mail": [
@@ -17291,11 +16535,6 @@
       "electronic",
       "synthpop",
       "experimental"
-    ],
-    "social distortion": [
-      "punk",
-      "hardcore-punk",
-      "hard-rock"
     ],
     "sofia kourtesis": [
       "electronic",
@@ -17351,12 +16590,6 @@
       "club",
       "pop"
     ],
-    "sophie ellis-bextor": [
-      "house",
-      "soul",
-      "funk",
-      "disco"
-    ],
     "sophie hunger": [
       "indie",
       "folk",
@@ -17391,18 +16624,6 @@
       "psychedelic",
       "rock"
     ],
-    "split dogs": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
-    ],
-    "spoon": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "sports team": [
       "indie-rock",
       "post-punk"
@@ -17418,15 +16639,11 @@
       "indie-rock",
       "math-rock"
     ],
-    "st vincent": [
-      "indie",
-      "experimental",
-      "art-pop"
-    ],
     "st. vincent": [
       "indie",
-      "rock",
       "experimental",
+      "art-pop",
+      "rock",
       "pop"
     ],
     "standstill": [
@@ -17474,12 +16691,6 @@
       "rock",
       "experimental",
       "punk"
-    ],
-    "steve aoki": [
-      "house",
-      "trance",
-      "techno",
-      "hardcore-hardstyle"
     ],
     "steve earle": [
       "americana",
@@ -17577,12 +16788,6 @@
       "indie-rock",
       "punk"
     ],
-    "supergrass": [
-      "rock",
-      "pop",
-      "indie",
-      "electronic"
-    ],
     "surf curse": [
       "indie",
       "indie-rock",
@@ -17635,12 +16840,6 @@
       "folk",
       "soul"
     ],
-    "tame impala": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "tanner adell": [
       "country",
       "pop",
@@ -17664,12 +16863,6 @@
       "rock",
       "experimental",
       "spanish-indie"
-    ],
-    "teddy swims": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
     ],
     "teenage fanclub": [
       "indie",
@@ -17700,11 +16893,6 @@
     "tems": [
       "soul",
       "afrobeats"
-    ],
-    "terror": [
-      "punk",
-      "hardcore-punk",
-      "hard-rock"
     ],
     "tesla": [
       "rock",
@@ -17776,10 +16964,6 @@
       "rock"
     ],
     "the bears": [
-      "rock",
-      "indie-rock"
-    ],
-    "the bears.": [
       "rock",
       "indie-rock"
     ],
@@ -17928,23 +17112,11 @@
       "rock",
       "psychedelic"
     ],
-    "the damned": [
-      "rock",
-      "metal",
-      "punk",
-      "nu-metal"
-    ],
     "the dare": [
       "electronic",
       "indie",
       "club",
       "dance-punk"
-    ],
-    "the darkness": [
-      "house",
-      "rock",
-      "pop",
-      "indie"
     ],
     "the dead weather": [
       "rock",
@@ -17975,12 +17147,6 @@
       "indie-rock",
       "alternative-rock"
     ],
-    "the devil wears prada": [
-      "rock",
-      "metal",
-      "indie",
-      "nu-metal"
-    ],
     "the devils": [
       "garage-rock",
       "blues",
@@ -18006,10 +17172,6 @@
       "pop",
       "rock"
     ],
-    "the drones": [
-      "rock",
-      "metal"
-    ],
     "the dubrovniks": [
       "garage-rock",
       "rock"
@@ -18020,10 +17182,6 @@
     ],
     "the ellas": [
       "spanish-indie",
-      "pop"
-    ],
-    "the feeling": [
-      "rock",
       "pop"
     ],
     "the flaming lips": [
@@ -18097,12 +17255,6 @@
       "metal",
       "folk"
     ],
-    "the human league": [
-      "house",
-      "rock",
-      "pop",
-      "indie"
-    ],
     "the intergalactic republic of kongo": [
       "experimental",
       "electronic",
@@ -18153,12 +17305,6 @@
       "rock",
       "blues"
     ],
-    "the lathums": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "the lemon twigs": [
       "rock",
       "indie-pop",
@@ -18206,12 +17352,6 @@
       "indie",
       "rock",
       "folk"
-    ],
-    "the mars volta": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
     ],
     "the master musicians of joujouka": [
       "folk",
@@ -18300,20 +17440,9 @@
       "spanish-indie",
       "electronic"
     ],
-    "the pogues": [
-      "punk",
-      "hardcore-punk",
-      "hard-rock"
-    ],
     "the pretenders": [
       "rock",
       "pop"
-    ],
-    "the prodigy": [
-      "rock",
-      "metal",
-      "indie",
-      "nu-metal"
     ],
     "the psychotic monks": [
       "post-punk",
@@ -18358,12 +17487,6 @@
       "rock",
       "country",
       "americana"
-    ],
-    "the saints": [
-      "house",
-      "trance",
-      "techno",
-      "hardcore-hardstyle"
     ],
     "the script": [
       "pop",
@@ -18432,12 +17555,6 @@
       "club",
       "breakbeat"
     ],
-    "the strokes": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
-    ],
     "the strypes": [
       "garage-rock",
       "rock"
@@ -18465,12 +17582,6 @@
       "folk",
       "experimental"
     ],
-    "the view": [
-      "house",
-      "rock",
-      "pop",
-      "indie"
-    ],
     "the voidz": [
       "rock",
       "experimental",
@@ -18480,16 +17591,6 @@
       "indie",
       "indie-rock",
       "rock"
-    ],
-    "the war on drugs": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
-    ],
-    "the waterboys": [
-      "rock",
-      "metal"
     ],
     "the wedding present": [
       "indie-rock",
@@ -18512,18 +17613,6 @@
       "indie",
       "indie-rock",
       "rock"
-    ],
-    "the wonder stuff": [
-      "house",
-      "rock",
-      "pop",
-      "indie"
-    ],
-    "the xx": [
-      "rock",
-      "pop",
-      "indie",
-      "indie-pop"
     ],
     "the yelling kitchen prince": [
       "experimental",
@@ -18626,12 +17715,6 @@
       "folk",
       "world"
     ],
-    "tinchy stryder": [
-      "rock",
-      "old-skool",
-      "pop",
-      "metal"
-    ],
     "tindersticks": [
       "indie",
       "experimental",
@@ -18646,10 +17729,6 @@
       "indie-rock",
       "post-punk",
       "german-indie"
-    ],
-    "todd terry": [
-      "house",
-      "clásica"
     ],
     "tokimonsta": [
       "electronic",
@@ -18738,12 +17817,6 @@
       "post-punk",
       "punk"
     ],
-    "trans global underground": [
-      "electronic",
-      "experimental",
-      "dub",
-      "world"
-    ],
     "transglobal underground": [
       "electronic",
       "experimental",
@@ -18804,12 +17877,6 @@
       "rock",
       "punk"
     ],
-    "turnstile": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
-    ],
     "tutan come on": [
       "euskal-scene",
       "funk",
@@ -18861,14 +17928,10 @@
       "rock",
       "psychedelic"
     ],
-    "tyler the creator": [
-      "rap",
-      "experimental",
-      "indie"
-    ],
     "tyler, the creator": [
       "rap",
       "experimental",
+      "indie",
       "pop"
     ],
     "u2": [
@@ -18882,21 +17945,10 @@
       "punk",
       "rock"
     ],
-    "umek": [
-      "house",
-      "techno",
-      "electro"
-    ],
     "undertow orchestra": [
       "americana",
       "folk",
       "rock"
-    ],
-    "underworld": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "unida": [
       "metal",
@@ -19026,12 +18078,8 @@
       "jazz",
       "punk",
       "rock",
-      "indie"
-    ],
-    "viva blegrado": [
-      "spanish-indie",
-      "post-hardcore",
-      "screamo"
+      "indie",
+      "spanish-indie"
     ],
     "vlada": [
       "electronic",
@@ -19108,12 +18156,6 @@
       "indie-rock",
       "pop"
     ],
-    "westside cowboy": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
-    ],
     "wet cactus": [
       "euskal-scene",
       "rock",
@@ -19124,12 +18166,6 @@
       "indie-rock",
       "garage-rock",
       "indie"
-    ],
-    "weyes blood": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
     ],
     "while she sleeps": [
       "metal",
@@ -19154,10 +18190,6 @@
     "wiegedood": [
       "metal",
       "black-metal"
-    ],
-    "wilco": [
-      "rock",
-      "metal"
     ],
     "wiley": [
       "electronic",

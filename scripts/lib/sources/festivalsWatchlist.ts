@@ -135,7 +135,9 @@ export function mapWatchlistFestivalsToEvents(
           name,
           status: 'neutral',
           source: 'manual',
-          tags: tags.slice(0, 4),
+          // Never stamp festival aggregate genres onto individual lineup artists;
+          // let enrichArtists populate each artist's own genres accurately.
+          tags: [],
         });
       }
       return {

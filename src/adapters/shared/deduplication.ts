@@ -1,5 +1,9 @@
 import { haversineDistanceKm } from '../../scoring';
 import type { Event, EventKind, EventLineupEntry, EventSource } from '../../types';
+import {
+  areArtistNamesTypoVariants,
+  canonicalArtistKey,
+} from './artistCanonicalization';
 import { normalizeText } from './normalization';
 
 export interface DuplicateMergeRecord {
@@ -183,6 +187,15 @@ export function areArtistLabelsEquivalent(rawA: string, rawB: string): boolean {
   const compactA = compactAlphaNum(cleanA);
   const compactB = compactAlphaNum(cleanB);
   if (compactA.length >= 3 && compactA === compactB) {
+    return true;
+  }
+
+  const canonA = canonicalArtistKey(rawA);
+  const canonB = canonicalArtistKey(rawB);
+  if (canonA && canonB && canonA === canonB) {
+    return true;
+  }
+  if (areArtistNamesTypoVariants(rawA, rawB)) {
     return true;
   }
 
@@ -432,6 +445,18 @@ function evaluateVenueMatch(
     return { matched: true, reason: 'same-city-generic-venue' };
   }
 
+  // Two festivals with strong festival-name/lineup match in the same city or <= 25 km
+  // (e.g. same festival listed under neighboring towns like Palma / Calvià or Barcelona / Sant Adrià)
+  if (
+    a.kind === 'festival' &&
+    b.kind === 'festival' &&
+    artistMatch.strong &&
+    ((Boolean(cityA) && Boolean(cityB) && cityA === cityB) ||
+      (distKm !== null && distKm <= 25))
+  ) {
+    return { matched: true, reason: 'same-festival-region' };
+  }
+
   // Cross-source same city + strong artist match when not contradicting two distinct canonical venues
   if (
     a.source !== b.source &&
@@ -445,6 +470,129 @@ function evaluateVenueMatch(
   }
 
   return { matched: false, reason: 'none' };
+}
+
+function cleanFestivalNameForComparison(title: string, city?: string): string {
+  let s = normalizeText(title)
+    .replace(/\b(?:festival|fest|20\d{2})\b/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ');
+  const c = normalizeCityForComparison(city);
+  if (c) {
+    s = s.replace(
+      new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'),
+      ' '
+    );
+  }
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function doesVenueNameMatchFestivalTitle(
+  soloVenueName: string | undefined,
+  festival: Event
+): boolean {
+  if (!soloVenueName) return false;
+  const rawVenueNorm = normalizeText(soloVenueName).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const rawFestNorm = normalizeText(festival.title).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!rawVenueNorm || !rawFestNorm) return false;
+
+  if (rawVenueNorm === rawFestNorm) return true;
+
+  // Guard against confusing a regular indoor venue like "Sala BBK" with "Bilbao BBK Live"
+  if (/^(?:sala|teatro|antzokia|auditorio|club|bar|kafe)\b/.test(rawVenueNorm)) {
+    return false;
+  }
+
+  const cleanVenue = cleanFestivalNameForComparison(soloVenueName, festival.municipality);
+  const cleanFest = cleanFestivalNameForComparison(festival.title, festival.municipality);
+  if (cleanVenue.length < 4 || cleanFest.length < 4) return false;
+
+  if (cleanVenue === cleanFest) return true;
+  if (compactAlphaNum(cleanVenue) === compactAlphaNum(cleanFest)) return true;
+
+  // Require strong similarity if festival keyword is present on the solo venue name
+  const venueLooksLikeFestival =
+    /\b(?:festival|fest|live|sound|sonar|dekmantel|kalorama)\b/i.test(rawVenueNorm);
+  if (venueLooksLikeFestival && bigramSimilarity(cleanVenue, cleanFest) >= 0.82) {
+    return true;
+  }
+
+  return false;
+}
+
+function isSamePhysicalVenueStrict(a: Event, b: Event): boolean {
+  if (a.venueId === b.venueId && !isGenericCityVenue(a)) {
+    return true;
+  }
+  const cityA = normalizeCityForComparison(a.municipality);
+  const cityB = normalizeCityForComparison(b.municipality);
+  const distKm = getDistanceBetweenEventsKm(a, b);
+  const citiesCompatible =
+    !cityA || !cityB || cityA === cityB || (distKm !== null && distKm <= 25);
+  if (!citiesCompatible) return false;
+
+  const venueA = normalizeVenueForComparison(a.venueName);
+  const venueB = normalizeVenueForComparison(b.venueName);
+  if (!venueA || !venueB) return false;
+  if (venueA === venueB) return true;
+  const [shorter, longer] =
+    venueA.length <= venueB.length ? [venueA, venueB] : [venueB, venueA];
+  return hasWordBoundaryContainment(shorter, longer);
+}
+
+/**
+ * Detects when a standalone concert/club event is actually an individual slot of a
+ * multi-day (or full-lineup) festival already present in the feed (e.g. Last Tour
+ * listing "Pixies @ Bilbao BBK Live" or "Wilco @ Azkena Rock Festival" separately).
+ */
+function detectFestivalSlotAbsorptionReason(
+  a: Event,
+  b: Event
+): { reason: string; festivalIsA: boolean } | null {
+  if ((a.kind === 'festival') === (b.kind === 'festival')) {
+    return null;
+  }
+  const festivalIsA = a.kind === 'festival';
+  const fest = festivalIsA ? a : b;
+  const solo = festivalIsA ? b : a;
+
+  const soloDate = solo.startsAt.slice(0, 10);
+  const festStart = fest.startsAt.slice(0, 10);
+  const festEnd = (fest.endsAt ?? fest.startsAt).slice(0, 10);
+  if (soloDate < festStart || soloDate > festEnd) {
+    return null;
+  }
+
+  // Must be in the same city or within 25 km (never merge Pixies in Sevilla into BBK Live in Bilbao!)
+  const cityA = normalizeCityForComparison(fest.municipality);
+  const cityB = normalizeCityForComparison(solo.municipality);
+  const distKm = getDistanceBetweenEventsKm(fest, solo);
+  const locationCompatible =
+    fest.venueId === solo.venueId ||
+    (Boolean(cityA) && Boolean(cityB) && cityA === cityB) ||
+    (distKm !== null && distKm <= 25);
+  if (!locationCompatible) {
+    return null;
+  }
+
+  // Case 1: Solo's venueName IS the festival name itself (e.g. "Pixies @ Bilbao BBK Live",
+  // "Wilco @ Azkena Rock Festival", "Barrrk @ Azkena Rock Festival")
+  if (doesVenueNameMatchFestivalTitle(solo.venueName, fest)) {
+    return { reason: 'festival-slot-venue-name', festivalIsA };
+  }
+
+  // Case 2: Solo is at the exact same physical venue as the festival AND shares lineup/title
+  // (e.g. multi-day Kafe Antzokia bill vs single-day Kafe Antzokia listing)
+  if (isSamePhysicalVenueStrict(fest, solo)) {
+    const artistMatch = evaluateArtistMatch(fest, solo);
+    if (artistMatch.matched) {
+      return {
+        reason: `festival-slot-same-venue+${artistMatch.reason}`,
+        festivalIsA,
+      };
+    }
+  }
+
+  return null;
 }
 
 function datesMatchForDuplicate(a: Event, b: Event): boolean {
@@ -461,6 +609,29 @@ function datesMatchForDuplicate(a: Event, b: Event): boolean {
     return startA <= endB && startB <= endA;
   }
 
+  // Midnight rollover across different sources (e.g. RA 23:59Z on Friday vs venue 00:30+01:00 on Saturday)
+  if (a.source !== b.source) {
+    const msA = Date.parse(a.startsAt);
+    const msB = Date.parse(b.startsAt);
+    if (!Number.isNaN(msA) && !Number.isNaN(msB)) {
+      const diffMs = Math.abs(msA - msB);
+      if (diffMs <= 6 * 60 * 60 * 1000) {
+        const earlier = startA < startB ? a : b;
+        const later = startA < startB ? b : a;
+        const earlierMins = extractMinutesOfDay(earlier.startsAt);
+        const laterMins = extractMinutesOfDay(later.startsAt);
+        if (
+          earlierMins !== null &&
+          laterMins !== null &&
+          earlierMins >= 21 * 60 &&
+          laterMins <= 5 * 60
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+
   return false;
 }
 
@@ -474,6 +645,7 @@ function extractMinutesOfDay(isoString: string): number | null {
 }
 
 function isLikelySeparateDoubleSession(a: Event, b: Event): boolean {
+  if (a.kind === 'festival' || b.kind === 'festival') return false;
   if (a.source !== b.source) return false;
   if (a.startsAt.slice(0, 10) !== b.startsAt.slice(0, 10)) return false;
   const minsA = extractMinutesOfDay(a.startsAt);
@@ -484,6 +656,11 @@ function isLikelySeparateDoubleSession(a: Event, b: Event): boolean {
 }
 
 function detectDuplicateReason(a: Event, b: Event): string | null {
+  const festSlot = detectFestivalSlotAbsorptionReason(a, b);
+  if (festSlot) {
+    return festSlot.reason;
+  }
+
   if (!datesMatchForDuplicate(a, b)) {
     return null;
   }
@@ -689,11 +866,47 @@ function chooseBestEndsAt(a?: string, b?: string): string | undefined {
   return a >= b ? a : b;
 }
 
-function mergeDuplicatePair(primary: Event, secondary: Event): {
+function absorbSoloIntoFestival(festival: Event, solo: Event): {
   merged: Event;
   kept: Event;
   dropped: Event;
 } {
+  // Always preserve the festival's identity, dates, canonical venue, title, URL, and artwork.
+  // Only enrich the festival lineup with any missing artists from the standalone slot.
+  const mergedLineup = mergeLineups(festival.lineup, solo.lineup, {
+    dropPrimaryPlaceholder:
+      isFestivalTitlePlaceholderLineup(festival) &&
+      solo.lineup.length > 0 &&
+      !isFestivalTitlePlaceholderLineup(solo),
+  });
+
+  const merged: Event = {
+    ...festival,
+    lineup: mergedLineup,
+    imageUrl: festival.imageUrl ?? solo.imageUrl,
+  };
+
+  return { merged, kept: festival, dropped: solo };
+}
+
+function mergeDuplicatePair(
+  primary: Event,
+  secondary: Event,
+  reason?: string
+): {
+  merged: Event;
+  kept: Event;
+  dropped: Event;
+} {
+  if (
+    reason?.startsWith('festival-slot-') &&
+    (primary.kind === 'festival') !== (secondary.kind === 'festival')
+  ) {
+    return primary.kind === 'festival'
+      ? absorbSoloIntoFestival(primary, secondary)
+      : absorbSoloIntoFestival(secondary, primary);
+  }
+
   const primaryScore = richnessScore(primary);
   const secondaryScore = richnessScore(secondary);
 
@@ -780,65 +993,86 @@ function mergeDuplicatePair(primary: Event, secondary: Event): {
 /**
  * Deterministic deduplication across providers with merge diagnostics:
  * - Sorts input deterministically so daily runs keep stable event IDs.
- * - Matches across full lineups, bilingual venue aliases, coordinates, and city fallbacks.
+ * - Matches across full lineups, bilingual venue aliases, coordinates, city fallbacks,
+ *   festival-slot absorptions, and midnight rollovers.
+ * - Iterates to a fixed point (max 4 passes) so transitive merges never leave residual duplicates.
  * - Protects same-source double sessions (>= 2h apart at the same venue).
  * - Preserves canonical venues, best ticket URLs, explicit showtimes, prices, soldOut, and tags.
  */
 export function deduplicateEventsWithStats(events: Event[]): DeduplicationResult {
-  const sortedInput = [...events].sort((a, b) => {
-    const dateDiff = a.startsAt.slice(0, 10).localeCompare(b.startsAt.slice(0, 10));
-    if (dateDiff !== 0) return dateDiff;
-    const prioDiff =
-      (SOURCE_PRIORITY[b.source] ?? 0) - (SOURCE_PRIORITY[a.source] ?? 0);
-    if (prioDiff !== 0) return prioDiff;
-    return a.id.localeCompare(b.id);
-  });
+  const sortCandidates = (list: Event[]): Event[] =>
+    [...list].sort((a, b) => {
+      // Process multi-day festivals before standalone concerts on the same start date
+      // so festivals absorb standalone festival-slot duplicates cleanly.
+      const dateDiff = a.startsAt.slice(0, 10).localeCompare(b.startsAt.slice(0, 10));
+      if (dateDiff !== 0) return dateDiff;
+      const kindDiff = KIND_SPECIFICITY[b.kind] - KIND_SPECIFICITY[a.kind];
+      if (kindDiff !== 0) return kindDiff;
+      const prioDiff =
+        (SOURCE_PRIORITY[b.source] ?? 0) - (SOURCE_PRIORITY[a.source] ?? 0);
+      if (prioDiff !== 0) return prioDiff;
+      return a.id.localeCompare(b.id);
+    });
 
-  const result: Event[] = [];
+  let current = sortCandidates(events);
   const merges: DuplicateMergeRecord[] = [];
   let crossSourceMerges = 0;
   let intraSourceMerges = 0;
 
-  for (const candidate of sortedInput) {
-    let matchedIndex = -1;
-    let matchedReason: string | null = null;
+  const MAX_PASSES = 4;
+  for (let pass = 0; pass < MAX_PASSES; pass += 1) {
+    const nextResult: Event[] = [];
+    let mergedThisPass = 0;
 
-    for (let i = 0; i < result.length; i += 1) {
-      const reason = detectDuplicateReason(result[i], candidate);
-      if (reason) {
-        matchedIndex = i;
-        matchedReason = reason;
-        break;
+    for (const candidate of current) {
+      let matchedIndex = -1;
+      let matchedReason: string | null = null;
+
+      for (let i = 0; i < nextResult.length; i += 1) {
+        const reason = detectDuplicateReason(nextResult[i], candidate);
+        if (reason) {
+          matchedIndex = i;
+          matchedReason = reason;
+          break;
+        }
       }
-    }
 
-    if (matchedIndex === -1) {
-      result.push(candidate);
-    } else {
-      const existing = result[matchedIndex];
-      const { merged, kept, dropped } = mergeDuplicatePair(existing, candidate);
-      result[matchedIndex] = merged;
-
-      if (kept.source !== dropped.source) {
-        crossSourceMerges += 1;
+      if (matchedIndex === -1) {
+        nextResult.push(candidate);
       } else {
-        intraSourceMerges += 1;
-      }
+        const existing = nextResult[matchedIndex];
+        const { merged, kept, dropped } = mergeDuplicatePair(
+          existing,
+          candidate,
+          matchedReason ?? undefined
+        );
+        nextResult[matchedIndex] = merged;
+        mergedThisPass += 1;
 
-      merges.push({
-        keptId: kept.id,
-        droppedId: dropped.id,
-        keptSource: kept.source,
-        droppedSource: dropped.source,
-        dateKey: merged.startsAt.slice(0, 10),
-        title: merged.title,
-        venueName: merged.venueName,
-        reason: matchedReason ?? 'duplicate',
-      });
+        if (kept.source !== dropped.source) {
+          crossSourceMerges += 1;
+        } else {
+          intraSourceMerges += 1;
+        }
+
+        merges.push({
+          keptId: kept.id,
+          droppedId: dropped.id,
+          keptSource: kept.source,
+          droppedSource: dropped.source,
+          dateKey: merged.startsAt.slice(0, 10),
+          title: merged.title,
+          venueName: merged.venueName,
+          reason: matchedReason ?? 'duplicate',
+        });
+      }
     }
+
+    current = sortCandidates(nextResult);
+    if (mergedThisPass === 0) break;
   }
 
-  result.sort((a, b) => {
+  current.sort((a, b) => {
     const startDiff = a.startsAt.localeCompare(b.startsAt);
     if (startDiff !== 0) return startDiff;
     const venueDiff = a.venueId.localeCompare(b.venueId);
@@ -847,7 +1081,7 @@ export function deduplicateEventsWithStats(events: Event[]): DeduplicationResult
   });
 
   return {
-    events: result,
+    events: current,
     mergedCount: merges.length,
     crossSourceMerges,
     intraSourceMerges,
