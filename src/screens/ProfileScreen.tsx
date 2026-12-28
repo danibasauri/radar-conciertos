@@ -4,10 +4,12 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -60,6 +62,8 @@ export const ProfileScreen: React.FC = () => {
   const [debugStatusMessage, setDebugStatusMessage] = useState<string | null>(
     null
   );
+  const [lastDebugJson, setLastDebugJson] = useState<string | null>(null);
+  const [debugModalVisible, setDebugModalVisible] = useState(false);
   const { onScrollForTabBar, showTabBar } = useTabBarVisibility();
   const feedbackPrefs = useFeedbackPreferences();
   const todayKey = useMemo(() => getTodayDateKey(), []);
@@ -180,6 +184,9 @@ export const ProfileScreen: React.FC = () => {
         locationSource: state.locationSource,
       });
       setDebugStatusMessage(res.summary);
+      if (res.json) {
+        setLastDebugJson(res.json);
+      }
     } catch (err) {
       setDebugStatusMessage(
         err instanceof Error
@@ -785,9 +792,66 @@ export const ProfileScreen: React.FC = () => {
             {debugStatusMessage && (
               <Text style={styles.debugStatusText}>{debugStatusMessage}</Text>
             )}
+
+            {lastDebugJson && (
+              <Pressable
+                onPress={() => setDebugModalVisible(true)}
+                style={({ pressed }) => [
+                  styles.debugViewBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="document-text-outline"
+                  size={14}
+                  color={COLORS.accent}
+                />
+                <Text style={styles.debugViewBtnText}>
+                  Ver / copiar JSON en pantalla
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={debugModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setDebugModalVisible(false)}
+      >
+        <View style={styles.debugModalBackdrop}>
+          <View
+            style={[
+              styles.debugModalSheet,
+              { paddingBottom: Math.max(insets.bottom, SPACING.md) },
+            ]}
+          >
+            <View style={styles.debugModalHeader}>
+              <Text style={styles.debugModalTitle}>JSON de diagnóstico</Text>
+              <Pressable
+                onPress={() => setDebugModalVisible(false)}
+                hitSlop={8}
+                style={({ pressed }) => [pressed && styles.pressed]}
+              >
+                <Ionicons name="close" size={20} color={COLORS.textMuted} />
+              </Pressable>
+            </View>
+            <Text style={styles.debugModalHint}>
+              Mantén pulsado sobre el texto para seleccionar todo y copiarlo.
+            </Text>
+            <TextInput
+              value={lastDebugJson ?? ''}
+              multiline
+              editable={false}
+              selectTextOnFocus
+              scrollEnabled
+              style={styles.debugModalInput}
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -1375,6 +1439,66 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: COLORS.going,
     lineHeight: 16,
+  },
+  debugViewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    paddingVertical: 5,
+    paddingHorizontal: 9,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 92, 255, 0.35)',
+    backgroundColor: COLORS.accentSoft,
+  },
+  debugViewBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#D8CEFF',
+  },
+  debugModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    justifyContent: 'flex-end',
+  },
+  debugModalSheet: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: RADIUS.lg,
+    borderTopRightRadius: RADIUS.lg,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+    maxHeight: '80%',
+    gap: SPACING.xs,
+  },
+  debugModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  debugModalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  debugModalHint: {
+    fontSize: 11.5,
+    color: COLORS.textMuted,
+  },
+  debugModalInput: {
+    minHeight: 260,
+    maxHeight: 420,
+    backgroundColor: COLORS.bg,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.sm,
+    color: COLORS.text,
+    fontSize: 11,
+    fontFamily: 'monospace',
+    textAlignVertical: 'top',
   },
   pressed: {
     opacity: 0.78,

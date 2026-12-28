@@ -234,13 +234,14 @@ const EventCardInner: React.FC<EventCardProps> = ({
     ? venue.name
     : `${venue.name} · ${venue.city}`;
 
+  const dayCounterLabel =
+    dayItem && dayItem.totalDays > 1
+      ? `(${dayItem.dayIndex}/${dayItem.totalDays})`
+      : null;
+
   const timeLabel = useMemo(() => {
     if (isMultiDay) {
-      const range = formatFestivalDates(startDateKey, endDateKey);
-      if (dayItem && dayItem.totalDays > 1) {
-        return `Día ${dayItem.dayIndex}/${dayItem.totalDays} · ${range}`;
-      }
-      return range;
+      return formatFestivalDates(startDateKey, endDateKey);
     }
     if (dayItem) {
       return formatEventTime(event.startsAt);
@@ -250,8 +251,6 @@ const EventCardInner: React.FC<EventCardProps> = ({
     isMultiDay,
     startDateKey,
     endDateKey,
-    dayItem?.dayIndex,
-    dayItem?.totalDays,
     Boolean(dayItem),
     event.startsAt,
   ]);
@@ -373,6 +372,12 @@ const EventCardInner: React.FC<EventCardProps> = ({
               )}
               <Text style={styles.title} numberOfLines={2}>
                 {isMultiArtist ? event.title : primaryArtist.name}
+                {dayCounterLabel ? (
+                  <Text style={styles.dayCounterInline}>
+                    {' '}
+                    {dayCounterLabel}
+                  </Text>
+                ) : null}
               </Text>
             </View>
 
@@ -391,20 +396,8 @@ const EventCardInner: React.FC<EventCardProps> = ({
           </View>
         </View>
 
-        {/* Sala y hora en 1 sola línea limpia (sin caja ni distancia) */}
-        <Pressable
-          onPress={
-            onPressVenue
-              ? (e) => {
-                  e.stopPropagation();
-                  onPressVenue(venue.id);
-                }
-              : undefined
-          }
-          disabled={!onPressVenue}
-          hitSlop={4}
-          style={styles.venueLine}
-        >
+        {/* Sala y hora en 1 sola línea limpia (unificado: toca toda la card -> evento) */}
+        <View style={styles.venueLine}>
           <Ionicons
             name="location-outline"
             size={12}
@@ -417,7 +410,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
           {isFestival && (
             <Text style={styles.kindInlineTag}>FEST</Text>
           )}
-        </Pressable>
+        </View>
       </Pressable>
 
       {/* Barra inline de preview para conciertos de un solo artista */}
@@ -425,7 +418,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
         <ArtistPreviewInlineBar artistNames={primaryArtist.name} />
       )}
 
-      {/* Bloque multi-artista compacto */}
+      {/* Bloque multi-artista compacto (tocar en los nombres también abre el evento) */}
       {isMultiArtist && (
         <View style={styles.lineupBox}>
           {visibleLineup.map((artist) => {
@@ -435,7 +428,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
                 <ArtistPreviewButton artistName={artist.name} size="xs" />
 
                 <Pressable
-                  onPress={() => onPressArtist(artist.id)}
+                  onPress={handleOpenEventDetail}
                   style={({ pressed }) => [
                     styles.lineupArtistBtn,
                     pressed && styles.pressed,
@@ -726,6 +719,20 @@ const EventCardInner: React.FC<EventCardProps> = ({
   );
 };
 
+function areStringArraysEqual(
+  a?: readonly string[],
+  b?: readonly string[]
+): boolean {
+  if (a === b) return true;
+  const lenA = a?.length ?? 0;
+  const lenB = b?.length ?? 0;
+  if (lenA !== lenB) return false;
+  for (let i = 0; i < lenA; i += 1) {
+    if (a![i] !== b![i]) return false;
+  }
+  return true;
+}
+
 function areEventCardPropsEqual(
   prev: Readonly<EventCardProps>,
   next: Readonly<EventCardProps>
@@ -763,6 +770,8 @@ function areEventCardPropsEqual(
     a.primaryArtist.status !== b.primaryArtist.status ||
     a.primaryArtist.source !== b.primaryArtist.source ||
     a.primaryArtist.name !== b.primaryArtist.name ||
+    !areStringArraysEqual(a.primaryArtist.tags, b.primaryArtist.tags) ||
+    !areStringArraysEqual(a.event.inferredTags, b.event.inferredTags) ||
     a.lineupArtists.length !== b.lineupArtists.length
   ) {
     return false;
@@ -853,6 +862,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.text,
     lineHeight: 19,
+  },
+  dayCounterInline: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#D8CEFF',
   },
   tags: {
     fontSize: 11,

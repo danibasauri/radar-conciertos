@@ -361,15 +361,83 @@ export function buildScoringDebugExport(
   };
 }
 
+const NATIVE_SHARE_MAX_BYTES = 55_000;
+
+function compactPayloadForNativeShare(
+  initial: ScoringDebugExportPayload
+): { payload: ScoringDebugExportPayload; serialized: string } {
+  let payload: ScoringDebugExportPayload = initial;
+  let serialized = JSON.stringify(payload);
+  if (serialized.length <= NATIVE_SHARE_MAX_BYTES) {
+    return { payload, serialized };
+  }
+
+  // Pass 1: Trim each event's topArtists to top 3 to save space without losing day coverage
+  payload = {
+    ...payload,
+    days: payload.days.map((day) => ({
+      ...day,
+      events: day.events.map((ev) => ({
+        ...ev,
+        breakdown: {
+          ...ev.breakdown,
+          topArtists: ev.breakdown.topArtists.slice(0, 3),
+        },
+      })),
+    })),
+  };
+  serialized = JSON.stringify(payload);
+  if (serialized.length <= NATIVE_SHARE_MAX_BYTES) {
+    return { payload, serialized };
+  }
+
+  // Pass 2: Slice days & events in-memory (no scoring recomputation) until safely below Binder cap
+  let maxDays = payload.days.length;
+  let maxEventsPerDay = 15;
+  while (serialized.length > NATIVE_SHARE_MAX_BYTES && (maxDays > 5 || maxEventsPerDay > 6)) {
+    if (maxDays > 5) {
+      maxDays = Math.max(5, Math.floor(maxDays * 0.7));
+    }
+    if (maxEventsPerDay > 6) {
+      maxEventsPerDay = Math.max(6, Math.floor(maxEventsPerDay * 0.8));
+    }
+    const slicedDays = payload.days.slice(0, maxDays).map((day) => ({
+      ...day,
+      events: day.events.slice(0, maxEventsPerDay),
+    }));
+    const exportedEventEntries = slicedDays.reduce(
+      (sum, day) => sum + day.events.length,
+      0
+    );
+    payload = {
+      ...payload,
+      stats: {
+        ...payload.stats,
+        exportedDays: slicedDays.length,
+        exportedEventEntries,
+      },
+      days: slicedDays,
+    };
+    serialized = JSON.stringify(payload);
+  }
+
+  return { payload, serialized };
+}
+
 /**
- * Exports the daily scoring JSON via file download on web or system Share sheet on iOS/Android.
- * Caps payload size safely below Android's Binder IPC limit (~350 KB).
+ * Exports the daily scoring JSON via file download on web or a compact, Binder-safe
+ * native Share sheet payload (< 55 KB) on iOS/Android.
  */
 export async function exportScoringDebugJson(
   input: SelectorInput,
   options: DebugExportOptions
-): Promise<{ ok: boolean; summary: string }> {
+): Promise<{ ok: boolean; summary: string; json?: string }> {
   const filename = `radar-scoring-${options.todayKey}.json`;
+
+  // Yield one tick so React renders the loading indicator before building the payload
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
   if (Platform.OS === 'web') {
     const payload = buildScoringDebugExport(input, {
@@ -409,48 +477,44 @@ export async function exportScoringDebugJson(
         return {
           ok: true,
           summary: `Descargado ${filename} (${payload.stats.exportedDays} días · ${payload.stats.exportedEventEntries} eventos)`,
+          json,
         };
       }
     } catch {
-      // Fall through to clipboard/Share
+      // Fall through to modal fallback
     }
     return {
       ok: false,
       summary: 'No se pudo descargar el archivo JSON en este navegador.',
+      json,
     };
   }
 
-  // Native (iOS / Android): keep JSON compact enough to stay well below Android Binder IPC cap (~500 KB)
-  let maxDays = options.maxDays ?? 30;
-  let maxEventsPerDay = options.maxEventsPerDay ?? 25;
-  let payload = buildScoringDebugExport(input, {
+  // Native (iOS / Android): build once and compact in memory well below Android Binder IPC cap
+  const initialPayload = buildScoringDebugExport(input, {
     ...options,
-    maxDays,
-    maxEventsPerDay,
+    maxDays: options.maxDays ?? 14,
+    maxEventsPerDay: options.maxEventsPerDay ?? 15,
   });
-  let serialized = JSON.stringify(payload, null, 2);
+  const { payload, serialized } = compactPayloadForNativeShare(initialPayload);
+  const sizeKb = Math.max(1, Math.round(serialized.length / 1024));
 
-  if (serialized.length > 260_000) {
-    serialized = JSON.stringify(payload);
-  }
-  while (serialized.length > 320_000 && maxDays > 7) {
-    maxDays = Math.max(7, Math.floor(maxDays * 0.65));
-    maxEventsPerDay = Math.max(12, Math.floor(maxEventsPerDay * 0.8));
-    payload = buildScoringDebugExport(input, {
-      ...options,
-      maxDays,
-      maxEventsPerDay,
-    });
-    serialized = JSON.stringify(payload);
-  }
-
-  await Share.share({
+  const shareResult = await Share.share({
     title: filename,
     message: serialized,
   });
 
+  if (shareResult.action === Share.dismissedAction) {
+    return {
+      ok: false,
+      summary: `Compartir cancelado (${payload.stats.exportedDays} días · ${payload.stats.exportedEventEntries} eventos · ${sizeKb} KB). Puedes verlo/copiarlo abajo.`,
+      json: serialized,
+    };
+  }
+
   return {
     ok: true,
-    summary: `Listo para compartir (${payload.stats.exportedDays} días · ${payload.stats.exportedEventEntries} eventos · ${Math.round(serialized.length / 1024)} KB)`,
+    summary: `Compartido (${payload.stats.exportedDays} días · ${payload.stats.exportedEventEntries} eventos · ${sizeKb} KB)`,
+    json: serialized,
   };
 }

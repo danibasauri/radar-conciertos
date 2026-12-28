@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { canonicalArtistKey } from '../../../src/adapters/shared/artistCanonicalization';
 import { areArtistLabelsEquivalent } from '../../../src/adapters/shared/deduplication';
 import { normalizeText } from '../../../src/adapters/shared/normalization';
 import type { Artist, Event, EventsFeedPayload } from '../../../src/types';
@@ -419,18 +420,42 @@ export async function enrichFeedArtists(
   let geminiEnriched = 0;
   let cacheDirty = false;
 
+  // Helper to resolve an existing cache entry by exact normalized name OR canonical artist key
+  // (so variants like "Peiremans +" and "Peiremans+" share the same cached tags).
+  const cacheKeyByCanonKey = new Map<string, string>();
+  for (const existingKey of Object.keys(cache.artists)) {
+    const cKey = canonicalArtistKey(existingKey);
+    if (cKey && !cacheKeyByCanonKey.has(cKey)) {
+      cacheKeyByCanonKey.set(cKey, existingKey);
+    }
+  }
+  const resolveCacheLookup = (
+    name: string
+  ): { key: string; entry?: CachedArtistEntry } => {
+    const normKey = normalizeText(name);
+    if (!normKey) return { key: '' };
+    if (cache.artists[normKey]) {
+      return { key: normKey, entry: cache.artists[normKey] };
+    }
+    const canonKey = canonicalArtistKey(name);
+    const aliasKey = canonKey ? cacheKeyByCanonKey.get(canonKey) : undefined;
+    if (aliasKey && cache.artists[aliasKey]) {
+      return { key: aliasKey, entry: cache.artists[aliasKey] };
+    }
+    return { key: normKey, entry: undefined };
+  };
+
   // Stage 0: Apply existing cache & harvest Skiddle/curated tags into cache
   const enrichedById = new Map<string, Artist>();
   const lookupQueue: Artist[] = [];
 
   for (const artist of payload.artists) {
-    const key = normalizeText(artist.name);
+    const { key, entry: cached } = resolveCacheLookup(artist.name);
     if (!key) {
       enrichedById.set(artist.id, artist);
       continue;
     }
 
-    const cached = cache.artists[key];
     let mergedTags = [...artist.tags];
     let spotifyId = artist.externalIds?.spotifyId;
 
@@ -502,17 +527,18 @@ export async function enrichFeedArtists(
   // Prioritize 0-tag artists ahead of 1-broad-tag artists
   lookupQueue.sort((a, b) => a.tags.length - b.tags.length || a.name.localeCompare(b.name));
 
-  // Stage 1: iTunes + Deezer lookups (0 €, no API key) for 0-tag artists first
+  // Stage 1: iTunes + Deezer lookups (0 €, no API key) for 0-tag AND single-broad-tag artists
+  // (`lookupQueue` is already sorted with 0-tag artists ahead of 1-broad-tag artists).
   const deezerItunesCandidates = lookupQueue
-    .filter((a) => a.tags.length === 0)
+    .filter((a) => needsDeepTagging(a.tags))
     .slice(0, maxDeezerItunesLookups);
 
   await runSequentially(
     deezerItunesCandidates,
     delayBetweenLookupsMs,
     async (artist) => {
-      const key = normalizeText(artist.name);
-      const existing = cache.artists[key];
+      const { key, entry: existing } = resolveCacheLookup(artist.name);
+      if (!key) return;
       let tags = [...(existing?.tags ?? artist.tags)];
       const sources: ArtistEnrichmentSource[] = [...(existing?.sources ?? [])];
       let deezerId = existing?.deezerId;
@@ -571,9 +597,9 @@ export async function enrichFeedArtists(
         const tagMap = await enrichBatchWithGemini(batchInput);
 
         for (const artist of batch) {
-          const key = normalizeText(artist.name);
-          const existing = cache.artists[key];
-          const geminiTags = tagMap.get(key) ?? [];
+          const { key, entry: existing } = resolveCacheLookup(artist.name);
+          if (!key) continue;
+          const geminiTags = tagMap.get(normalizeText(artist.name)) ?? [];
           const mergedTags = mergeUniqueTags(
             existing?.tags ?? artist.tags,
             geminiTags
@@ -605,16 +631,17 @@ export async function enrichFeedArtists(
     writeArtistsCache(cachePath, cache);
   }
 
-  // Stage 3: Propagate enriched artist tags back onto payload.artists and untagged solo/duo events
+  // Stage 3: Propagate enriched artist tags back onto payload.artists and untagged/broad-only solo/duo events
   const finalArtists = payload.artists.map((a) => enrichedById.get(a.id) ?? a);
   const finalEvents: Event[] = payload.events.map((event) => {
+    const existingInferred = event.inferredTags ?? [];
     if (
-      (event.inferredTags && event.inferredTags.length > 0) ||
-      event.lineup.length > 2
+      event.lineup.length > 2 ||
+      (existingInferred.length > 0 && !needsDeepTagging(existingInferred))
     ) {
       return event;
     }
-    const derived: string[] = [];
+    const derived: string[] = [...existingInferred];
     for (const entry of event.lineup) {
       const artist = enrichedById.get(entry.artistId);
       if (artist && artist.tags.length > 0) {
@@ -622,7 +649,7 @@ export async function enrichFeedArtists(
       }
     }
     const cleanDerived = mergeUniqueTags([], derived, 5);
-    if (cleanDerived.length === 0) return event;
+    if (cleanDerived.length <= existingInferred.length) return event;
     return {
       ...event,
       inferredTags: cleanDerived,

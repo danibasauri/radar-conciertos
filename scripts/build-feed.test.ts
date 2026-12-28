@@ -2038,3 +2038,87 @@ test('applyPreviousFeedFallback preserves ultrasonicos on 429 and protects again
   assert.equal(fallback.preservedByKey['ultrasonicos'], 2);
   assert.equal(fallback.preservedByKey['kulturklik:partial'], 25);
 });
+
+test('enrichFeedArtists matches canonical artist variants in cache and upgrades broad-only solo event inferredTags', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-cache-'));
+  const cachePath = path.join(tmpDir, 'artists-cache.json');
+  fs.writeFileSync(
+    cachePath,
+    JSON.stringify({
+      schemaVersion: 1,
+      updatedAt: '2026-12-28T10:00:00.000Z',
+      artists: {
+        'peiremans +': {
+          name: 'Peiremans +',
+          tags: ['pop', 'rock', 'euskal-scene'],
+          sources: ['catalog'],
+          updatedAt: '2026-12-28T10:00:00.000Z',
+        },
+      },
+    }),
+    'utf8'
+  );
+
+  const payload: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2026-12-28T12:00:00.000Z',
+    sources: ['kulturklik'],
+    venues: [
+      {
+        id: 'v-kafe-antzokia',
+        name: 'Kafe Antzokia',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.2646,
+        lng: -2.9277,
+        followed: false,
+      },
+    ],
+    artists: [
+      {
+        id: 'a-live-peiremans',
+        name: 'Peiremans+',
+        status: 'neutral',
+        source: 'manual',
+        tags: ['pop'],
+      },
+    ],
+    events: [
+      {
+        id: 'kk-peiremans-test',
+        title: 'Peiremans+',
+        kind: 'concert',
+        venueId: 'v-kafe-antzokia',
+        startsAt: '2026-12-29T20:30:00+01:00',
+        lineup: [
+          {
+            artistId: 'a-live-peiremans',
+            artistName: 'Peiremans+',
+            role: 'headliner',
+          },
+        ],
+        source: 'kulturklik',
+        inferredTags: ['pop'],
+      },
+    ],
+  };
+
+  try {
+    const res = await enrichFeedArtists(payload, {
+      cachePath,
+      skipExternal: true,
+    });
+    assert.deepEqual(res.payload.artists[0].tags, [
+      'pop',
+      'rock',
+      'euskal-scene',
+    ]);
+    assert.deepEqual(res.payload.events[0].inferredTags, [
+      'pop',
+      'rock',
+      'euskal-scene',
+    ]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

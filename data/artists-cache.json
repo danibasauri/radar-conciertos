@@ -2,41 +2,6 @@
   "schemaVersion": 1,
   "updatedAt": "2026-12-28T10:10:22.932Z",
   "artists": {
-    "1111": {
-      "name": "1111",
-      "tags": [
-        "house",
-        "rock",
-        "pop",
-        "rap",
-        "electrónica",
-        "urban"
-      ],
-      "sources": [
-        "skiddle"
-      ],
-      "spotifyId": "0CnZz6rvqYBualwWKuMiOE",
-      "updatedAt": "2026-12-28T08:42:59.510Z"
-    },
-    "999999999": {
-      "name": "999999999",
-      "tags": [],
-      "sources": [],
-      "spotifyId": "6uD2LjPHUjxrpax0se17Nc",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
-    },
-    "...and you will know us by the trail of dead": {
-      "name": "...And You Will Know Us by the Trail of Dead",
-      "tags": [
-        "indie-rock",
-        "post-hardcore",
-        "alternative-rock"
-      ],
-      "sources": [
-        "gemini"
-      ],
-      "updatedAt": "2026-12-28T10:04:51.318Z"
-    },
     "(smog)": {
       "name": "(Smog)",
       "tags": [
@@ -61,12 +26,17 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
-    "[ivy]": {
-      "name": "[IVY]",
-      "tags": [],
-      "sources": [],
-      "spotifyId": "3bXszy3HMRqUhnON4Bpojw",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+    "...and you will know us by the trail of dead": {
+      "name": "...And You Will Know Us by the Trail of Dead",
+      "tags": [
+        "indie-rock",
+        "post-hardcore",
+        "alternative-rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T10:04:51.318Z"
     },
     "070 shake": {
       "name": "070 Shake",
@@ -79,6 +49,22 @@
         "gemini"
       ],
       "updatedAt": "2026-12-28T10:04:51.318Z"
+    },
+    "1111": {
+      "name": "1111",
+      "tags": [
+        "house",
+        "rock",
+        "pop",
+        "rap",
+        "electrónica",
+        "urban"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "0CnZz6rvqYBualwWKuMiOE",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "12twelve": {
       "name": "12Twelve",
@@ -104,23 +90,23 @@
       ],
       "updatedAt": "2026-12-28T10:04:51.318Z"
     },
-    "2 many dj’s": {
-      "name": "2 Many Dj’s",
+    "2 many dj's dj set": {
+      "name": "2 Many DJ's DJ Set",
       "tags": [
         "electronic",
-        "club",
-        "mashup"
+        "club"
       ],
       "sources": [
         "gemini"
       ],
       "updatedAt": "2026-12-28T10:04:51.318Z"
     },
-    "2 many dj's dj set": {
-      "name": "2 Many DJ's DJ Set",
+    "2 many dj’s": {
+      "name": "2 Many Dj’s",
       "tags": [
         "electronic",
-        "club"
+        "club",
+        "mashup"
       ],
       "sources": [
         "gemini"
@@ -218,6 +204,20 @@
       ],
       "updatedAt": "2026-12-28T08:42:59.510Z"
     },
+    "999999999": {
+      "name": "999999999",
+      "tags": [],
+      "sources": [],
+      "spotifyId": "6uD2LjPHUjxrpax0se17Nc",
+      "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "[ivy]": {
+      "name": "[IVY]",
+      "tags": [],
+      "sources": [],
+      "spotifyId": "3bXszy3HMRqUhnON4Bpojw",
+      "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
     "a little sound": {
       "name": "A Little Sound",
       "tags": [],
@@ -231,6 +231,17 @@
       "sources": [],
       "spotifyId": "3kx1S2P2Qq3a9bG4DGsAjR",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "a$ap rocky": {
+      "name": "A$AP Rocky",
+      "tags": [
+        "rap",
+        "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T10:10:22.932Z"
     },
     "a. g. cook": {
       "name": "A. G. Cook",
@@ -260,17 +271,6 @@
       ],
       "spotifyId": "18F3j10NWRggq0MTOcXKkx",
       "updatedAt": "2026-12-27T12:31:48.257Z"
-    },
-    "a$ap rocky": {
-      "name": "A$AP Rocky",
-      "tags": [
-        "rap",
-        "electronic"
-      ],
-      "sources": [
-        "gemini"
-      ],
-      "updatedAt": "2026-12-28T10:10:22.932Z"
     },
     "abborn": {
       "name": "Abborn",
@@ -1110,17 +1110,6 @@
       "spotifyId": "61ipISvUVa5LkJlKZnm3Oo",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
-    "al·lergiques al pol·len": {
-      "name": "Al·lèrgiques al Pol·len",
-      "tags": [
-        "indie",
-        "pop"
-      ],
-      "sources": [
-        "gemini"
-      ],
-      "updatedAt": "2026-12-28T10:10:22.932Z"
-    },
     "allison moorer": {
       "name": "Allison Moorer",
       "tags": [
@@ -1252,6 +1241,17 @@
       "tags": [
         "rap",
         "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T10:10:22.932Z"
+    },
+    "al·lergiques al pol·len": {
+      "name": "Al·lèrgiques al Pol·len",
+      "tags": [
+        "indie",
+        "pop"
       ],
       "sources": [
         "gemini"
@@ -9162,18 +9162,6 @@
       ],
       "updatedAt": "2026-12-28T10:04:51.318Z"
     },
-    "dj’s are not rockstars": {
-      "name": "Dj’s Are Not Rockstars",
-      "tags": [
-        "electronic",
-        "electro",
-        "club"
-      ],
-      "sources": [
-        "gemini"
-      ],
-      "updatedAt": "2026-12-28T10:04:51.318Z"
-    },
     "dj/goo": {
       "name": "Dj/Göo",
       "tags": [
@@ -9224,6 +9212,18 @@
       "name": "DJs",
       "tags": [
         "electronic",
+        "club"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T10:04:51.318Z"
+    },
+    "dj’s are not rockstars": {
+      "name": "Dj’s Are Not Rockstars",
+      "tags": [
+        "electronic",
+        "electro",
         "club"
       ],
       "sources": [
@@ -17523,6 +17523,18 @@
       ],
       "updatedAt": "2026-12-28T10:10:22.932Z"
     },
+    "l'imperatrice": {
+      "name": "L'Impératrice",
+      "tags": [
+        "electronic",
+        "indie-pop",
+        "funk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T10:10:22.932Z"
+    },
     "l-r": {
       "name": "L-R",
       "tags": [
@@ -17549,18 +17561,6 @@
       ],
       "spotifyId": "3K5qBiy5EHwb270817Cy6e",
       "updatedAt": "2026-12-27T12:31:48.257Z"
-    },
-    "l'imperatrice": {
-      "name": "L'Impératrice",
-      "tags": [
-        "electronic",
-        "indie-pop",
-        "funk"
-      ],
-      "sources": [
-        "gemini"
-      ],
-      "updatedAt": "2026-12-28T10:10:22.932Z"
     },
     "l7": {
       "name": "L7",
@@ -21924,13 +21924,6 @@
       ],
       "updatedAt": "2026-12-28T10:10:22.932Z"
     },
-    "møl": {
-      "name": "MØL",
-      "tags": [],
-      "sources": [],
-      "spotifyId": "10AROE3jG5grMdhlNyZiWo",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
-    },
     "molchat doma": {
       "name": "Molchat Doma",
       "tags": [
@@ -22579,6 +22572,13 @@
       "sources": [
         "skiddle"
       ],
+      "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "møl": {
+      "name": "MØL",
+      "tags": [],
+      "sources": [],
+      "spotifyId": "10AROE3jG5grMdhlNyZiWo",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
     "n*e*r*d": {
@@ -23526,29 +23526,6 @@
       "spotifyId": "5VwCIS8jdx9ZHjApLFNrTZ",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
-    "nøgen": {
-      "name": "Nøgen",
-      "tags": [
-        "folk",
-        "pop"
-      ],
-      "sources": [
-        "catalog"
-      ],
-      "updatedAt": "2026-12-28T10:02:45.582Z"
-    },
-    "nøgen (bigarren eguna - igandea)": {
-      "name": "NØGEN (Bigarren eguna - igandea)",
-      "tags": [
-        "euskal-scene",
-        "indie-pop",
-        "folk"
-      ],
-      "sources": [
-        "gemini"
-      ],
-      "updatedAt": "2026-12-28T08:42:59.510Z"
-    },
     "noisy": {
       "name": "Noisy",
       "tags": [
@@ -23845,18 +23822,28 @@
       "spotifyId": "6NQ701XGEJodDZ5lqVtrBp",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
-    "o.b.i.": {
-      "name": "O.B.I.",
+    "nøgen": {
+      "name": "Nøgen",
       "tags": [
-        "electronic",
-        "techno",
-        "hardcore-hardstyle"
+        "folk",
+        "pop"
       ],
       "sources": [
-        "skiddle"
+        "catalog"
       ],
-      "spotifyId": "5OEoBq2dfYVSroK1k0vub6",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T10:02:45.582Z"
+    },
+    "nøgen (bigarren eguna - igandea)": {
+      "name": "NØGEN (Bigarren eguna - igandea)",
+      "tags": [
+        "euskal-scene",
+        "indie-pop",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "o'flynn": {
       "name": "O'Flynn",
@@ -23869,6 +23856,19 @@
         "skiddle"
       ],
       "spotifyId": "7LTSTQkL7iK7zndjFQgHQo",
+      "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "o.b.i.": {
+      "name": "O.B.I.",
+      "tags": [
+        "electronic",
+        "techno",
+        "hardcore-hardstyle"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "5OEoBq2dfYVSroK1k0vub6",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
     "oasis supernova": {
@@ -24002,18 +24002,6 @@
         "skiddle"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
-    },
-    "øier": {
-      "name": "Øier",
-      "tags": [
-        "euskal-scene",
-        "electronic",
-        "ambient"
-      ],
-      "sources": [
-        "gemini"
-      ],
-      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "ok williams": {
       "name": "OK Williams",
@@ -25108,6 +25096,18 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "peiremans +": {
+      "name": "Peiremans +",
+      "tags": [
+        "pop",
+        "rock",
+        "euskal-scene"
+      ],
+      "sources": [
+        "catalog"
+      ],
+      "updatedAt": "2026-12-28T15:50:00.000Z"
+    },
     "pelo mono": {
       "name": "Pelo Mono",
       "tags": [
@@ -25777,18 +25777,6 @@
       "spotifyId": "64mPnRMMeudAet0E62ypkx",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
-    "prin’ la la": {
-      "name": "Prin’ La Lá",
-      "tags": [
-        "spanish-indie",
-        "indie-pop",
-        "twee"
-      ],
-      "sources": [
-        "gemini"
-      ],
-      "updatedAt": "2026-12-28T10:04:51.318Z"
-    },
     "princess nokia": {
       "name": "Princess Nokia",
       "tags": [
@@ -25811,6 +25799,18 @@
         "gemini"
       ],
       "updatedAt": "2026-12-28T10:10:22.932Z"
+    },
+    "prin’ la la": {
+      "name": "Prin’ La Lá",
+      "tags": [
+        "spanish-indie",
+        "indie-pop",
+        "twee"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T10:04:51.318Z"
     },
     "prophets of rage": {
       "name": "Prophets of Rage",
@@ -27184,22 +27184,6 @@
       ],
       "updatedAt": "2026-12-28T10:04:51.318Z"
     },
-    "rødhad": {
-      "name": "Rødhåd",
-      "tags": [
-        "techno",
-        "hard-house",
-        "hard-trance",
-        "hard-dance",
-        "electronic",
-        "house",
-        "club"
-      ],
-      "sources": [
-        "skiddle"
-      ],
-      "updatedAt": "2026-12-27T12:31:48.257Z"
-    },
     "rodrigo cuevas": {
       "name": "Rodrigo Cuevas",
       "tags": [
@@ -27693,6 +27677,22 @@
         "gemini"
       ],
       "spotifyId": "5kgvSiEt7OdyYrM0xLHXO9",
+      "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "rødhad": {
+      "name": "Rødhåd",
+      "tags": [
+        "techno",
+        "hard-house",
+        "hard-trance",
+        "hard-dance",
+        "electronic",
+        "house",
+        "club"
+      ],
+      "sources": [
+        "skiddle"
+      ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
     "s.p.y": {
@@ -35174,6 +35174,13 @@
       ],
       "updatedAt": "2026-12-28T10:04:51.318Z"
     },
+    "w&w": {
+      "name": "W&W",
+      "tags": [],
+      "sources": [],
+      "spotifyId": "2rTo8KIkBTFjQS7VvaKYQ4",
+      "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
     "w.i.t.": {
       "name": "W.I.T.",
       "tags": [
@@ -35185,13 +35192,6 @@
         "gemini"
       ],
       "updatedAt": "2026-12-28T10:04:51.318Z"
-    },
-    "w&w": {
-      "name": "W&W",
-      "tags": [],
-      "sources": [],
-      "spotifyId": "2rTo8KIkBTFjQS7VvaKYQ4",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
     },
     "waeys": {
       "name": "Waeys",
@@ -36254,6 +36254,18 @@
         "gemini"
       ],
       "updatedAt": "2026-12-28T10:04:51.318Z"
+    },
+    "øier": {
+      "name": "Øier",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "ambient"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     }
   }
 }
