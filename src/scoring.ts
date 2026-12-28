@@ -41,16 +41,18 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
   attendedRecurringFestivalBonus: 26,
   attendedRecurringFestivalCap: 40,
 
-  distanceFreeRadiusKm: 20,
+  distanceFreeRadiusKm: 15,
   distanceNearRadiusKm: 120,
-  distanceNearMaxPenalty: 42,
+  distanceNearMaxPenalty: 45,
   distanceMidRadiusKm: 400,
-  distanceMidMaxPenalty: 58,
+  distanceMidMaxPenalty: 60,
   distanceFarRadiusKm: 1500,
   distanceFarMaxPenalty: 80,
   distanceAbsoluteMaxPenalty: 85,
-  weekdayPenaltyRampEndKm: 40,
-  weekdayExtraDistancePenalty: 20,
+  weekdayPenaltyRampEndKm: 35,
+  weekdayExtraDistancePenalty: 22,
+  ambientWeekdayCutoffKm: 30,
+  ambientWeekendCutoffKm: 75,
 
   localSignalMaxDistanceKm: 30,
   travelSignalMinDistanceKm: 150,
@@ -252,11 +254,11 @@ export function normalizeTag(tag: string): string {
 
 /**
  * Continuous distance penalty curve (no hard cutoff):
- * - 0..20 km (Bilbao / Gran Bilbao metro): 0
- * - 20..120 km (Euskadi / day drive, concave ramp): 0 -> -42
- *   (e.g. Vitoria ~48-50 km ≈ -18, Donostia ~74-78 km ≈ -28/-29)
- * - 120..400 km (weekend trip): -42 -> -58
- * - 400..1500+ km (European flight): -58 -> -80 (absolute cap -85)
+ * - 0..15 km (Bilbao / Gran Bilbao metro): 0
+ * - 15..120 km (Euskadi / day drive, concave ramp): 0 -> -45
+ *   (e.g. Aretxabaleta 38 km ≈ -16, Vitoria ~47-50 km ≈ -20, Donostia ~74-78 km ≈ -31/-32)
+ * - 120..400 km (weekend trip): -45 -> -60
+ * - 400..1500+ km (European flight): -60 -> -80 (absolute cap -85)
  */
 export function computeDistancePenalty(
   distanceKm: number,
@@ -299,20 +301,101 @@ export function computeDistancePenalty(
   return rounded === 0 ? 0 : -rounded;
 }
 
+const SUNDAY_WORKDAY_START_HOUR = 17;
+
+function extractLocalStartHour(iso?: string): number | null {
+  if (!iso) return null;
+  const match = iso.match(/T(\d{2}):(\d{2})/);
+  if (!match) return null;
+  const hour = Number.parseInt(match[1], 10);
+  return Number.isNaN(hour) ? null : hour;
+}
+
 /**
- * Returns true if a `YYYY-MM-DD` date falls on a weekday (Monday..Thursday).
+ * Returns true if a `YYYY-MM-DD` date falls on a strict workday (Monday..Wednesday).
+ * Thursday is intentionally excluded (user is willing to sacrifice sleep on Thursdays).
  */
 export function isWeekdayDateKey(dateKey: string): boolean {
   const dt = parseDateKeyToUtcDate(dateKey);
   if (!dt) return false;
   const dow = dt.getUTCDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
-  return dow >= 1 && dow <= 4;
+  return dow >= 1 && dow <= 3;
 }
 
 /**
- * Extra distance surcharge on workdays (Mon..Thu) for concerts/club nights outside
- * the user's immediate local metro area (> 20 km, ramping smoothly to -20 pts at 40 km+).
- * Multi-day festivals that extend into the weekend (Fri..Sun) are exempt.
+ * Returns true if an event on `dateKey` falls in the workday-eve window:
+ * Sunday afternoon/evening (>= 17:00) through Wednesday evening.
+ *
+ * Exempt:
+ * - Thursday, Friday, Saturday (all day)
+ * - Sunday early morning (00:00..05:59 = Saturday night clubbing) and Sunday matinee/vermouth (< 17:00)
+ * - Multi-day festivals covering at least one Thu/Fri/Sat day
+ */
+export function isWorkdayEvent(
+  dateKey: string,
+  event?: Pick<Event, 'kind' | 'startsAt' | 'endsAt'>
+): boolean {
+  const dt = parseDateKeyToUtcDate(dateKey);
+  if (!dt) return false;
+  const dow = dt.getUTCDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+
+  // Thu, Fri, Sat are never workday-penalized
+  if (dow === 4 || dow === 5 || dow === 6) {
+    return false;
+  }
+
+  // Exempt multi-day festivals that cover at least one Thu/Fri/Sat day
+  if (event && event.kind === 'festival' && event.endsAt) {
+    const keys = getEventDateKeys(event as Event);
+    if (
+      keys.length > 1 &&
+      keys.some((k) => {
+        const d = parseDateKeyToUtcDate(k)?.getUTCDay();
+        return d === 4 || d === 5 || d === 6;
+      })
+    ) {
+      return false;
+    }
+  }
+
+  // Monday..Wednesday are workdays all day
+  if (dow >= 1 && dow <= 3) {
+    return true;
+  }
+
+  // Sunday (dow === 0): workday only from 17:00 onward (Sunday afternoon/evening)
+  if (!event) {
+    return false;
+  }
+  const startDateKey = event.startsAt.slice(0, 10);
+  if (startDateKey === dateKey) {
+    const hour = extractLocalStartHour(event.startsAt);
+    if (hour !== null) {
+      return hour >= SUNDAY_WORKDAY_START_HOUR;
+    }
+    return event.kind !== 'festival';
+  }
+
+  // Multi-day non-festival event spilling into Sunday without a Sunday start time:
+  // treat as weekend if it also covers Fri or Sat.
+  if (event.endsAt) {
+    const keys = getEventDateKeys(event as Event);
+    if (
+      keys.some((k) => {
+        const d = parseDateKeyToUtcDate(k)?.getUTCDay();
+        return d === 5 || d === 6;
+      })
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Extra distance surcharge on workday nights (Sun >= 17:00 through Wed) for concerts/club nights
+ * outside the user's immediate local metro area (> 15 km, ramping smoothly to -22 pts at 35 km+).
+ * Thursday..Saturday, Sunday morning/vermouth (< 17:00), and weekend-spanning festivals are exempt.
  */
 export function computeWeekdayDistancePenalty(
   distanceKm: number,
@@ -323,16 +406,8 @@ export function computeWeekdayDistancePenalty(
   if (distanceKm <= weights.distanceFreeRadiusKm) {
     return 0;
   }
-  if (!isWeekdayDateKey(dateKey)) {
+  if (!isWorkdayEvent(dateKey, event)) {
     return 0;
-  }
-
-  // Exempt multi-day festivals that cover at least one weekend day (Fri..Sun)
-  if (event.kind === 'festival' && event.endsAt) {
-    const keys = getEventDateKeys(event as Event);
-    if (keys.length > 1 && keys.some((k) => !isWeekdayDateKey(k))) {
-      return 0;
-    }
   }
 
   const rampSpan = Math.max(
@@ -345,6 +420,43 @@ export function computeWeekdayDistancePenalty(
   );
   const rounded = Math.round(ratio * weights.weekdayExtraDistancePenalty);
   return rounded === 0 ? 0 : -rounded;
+}
+
+/**
+ * Retention factor [0..1] for passive ambient affinity (genre tags, co-billing,
+ * and local scene intent) as distance grows from the user's immediate metro area.
+ *
+ * Rationale: passive tag similarity is a local discovery signal (<= 15 km), NOT
+ * a reason to drive 45+ minutes on a workday night for an unknown artist.
+ * Active conviction (`love`, `like`, `suggested`, explicit artist intent, attended
+ * festivals) is NEVER attenuated by this factor.
+ * - <= 15 km: 1.0 (100% ambient discovery)
+ * - Workday nights (Sun >= 17:00 .. Wed): linear decay 15 km -> 30 km (0% beyond 30 km)
+ * - Thu..Sat, Sun < 17:00 & weekend festivals: linear decay 15 km -> 75 km (0% beyond 75 km)
+ */
+export function computeAmbientDistanceFactor(
+  distanceKm: number,
+  dateKey: string,
+  event: Pick<Event, 'kind' | 'startsAt' | 'endsAt'>,
+  weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+): number {
+  if (distanceKm <= weights.distanceFreeRadiusKm) {
+    return 1;
+  }
+
+  const treatAsWorkday = isWorkdayEvent(dateKey, event);
+
+  const cutoffKm = treatAsWorkday
+    ? weights.ambientWeekdayCutoffKm
+    : weights.ambientWeekendCutoffKm;
+
+  if (distanceKm >= cutoffKm) {
+    return 0;
+  }
+
+  const span = Math.max(1, cutoffKm - weights.distanceFreeRadiusKm);
+  const remaining = (cutoffKm - distanceKm) / span;
+  return Math.max(0, Math.min(1, remaining));
 }
 
 interface TagProfile {
@@ -1275,8 +1387,17 @@ export function scoreEvent(
     return a.artist.name.localeCompare(b.artist.name);
   });
 
+  const targetDateKey = options?.forDay ?? event.startsAt.slice(0, 10);
+  const ambientFactor = computeAmbientDistanceFactor(
+    distanceKm,
+    targetDateKey,
+    event,
+    weights
+  );
+
   // Combine with diminishing returns, capping event-level ambient signals (tags, co-billing & scene intent)
-  // so huge festivals full of unknown neutral artists cannot inflate linearly.
+  // and attenuating passive ambient affinity with distance/weekday so unknown faraway acts never
+  // outrank local gigs or look appealing on a workday without active artist interest.
   let musicScoreFloat = 0;
   let explicitSum = 0;
   let positiveTagSum = 0;
@@ -1291,13 +1412,28 @@ export function scoreEvent(
 
   if (allNegative) {
     const primary = rawContributions[0];
-    primary.weightedContribution = primary.rawScore;
-    musicScoreFloat = primary.rawScore;
+    const adjPosTags = primary.positiveTagPoints * ambientFactor;
+    const adjCoBilling = (primary.coBillingPoints ?? 0) * ambientFactor;
+    const isTargetTravel = distanceKm >= weights.travelSignalMinDistanceKm;
+    const adjSceneIntent = isTargetTravel
+      ? primary._sceneIntentPoints
+      : primary._sceneIntentPoints * ambientFactor;
+    const adjIntent = primary._artistIntentPoints + adjSceneIntent;
+    const adjRaw =
+      primary.explicitPoints +
+      adjPosTags +
+      adjCoBilling +
+      primary.negativeTagPoints +
+      adjIntent +
+      primary.travelPassPenaltyPoints;
+
+    primary.weightedContribution = Math.round(adjRaw * 10) / 10;
+    musicScoreFloat = adjRaw;
     explicitSum = primary.explicitPoints;
-    positiveTagSum = primary.positiveTagPoints;
+    positiveTagSum = adjPosTags;
     negativeTagSum = primary.negativeTagPoints;
-    coBillingSum = primary.coBillingPoints ?? 0;
-    intentSum = primary.intentPoints;
+    coBillingSum = adjCoBilling;
+    intentSum = adjIntent;
     travelPassSum = primary.travelPassPenaltyPoints;
   } else {
     let positiveRank = 0;
@@ -1339,8 +1475,16 @@ export function scoreEvent(
       );
     }
 
+    // Attenuate passive ambient signals (tags, co-billing, local scene intent) by distance & weekday.
+    // Travel-proven scene intent (for targets >= 150 km) is explicit user travel evidence, so keep it intact.
+    positiveTagSum *= ambientFactor;
+    coBillingSum *= ambientFactor;
+
     artistIntentSum = Math.min(maxEventArtistIntent, artistIntentSum);
     sceneIntentSum = Math.min(maxEventSceneIntent, sceneIntentSum);
+    if (!isTargetTravel) {
+      sceneIntentSum *= ambientFactor;
+    }
     intentSum = artistIntentSum + sceneIntentSum;
 
     musicScoreFloat =
@@ -1381,7 +1525,6 @@ export function scoreEvent(
     }
   }
 
-  const targetDateKey = options?.forDay ?? event.startsAt.slice(0, 10);
   const distancePenaltyPoints = computeDistancePenalty(distanceKm, weights);
   const weekdayDistancePenaltyPoints = computeWeekdayDistancePenalty(
     distanceKm,
@@ -1451,6 +1594,8 @@ export function scoreEvent(
     attendedFestivalYears,
     distancePenaltyPoints,
     weekdayDistancePenaltyPoints,
+    ambientDistanceFactor:
+      ambientFactor < 1 ? Math.round(ambientFactor * 100) / 100 : undefined,
     distanceKm,
     matchedTags: matchedTagsSet.size > 0 ? Array.from(matchedTagsSet) : undefined,
     penalizedTags: penalizedTagsSet.size > 0 ? Array.from(penalizedTagsSet) : undefined,
@@ -1714,7 +1859,7 @@ export function groupEventsByDay(
           ...options,
           forDay: dateKey,
         });
-      } else if (isWeekdayDateKey(dateKey)) {
+      } else if (isWorkdayEvent(dateKey, event)) {
         if (cachedWeekdayScored === undefined) {
           cachedWeekdayScored = scoreEvent(event, effectiveContext, weights, {
             ...options,

@@ -151,7 +151,7 @@ export interface ScoringWeights {
   attendedRecurringFestivalBonus: number;
   attendedRecurringFestivalCap: number;
 
-  // Continuous distance penalty curve (no hard cutoff) + weekday surcharge
+  // Continuous distance penalty curve (no hard cutoff) + weekday surcharge + ambient decay
   distanceFreeRadiusKm: number;
   distanceNearRadiusKm: number;
   distanceNearMaxPenalty: number;
@@ -162,6 +162,10 @@ export interface ScoringWeights {
   distanceAbsoluteMaxPenalty: number;
   weekdayPenaltyRampEndKm: number;
   weekdayExtraDistancePenalty: number;
+  /** Distance (km) beyond which passive ambient affinity (tags/co-billing) decays to 0 on weekdays (Mon-Thu) */
+  ambientWeekdayCutoffKm: number;
+  /** Distance (km) beyond which passive ambient affinity (tags/co-billing) decays to 0 on weekends (Fri-Sun) */
+  ambientWeekendCutoffKm: number;
 
   // Local vs. travel calibration from `interested` / `passed` history
   localSignalMaxDistanceKm: number;
@@ -213,6 +217,8 @@ export interface ScoreBreakdown {
   attendedFestivalYears?: number[];
   distancePenaltyPoints: number;
   weekdayDistancePenaltyPoints: number;
+  /** 0..1 retention factor applied to passive ambient affinity (tags/co-billing/local scene) by distance & weekday */
+  ambientDistanceFactor?: number;
   distanceKm: number;
   matchedTags?: string[];
   penalizedTags?: string[];

@@ -7,6 +7,7 @@ import {
   areArtistLabelsEquivalent,
   deduplicateEventsWithStats,
 } from '../src/adapters/shared/deduplication';
+import { inferEventTags } from '../src/adapters/shared/normalization';
 import {
   mapKulturklikItems,
   type RawKulturklikEvent,
@@ -1446,4 +1447,28 @@ test('multi-day single-artist residencies (e.g. Olaia Inziarte 2 nights) are cla
 
   assert.ok(realFest);
   assert.equal(realFest.kind, 'festival');
+});
+
+test('inferEventTags does not misclassify Peiremans + (member Txiki / ambiente familiar) as infantil', () => {
+  const peiremansTags = inferEventTags({
+    title: 'Peiremans +',
+    description:
+      'Gorka Urbizu, Imanol Ubeda, Txiki y Marino Goñi vuelven con su power pop en un ambiente familiar y formato txiki.',
+    venueName: 'Kafe Antzokia',
+  });
+  assert.ok(!peiremansTags.includes('infantil'));
+  assert.ok(peiremansTags.includes('pop'));
+
+  const kidsRockTags = inferEventTags({
+    title: 'Rock en familia: Descubriendo a Extremoduro',
+    description: 'Concierto infantil para disfrutar con niños.',
+  });
+  assert.ok(kidsRockTags.includes('infantil'));
+  assert.ok(kidsRockTags.includes('rock'));
+
+  const basqueKidsTags = inferEventTags({
+    title: 'Ene Kantak',
+    description: 'Ikuskizuna haurrentzat eta txikientzat.',
+  });
+  assert.ok(basqueKidsTags.includes('infantil'));
 });

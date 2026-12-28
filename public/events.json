@@ -5476,8 +5476,7 @@
       "source": "manual",
       "tags": [
         "coral",
-        "clásica",
-        "infantil"
+        "clásica"
       ]
     },
     {
@@ -5650,8 +5649,7 @@
       "status": "neutral",
       "source": "manual",
       "tags": [
-        "clásica",
-        "infantil"
+        "clásica"
       ]
     },
     {
@@ -9647,7 +9645,6 @@
       "status": "neutral",
       "source": "manual",
       "tags": [
-        "infantil",
         "pop"
       ]
     },
@@ -13661,8 +13658,7 @@
       "status": "neutral",
       "source": "manual",
       "tags": [
-        "clásica",
-        "infantil"
+        "clásica"
       ]
     },
     {
@@ -32709,8 +32705,7 @@
       "status": "neutral",
       "source": "manual",
       "tags": [
-        "clásica",
-        "infantil"
+        "clásica"
       ]
     },
     {
@@ -37019,8 +37014,9 @@
       "status": "neutral",
       "source": "manual",
       "tags": [
-        "infantil",
-        "pop"
+        "pop",
+        "rock",
+        "euskal-scene"
       ]
     },
     {
@@ -40014,8 +40010,7 @@
       "status": "neutral",
       "source": "manual",
       "tags": [
-        "clásica",
-        "infantil"
+        "clásica"
       ]
     },
     {
@@ -49107,8 +49102,9 @@
       "venueLat": 43.2646,
       "venueLng": -2.9277,
       "inferredTags": [
-        "infantil",
-        "pop"
+        "pop",
+        "rock",
+        "euskal-scene"
       ]
     },
     {
@@ -49697,8 +49693,9 @@
       "venueLat": 43.2646,
       "venueLng": -2.9277,
       "inferredTags": [
-        "infantil",
-        "pop"
+        "pop",
+        "rock",
+        "euskal-scene"
       ]
     },
     {
@@ -59412,8 +59409,9 @@
       "priceLabel": "25 €",
       "imageUrl": "https://opendata.euskadi.eus/contenidos/evento/2026121708332345/es_def/images/8.jpg",
       "inferredTags": [
-        "infantil",
-        "pop"
+        "pop",
+        "rock",
+        "euskal-scene"
       ],
       "venueName": "Kafe Antzokia",
       "municipality": "Bilbao",
@@ -59465,8 +59463,7 @@
       "priceLabel": "25 €",
       "imageUrl": "https://opendata.euskadi.eus/contenidos/evento/2026120410071900/es_def/images/ConciertodeAnoNuevo2026Irun.jpg",
       "inferredTags": [
-        "clásica",
-        "infantil"
+        "clásica"
       ],
       "venueName": "Amaia KZ",
       "municipality": "Irun",
@@ -59592,8 +59589,7 @@
       "priceLabel": "25,10 € / 31,10 € / 37,10 €",
       "imageUrl": "https://opendata.euskadi.eus/contenidos/evento/2026111109471942/es_def/images/106.jpg",
       "inferredTags": [
-        "clásica",
-        "infantil"
+        "clásica"
       ],
       "venueName": "Sociedad Filarmónica de Bilbao",
       "municipality": "Bilbao",
@@ -60552,8 +60548,9 @@
       "priceLabel": "A la venta 23 de diciembre (19:00)",
       "imageUrl": "https://opendata.euskadi.eus/contenidos/evento/2026121708304764/es_def/images/8.jpg",
       "inferredTags": [
-        "infantil",
-        "pop"
+        "pop",
+        "rock",
+        "euskal-scene"
       ],
       "venueName": "Portuko Ranpi",
       "municipality": "Ondarroa",
@@ -62783,8 +62780,7 @@
       "priceLabel": "Gratis (con invitación)",
       "imageUrl": "https://opendata.euskadi.eus/contenidos/evento/2026121812013469/es_def/images/41.jpg",
       "inferredTags": [
-        "clásica",
-        "infantil"
+        "clásica"
       ],
       "venueName": "Museo de Bellas Artes de Álava",
       "municipality": "Vitoria-Gasteiz",
@@ -89040,7 +89036,6 @@
       "priceLabel": "22 €",
       "imageUrl": "https://opendata.euskadi.eus/contenidos/evento/2026111212022459/es_def/images/bos2623.jpg",
       "inferredTags": [
-        "infantil",
         "pop"
       ],
       "venueName": "Sala BBK",
@@ -96180,8 +96175,7 @@
       "imageUrl": "https://opendata.euskadi.eus/contenidos/evento/2026113014290838/es_def/images/bl.jpg",
       "inferredTags": [
         "coral",
-        "clásica",
-        "infantil"
+        "clásica"
       ],
       "venueName": "Kursaal",
       "municipality": "Donostia",

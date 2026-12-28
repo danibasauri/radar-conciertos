@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   BILBAO_HOME_LOCATION,
   buildMonthlyHeatmap,
+  computeAmbientDistanceFactor,
   computeDistancePenalty,
   computeWeekdayDistancePenalty,
   DEFAULT_SCORING_WEIGHTS,
@@ -14,6 +15,7 @@ import {
   haversineDistanceKm,
   heatIntensityToColor,
   isWeekdayDateKey,
+  isWorkdayEvent,
   rankEvents,
   scoreEvent,
   type ScoringContext,
@@ -203,44 +205,76 @@ function makeArtists(): Record<string, Artist> {
   };
 }
 
-test('distance penalty curve is continuous (0 local <=20km, steeper regional, extra weekday surcharge Mon-Thu)', () => {
+test('distance penalty curve is continuous (0 local <=15km, steeper regional, extra weekday surcharge Mon-Thu)', () => {
   assert.equal(computeDistancePenalty(2), 0);
-  assert.equal(computeDistancePenalty(20), 0);
+  assert.equal(computeDistancePenalty(15), 0);
 
   const vitoriaKm = haversineDistanceKm(BILBAO_HOME_LOCATION, vitoriaVenue);
   const vitoriaPen = computeDistancePenalty(vitoriaKm);
-  assert.ok(vitoriaPen <= -15 && vitoriaPen >= -22, `expected -15..-22 for Vitoria, got ${vitoriaPen}`);
+  assert.ok(vitoriaPen <= -18 && vitoriaPen >= -25, `expected -18..-25 for Vitoria, got ${vitoriaPen}`);
 
   const donostiaKm = haversineDistanceKm(BILBAO_HOME_LOCATION, donostiaVenue);
   const donostiaPen = computeDistancePenalty(donostiaKm);
-  assert.ok(donostiaPen <= -26 && donostiaPen >= -33, `expected -26..-33 for Donostia, got ${donostiaPen}`);
+  assert.ok(donostiaPen <= -29 && donostiaPen >= -36, `expected -29..-36 for Donostia, got ${donostiaPen}`);
 
   const londonKm = haversineDistanceKm(BILBAO_HOME_LOCATION, londonVenue);
   const londonPen = computeDistancePenalty(londonKm);
-  assert.ok(londonPen <= -60 && londonPen >= -75, `expected -60..-75 for London, got ${londonPen}`);
+  assert.ok(londonPen <= -60 && londonPen >= -76, `expected -60..-76 for London, got ${londonPen}`);
 
   const extremePen = computeDistancePenalty(5000);
   assert.equal(extremePen, -DEFAULT_SCORING_WEIGHTS.distanceAbsoluteMaxPenalty);
 
-  // Weekday (Tue 2027-03-09) vs Weekend (Sat 2027-03-13)
-  assert.equal(isWeekdayDateKey('2027-03-09'), true);
+  // Workday window: Sun >= 17:00 through Wed (Thu, Fri, Sat, and Sun < 17:00 are NOT workdays)
+  assert.equal(isWeekdayDateKey('2027-03-08'), true);  // Mon
+  assert.equal(isWeekdayDateKey('2027-03-09'), true);  // Tue
+  assert.equal(isWeekdayDateKey('2027-03-10'), true);  // Wed
+  assert.equal(isWeekdayDateKey('2027-03-11'), false); // Thu (willing to sacrifice sleep)
   assert.equal(isWeekdayDateKey('2027-03-12'), false); // Fri
   assert.equal(isWeekdayDateKey('2027-03-13'), false); // Sat
-  assert.equal(isWeekdayDateKey('2027-03-14'), false); // Sun
+  assert.equal(isWeekdayDateKey('2027-03-14'), false); // Sun (date-only; depends on hour)
 
-  const singleGig = { kind: 'concert' as const, startsAt: '2027-03-09T21:00:00+01:00' };
-  assert.equal(computeWeekdayDistancePenalty(5, '2027-03-09', singleGig), 0);
-  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-03-09', singleGig), -20);
-  assert.equal(computeWeekdayDistancePenalty(vitoriaKm, '2027-03-09', singleGig), -20);
-  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-03-13', singleGig), 0);
+  const tueGig = { kind: 'concert' as const, startsAt: '2027-03-09T21:00:00+01:00' };
+  const wedGig = { kind: 'concert' as const, startsAt: '2027-03-10T20:00:00+01:00' };
+  const thuGig = { kind: 'concert' as const, startsAt: '2027-03-11T21:00:00+01:00' };
+  const satGig = { kind: 'concert' as const, startsAt: '2027-03-13T21:00:00+01:00' };
+  const sunAfterClub = { kind: 'club' as const, startsAt: '2027-03-14T00:30:00+01:00' };
+  const sunVermouth = { kind: 'concert' as const, startsAt: '2027-03-14T12:30:00+01:00' };
+  const sunEvening = { kind: 'concert' as const, startsAt: '2027-03-14T18:30:00+01:00' };
 
-  // Multi-day festival starting Thu and running through Sat is exempt from weekday surcharge
+  assert.equal(isWorkdayEvent('2027-03-09', tueGig), true);
+  assert.equal(isWorkdayEvent('2027-03-10', wedGig), true);
+  assert.equal(isWorkdayEvent('2027-03-11', thuGig), false);
+  assert.equal(isWorkdayEvent('2027-03-13', satGig), false);
+  assert.equal(isWorkdayEvent('2027-03-14', sunAfterClub), false);
+  assert.equal(isWorkdayEvent('2027-03-14', sunVermouth), false);
+  assert.equal(isWorkdayEvent('2027-03-14', sunEvening), true);
+
+  assert.equal(computeWeekdayDistancePenalty(5, '2027-03-09', tueGig), 0);
+  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-03-09', tueGig), -22);
+  assert.equal(computeWeekdayDistancePenalty(vitoriaKm, '2027-03-10', wedGig), -22);
+  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-03-11', thuGig), 0);
+  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-03-13', satGig), 0);
+  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-03-14', sunVermouth), 0);
+  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-03-14', sunEvening), -22);
+
+  // Ambient distance retention: 100% locally (<= 15 km), decays to 0 by 30 km on workday nights
+  // (Sun >= 17:00 .. Wed) and by 75 km on Thu..Sat & Sun < 17:00
+  assert.equal(computeAmbientDistanceFactor(10, '2027-03-09', tueGig), 1);
+  assert.equal(computeAmbientDistanceFactor(38, '2027-03-09', tueGig), 0);
+  assert.equal(computeAmbientDistanceFactor(38, '2027-03-14', sunEvening), 0);
+  const thuAretxabaletaFactor = computeAmbientDistanceFactor(38, '2027-03-11', thuGig);
+  assert.ok(thuAretxabaletaFactor > 0.5 && thuAretxabaletaFactor < 0.7);
+  const sunVermouthFactor = computeAmbientDistanceFactor(38, '2027-03-14', sunVermouth);
+  assert.ok(sunVermouthFactor > 0.5 && sunVermouthFactor < 0.7);
+  assert.equal(computeAmbientDistanceFactor(78, '2027-03-13', satGig), 0);
+
+  // Multi-day festival running Fri..Sun is exempt even on Sunday evening
   const weekendFest = {
     kind: 'festival' as const,
-    startsAt: '2027-07-08T16:00:00+02:00', // Thu
-    endsAt: '2027-07-10T23:59:00+02:00', // Sat
+    startsAt: '2027-07-09T16:00:00+02:00', // Fri
+    endsAt: '2027-07-11T23:59:00+02:00', // Sun
   };
-  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-07-08', weekendFest), 0);
+  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-07-11', weekendFest), 0);
 });
 
 test('unified scoring matches key product scenarios: Bilbao idol, Dekmantel, Eat Your Own Ears, Bilborock 3-band, London like filtered', () => {
@@ -735,18 +769,16 @@ test('huge distant festival with 0 love/like artists cannot inflate via neutral 
     homeLocation: BILBAO_HOME_LOCATION,
   };
 
-  // Distant festival with 0 loved/liked acts is capped at maxPositiveTagAffinity (35) - London (-65) < 20 -> filtered out!
+  // Distant festival with 0 loved/liked acts gets 0 ambient tag lift beyond 75 km -> negative & filtered out!
   assert.equal(scoreEvent(distantUnknownFestival, ctx, DEFAULT_SCORING_WEIGHTS), null);
 
-  // Even when forcing includeDistantNoise, positiveTagPoints must be capped at maxPositiveTagAffinity (35)
+  // Even when forcing includeDistantNoise, ambient tag lift is attenuated to 0 at London distance
   const distantForced = scoreEvent(distantUnknownFestival, ctx, DEFAULT_SCORING_WEIGHTS, {
     includeDistantNoise: true,
   })!;
-  assert.equal(
-    distantForced.breakdown.positiveTagPoints,
-    DEFAULT_SCORING_WEIGHTS.maxPositiveTagAffinity
-  );
-  assert.ok(distantForced.score < 0);
+  assert.equal(distantForced.breakdown.positiveTagPoints, 0);
+  assert.equal(distantForced.breakdown.ambientDistanceFactor, 0);
+  assert.ok(distantForced.score < -50);
 
   // Local festival gets capped tag affinity (35), well below a Bilbao idol (100)
   const localScored = scoreEvent(localUnknownFestival, ctx, DEFAULT_SCORING_WEIGHTS)!;
@@ -1211,17 +1243,101 @@ test('regional weekday penalty demotes neutral Donostia/Vitoria concerts below l
   const loveTue = scoreEvent(donostiaLoveTue, ctx)!;
   const neutralSat = scoreEvent(donostiaNeutralSat, ctx)!;
 
-  assert.equal(neutralTue.breakdown.weekdayDistancePenaltyPoints, -20);
+  assert.equal(neutralTue.breakdown.weekdayDistancePenaltyPoints, -22);
   assert.equal(neutralSat.breakdown.weekdayDistancePenaltyPoints, 0);
+  assert.equal(neutralTue.breakdown.positiveTagPoints, 0); // ambient tags decayed to 0 at Donostia distance
   assert.ok(
-    neutralTue.score < 0,
-    `Neutral tag-matched Donostia gig on Tuesday should be negative, got ${neutralTue.score}`
+    neutralTue.score < -40,
+    `Neutral tag-matched Donostia gig on Tuesday should be strongly negative, got ${neutralTue.score}`
   );
   assert.ok(
-    loveTue.score >= 45,
+    loveTue.score >= 40,
     `Love artist in Donostia on Tuesday should remain clearly positive, got ${loveTue.score}`
   );
-  assert.equal(neutralSat.score - neutralTue.score, 20);
+  assert.equal(neutralSat.score - neutralTue.score, 22);
+});
+
+test('weekday ambient decay ensures an unknown tag-matched concert at ~38 km (Aretxabaleta) never beats Bilbao unless actively liked/loved', () => {
+  const basauriHome = { city: 'Basauri', lat: 43.2367, lng: -2.8856 };
+  const aretxabaletaVenue: Venue = {
+    id: 'v-aretxabaleta',
+    name: 'Zaraia Aretoa',
+    city: 'Aretxabaleta',
+    country: 'España',
+    lat: 43.0345,
+    lng: -2.5026,
+    followed: false,
+  };
+
+  const gospelArtists: Record<string, Artist> = {
+    lovedGospel: {
+      id: 'lovedGospel',
+      name: 'Soweto Gospel Choir',
+      status: 'love',
+      source: 'manual',
+      tags: ['gospel', 'soul', 'jazz'],
+    },
+    blueVelvetNeutral: {
+      id: 'blueVelvetNeutral',
+      name: 'Blue Velvet Gospel Singers',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['gospel', 'jazz', 'soul'],
+    },
+    blueVelvetLiked: {
+      id: 'blueVelvetLiked',
+      name: 'Blue Velvet Gospel Singers',
+      status: 'like',
+      source: 'manual',
+      tags: ['gospel', 'jazz', 'soul'],
+    },
+  };
+
+  // Tuesday 2026-12-29
+  const blueVelvetTue: Event = {
+    id: 'ev-bv-tue',
+    title: 'Ciclo Gospel: Blue Velvet Gospel Singers',
+    kind: 'concert',
+    venueId: 'v-aretxabaleta',
+    startsAt: '2026-12-29T19:30:00+01:00',
+    source: 'kulturklik',
+    lineup: [{ artistId: 'blueVelvetNeutral' }],
+  };
+  const bilbaoSameArtistTue: Event = {
+    ...blueVelvetTue,
+    id: 'ev-bv-bilbao-tue',
+    venueId: 'v-bilborock',
+  };
+  const blueVelvetLikedTue: Event = {
+    ...blueVelvetTue,
+    id: 'ev-bv-liked-tue',
+    lineup: [{ artistId: 'blueVelvetLiked' }],
+  };
+
+  const localVenues = { ...venuesById, 'v-aretxabaleta': aretxabaletaVenue };
+  const ctx: ScoringContext = {
+    artistsById: gospelArtists,
+    venuesById: localVenues,
+    allEvents: [blueVelvetTue, bilbaoSameArtistTue, blueVelvetLikedTue],
+    homeLocation: basauriHome,
+  };
+
+  const farNeutral = scoreEvent(blueVelvetTue, ctx)!;
+  const localNeutral = scoreEvent(bilbaoSameArtistTue, ctx)!;
+  const farLiked = scoreEvent(blueVelvetLikedTue, ctx)!;
+
+  // At 38 km on a Tuesday, passive tag affinity decays completely to 0 -> clearly negative
+  assert.equal(farNeutral.breakdown.ambientDistanceFactor, 0);
+  assert.equal(farNeutral.breakdown.positiveTagPoints, 0);
+  assert.ok(farNeutral.score <= -30, `expected <= -30, got ${farNeutral.score}`);
+
+  // In Bilbao (<= 15 km), the exact same neutral artist keeps 100% of tag affinity
+  assert.equal(localNeutral.breakdown.ambientDistanceFactor, undefined);
+  assert.ok(localNeutral.breakdown.positiveTagPoints >= 25);
+  assert.ok(localNeutral.score > 20);
+
+  // Actively liking the artist overrides weekday distance and stays positive
+  assert.ok(farLiked.score >= 10, `expected liked artist at 38 km to stay positive, got ${farLiked.score}`);
 });
 
 test('explainArtistScore mirrors scoreEvent breakdown transparently for rated, neutral, and muted artists', () => {

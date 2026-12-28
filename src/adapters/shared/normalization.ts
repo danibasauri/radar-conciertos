@@ -483,9 +483,7 @@ const EVENT_TAG_RULES: TagKeywordRule[] = [
     keywords: [
       'infantil',
       'rock en familia',
-      'en familia',
-      'familiar',
-      'txiki',
+      'txikientzat',
       'haurrentzat',
       'umeentzat',
       'cuento musical',

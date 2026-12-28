@@ -536,10 +536,22 @@ export const EventDetailScreen: React.FC = () => {
             {breakdown.positiveTagPoints > 0 && (
               <View style={[styles.breakdownChip, styles.breakdownChipAccent]}>
                 <Text style={styles.breakdownTextAccent}>
-                  Tags +{breakdown.positiveTagPoints}
+                  {typeof breakdown.ambientDistanceFactor === 'number' &&
+                  breakdown.ambientDistanceFactor < 1
+                    ? `Tags +${breakdown.positiveTagPoints} (${Math.round(
+                        breakdown.ambientDistanceFactor * 100
+                      )}% dist.)`
+                    : `Tags +${breakdown.positiveTagPoints}`}
                 </Text>
               </View>
             )}
+            {breakdown.positiveTagPoints === 0 &&
+              breakdown.ambientDistanceFactor === 0 &&
+              (breakdown.matchedTags?.length ?? 0) > 0 && (
+                <View style={styles.breakdownChip}>
+                  <Text style={styles.breakdownText}>Tags 0 (lejos)</Text>
+                </View>
+              )}
             {(breakdown.coBillingPoints ?? 0) > 0 && (
               <View style={[styles.breakdownChip, styles.breakdownChipAccent]}>
                 <Text style={styles.breakdownTextAccent}>

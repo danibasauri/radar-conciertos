@@ -9,7 +9,7 @@ import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import {
   heatIntensityToColor,
-  isWeekdayDateKey,
+  isWorkdayEvent,
   normalizeHeatIntensity,
 } from '../scoring';
 import { useAppState } from '../state/AppStateContext';
@@ -216,7 +216,7 @@ export const ArtistDetailScreen: React.FC = () => {
                 <Text style={styles.scoreHeaderSubtitle}>
                   {artist.status === 'muted'
                     ? 'Silenciado · no aparece en el Radar'
-                    : 'Afinidad base local (≤ 20 km)'}
+                    : 'Afinidad base local (≤ 15 km)'}
                 </Text>
               </View>
             </View>
@@ -453,7 +453,7 @@ export const ArtistDetailScreen: React.FC = () => {
                           >
                             {formatShortDateKey(dateKey)} · {item.venue.city} (
                             {formatDistanceKm(item.distanceKm)}
-                            {isWeekdayDateKey(dateKey) ? ' · lab' : ''})
+                            {isWorkdayEvent(dateKey, item.event) ? ' · lab' : ''})
                           </Text>
                           <Text
                             style={styles.upcomingScoreFormula}

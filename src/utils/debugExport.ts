@@ -2,6 +2,7 @@ import { Platform, Share } from 'react-native';
 import {
   DEFAULT_SCORING_WEIGHTS,
   isWeekdayDateKey,
+  isWorkdayEvent,
 } from '../scoring';
 import {
   selectLearnedTagsProfile,
@@ -126,6 +127,7 @@ export interface ScoringDebugExportPayload {
         attendedFestivalPoints?: number;
         distancePenaltyPoints: number;
         weekdayDistancePenaltyPoints: number;
+        ambientDistanceFactor?: number;
         matchedTags?: string[];
         penalizedTags?: string[];
         total: number;
@@ -211,8 +213,11 @@ export function buildScoringDebugExport(
       if (item.distanceKm <= weights.distanceFreeRadiusKm) {
         localScores.push(item.score);
       } else if (item.distanceKm <= weights.distanceNearRadiusKm) {
-        if (isWeekday) regionalWeekdayScores.push(item.score);
-        else regionalWeekendScores.push(item.score);
+        if (isWorkdayEvent(section.dateKey, item.event)) {
+          regionalWeekdayScores.push(item.score);
+        } else {
+          regionalWeekendScores.push(item.score);
+        }
       } else {
         travelScores.push(item.score);
       }
@@ -249,6 +254,9 @@ export function buildScoringDebugExport(
             : {}),
           distancePenaltyPoints: b.distancePenaltyPoints,
           weekdayDistancePenaltyPoints: b.weekdayDistancePenaltyPoints,
+          ...(typeof b.ambientDistanceFactor === 'number'
+            ? { ambientDistanceFactor: b.ambientDistanceFactor }
+            : {}),
           ...(b.matchedTags ? { matchedTags: b.matchedTags } : {}),
           ...(b.penalizedTags ? { penalizedTags: b.penalizedTags } : {}),
           total: b.total,
