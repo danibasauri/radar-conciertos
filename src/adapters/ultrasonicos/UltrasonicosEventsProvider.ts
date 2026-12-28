@@ -355,6 +355,7 @@ export function parseUltrasonicosAgendaHtml(
         title: artistInfo.title,
         inferredTags,
         startsAt,
+        lineupCount: artistInfo.lineup.length,
       });
 
       events.push({

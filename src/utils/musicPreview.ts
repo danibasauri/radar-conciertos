@@ -14,11 +14,19 @@ export interface PreviewTrack {
   source: 'deezer' | 'itunes';
 }
 
+export type PreviewFetchErrorCode =
+  | 'rate_limited'
+  | 'timeout'
+  | 'network'
+  | 'http_error';
+
 export interface ArtistPreviewResult {
   artistKey: string;
   artistName: string;
   tracks: PreviewTrack[];
   fetchedAt: number;
+  errorCode?: PreviewFetchErrorCode;
+  errorMessage?: string;
 }
 
 const DEEZER_CACHE_TTL_MS = 12 * 60 * 1000; // Deezer preview URLs carry signed expiry tokens
@@ -29,7 +37,9 @@ const FETCH_TIMEOUT_MS = 7_500;
 const MAX_TRACKS = 5;
 const MAX_MEMORY_CACHE_ENTRIES = 200;
 const MAX_PERSISTED_CACHE_ENTRIES = 200;
-const PERSISTED_CACHE_KEY = 'radar-conciertos:preview-meta-cache:v1';
+// v2 avoids inheriting previously poisoned emptyUntil entries caused by network/rate-limit errors
+const PERSISTED_CACHE_KEY = 'radar-conciertos:preview-meta-cache:v2';
+const LEGACY_PERSISTED_CACHE_KEY_V1 = 'radar-conciertos:preview-meta-cache:v1';
 const PERSIST_DEBOUNCE_MS = 1_500;
 
 interface PersistedPreviewMetaEntry {
@@ -48,6 +58,16 @@ interface InFlightPreviewEntry {
   refCount: number;
 }
 
+type FetchJsonOutcome<T> =
+  | { ok: true; data: T }
+  | { ok: false; aborted: true }
+  | {
+      ok: false;
+      aborted: false;
+      errorCode: PreviewFetchErrorCode;
+      status?: number;
+    };
+
 const previewCache = new Map<string, ArtistPreviewResult>();
 const inFlightRequests = new Map<string, InFlightPreviewEntry>();
 
@@ -55,6 +75,32 @@ let persistedMetaMap: Map<string, PersistedPreviewMetaEntry> | null = null;
 let persistedMetaLoadPromise: Promise<Map<string, PersistedPreviewMetaEntry>> | null =
   null;
 let persistWriteTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function getPreviewErrorMessage(code: PreviewFetchErrorCode): string {
+  switch (code) {
+    case 'rate_limited':
+      return 'Límite temporal de previews. Espera unos segundos y reintenta.';
+    case 'timeout':
+      return 'Tiempo agotado al cargar el preview. Pulsa para reintentar.';
+    case 'network':
+      return 'Sin conexión para cargar el preview.';
+    case 'http_error':
+      return 'Servicio de previews no disponible ahora.';
+  }
+}
+
+export async function clearArtistPreviewCache(): Promise<void> {
+  previewCache.clear();
+  persistedMetaMap = new Map();
+  if (persistWriteTimer !== null) {
+    clearTimeout(persistWriteTimer);
+    persistWriteTimer = null;
+  }
+  await Promise.all([
+    AsyncStorage.removeItem(PERSISTED_CACHE_KEY).catch(() => {}),
+    AsyncStorage.removeItem(LEGACY_PERSISTED_CACHE_KEY_V1).catch(() => {}),
+  ]);
+}
 
 function setBoundedMemoryCache(key: string, value: ArtistPreviewResult): void {
   if (previewCache.has(key)) {
@@ -265,13 +311,19 @@ function normalizeTrackTitleKey(title: string): string {
 async function fetchJsonWithTimeout<T>(
   url: string,
   externalSignal?: AbortSignal
-): Promise<T | null> {
-  if (externalSignal?.aborted) return null;
+): Promise<FetchJsonOutcome<T>> {
+  if (externalSignal?.aborted) {
+    return { ok: false, aborted: true };
+  }
 
   const controller = new AbortController();
+  let timedOut = false;
   const onExternalAbort = () => controller.abort();
   externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
-  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, FETCH_TIMEOUT_MS);
 
   try {
     const res = await fetch(url, {
@@ -279,17 +331,37 @@ async function fetchJsonWithTimeout<T>(
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    if (!res.ok) {
+      // Apple iTunes returns 403 or 429 when rate-limited
+      const errorCode: PreviewFetchErrorCode =
+        res.status === 429 || res.status === 403 ? 'rate_limited' : 'http_error';
+      return { ok: false, aborted: false, errorCode, status: res.status };
+    }
+    const data = (await res.json()) as T;
+    return { ok: true, data };
   } catch {
-    return null;
+    if (externalSignal?.aborted) {
+      return { ok: false, aborted: true };
+    }
+    return {
+      ok: false,
+      aborted: false,
+      errorCode: timedOut ? 'timeout' : 'network',
+    };
   } finally {
     clearTimeout(timeoutId);
     externalSignal?.removeEventListener('abort', onExternalAbort);
   }
 }
 
+interface RawDeezerError {
+  type?: string;
+  message?: string;
+  code?: number;
+}
+
 interface RawDeezerArtistSearch {
+  error?: RawDeezerError;
   data?: Array<{
     id?: number | string;
     name?: string;
@@ -298,6 +370,7 @@ interface RawDeezerArtistSearch {
 }
 
 interface RawDeezerTopTracks {
+  error?: RawDeezerError;
   data?: Array<{
     id?: number | string;
     title?: string;
@@ -311,6 +384,16 @@ interface RawDeezerTopTracks {
       cover_small?: string;
     };
   }>;
+}
+
+function classifyDeezerPayloadError(
+  error?: RawDeezerError
+): PreviewFetchErrorCode | undefined {
+  if (!error) return undefined;
+  if (error.code === 4 || /quota|limit/i.test(error.message ?? '')) {
+    return 'rate_limited';
+  }
+  return 'http_error';
 }
 
 export function extractDeezerPreviewTracks(
@@ -358,46 +441,67 @@ async function fetchDeezerPreviews(
 ): Promise<{
   tracks: PreviewTrack[];
   resolvedArtist?: { id: string; name: string };
+  errorCode?: PreviewFetchErrorCode;
 }> {
   if (signal?.aborted) return { tracks: [] };
+
+  let lastError: PreviewFetchErrorCode | undefined;
 
   // Fast path: skip `/search/artist` when we already know the Deezer artist ID (cuts 2 requests -> 1)
   if (cachedArtist?.id) {
     const topUrl = `https://api.deezer.com/artist/${encodeURIComponent(
       cachedArtist.id
     )}/top?limit=${Math.max(limit * 2, 8)}`;
-    const topPayload = await fetchJsonWithTimeout<RawDeezerTopTracks>(
+    const topRes = await fetchJsonWithTimeout<RawDeezerTopTracks>(
       topUrl,
       signal
     );
-    if (signal?.aborted) return { tracks: [] };
-    const cachedTracks = extractDeezerPreviewTracks(
-      cachedArtist.name || queryName,
-      topPayload,
-      limit
-    );
-    if (cachedTracks.length > 0) {
-      return {
-        tracks: cachedTracks,
-        resolvedArtist: {
-          id: cachedArtist.id,
-          name: cachedArtist.name || queryName,
-        },
-      };
+    if (!topRes.ok) {
+      if (topRes.aborted) return { tracks: [] };
+      lastError = topRes.errorCode;
+      if (lastError === 'rate_limited' || lastError === 'network') {
+        return { tracks: [], errorCode: lastError };
+      }
+    } else {
+      const payloadErr = classifyDeezerPayloadError(topRes.data?.error);
+      if (payloadErr) {
+        return { tracks: [], errorCode: payloadErr };
+      }
+      const cachedTracks = extractDeezerPreviewTracks(
+        cachedArtist.name || queryName,
+        topRes.data,
+        limit
+      );
+      if (cachedTracks.length > 0) {
+        return {
+          tracks: cachedTracks,
+          resolvedArtist: {
+            id: cachedArtist.id,
+            name: cachedArtist.name || queryName,
+          },
+        };
+      }
     }
   }
 
   const searchUrl = `https://api.deezer.com/search/artist?q=${encodeURIComponent(
     queryName
   )}&limit=6`;
-  const searchPayload = await fetchJsonWithTimeout<RawDeezerArtistSearch>(
+  const searchRes = await fetchJsonWithTimeout<RawDeezerArtistSearch>(
     searchUrl,
     signal
   );
-  if (signal?.aborted) return { tracks: [] };
+  if (!searchRes.ok) {
+    if (searchRes.aborted) return { tracks: [] };
+    return { tracks: [], errorCode: searchRes.errorCode };
+  }
+  const searchPayloadErr = classifyDeezerPayloadError(searchRes.data?.error);
+  if (searchPayloadErr) {
+    return { tracks: [], errorCode: searchPayloadErr };
+  }
 
-  const candidates = Array.isArray(searchPayload?.data)
-    ? searchPayload.data
+  const candidates = Array.isArray(searchRes.data?.data)
+    ? searchRes.data.data
     : [];
 
   const exactMatches = candidates
@@ -410,21 +514,33 @@ async function fetchDeezerPreviews(
     .sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0));
 
   const bestArtist = exactMatches[0];
-  if (!bestArtist?.id) return { tracks: [] };
+  if (!bestArtist?.id) return { tracks: [], errorCode: lastError };
 
   const bestId = String(bestArtist.id);
   const bestName = bestArtist.name || queryName;
   const topUrl = `https://api.deezer.com/artist/${encodeURIComponent(
     bestId
   )}/top?limit=${Math.max(limit * 2, 8)}`;
-  const topPayload = await fetchJsonWithTimeout<RawDeezerTopTracks>(
-    topUrl,
-    signal
-  );
-  if (signal?.aborted) return { tracks: [] };
+  const topRes = await fetchJsonWithTimeout<RawDeezerTopTracks>(topUrl, signal);
+  if (!topRes.ok) {
+    if (topRes.aborted) return { tracks: [] };
+    return {
+      tracks: [],
+      resolvedArtist: { id: bestId, name: bestName },
+      errorCode: topRes.errorCode,
+    };
+  }
+  const topPayloadErr = classifyDeezerPayloadError(topRes.data?.error);
+  if (topPayloadErr) {
+    return {
+      tracks: [],
+      resolvedArtist: { id: bestId, name: bestName },
+      errorCode: topPayloadErr,
+    };
+  }
 
   return {
-    tracks: extractDeezerPreviewTracks(bestName, topPayload, limit),
+    tracks: extractDeezerPreviewTracks(bestName, topRes.data, limit),
     resolvedArtist: { id: bestId, name: bestName },
   };
 }
@@ -496,32 +612,46 @@ async function fetchItunesPreviews(
   queryName: string,
   limit = MAX_TRACKS,
   signal?: AbortSignal
-): Promise<PreviewTrack[]> {
-  if (signal?.aborted) return [];
+): Promise<{
+  tracks: PreviewTrack[];
+  errorCode?: PreviewFetchErrorCode;
+}> {
+  if (signal?.aborted) return { tracks: [] };
 
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
     queryName
   )}&entity=song&attribute=artistTerm&limit=18&country=ES`;
-  const payload = await fetchJsonWithTimeout<RawItunesSongSearch>(url, signal);
-  if (signal?.aborted) return [];
+  const res = await fetchJsonWithTimeout<RawItunesSongSearch>(url, signal);
+  if (!res.ok) {
+    if (res.aborted) return { tracks: [] };
+    return { tracks: [], errorCode: res.errorCode };
+  }
 
-  const directMatches = extractItunesPreviewTracks(queryName, payload, limit);
-  if (directMatches.length > 0) return directMatches;
+  const directMatches = extractItunesPreviewTracks(queryName, res.data, limit);
+  if (directMatches.length > 0) {
+    return { tracks: directMatches };
+  }
 
   // Broaden query without attribute=artistTerm for artists indexed under slightly different metadata
   const fallbackUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(
     queryName
   )}&entity=song&limit=15&country=ES`;
-  const fallbackPayload = await fetchJsonWithTimeout<RawItunesSongSearch>(
+  const fallbackRes = await fetchJsonWithTimeout<RawItunesSongSearch>(
     fallbackUrl,
     signal
   );
-  if (signal?.aborted) return [];
+  if (!fallbackRes.ok) {
+    if (fallbackRes.aborted) return { tracks: [] };
+    return { tracks: [], errorCode: fallbackRes.errorCode };
+  }
 
-  return extractItunesPreviewTracks(queryName, fallbackPayload, limit);
+  return {
+    tracks: extractItunesPreviewTracks(queryName, fallbackRes.data, limit),
+  };
 }
 
 function isCacheEntryValid(entry: ArtistPreviewResult): boolean {
+  if (entry.errorCode) return false;
   const age = Date.now() - entry.fetchedAt;
   if (entry.tracks.length === 0) {
     return age < EMPTY_CACHE_TTL_MS;
@@ -573,12 +703,22 @@ function attachCallerAbort(
   });
 }
 
+function pickPrimaryError(
+  errors: PreviewFetchErrorCode[]
+): PreviewFetchErrorCode | undefined {
+  if (errors.length === 0) return undefined;
+  if (errors.includes('rate_limited')) return 'rate_limited';
+  if (errors.includes('network')) return 'network';
+  if (errors.includes('timeout')) return 'timeout';
+  return errors[0];
+}
+
 /**
  * Fetches 30-second audio preview tracks for an artist (0 €, no API keys).
  * - Native iOS/Android: Deezer top tracks first (popularity-ranked), iTunes fallback.
  * - Web: iTunes Search API directly (CORS-safe).
- * - Supports AbortSignal cancellation (ref-counted across deduplicated callers) and
- *   lightweight persistent caching of Deezer artist IDs, iTunes tracks, and recent empty lookups.
+ * - Distinguishes genuine empty catalog responses from transient network/rate-limit errors
+ *   and NEVER caches failed requests as empty.
  */
 export async function fetchArtistPreviews(
   artistName: string,
@@ -655,9 +795,11 @@ export async function fetchArtistPreviews(
     }
 
     let tracks: PreviewTrack[] = [];
+    const providerErrors: PreviewFetchErrorCode[] = [];
 
     if (Platform.OS !== 'web') {
       const cachedDeezerArtist =
+        !options?.forceRefresh &&
         meta?.deezerArtistId &&
         typeof meta.deezerArtistSavedAt === 'number' &&
         now - meta.deezerArtistSavedAt < DEEZER_ARTIST_ID_TTL_MS
@@ -680,6 +822,9 @@ export async function fetchArtistPreviews(
       }
 
       tracks = deezerRes.tracks;
+      if (deezerRes.errorCode) {
+        providerErrors.push(deezerRes.errorCode);
+      }
       if (deezerRes.resolvedArtist) {
         upsertPersistedMeta(artistKey, {
           deezerArtistId: deezerRes.resolvedArtist.id,
@@ -690,10 +835,26 @@ export async function fetchArtistPreviews(
       }
 
       if (tracks.length === 0) {
-        tracks = await fetchItunesPreviews(cleanedName, limit, internalSignal);
+        const itunesRes = await fetchItunesPreviews(
+          cleanedName,
+          limit,
+          internalSignal
+        );
+        tracks = itunesRes.tracks;
+        if (itunesRes.errorCode) {
+          providerErrors.push(itunesRes.errorCode);
+        }
       }
     } else {
-      tracks = await fetchItunesPreviews(cleanedName, limit, internalSignal);
+      const itunesRes = await fetchItunesPreviews(
+        cleanedName,
+        limit,
+        internalSignal
+      );
+      tracks = itunesRes.tracks;
+      if (itunesRes.errorCode) {
+        providerErrors.push(itunesRes.errorCode);
+      }
     }
 
     if (internalSignal.aborted) {
@@ -706,25 +867,47 @@ export async function fetchArtistPreviews(
     }
 
     const fetchedAt = Date.now();
-    if (tracks.length > 0 && tracks[0].source === 'itunes') {
-      upsertPersistedMeta(artistKey, {
-        itunesTracks: tracks,
-        itunesSavedAt: fetchedAt,
-        emptyUntil: undefined,
-      });
-    } else if (tracks.length === 0) {
-      upsertPersistedMeta(artistKey, {
-        emptyUntil: fetchedAt + EMPTY_CACHE_TTL_MS,
-      });
+    if (tracks.length > 0) {
+      if (tracks[0].source === 'itunes') {
+        upsertPersistedMeta(artistKey, {
+          itunesTracks: tracks,
+          itunesSavedAt: fetchedAt,
+          emptyUntil: undefined,
+        });
+      }
+      const result: ArtistPreviewResult = {
+        artistKey,
+        artistName: artistName.trim(),
+        tracks,
+        fetchedAt,
+      };
+      setBoundedMemoryCache(artistKey, result);
+      return result;
     }
 
+    const primaryError = pickPrimaryError(providerErrors);
+    if (primaryError) {
+      // Transient/rate-limit failure: surface clear feedback and NEVER poison the empty cache
+      return {
+        artistKey,
+        artistName: artistName.trim(),
+        tracks: [],
+        fetchedAt,
+        errorCode: primaryError,
+        errorMessage: getPreviewErrorMessage(primaryError),
+      };
+    }
+
+    // Genuine catalog miss (providers responded cleanly with 0 matching previews)
+    upsertPersistedMeta(artistKey, {
+      emptyUntil: fetchedAt + EMPTY_CACHE_TTL_MS,
+    });
     const result: ArtistPreviewResult = {
       artistKey,
       artistName: artistName.trim(),
-      tracks,
+      tracks: [],
       fetchedAt,
     };
-
     setBoundedMemoryCache(artistKey, result);
     return result;
   })().finally(() => {

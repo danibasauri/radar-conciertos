@@ -485,6 +485,10 @@ test('mapPastFestivalsArchiveToBundle converts compact archive JSON into normali
         ],
       },
     ],
+    artistTags: {
+      gorillaz: ['alternative', 'electronic', 'hip-hop'],
+      'the xx': ['indie-pop', 'electronic'],
+    },
   };
 
   const bundle = mapPastFestivalsArchiveToBundle(sample);
@@ -496,4 +500,9 @@ test('mapPastFestivalsArchiveToBundle converts compact archive JSON into normali
   assert.equal(bundle.events[0].editionYear, 2018);
   assert.equal(bundle.events[0].lineup.length, 3);
   assert.equal(bundle.artists.length, 3);
+
+  const gorillaz = bundle.artists.find((a) => a.name === 'Gorillaz');
+  assert.deepEqual(gorillaz?.tags, ['alternative', 'electronic', 'hip-hop']);
+  const florence = bundle.artists.find((a) => a.name === 'Florence + The Machine');
+  assert.deepEqual(florence?.tags, []);
 });

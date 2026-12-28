@@ -280,6 +280,7 @@ export function inferEventKind(params: {
   inferredTags?: string[];
   startsAt?: string;
   endsAt?: string;
+  lineupCount?: number;
 }): EventKind {
   const normalizedTitle = normalizeText(params.title ?? '');
   const isMultiDay = Boolean(
@@ -287,18 +288,25 @@ export function inferEventKind(params: {
       params.endsAt &&
       params.endsAt.slice(0, 10) > params.startsAt.slice(0, 10)
   );
-  // Single-day gigs that belong to a festival cycle ("Festival SantasPascuas 2026: Artist")
-  // are individual concerts, not full multi-day festivals.
+  // Single-day gigs that belong to a festival cycle ("Festival SantasPascuas 2026: Artist",
+  // "Jazz Cafe Festival 2027: Ezra Collective") are individual concerts, not full festivals.
   const isSingleDayCycleConcert =
-    !isMultiDay && /^(?:festival|ciclo|negufest)[^:]{0,60}:\s*\S/.test(normalizedTitle);
+    !isMultiDay &&
+    /(?:^(?:festival|ciclo|negufest)[^:]{0,60}|^[^:]{2,50}\b(?:festival|fest)(?:\s+20\d{2})?):\s*\S/.test(
+      normalizedTitle
+    );
 
-  if (
-    isMultiDay ||
-    (!isSingleDayCycleConcert &&
-      /\b(?:festival|fest|bbk live|primavera sound|dekmantel|dantz)\b/.test(
-        normalizedTitle
-      ))
-  ) {
+  const hasExplicitFestivalTitle =
+    !isSingleDayCycleConcert &&
+    /\b(?:festival|fest|bbk live|primavera sound|dekmantel|dantz festival|azkena rock|sonar|kalorama)\b/.test(
+      normalizedTitle
+    );
+
+  const lineupCount = params.lineupCount ?? 1;
+
+  // Multi-day single-artist residencies (e.g. Olaia Inziarte 2 nights, BOS, ZETAK)
+  // are concerts, NOT festivals, unless they have >= 3 acts or an explicit festival title.
+  if (hasExplicitFestivalTitle || (isMultiDay && lineupCount >= 3)) {
     return 'festival';
   }
   const tags = new Set((params.inferredTags ?? []).map(normalizeText));
@@ -387,22 +395,19 @@ export function extractArtistAndSupports(
     artistName,
     artistId: lineup[0].artistId,
     lineup,
-    inferredKind: inferEventKind({ title }),
+    inferredKind: inferEventKind({ title, lineupCount: lineup.length }),
   };
 }
 
 interface TagKeywordRule {
   tag: string;
   keywords: string[];
-  /** Strong format/category tags take priority and trigger stronger mute penalties */
-  strongCategory?: boolean;
 }
 
 const EVENT_TAG_RULES: TagKeywordRule[] = [
-  // Strong format/event categories first
+  // Format/event styles
   {
     tag: 'tributo',
-    strongCategory: true,
     keywords: [
       'tributo',
       'tribute',
@@ -416,7 +421,6 @@ const EVENT_TAG_RULES: TagKeywordRule[] = [
   },
   {
     tag: 'coral',
-    strongCategory: true,
     keywords: [
       'coral',
       'coro',
@@ -432,12 +436,10 @@ const EVENT_TAG_RULES: TagKeywordRule[] = [
   },
   {
     tag: 'gospel',
-    strongCategory: true,
     keywords: ['gospel'],
   },
   {
     tag: 'clásica',
-    strongCategory: true,
     keywords: [
       'orquesta',
       'orkestra',
@@ -478,7 +480,6 @@ const EVENT_TAG_RULES: TagKeywordRule[] = [
   },
   {
     tag: 'infantil',
-    strongCategory: true,
     keywords: [
       'infantil',
       'rock en familia',
@@ -498,12 +499,10 @@ const EVENT_TAG_RULES: TagKeywordRule[] = [
   },
   {
     tag: 'musical',
-    strongCategory: true,
     keywords: ['musical de cine', 'broadway', 'teatro musical'],
   },
   {
     tag: 'verbena',
-    strongCategory: true,
     keywords: ['verbena', 'erromeria', 'romeria', 'bailables', 'orquesta de baile'],
   },
 

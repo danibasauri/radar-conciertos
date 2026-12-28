@@ -147,7 +147,8 @@ export const ArtistPreviewButton: React.FC<ArtistPreviewButtonProps> =
     const isLoading = status === 'loading';
     const isPlaying = status === 'playing';
     const isPaused = status === 'paused';
-    const isEmpty = status === 'empty' || status === 'error';
+    const isEmpty = status === 'empty';
+    const isError = status === 'error';
 
     const btnStyle =
       size === 'xs'
@@ -170,12 +171,15 @@ export const ArtistPreviewButton: React.FC<ArtistPreviewButtonProps> =
           isPlaying && styles.playBtnPlaying,
           (isPaused || isLoading) && styles.playBtnActiveSoft,
           isEmpty && styles.playBtnEmpty,
+          isError && styles.playBtnError,
           pressed && styles.pressed,
         ]}
         accessibilityRole="button"
         accessibilityLabel={
           isPlaying
             ? `Pausar preview de ${artistName}`
+            : isError
+            ? `Reintentar preview de ${artistName}`
             : `Escuchar preview de ${artistName}`
         }
         accessibilityState={{ busy: isLoading, selected: isPlaying }}
@@ -187,6 +191,8 @@ export const ArtistPreviewButton: React.FC<ArtistPreviewButtonProps> =
             name={
               isPlaying
                 ? 'pause'
+                : isError
+                ? 'refresh'
                 : isEmpty
                 ? 'volume-mute-outline'
                 : 'play'
@@ -195,12 +201,16 @@ export const ArtistPreviewButton: React.FC<ArtistPreviewButtonProps> =
             color={
               isPlaying
                 ? '#FFFFFF'
+                : isError
+                ? COLORS.wouldGo
                 : isEmpty
                 ? COLORS.textSubtle
                 : '#D8CEFF'
             }
             style={
-              !isPlaying && !isEmpty ? styles.playIconOpticalShift : undefined
+              !isPlaying && !isEmpty && !isError
+                ? styles.playIconOpticalShift
+                : undefined
             }
           />
         )}
@@ -239,6 +249,7 @@ export const ArtistPreviewInlineBar: React.FC<ArtistPreviewInlineBarProps> =
       trackIndex,
       currentTrack,
       status,
+      errorMessage,
     } = snapshot;
 
     const displayArtist =
@@ -272,7 +283,54 @@ export const ArtistPreviewInlineBar: React.FC<ArtistPreviewInlineBarProps> =
       );
     }
 
-    if (status === 'empty' || status === 'error') {
+    if (status === 'error') {
+      return (
+        <View style={[styles.inlineBar, styles.inlineBarError]}>
+          <View style={styles.inlineRow}>
+            <Ionicons
+              name="alert-circle-outline"
+              size={14}
+              color={COLORS.wouldGo}
+            />
+            <Text style={styles.inlineErrorText} numberOfLines={2}>
+              {errorMessage ?? 'No se pudo cargar el preview.'}
+            </Text>
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                void toggleArtistPreview(displayArtist, { forceRefresh: true });
+              }}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.retryChip,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Reintentar preview de ${displayArtist}`}
+            >
+              <Ionicons name="refresh" size={11} color={COLORS.wouldGo} />
+              <Text style={styles.retryChipText}>Reintentar</Text>
+            </Pressable>
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                stop();
+              }}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.inlineIconBtn,
+                pressed && styles.pressed,
+              ]}
+              accessibilityLabel="Cerrar aviso"
+            >
+              <Ionicons name="close" size={14} color={COLORS.textSubtle} />
+            </Pressable>
+          </View>
+        </View>
+      );
+    }
+
+    if (status === 'empty') {
       return (
         <View style={[styles.inlineBar, styles.inlineBarMuted]}>
           <View style={styles.inlineRow}>
@@ -427,7 +485,7 @@ export const ArtistPreviewTrackList: React.FC<ArtistPreviewTrackListProps> =
       [artistName]
     );
     const activeSnapshot = useArtistActivePreviewSnapshot(artistKey);
-    const { playArtistTrackAt } = useAudioPreviewActions();
+    const { playArtistTrackAt, toggleArtistPreview } = useAudioPreviewActions();
 
     const [tracks, setTracks] = useState<PreviewTrack[]>(
       () => getCachedArtistPreviews(artistName)?.tracks ?? []
@@ -435,29 +493,46 @@ export const ArtistPreviewTrackList: React.FC<ArtistPreviewTrackListProps> =
     const [loading, setLoading] = useState<boolean>(
       () => getCachedArtistPreviews(artistName) === null
     );
+    const [fetchError, setFetchError] = useState<string | null>(null);
+    const [reloadNonce, setReloadNonce] = useState(0);
 
     useEffect(() => {
       let active = true;
-      const cached = getCachedArtistPreviews(artistName);
-      if (cached) {
-        setTracks(cached.tracks);
-        setLoading(false);
-        return;
+      const forceRefresh = reloadNonce > 0;
+      if (!forceRefresh) {
+        const cached = getCachedArtistPreviews(artistName);
+        if (cached) {
+          setTracks(cached.tracks);
+          setFetchError(null);
+          setLoading(false);
+          return;
+        }
       }
 
       const controller = new AbortController();
       setLoading(true);
+      setFetchError(null);
       setTracks([]);
 
-      fetchArtistPreviews(artistName, { limit: 5, signal: controller.signal })
+      fetchArtistPreviews(artistName, {
+        limit: 5,
+        forceRefresh,
+        signal: controller.signal,
+      })
         .then((res) => {
           if (!active || controller.signal.aborted) return;
           setTracks(res.tracks);
+          setFetchError(
+            res.tracks.length === 0 && res.errorCode
+              ? res.errorMessage ?? 'No se pudieron cargar los previews.'
+              : null
+          );
           setLoading(false);
         })
         .catch(() => {
           if (!active || controller.signal.aborted) return;
           setTracks([]);
+          setFetchError('Error de conexión al cargar los previews.');
           setLoading(false);
         });
 
@@ -465,7 +540,11 @@ export const ArtistPreviewTrackList: React.FC<ArtistPreviewTrackListProps> =
         active = false;
         controller.abort();
       };
-    }, [artistName]);
+    }, [artistName, reloadNonce]);
+
+    const handleRetryLoad = useCallback(() => {
+      setReloadNonce((n) => n + 1);
+    }, []);
 
     const sourceLabel =
       tracks[0]?.source === 'deezer'
@@ -493,6 +572,29 @@ export const ArtistPreviewTrackList: React.FC<ArtistPreviewTrackListProps> =
               Cargando previews de {artistName}...
             </Text>
           </View>
+        ) : fetchError ? (
+          <View style={styles.trackListError}>
+            <View style={styles.trackListErrorHeader}>
+              <Ionicons
+                name="alert-circle-outline"
+                size={15}
+                color={COLORS.wouldGo}
+              />
+              <Text style={styles.trackListErrorText}>{fetchError}</Text>
+            </View>
+            <Pressable
+              onPress={handleRetryLoad}
+              style={({ pressed }) => [
+                styles.trackListRetryBtn,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Reintentar carga de previews de ${artistName}`}
+            >
+              <Ionicons name="refresh" size={13} color={COLORS.wouldGo} />
+              <Text style={styles.trackListRetryText}>Reintentar</Text>
+            </Pressable>
+          </View>
         ) : tracks.length === 0 ? (
           <View style={styles.trackListEmpty}>
             <Text style={styles.trackListEmptyText}>
@@ -502,6 +604,33 @@ export const ArtistPreviewTrackList: React.FC<ArtistPreviewTrackListProps> =
           </View>
         ) : (
           <View style={styles.trackRows}>
+            {activeSnapshot?.status === 'error' && (
+              <View style={styles.trackListError}>
+                <View style={styles.trackListErrorHeader}>
+                  <Ionicons
+                    name="alert-circle-outline"
+                    size={15}
+                    color={COLORS.wouldGo}
+                  />
+                  <Text style={styles.trackListErrorText}>
+                    {activeSnapshot.errorMessage ??
+                      'No se pudo reproducir el preview.'}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    void toggleArtistPreview(artistName, { forceRefresh: true });
+                  }}
+                  style={({ pressed }) => [
+                    styles.trackListRetryBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Ionicons name="refresh" size={13} color={COLORS.wouldGo} />
+                  <Text style={styles.trackListRetryText}>Reintentar</Text>
+                </Pressable>
+              </View>
+            )}
             {tracks.map((track, idx) => {
               const isActiveRow =
                 Boolean(activeSnapshot) &&
@@ -631,6 +760,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
     borderColor: COLORS.border,
   },
+  playBtnError: {
+    backgroundColor: COLORS.wouldGoSoft,
+    borderColor: COLORS.wouldGo,
+  },
   playIconOpticalShift: {
     marginLeft: 1.5,
   },
@@ -647,6 +780,10 @@ const styles = StyleSheet.create({
   inlineBarMuted: {
     backgroundColor: 'rgba(13, 15, 20, 0.72)',
     borderColor: COLORS.border,
+  },
+  inlineBarError: {
+    backgroundColor: COLORS.wouldGoSoft,
+    borderColor: 'rgba(245, 158, 11, 0.45)',
   },
   inlineRow: {
     flexDirection: 'row',
@@ -689,6 +826,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textSubtle,
     fontWeight: '600',
+  },
+  inlineErrorText: {
+    flex: 1,
+    fontSize: 11,
+    color: COLORS.text,
+    fontWeight: '600',
+    lineHeight: 15,
+  },
+  retryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(245, 158, 11, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.5)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+  },
+  retryChipText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.wouldGo,
   },
   inlineCounter: {
     fontSize: 10,
@@ -790,6 +950,46 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.textSubtle,
     lineHeight: 17,
+  },
+  trackListError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.wouldGoSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.45)',
+  },
+  trackListErrorHeader: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  trackListErrorText: {
+    flex: 1,
+    fontSize: 12,
+    color: COLORS.text,
+    lineHeight: 16,
+  },
+  trackListRetryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.55)',
+    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+  },
+  trackListRetryText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.wouldGo,
   },
   trackRows: {
     gap: 6,

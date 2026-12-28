@@ -265,10 +265,30 @@ function extractSkiddlePricing(item: RawSkiddleEvent): {
   return { soldOut: soldOut || undefined };
 }
 
-function mapSkiddleEventKind(eventCode?: string, endsAt?: string): EventKind {
-  const code = (eventCode ?? '').trim().toUpperCase();
-  if (code === 'FEST' || endsAt) return 'festival';
+function mapSkiddleEventKind(params: {
+  eventCode?: string;
+  endsAt?: string;
+  title?: string;
+  lineupCount?: number;
+  tags?: string[];
+}): EventKind {
+  const code = (params.eventCode ?? '').trim().toUpperCase();
+  const normTitle = normalizeText(params.title ?? '');
+  const lineupCount = params.lineupCount ?? 0;
+  const hasExplicitFestivalTitle =
+    /\b(?:festival|fest|weekender|bbk live|primavera|dekmantel|sonar|kalorama)\b/.test(
+      normTitle
+    );
+
+  if (
+    (code === 'FEST' || Boolean(params.endsAt)) &&
+    (lineupCount >= 3 || hasExplicitFestivalTitle)
+  ) {
+    return 'festival';
+  }
   if (code === 'CLUB') return 'club';
+  const tagSet = new Set((params.tags ?? []).map(normalizeText));
+  if (tagSet.has('club') || tagSet.has('rave')) return 'club';
   return 'concert';
 }
 
@@ -356,11 +376,12 @@ export function mapSkiddleEvents(
     });
     venuesById.set(venue.id, venue);
 
-    const kind = mapSkiddleEventKind(item.EventCode, endsAt);
+    const rawCode = (item.EventCode ?? '').trim().toUpperCase();
+    const isSkiddleFestCandidate = rawCode === 'FEST' || Boolean(endsAt);
     const inferredTags = normalizeGenreTags(
       (item.genres ?? []).map((g) => decodeHtmlEntities(g?.name ?? '')),
       {
-        addElectronicIfClub: kind === 'club',
+        addElectronicIfClub: rawCode === 'CLUB',
         maxTags: 6,
       }
     );
@@ -403,7 +424,7 @@ export function mapSkiddleEvents(
     }
 
     if (lineup.length === 0) {
-      if (options?.requireArtistsOrFestival && kind !== 'festival') {
+      if (options?.requireArtistsOrFestival && !isSkiddleFestCandidate) {
         continue;
       }
       const extracted = extractArtistAndSupports(title, {
@@ -426,6 +447,14 @@ export function mapSkiddleEvents(
     }
 
     if (lineup.length === 0) continue;
+
+    const kind = mapSkiddleEventKind({
+      eventCode: item.EventCode,
+      endsAt,
+      title,
+      lineupCount: lineup.length,
+      tags: inferredTags,
+    });
 
     const imageUrl =
       sanitizeSkiddleUrl(item.largeimageurl) ??

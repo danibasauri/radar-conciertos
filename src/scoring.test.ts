@@ -4,13 +4,16 @@ import {
   BILBAO_HOME_LOCATION,
   buildMonthlyHeatmap,
   computeDistancePenalty,
+  computeWeekdayDistancePenalty,
   DEFAULT_SCORING_WEIGHTS,
+  explainArtistScore,
   filterDaySectionsByDistance,
   findCalibrationCandidates,
   getEventDateKeys,
   groupEventsByDay,
   haversineDistanceKm,
   heatIntensityToColor,
+  isWeekdayDateKey,
   rankEvents,
   scoreEvent,
   type ScoringContext,
@@ -77,9 +80,20 @@ const berlinVenue: Venue = {
   followed: false,
 };
 
+const vitoriaVenue: Venue = {
+  id: 'v-jimmy-jazz',
+  name: 'Jimmy Jazz Gasteiz',
+  city: 'Vitoria-Gasteiz',
+  country: 'España',
+  lat: 42.8475,
+  lng: -2.6716,
+  followed: false,
+};
+
 const venuesById: Record<string, Venue> = {
   'v-bilborock': bilbaoFollowedVenue,
   'v-dabadaba': donostiaVenue,
+  'v-jimmy-jazz': vitoriaVenue,
   'v-roundhouse': londonVenue,
   'v-manchester': manchesterVenue,
   'v-amsterdamse-bos': amsterdamVenue,
@@ -165,6 +179,20 @@ function makeArtists(): Record<string, Artist> {
       source: 'manual',
       tags: ['tributo', 'rock'],
     },
+    mutedTribute2: {
+      id: 'mutedTribute2',
+      name: 'Queen Tributo',
+      status: 'muted',
+      source: 'manual',
+      tags: ['tributo', 'rock'],
+    },
+    mutedTribute3: {
+      id: 'mutedTribute3',
+      name: 'Extremoduro Tributo',
+      status: 'muted',
+      source: 'manual',
+      tags: ['tributo', 'rock'],
+    },
     otherTribute: {
       id: 'otherTribute',
       name: 'Tributo Héroes',
@@ -175,20 +203,44 @@ function makeArtists(): Record<string, Artist> {
   };
 }
 
-test('distance penalty curve is continuous (0 local, gentle regional, meaningful flight penalty)', () => {
+test('distance penalty curve is continuous (0 local <=20km, steeper regional, extra weekday surcharge Mon-Thu)', () => {
   assert.equal(computeDistancePenalty(2), 0);
-  assert.equal(computeDistancePenalty(15), 0);
+  assert.equal(computeDistancePenalty(20), 0);
+
+  const vitoriaKm = haversineDistanceKm(BILBAO_HOME_LOCATION, vitoriaVenue);
+  const vitoriaPen = computeDistancePenalty(vitoriaKm);
+  assert.ok(vitoriaPen <= -15 && vitoriaPen >= -22, `expected -15..-22 for Vitoria, got ${vitoriaPen}`);
 
   const donostiaKm = haversineDistanceKm(BILBAO_HOME_LOCATION, donostiaVenue);
   const donostiaPen = computeDistancePenalty(donostiaKm);
-  assert.ok(donostiaPen < -10 && donostiaPen > -25, `expected -10..-25, got ${donostiaPen}`);
+  assert.ok(donostiaPen <= -26 && donostiaPen >= -33, `expected -26..-33 for Donostia, got ${donostiaPen}`);
 
   const londonKm = haversineDistanceKm(BILBAO_HOME_LOCATION, londonVenue);
   const londonPen = computeDistancePenalty(londonKm);
-  assert.ok(londonPen <= -60 && londonPen >= -75, `expected -60..-75, got ${londonPen}`);
+  assert.ok(londonPen <= -60 && londonPen >= -75, `expected -60..-75 for London, got ${londonPen}`);
 
   const extremePen = computeDistancePenalty(5000);
   assert.equal(extremePen, -DEFAULT_SCORING_WEIGHTS.distanceAbsoluteMaxPenalty);
+
+  // Weekday (Tue 2027-03-09) vs Weekend (Sat 2027-03-13)
+  assert.equal(isWeekdayDateKey('2027-03-09'), true);
+  assert.equal(isWeekdayDateKey('2027-03-12'), false); // Fri
+  assert.equal(isWeekdayDateKey('2027-03-13'), false); // Sat
+  assert.equal(isWeekdayDateKey('2027-03-14'), false); // Sun
+
+  const singleGig = { kind: 'concert' as const, startsAt: '2027-03-09T21:00:00+01:00' };
+  assert.equal(computeWeekdayDistancePenalty(5, '2027-03-09', singleGig), 0);
+  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-03-09', singleGig), -20);
+  assert.equal(computeWeekdayDistancePenalty(vitoriaKm, '2027-03-09', singleGig), -20);
+  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-03-13', singleGig), 0);
+
+  // Multi-day festival starting Thu and running through Sat is exempt from weekday surcharge
+  const weekendFest = {
+    kind: 'festival' as const,
+    startsAt: '2027-07-08T16:00:00+02:00', // Thu
+    endsAt: '2027-07-10T23:59:00+02:00', // Sat
+  };
+  assert.equal(computeWeekdayDistancePenalty(donostiaKm, '2027-07-08', weekendFest), 0);
 });
 
 test('unified scoring matches key product scenarios: Bilbao idol, Dekmantel, Eat Your Own Ears, Bilborock 3-band, London like filtered', () => {
@@ -306,10 +358,10 @@ test('unified scoring matches key product scenarios: Bilbao idol, Dekmantel, Eat
   assert.ok(!ids.includes('ev-muted-direct'));
   assert.ok(!ids.includes('ev-caribou-london'));
 
-  // Exact relative order matches intuition
+  // Exact relative order matches intuition (Dekmantel 3 love + 2 like in Amsterdam > single local love in Bilbao now that followedVenueBonus is removed)
   assert.deepEqual(ids, [
-    'ev-fp-bilbao',
     'ev-dekmantel',
+    'ev-fp-bilbao',
     'ev-eyoe-mcr',
     'ev-bilborock-3',
     'ev-bilborock-unknown',
@@ -317,14 +369,14 @@ test('unified scoring matches key product scenarios: Bilbao idol, Dekmantel, Eat
   ]);
 
   // Verify specific score properties
-  const fpBilbao = ranked[0];
-  assert.equal(fpBilbao.score, 125); // 100 love + 25 followed venue
-
-  const dekmantel = ranked[1];
+  const dekmantel = ranked[0];
   assert.ok(dekmantel.score >= 100, `Dekmantel should be >= 100, got ${dekmantel.score}`);
 
+  const fpBilbao = ranked[1];
+  assert.equal(fpBilbao.score, 100); // 100 love, no followedVenueBonus
+
   const eyoe = ranked[2];
-  assert.ok(eyoe.score >= 60 && eyoe.score <= 85, `EYOE Manchester should be 60..85, got ${eyoe.score}`);
+  assert.ok(eyoe.score >= 55 && eyoe.score <= 85, `EYOE Manchester should be 55..85, got ${eyoe.score}`);
 
   const bilborockTagMatch = ranked[3];
   assert.ok(
@@ -332,12 +384,13 @@ test('unified scoring matches key product scenarios: Bilbao idol, Dekmantel, Eat
     'Unknown local artist with matching tags should get positive tag lift'
   );
   assert.ok(bilborockTagMatch.score > ranked[4].score);
+  assert.equal(ranked[4].score, 0); // unknown local band without venue bonus
 
   const otherTribute = ranked[5];
-  // Matches muted strong format category 'tributo' (-60), while broad 'rock' is NOT auto-penalized
+  // Matches organically learned muted subgenre 'tributo' (3 muted tributes -> -18), while broad 'rock' is NOT auto-penalized
   assert.equal(
     otherTribute.breakdown.negativeTagPoints,
-    -DEFAULT_SCORING_WEIGHTS.mutedCategoryPenalty
+    -DEFAULT_SCORING_WEIGHTS.mutedGenrePenalty
   );
   assert.equal(otherTribute.breakdown.positiveTagPoints, 0);
   assert.ok(otherTribute.score < 0);
@@ -574,8 +627,8 @@ test('multi-day festivals expand across every day, support day-by-day lineup sco
   assert.equal(day8.dateKey, '2027-07-08');
   assert.equal(day8.heatIntensity, 1);
   assert.equal(day8.heatColor, '#ef4444'); // vivid red
-  assert.ok(day9.heatIntensity > 0.4 && day9.heatIntensity < 0.9);
-  assert.ok(day10.heatIntensity > 0 && day10.heatIntensity < 0.3);
+  assert.ok(day9.heatIntensity > 0.3 && day9.heatIntensity < 0.8);
+  assert.equal(day10.heatIntensity, 0); // unknown local artist (0 pts) -> cool blue
   assert.equal(day15.eventCount, 0);
   assert.equal(day15.heatColor, heatIntensityToColor(0, false));
 });
@@ -695,13 +748,13 @@ test('huge distant festival with 0 love/like artists cannot inflate via neutral 
   );
   assert.ok(distantForced.score < 0);
 
-  // Local festival gets capped tag affinity (35) + followed venue (25) = 60, well below a Bilbao idol (125)
+  // Local festival gets capped tag affinity (35), well below a Bilbao idol (100)
   const localScored = scoreEvent(localUnknownFestival, ctx, DEFAULT_SCORING_WEIGHTS)!;
   assert.equal(
     localScored.breakdown.positiveTagPoints,
     DEFAULT_SCORING_WEIGHTS.maxPositiveTagAffinity
   );
-  assert.equal(localScored.score, 60);
+  assert.equal(localScored.score, 35);
 });
 
 test('muting broad-genre artists (Fito / La Oreja) never penalizes Geese or Magdalena Bay; subgenres require consensus or explicit dislikedStyles', () => {
@@ -800,6 +853,73 @@ test('muting broad-genre artists (Fito / La Oreja) never penalizes Geese or Magd
   // Explicit dislikedStyles "Reggaeton comercial" penalizes reggaeton
   const reggaetonScored = scoreEvent(reggaetonGig, ctx)!;
   assert.ok(reggaetonScored.breakdown.negativeTagPoints < 0);
+});
+
+test('gospel and classical work organically like any other genre: liking them boosts similar gigs instead of auto-penalizing', () => {
+  const artistsById: Record<string, Artist> = {
+    likedGospel: {
+      id: 'likedGospel',
+      name: 'Harlem Gospel Choir',
+      status: 'love',
+      source: 'manual',
+      tags: ['gospel', 'soul'],
+    },
+    neutralGospel: {
+      id: 'neutralGospel',
+      name: 'Bilbao Gospel Ensemble',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['gospel'],
+    },
+    likedClassical: {
+      id: 'likedClassical',
+      name: 'Max Richter Orchestra',
+      status: 'like',
+      source: 'manual',
+      tags: ['clásica'],
+    },
+    neutralClassical: {
+      id: 'neutralClassical',
+      name: 'Orquesta Sinfónica Local',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['clásica'],
+    },
+  };
+
+  const gospelGig: Event = {
+    id: 'ev-gospel',
+    title: 'Bilbao Gospel Ensemble',
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-06-12T20:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'neutralGospel' }],
+  };
+  const classicalGig: Event = {
+    id: 'ev-classical',
+    title: 'Orquesta Sinfónica Local',
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-06-13T19:30:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'neutralClassical' }],
+  };
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [gospelGig, classicalGig],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const scoredGospel = scoreEvent(gospelGig, ctx)!;
+  assert.ok(scoredGospel.breakdown.positiveTagPoints > 0);
+  assert.equal(scoredGospel.breakdown.negativeTagPoints, 0);
+
+  const scoredClassical = scoreEvent(classicalGig, ctx)!;
+  assert.ok(scoredClassical.breakdown.positiveTagPoints > 0);
+  assert.equal(scoredClassical.breakdown.negativeTagPoints, 0);
 });
 
 test('focused co-billing graph boosts neutral scene neighbors of loved artists on other dates while ignoring huge eclectic festivals', () => {
@@ -1049,4 +1169,94 @@ test('findCalibrationCandidates identifies mixed-signal boundary acts and local 
   }
   const tributeItem = noise.find((item) => item.artist.id === 'tributeAct')!;
   assert.equal(tributeItem.suggestedBlockTag, 'tributo');
+});
+
+test('regional weekday penalty demotes neutral Donostia/Vitoria concerts below local acts while keeping love acts positive', () => {
+  const artistsById = makeArtists();
+
+  // Tuesday 2027-03-09 (weekday)
+  const donostiaNeutralTue: Event = {
+    id: 'ev-donostia-neutral-tue',
+    title: 'Nuevo Proyecto Electrónico Donostia',
+    kind: 'concert',
+    venueId: 'v-dabadaba',
+    startsAt: '2027-03-09T21:00:00+01:00',
+    source: 'mock',
+    lineup: [{ artistId: 'localElectronicNew' }],
+  };
+  const donostiaLoveTue: Event = {
+    id: 'ev-donostia-love-tue',
+    title: 'Ben UFO en Donostia',
+    kind: 'club',
+    venueId: 'v-dabadaba',
+    startsAt: '2027-03-09T23:00:00+01:00',
+    source: 'mock',
+    lineup: [{ artistId: 'benUfo' }],
+  };
+  // Saturday 2027-03-13 (weekend)
+  const donostiaNeutralSat: Event = {
+    ...donostiaNeutralTue,
+    id: 'ev-donostia-neutral-sat',
+    startsAt: '2027-03-13T21:00:00+01:00',
+  };
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [donostiaNeutralTue, donostiaLoveTue, donostiaNeutralSat],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const neutralTue = scoreEvent(donostiaNeutralTue, ctx)!;
+  const loveTue = scoreEvent(donostiaLoveTue, ctx)!;
+  const neutralSat = scoreEvent(donostiaNeutralSat, ctx)!;
+
+  assert.equal(neutralTue.breakdown.weekdayDistancePenaltyPoints, -20);
+  assert.equal(neutralSat.breakdown.weekdayDistancePenaltyPoints, 0);
+  assert.ok(
+    neutralTue.score < 0,
+    `Neutral tag-matched Donostia gig on Tuesday should be negative, got ${neutralTue.score}`
+  );
+  assert.ok(
+    loveTue.score >= 45,
+    `Love artist in Donostia on Tuesday should remain clearly positive, got ${loveTue.score}`
+  );
+  assert.equal(neutralSat.score - neutralTue.score, 20);
+});
+
+test('explainArtistScore mirrors scoreEvent breakdown transparently for rated, neutral, and muted artists', () => {
+  const artistsById = makeArtists();
+  const localGig: Event = {
+    id: 'ev-local-elec',
+    title: 'Nuevo Proyecto Electrónico Bilbao',
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-03-13T21:00:00+01:00',
+    source: 'mock',
+    lineup: [{ artistId: 'localElectronicNew' }],
+  };
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [localGig],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const scored = scoreEvent(localGig, ctx)!;
+  const explanation = explainArtistScore('localElectronicNew', ctx)!;
+
+  assert.equal(explanation.localBaseScore, scored.score);
+  assert.equal(
+    explanation.effectivePositiveTagPoints,
+    scored.breakdown.positiveTagPoints
+  );
+  assert.ok(explanation.tagDetails.some((t) => t.normalizedKey === 'uk-garage'));
+
+  const loveExplanation = explainArtistScore('floatingPoints', ctx)!;
+  assert.equal(loveExplanation.explicitPoints, DEFAULT_SCORING_WEIGHTS.artistLove);
+  assert.equal(loveExplanation.localBaseScore, DEFAULT_SCORING_WEIGHTS.artistLove);
+
+  const mutedExplanation = explainArtistScore('mutedTribute', ctx)!;
+  assert.equal(mutedExplanation.localBaseScore, 0);
 });

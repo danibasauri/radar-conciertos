@@ -7,19 +7,36 @@ import { ArtistPreviewTrackList } from '../components/ArtistPreviewControls';
 import { ArtistStatusBar } from '../components/ArtistStatusBar';
 import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
+import {
+  heatIntensityToColor,
+  isWeekdayDateKey,
+  normalizeHeatIntensity,
+} from '../scoring';
 import { useAppState } from '../state/AppStateContext';
 import { isEventPast } from '../state/search';
-import { selectEventsForArtist } from '../state/selectors';
+import {
+  selectArtistScoreExplanation,
+  selectEventsForArtist,
+} from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import {
   buildSpotifySearchUrl,
   buildYouTubeLiveSearchUrl,
   openExternalUrl,
 } from '../utils/deepLinks';
-import { getTodayDateKey } from '../utils/format';
+import {
+  formatDistanceKm,
+  formatShortDateKey,
+  getTodayDateKey,
+} from '../utils/format';
 
 type DetailRoute = RouteProp<RootStackParamList, 'ArtistDetail'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
+
+function formatSignedPoints(pts: number): string {
+  if (pts > 0) return `+${pts}`;
+  return String(pts);
+}
 
 export const ArtistDetailScreen: React.FC = () => {
   const route = useRoute<DetailRoute>();
@@ -30,20 +47,17 @@ export const ArtistDetailScreen: React.FC = () => {
   const artist = state.artistsById[route.params.artistId];
   const todayKey = useMemo(() => getTodayDateKey(), []);
   const [showAllPast, setShowAllPast] = useState(false);
+  const [scoreInfoExpanded, setScoreInfoExpanded] = useState(true);
 
-  const allArtistEvents = useMemo(
-    () =>
-      selectEventsForArtist(
-        {
-          artistsById: state.artistsById,
-          venuesById: state.venuesById,
-          eventsById: state.eventsById,
-          homeLocation: state.homeLocation,
-          scoringWeights: state.scoringWeights,
-          dislikedStyles: state.onboardingProfile.dislikedStyles,
-        },
-        route.params.artistId
-      ),
+  const selectorInput = useMemo(
+    () => ({
+      artistsById: state.artistsById,
+      venuesById: state.venuesById,
+      eventsById: state.eventsById,
+      homeLocation: state.homeLocation,
+      scoringWeights: state.scoringWeights,
+      dislikedStyles: state.onboardingProfile.dislikedStyles,
+    }),
     [
       state.artistsById,
       state.venuesById,
@@ -51,8 +65,17 @@ export const ArtistDetailScreen: React.FC = () => {
       state.homeLocation,
       state.scoringWeights,
       state.onboardingProfile.dislikedStyles,
-      route.params.artistId,
     ]
+  );
+
+  const allArtistEvents = useMemo(
+    () => selectEventsForArtist(selectorInput, route.params.artistId),
+    [selectorInput, route.params.artistId]
+  );
+
+  const scoreExplanation = useMemo(
+    () => selectArtistScoreExplanation(selectorInput, route.params.artistId),
+    [selectorInput, route.params.artistId]
   );
 
   const { upcomingEvents, pastEvents } = useMemo(() => {
@@ -99,6 +122,19 @@ export const ArtistDetailScreen: React.FC = () => {
       </View>
     );
   }
+
+  const baseScoreColor =
+    artist.status === 'muted'
+      ? COLORS.muted
+      : scoreExplanation && scoreExplanation.localBaseScore > 0
+      ? heatIntensityToColor(
+          normalizeHeatIntensity(
+            scoreExplanation.localBaseScore,
+            state.scoringWeights
+          ),
+          true
+        )
+      : COLORS.border;
 
   return (
     <ScrollView
@@ -158,6 +194,295 @@ export const ArtistDetailScreen: React.FC = () => {
           </Pressable>
         </View>
       </View>
+
+      {/* Desglose transparente del cálculo de puntuación */}
+      {scoreExplanation && (
+        <View style={styles.scoreCard}>
+          <Pressable
+            onPress={() => setScoreInfoExpanded((prev) => !prev)}
+            style={styles.scoreHeader}
+            accessibilityRole="button"
+          >
+            <View style={styles.scoreHeaderLeft}>
+              <Ionicons
+                name="analytics-outline"
+                size={15}
+                color={COLORS.accent}
+              />
+              <View style={styles.scoreHeaderTitles}>
+                <Text style={styles.scoreHeaderTitle}>
+                  Cálculo de puntuación
+                </Text>
+                <Text style={styles.scoreHeaderSubtitle}>
+                  {artist.status === 'muted'
+                    ? 'Silenciado · no aparece en el Radar'
+                    : 'Afinidad base local (≤ 20 km)'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.scoreHeaderRight}>
+              <View
+                style={[styles.scoreTotalBadge, { borderColor: baseScoreColor }]}
+              >
+                <Text style={styles.scoreTotalValue}>
+                  {artist.status === 'muted'
+                    ? 'OFF'
+                    : `${formatSignedPoints(scoreExplanation.localBaseScore)} pts`}
+                </Text>
+              </View>
+              <Ionicons
+                name={scoreInfoExpanded ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={COLORS.textMuted}
+              />
+            </View>
+          </Pressable>
+
+          {scoreInfoExpanded && (
+            <View style={styles.scoreBody}>
+              {/* 1. Estado explícito */}
+              <View style={styles.scoreRow}>
+                <View style={styles.scoreRowLeft}>
+                  <Text style={styles.scoreRowTitle}>Valoración</Text>
+                  <Text style={styles.scoreRowDetail}>
+                    {scoreExplanation.explicitReason}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.scoreRowPts,
+                    scoreExplanation.explicitPoints > 0 && styles.ptsPositive,
+                  ]}
+                >
+                  {formatSignedPoints(scoreExplanation.explicitPoints)}
+                </Text>
+              </View>
+
+              {/* 2. Tags positivos (solo para artistas neutral/suggested) */}
+              {artist.status !== 'muted' && (
+                <View style={styles.scoreRow}>
+                  <View style={styles.scoreRowLeft}>
+                    <Text style={styles.scoreRowTitle}>Afinidad por tags</Text>
+                    {artist.status === 'love' || artist.status === 'like' ? (
+                      <Text style={styles.scoreRowDetail}>
+                        No se suma: ya tiene puntuación directa por tu voto
+                      </Text>
+                    ) : scoreExplanation.tagDetails.some(
+                        (t) => t.rawPositivePoints > 0
+                      ) ? (
+                      <View style={styles.tagBreakdownList}>
+                        {scoreExplanation.tagDetails
+                          .filter((t) => t.rawPositivePoints > 0)
+                          .map((t) => (
+                            <Text
+                              key={t.normalizedKey}
+                              style={styles.scoreRowDetail}
+                            >
+                              #{t.tag}: +{t.rawPositivePoints} (fuerza{' '}
+                              {t.positiveStrength} · especificidad{' '}
+                              {Math.round(t.specificity * 100)}%)
+                            </Text>
+                          ))}
+                        {scoreExplanation.positiveTagUncapped >
+                          scoreExplanation.positiveTagPoints && (
+                          <Text style={styles.scoreRowNote}>
+                            Tope por tags: máx +
+                            {scoreExplanation.caps.maxPositiveTagAffinity} (sin
+                            tope: +{scoreExplanation.positiveTagUncapped})
+                          </Text>
+                        )}
+                        {scoreExplanation.ambientCombinedCapped && (
+                          <Text style={styles.scoreRowNote}>
+                            Ajustado por tope combinado tags + escena (máx +
+                            {scoreExplanation.caps.maxCombinedAmbientAffinity})
+                          </Text>
+                        )}
+                      </View>
+                    ) : (
+                      <Text style={styles.scoreRowDetail}>
+                        {scoreExplanation.tagDetails.length === 0
+                          ? 'Sin tags cargados todavía'
+                          : 'Ningún tag coincide con tus artistas love/like'}
+                      </Text>
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.scoreRowPts,
+                      scoreExplanation.effectivePositiveTagPoints > 0 &&
+                        styles.ptsPositive,
+                    ]}
+                  >
+                    {formatSignedPoints(
+                      scoreExplanation.effectivePositiveTagPoints
+                    )}
+                  </Text>
+                </View>
+              )}
+
+              {/* 3. Penalización por tags/categorías (si existe) */}
+              {scoreExplanation.negativeTagPoints < 0 && (
+                <View style={styles.scoreRow}>
+                  <View style={styles.scoreRowLeft}>
+                    <Text style={styles.scoreRowTitle}>
+                      Penalización por estilo
+                    </Text>
+                    <View style={styles.tagBreakdownList}>
+                      {scoreExplanation.tagDetails
+                        .filter((t) => t.penalized)
+                        .map((t) => (
+                          <Text
+                            key={`pen-${t.normalizedKey}`}
+                            style={styles.scoreRowDetailNeg}
+                          >
+                            #{t.tag}: -{t.rawPenaltyPoints} (
+                            {t.penaltyReason === 'explicit_disliked'
+                              ? 'estilo evitado en perfil'
+                              : `${t.mutedArtistCount} artistas silenciados`}
+                            )
+                          </Text>
+                        ))}
+                    </View>
+                  </View>
+                  <Text style={[styles.scoreRowPts, styles.ptsNegative]}>
+                    {formatSignedPoints(scoreExplanation.negativeTagPoints)}
+                  </Text>
+                </View>
+              )}
+
+              {/* 4. Co-billing / Escena cercana */}
+              {artist.status !== 'muted' &&
+                scoreExplanation.coBillingPoints > 0 && (
+                  <View style={styles.scoreRow}>
+                    <View style={styles.scoreRowLeft}>
+                      <Text style={styles.scoreRowTitle}>
+                        Escena / Co-billing
+                      </Text>
+                      <Text style={styles.scoreRowDetail}>
+                        Comparte cartel con{' '}
+                        {scoreExplanation.coBillingRelatedArtists
+                          .map((a) => a.name)
+                          .join(', ')}
+                      </Text>
+                    </View>
+                    <Text style={[styles.scoreRowPts, styles.ptsPositive]}>
+                      {formatSignedPoints(scoreExplanation.coBillingPoints)}
+                    </Text>
+                  </View>
+                )}
+
+              {/* 5. Historial en directo ("Me cuadra" / "Fui" / "Paso") */}
+              {artist.status !== 'muted' &&
+                (scoreExplanation.localIntentPoints !== 0 ||
+                  scoreExplanation.travelIntentPoints !== 0 ||
+                  scoreExplanation.travelPassPenaltyPoints !== 0) && (
+                  <View style={styles.scoreRow}>
+                    <View style={styles.scoreRowLeft}>
+                      <Text style={styles.scoreRowTitle}>
+                        Historial de conciertos
+                      </Text>
+                      {scoreExplanation.localIntentPoints > 0 && (
+                        <Text style={styles.scoreRowDetail}>
+                          Local: artista +
+                          {scoreExplanation.localArtistIntentPoints} · escena +
+                          {scoreExplanation.localSceneIntentPoints}
+                        </Text>
+                      )}
+                      {scoreExplanation.travelIntentPoints > 0 && (
+                        <Text style={styles.scoreRowDetail}>
+                          Viaje (≥150 km): artista +
+                          {scoreExplanation.travelArtistIntentPoints} · escena +
+                          {scoreExplanation.travelSceneIntentPoints}
+                        </Text>
+                      )}
+                      {scoreExplanation.travelPassPenaltyPoints < 0 && (
+                        <Text style={styles.scoreRowDetailNeg}>
+                          Pasaste de una fecha lejana:{' '}
+                          {scoreExplanation.travelPassPenaltyPoints} en eventos
+                          ≥150 km
+                        </Text>
+                      )}
+                    </View>
+                    <Text
+                      style={[
+                        styles.scoreRowPts,
+                        scoreExplanation.localIntentPoints > 0 &&
+                          styles.ptsPositive,
+                      ]}
+                    >
+                      {formatSignedPoints(scoreExplanation.localIntentPoints)}
+                    </Text>
+                  </View>
+                )}
+
+              {/* 6. Resultado en sus próximas fechas (aplicando distancia + laborable + cartel) */}
+              {upcomingEvents.length > 0 && artist.status !== 'muted' && (
+                <View style={styles.upcomingScoreBlock}>
+                  <Text style={styles.upcomingScoreTitle}>
+                    Puntuación final en próximas fechas
+                  </Text>
+                  {upcomingEvents.slice(0, 4).map((item) => {
+                    const dateKey = item.event.startsAt.slice(0, 10);
+                    const b = item.breakdown;
+                    const parts: string[] = [
+                      `Música ${formatSignedPoints(b.musicScore)}`,
+                    ];
+                    if ((b.attendedFestivalPoints ?? 0) > 0) {
+                      parts.push(`Festi +${b.attendedFestivalPoints}`);
+                    }
+                    if (b.distancePenaltyPoints < 0) {
+                      parts.push(`Dist ${b.distancePenaltyPoints}`);
+                    }
+                    if (b.weekdayDistancePenaltyPoints < 0) {
+                      parts.push(`Lab ${b.weekdayDistancePenaltyPoints}`);
+                    }
+                    return (
+                      <Pressable
+                        key={`exp-${item.event.id}`}
+                        onPress={() => handleOpenEvent(item.event.id)}
+                        style={({ pressed }) => [
+                          styles.upcomingScoreRow,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <View style={styles.upcomingScoreInfo}>
+                          <Text
+                            style={styles.upcomingScoreCity}
+                            numberOfLines={1}
+                          >
+                            {formatShortDateKey(dateKey)} · {item.venue.city} (
+                            {formatDistanceKm(item.distanceKm)}
+                            {isWeekdayDateKey(dateKey) ? ' · lab' : ''})
+                          </Text>
+                          <Text
+                            style={styles.upcomingScoreFormula}
+                            numberOfLines={1}
+                          >
+                            {parts.join(' · ')}
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.upcomingScoreTotal,
+                            item.score > 0
+                              ? styles.ptsPositive
+                              : item.score < 0
+                              ? styles.ptsNegative
+                              : undefined,
+                          ]}
+                        >
+                          {formatSignedPoints(item.score)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+      )}
 
       <Text style={styles.eventsTitle}>
         Próximos conciertos ({upcomingEvents.length})
@@ -248,7 +573,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     padding: SPACING.lg,
     gap: SPACING.md,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.md,
   },
   name: {
     fontSize: 26,
@@ -317,6 +642,157 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  scoreCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: SPACING.lg,
+    overflow: 'hidden',
+  },
+  scoreHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 12,
+    gap: SPACING.sm,
+  },
+  scoreHeaderLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  scoreHeaderTitles: {
+    flex: 1,
+    gap: 1,
+  },
+  scoreHeaderTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  scoreHeaderSubtitle: {
+    fontSize: 11,
+    color: COLORS.textSubtle,
+  },
+  scoreHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  scoreTotalBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1.5,
+    backgroundColor: COLORS.bg,
+  },
+  scoreTotalValue: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.text,
+    fontVariant: ['tabular-nums'],
+  },
+  scoreBody: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  scoreRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  scoreRowLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  scoreRowTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  scoreRowDetail: {
+    fontSize: 11.5,
+    color: COLORS.textMuted,
+    lineHeight: 16,
+  },
+  scoreRowDetailNeg: {
+    fontSize: 11.5,
+    color: COLORS.muted,
+    lineHeight: 16,
+  },
+  scoreRowNote: {
+    fontSize: 11,
+    color: COLORS.textSubtle,
+    fontStyle: 'italic',
+    marginTop: 1,
+  },
+  tagBreakdownList: {
+    gap: 2,
+  },
+  scoreRowPts: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.textMuted,
+    fontVariant: ['tabular-nums'],
+  },
+  ptsPositive: {
+    color: COLORS.going,
+  },
+  ptsNegative: {
+    color: COLORS.muted,
+  },
+  upcomingScoreBlock: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: 10,
+    gap: 6,
+  },
+  upcomingScoreTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSubtle,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  upcomingScoreRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.bg,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  upcomingScoreInfo: {
+    flex: 1,
+    gap: 1,
+  },
+  upcomingScoreCity: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  upcomingScoreFormula: {
+    fontSize: 11,
+    color: COLORS.textSubtle,
+    fontVariant: ['tabular-nums'],
+  },
+  upcomingScoreTotal: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.text,
+    fontVariant: ['tabular-nums'],
   },
   eventsTitle: {
     fontSize: 16,

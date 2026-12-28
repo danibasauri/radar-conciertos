@@ -380,14 +380,23 @@ function inferRaEventKind(params: {
   title: string;
   endsAt?: string;
   tags: string[];
+  lineupCount: number;
 }): EventKind {
-  if (params.endsAt) return 'festival';
   const normTitle = normalizeText(params.title);
-  if (
-    /\b(?:festival|fest|gala|dekmantel|primavera|sonar|mutek|junction 2|field day|wide awake|open air)\b/.test(
+  const isSingleArtistFestivalSlot =
+    !params.endsAt &&
+    params.lineupCount <= 1 &&
+    /^[^:]{2,55}\b(?:festival|fest)(?:\s+20\d{2})?:\s*\S/.test(normTitle);
+
+  const hasExplicitFestivalTitle =
+    !isSingleArtistFestivalSlot &&
+    /\b(?:festival|fest|dekmantel|primavera|sonar|mutek|junction 2|field day|wide awake|dantz festival)\b/.test(
       normTitle
-    )
-  ) {
+    );
+
+  // Only classify as festival if it's an explicit festival or a multi-day event with >= 3 acts.
+  // Single-act "Open Air" nights or 2-day 1-2 artist club bookings stay 'club' or 'concert'.
+  if (hasExplicitFestivalTitle || (params.endsAt && params.lineupCount >= 3)) {
     return 'festival';
   }
   const tagSet = new Set(params.tags);
@@ -541,7 +550,6 @@ export function mapResidentAdvisorListings(
       inferredTags.push('electronic', 'club');
     }
 
-    const kind = inferRaEventKind({ title, endsAt, tags: inferredTags });
     const lineupNames =
       cleanedArtists.length > 0
         ? cleanedArtists
@@ -552,6 +560,12 @@ export function mapResidentAdvisorListings(
             .lineup.map((entry) => entry.artistName ?? '')
             .filter(Boolean);
     const resolvedNames = lineupNames.length > 0 ? lineupNames : [title];
+    const kind = inferRaEventKind({
+      title,
+      endsAt,
+      tags: inferredTags,
+      lineupCount: resolvedNames.length,
+    });
     const lineup: EventLineupEntry[] = resolvedNames.map((name, idx) => {
       const artistId = `a-live-${slugify(name) || 'artist'}`;
       if (!artistsById.has(artistId)) {

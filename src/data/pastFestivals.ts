@@ -1,5 +1,5 @@
 import rawPastFestivals from '../../data/past-festivals.json';
-import { slugify } from '../adapters/shared/normalization';
+import { normalizeText, slugify } from '../adapters/shared/normalization';
 import type {
   Artist,
   Event,
@@ -29,6 +29,7 @@ export function mapPastFestivalsArchiveToBundle(
   const venuesById = new Map<string, Venue>();
   const artistsById = new Map<string, Artist>();
   const events: Event[] = [];
+  const archiveArtistTags = archive.artistTags ?? {};
 
   for (const series of archive.festivals ?? []) {
     if (!series?.id || !series?.name || !Array.isArray(series.editions)) {
@@ -85,15 +86,16 @@ export function mapPastFestivalsArchiveToBundle(
         seenInEdition.add(artistId);
 
         if (!artistsById.has(artistId)) {
+          const normKey = normalizeText(cleanName);
+          const resolvedTags = Array.isArray(archiveArtistTags[normKey])
+            ? archiveArtistTags[normKey].slice(0, 5)
+            : [];
           artistsById.set(artistId, {
             id: artistId,
             name: cleanName,
             status: 'neutral',
             source: 'manual',
-            // Keep historical-only artist tags empty so giant eclectic festival lineups
-            // don't inject broad tags onto unrelated artists; existing catalog/cache tags
-            // are preserved when merged in AppStateContext.
-            tags: [],
+            tags: resolvedTags,
           });
         }
 

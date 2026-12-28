@@ -19,11 +19,6 @@ import {
   normalizeArtistPreviewKey,
   type PreviewTrack,
 } from '../utils/musicPreview';
-import {
-  markSfxAudioModeDirty,
-  registerPreviewPlayingCheck,
-  releaseSfxPlayer,
-} from '../utils/feedback';
 
 export type AudioPreviewStatus =
   | 'idle'
@@ -47,7 +42,11 @@ export interface AudioPreviewActions {
   /** Toggle play/pause for an artist (fetches previews on demand if needed). */
   toggleArtistPreview: (
     artistName: string,
-    options?: { trackIndex?: number; preloadedTracks?: PreviewTrack[] }
+    options?: {
+      trackIndex?: number;
+      preloadedTracks?: PreviewTrack[];
+      forceRefresh?: boolean;
+    }
   ) => Promise<void>;
   /** Start playing a specific track from an already-loaded list. */
   playArtistTrackAt: (
@@ -107,6 +106,7 @@ const INITIAL_MOTION_SNAPSHOT: AudioPreviewMotionSnapshot = {
 const IDLE_PLAYER_RELEASE_MS = 15_000;
 const PLAYER_UPDATE_INTERVAL_MS = 500;
 const MOTION_DRIFT_RESYNC_SEC = 1.4;
+const PLAYBACK_START_TIMEOUT_MS = 8_000;
 
 const AudioPreviewStoreContext = createContext<AudioPreviewStore | null>(null);
 const AudioPreviewActionsContext = createContext<AudioPreviewActions | null>(
@@ -119,6 +119,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
   const playerRef = useRef<AudioPlayer | null>(null);
   const playerSubRef = useRef<{ remove: () => void } | null>(null);
   const idleReleaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const playbackWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioModeConfiguredRef = useRef(false);
 
   const controlRef = useRef<AudioPreviewControlSnapshot>(
@@ -200,6 +201,13 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
+  const clearPlaybackWatchdog = useCallback(() => {
+    if (playbackWatchdogRef.current !== null) {
+      clearTimeout(playbackWatchdogRef.current);
+      playbackWatchdogRef.current = null;
+    }
+  }, []);
+
   const abortPendingFetch = useCallback(() => {
     if (fetchAbortRef.current) {
       fetchAbortRef.current.abort();
@@ -209,6 +217,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const releasePlayerNow = useCallback(() => {
     clearIdleReleaseTimer();
+    clearPlaybackWatchdog();
     if (playerSubRef.current) {
       try {
         playerSubRef.current.remove();
@@ -220,7 +229,6 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
     const existing = playerRef.current;
     playerRef.current = null;
     audioModeConfiguredRef.current = false;
-    markSfxAudioModeDirty();
     if (!existing) return;
 
     try {
@@ -237,7 +245,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         // ignore
       }
     }
-  }, [clearIdleReleaseTimer]);
+  }, [clearIdleReleaseTimer, clearPlaybackWatchdog]);
 
   const scheduleIdleRelease = useCallback(() => {
     clearIdleReleaseTimer();
@@ -251,20 +259,21 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
     }, IDLE_PLAYER_RELEASE_MS);
   }, [clearIdleReleaseTimer, releasePlayerNow]);
 
-  const configureAudioModeOnce = useCallback(() => {
+  const configureAudioModeAsync = useCallback(async () => {
     if (audioModeConfiguredRef.current || Platform.OS === 'web') return;
-    audioModeConfiguredRef.current = true;
-    markSfxAudioModeDirty();
-    releaseSfxPlayer();
-    setAudioModeAsync({
-      playsInSilentMode: true,
-      interruptionMode: 'doNotMix',
-      allowsRecording: false,
-      shouldPlayInBackground: false,
-      shouldRouteThroughEarpiece: false,
-    }).catch(() => {
-      // Non-fatal on simulators or unsupported platforms
-    });
+    try {
+      await setAudioModeAsync({
+        playsInSilentMode: true,
+        interruptionMode: 'doNotMix',
+        allowsRecording: false,
+        shouldPlayInBackground: false,
+        shouldRouteThroughEarpiece: false,
+      });
+      audioModeConfiguredRef.current = true;
+    } catch {
+      // Non-fatal on simulators or unsupported platforms; allow retry next time
+      audioModeConfiguredRef.current = false;
+    }
   }, []);
 
   const loadAndPlayTrackRef = useRef<
@@ -276,6 +285,38 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       startPositionSec?: number
     ) => void
   >(() => {});
+
+  const handleTrackPlaybackFailure = useCallback(
+    (reasonMessage: string) => {
+      clearPlaybackWatchdog();
+      const snapshot = controlRef.current;
+      if (
+        snapshot.tracks.length > 1 &&
+        snapshot.trackIndex + 1 < snapshot.tracks.length &&
+        snapshot.activeArtistKey &&
+        snapshot.activeArtistName
+      ) {
+        loadAndPlayTrackRef.current(
+          snapshot.activeArtistKey,
+          snapshot.activeArtistName,
+          snapshot.tracks,
+          snapshot.trackIndex + 1
+        );
+        return;
+      }
+      activeUrlRef.current = null;
+      pausedPositionSecRef.current = 0;
+      emitMotion({ positionSec: 0, durationSec: 30, isMoving: false });
+      updateControl((prev) => ({
+        ...prev,
+        status: 'error',
+        errorMessage: reasonMessage,
+      }));
+      // Release native player cleanly on playback error so the next attempt starts fresh
+      releasePlayerNow();
+    },
+    [clearPlaybackWatchdog, emitMotion, releasePlayerNow, updateControl]
+  );
 
   const handlePlaybackStatusUpdate = useCallback(
     (audioStatus: AudioStatus) => {
@@ -291,34 +332,14 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
           : 0;
 
       if (audioStatus.error) {
-        const snapshot = controlRef.current;
-        if (
-          snapshot.tracks.length > 1 &&
-          snapshot.trackIndex + 1 < snapshot.tracks.length &&
-          snapshot.activeArtistKey &&
-          snapshot.activeArtistName
-        ) {
-          loadAndPlayTrackRef.current(
-            snapshot.activeArtistKey,
-            snapshot.activeArtistName,
-            snapshot.tracks,
-            snapshot.trackIndex + 1
-          );
-          return;
-        }
-        activeUrlRef.current = null;
-        pausedPositionSecRef.current = 0;
-        emitMotion({ positionSec: 0, durationSec: 30, isMoving: false });
-        updateControl((prev) => ({
-          ...prev,
-          status: 'error',
-          errorMessage: 'No se pudo cargar este preview.',
-        }));
-        scheduleIdleRelease();
+        handleTrackPlaybackFailure(
+          'No se pudo reproducir el audio. Pulsa para reintentar.'
+        );
         return;
       }
 
       if (audioStatus.didJustFinish) {
+        clearPlaybackWatchdog();
         pausedPositionSecRef.current = 0;
         emitMotion({ positionSec: 0, durationSec: duration, isMoving: false });
         updateControl((prev) =>
@@ -335,6 +356,10 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
 
       const isActivelyPlaying =
         Boolean(audioStatus.playing) && !audioStatus.isBuffering;
+
+      if (isActivelyPlaying || currentTime > 0.1) {
+        clearPlaybackWatchdog();
+      }
 
       if (
         audioStatus.playing &&
@@ -358,10 +383,14 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         } else {
           // Only re-sync JS/UI if duration changed meaningfully or native time drifted > 1.4s
-          const elapsedSec = Math.max(0, (Date.now() - prevMotion.startedAtMs) / 1000);
+          const elapsedSec = Math.max(
+            0,
+            (Date.now() - prevMotion.startedAtMs) / 1000
+          );
           const predictedSec = prevMotion.positionSec + elapsedSec;
           const drift = Math.abs(predictedSec - currentTime);
-          const durationChanged = Math.abs(prevMotion.durationSec - duration) > 0.5;
+          const durationChanged =
+            Math.abs(prevMotion.durationSec - duration) > 0.5;
           if (drift > MOTION_DRIFT_RESYNC_SEC || durationChanged) {
             emitMotion({
               positionSec: currentTime,
@@ -379,7 +408,14 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       }
     },
-    [clearIdleReleaseTimer, emitMotion, scheduleIdleRelease, updateControl]
+    [
+      clearIdleReleaseTimer,
+      clearPlaybackWatchdog,
+      emitMotion,
+      handleTrackPlaybackFailure,
+      scheduleIdleRelease,
+      updateControl,
+    ]
   );
 
   const ensurePlayer = useCallback((): AudioPlayer => {
@@ -387,7 +423,6 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
     if (playerRef.current) {
       return playerRef.current;
     }
-    configureAudioModeOnce();
     const created = createAudioPlayer(null, {
       updateInterval: PLAYER_UPDATE_INTERVAL_MS,
     });
@@ -397,7 +432,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       handlePlaybackStatusUpdate
     );
     return created;
-  }, [clearIdleReleaseTimer, configureAudioModeOnce, handlePlaybackStatusUpdate]);
+  }, [clearIdleReleaseTimer, handlePlaybackStatusUpdate]);
 
   const loadAndPlayTrack = useCallback(
     (
@@ -407,6 +442,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       index: number,
       startPositionSec = 0
     ) => {
+      clearPlaybackWatchdog();
       const safeIndex =
         tracks.length > 0
           ? ((index % tracks.length) + tracks.length) % tracks.length
@@ -434,6 +470,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
+      const playSeq = requestSeqRef.current;
       activeUrlRef.current = track.previewUrl;
       pausedPositionSecRef.current = startPositionSec;
       const durationSec = track.durationSec ?? 30;
@@ -455,34 +492,65 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         errorMessage: null,
       });
 
-      try {
-        const player = ensurePlayer();
-        player.replace({ uri: track.previewUrl });
-        if (startPositionSec > 0.5) {
-          void player.seekTo(startPositionSec).catch(() => {});
+      const startPlayback = () => {
+        if (
+          requestSeqRef.current !== playSeq ||
+          activeUrlRef.current !== track.previewUrl
+        ) {
+          return;
         }
-        player.play();
-      } catch (err) {
-        activeUrlRef.current = null;
-        pausedPositionSecRef.current = 0;
-        emitMotion({
-          trackKey: '',
-          positionSec: 0,
-          durationSec: 30,
-          isMoving: false,
-        });
-        updateControl((prev) => ({
-          ...prev,
-          status: 'error',
-          errorMessage:
+        try {
+          const player = ensurePlayer();
+          player.replace({ uri: track.previewUrl });
+          if (startPositionSec > 0.5) {
+            void player.seekTo(startPositionSec).catch(() => {});
+          }
+          player.play();
+
+          // Watchdog: if stream stalls or fails silently (expired URL, blocked audio, offline),
+          // advance to next track or show explicit user feedback instead of freezing silently.
+          playbackWatchdogRef.current = setTimeout(() => {
+            playbackWatchdogRef.current = null;
+            if (
+              requestSeqRef.current !== playSeq ||
+              activeUrlRef.current !== track.previewUrl ||
+              controlRef.current.status !== 'playing' ||
+              motionRef.current.isMoving
+            ) {
+              return;
+            }
+            const currentPos = playerRef.current?.currentTime ?? 0;
+            if (Number.isFinite(currentPos) && currentPos > 0.1) {
+              return;
+            }
+            handleTrackPlaybackFailure(
+              'El preview no pudo empezar a sonar. Comprueba tu conexión o reintenta.'
+            );
+          }, PLAYBACK_START_TIMEOUT_MS);
+        } catch (err) {
+          handleTrackPlaybackFailure(
             err instanceof Error
-              ? err.message
-              : 'No se pudo reproducir el audio',
-        }));
-        scheduleIdleRelease();
+              ? `Error de audio: ${err.message}`
+              : 'No se pudo reproducir el audio. Pulsa para reintentar.'
+          );
+        }
+      };
+
+      if (Platform.OS !== 'web' && !audioModeConfiguredRef.current) {
+        void configureAudioModeAsync().then(startPlayback);
+      } else {
+        startPlayback();
       }
     },
-    [emitControl, emitMotion, ensurePlayer, scheduleIdleRelease, updateControl]
+    [
+      clearPlaybackWatchdog,
+      configureAudioModeAsync,
+      emitControl,
+      emitMotion,
+      ensurePlayer,
+      handleTrackPlaybackFailure,
+      scheduleIdleRelease,
+    ]
   );
 
   loadAndPlayTrackRef.current = loadAndPlayTrack;
@@ -494,6 +562,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       (nextState: AppStateStatus) => {
         if (nextState !== 'active') {
           abortPendingFetch();
+          clearPlaybackWatchdog();
           const current = controlRef.current;
           if (current.status === 'playing' || current.status === 'loading') {
             const elapsedSec = motionRef.current.isMoving
@@ -524,15 +593,17 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       sub.remove();
     };
-  }, [abortPendingFetch, emitMotion, releasePlayerNow, updateControl]);
+  }, [
+    abortPendingFetch,
+    clearPlaybackWatchdog,
+    emitMotion,
+    releasePlayerNow,
+    updateControl,
+  ]);
 
-  // Clean up on unmount and register playing state for UI SFX suppression
+  // Clean up on unmount
   useEffect(() => {
-    const unregister = registerPreviewPlayingCheck(
-      () => controlRef.current.status === 'playing'
-    );
     return () => {
-      unregister();
       abortPendingFetch();
       releasePlayerNow();
     };
@@ -541,6 +612,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
   const stop = useCallback(() => {
     requestSeqRef.current += 1;
     abortPendingFetch();
+    clearPlaybackWatchdog();
     activeUrlRef.current = null;
     pausedPositionSecRef.current = 0;
 
@@ -560,9 +632,16 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       durationSec: 30,
       isMoving: false,
     });
-  }, [abortPendingFetch, emitControl, emitMotion, scheduleIdleRelease]);
+  }, [
+    abortPendingFetch,
+    clearPlaybackWatchdog,
+    emitControl,
+    emitMotion,
+    scheduleIdleRelease,
+  ]);
 
   const pauseCurrentPlayback = useCallback(() => {
+    clearPlaybackWatchdog();
     const elapsedSec = motionRef.current.isMoving
       ? Math.max(0, (Date.now() - motionRef.current.startedAtMs) / 1000)
       : 0;
@@ -593,7 +672,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
     });
     updateControl((prev) => ({ ...prev, status: 'paused' }));
     scheduleIdleRelease();
-  }, [emitMotion, scheduleIdleRelease, updateControl]);
+  }, [clearPlaybackWatchdog, emitMotion, scheduleIdleRelease, updateControl]);
 
   const resumeCurrentPlayback = useCallback(
     (
@@ -662,7 +741,11 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
   const toggleArtistPreview = useCallback(
     async (
       artistName: string,
-      options?: { trackIndex?: number; preloadedTracks?: PreviewTrack[] }
+      options?: {
+        trackIndex?: number;
+        preloadedTracks?: PreviewTrack[];
+        forceRefresh?: boolean;
+      }
     ) => {
       const trimmed = artistName.trim();
       const artistKey = normalizeArtistPreviewKey(trimmed);
@@ -670,15 +753,20 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
 
       const current = controlRef.current;
       const requestedIndex = options?.trackIndex;
+      const forceRefresh = Boolean(options?.forceRefresh);
 
-      // Same artist already active: toggle pause/play or switch track index
-      if (current.activeArtistKey === artistKey) {
-        if (
-          current.status === 'loading' ||
-          current.status === 'empty' ||
-          current.status === 'error'
-        ) {
+      // Same artist already active: toggle pause/play, switch track, or retry on error
+      if (current.activeArtistKey === artistKey && !forceRefresh) {
+        if (current.status === 'loading' || current.status === 'empty') {
           stop();
+          return;
+        }
+        if (current.status === 'error') {
+          // Tapping Play again on an errored artist retries cleanly from network
+          await toggleArtistPreview(trimmed, {
+            trackIndex: requestedIndex,
+            forceRefresh: true,
+          });
           return;
         }
         if (
@@ -686,6 +774,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
           requestedIndex !== current.trackIndex &&
           current.tracks.length > 0
         ) {
+          requestSeqRef.current += 1;
           loadAndPlayTrack(artistKey, trimmed, current.tracks, requestedIndex);
           return;
         }
@@ -706,6 +795,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
 
       // Pause any previous artist and cancel any in-flight HTTP lookup immediately
       abortPendingFetch();
+      clearPlaybackWatchdog();
       if (playerRef.current) {
         try {
           playerRef.current.pause();
@@ -716,7 +806,11 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       activeUrlRef.current = null;
       pausedPositionSecRef.current = 0;
 
-      if (options?.preloadedTracks && options.preloadedTracks.length > 0) {
+      if (
+        !forceRefresh &&
+        options?.preloadedTracks &&
+        options.preloadedTracks.length > 0
+      ) {
         requestSeqRef.current += 1;
         loadAndPlayTrack(
           artistKey,
@@ -749,6 +843,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
       const result = await fetchArtistPreviews(trimmed, {
+        forceRefresh,
         signal: controller.signal,
       });
       if (fetchAbortRef.current === controller) {
@@ -759,15 +854,28 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       if (result.tracks.length === 0) {
-        emitControl({
-          activeArtistKey: artistKey,
-          activeArtistName: trimmed,
-          tracks: [],
-          trackIndex: 0,
-          currentTrack: null,
-          status: 'empty',
-          errorMessage: null,
-        });
+        if (result.errorCode) {
+          emitControl({
+            activeArtistKey: artistKey,
+            activeArtistName: trimmed,
+            tracks: [],
+            trackIndex: 0,
+            currentTrack: null,
+            status: 'error',
+            errorMessage:
+              result.errorMessage ?? 'No se pudo cargar este preview.',
+          });
+        } else {
+          emitControl({
+            activeArtistKey: artistKey,
+            activeArtistName: trimmed,
+            tracks: [],
+            trackIndex: 0,
+            currentTrack: null,
+            status: 'empty',
+            errorMessage: null,
+          });
+        }
         scheduleIdleRelease();
         return;
       }
@@ -781,6 +889,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [
       abortPendingFetch,
+      clearPlaybackWatchdog,
       emitControl,
       emitMotion,
       loadAndPlayTrack,
@@ -900,14 +1009,11 @@ export function useArtistPreviewButtonStatus(
   artistKey: string
 ): AudioPreviewStatus {
   const store = useAudioPreviewStore();
-  return useSyncExternalStore(
-    store.subscribeControl,
-    () => {
-      if (!artistKey) return 'idle';
-      const snap = store.getControlSnapshot();
-      return snap.activeArtistKey === artistKey ? snap.status : 'idle';
-    }
-  );
+  return useSyncExternalStore(store.subscribeControl, () => {
+    if (!artistKey) return 'idle';
+    const snap = store.getControlSnapshot();
+    return snap.activeArtistKey === artistKey ? snap.status : 'idle';
+  });
 }
 
 /**

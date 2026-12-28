@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T06:26:01.270Z",
+  "generatedAt": "2026-12-28T10:16:12.927Z",
   "festivals": [
     {
       "id": "fest-bilbao-bbk-live",
@@ -25,11 +25,64 @@
           "startDate": "2026-07-09",
           "endDate": "2026-07-11",
           "lineup": [
+            "Calvin Harris",
             "Robbie Williams",
-            "Idles",
-            "Alabama Shakes"
+            "IDLES",
+            "FKA twigs",
+            "David Byrne",
+            "Alabama Shakes",
+            "Interpol",
+            "Charlotte de Witte",
+            "Lily Allen",
+            "Dellafuente",
+            "Soulwax",
+            "Belle & Sebastian",
+            "Richie Hawtin",
+            "Apparat",
+            "Arde Bogotá",
+            "La M.O.D.A.",
+            "2manydjs",
+            "Erol Alkan",
+            "Optimo",
+            "Nu Genea",
+            "Ralphie Choo",
+            "Depresión Sonora",
+            "Dani Fernández",
+            "Belén Aguilera",
+            "Fatoumata Diawara",
+            "Thee Sacred Souls",
+            "Xoel López",
+            "CMAT",
+            "Zaz",
+            "Donato Dozzy",
+            "DJ Nobu",
+            "Horsegiirl",
+            "BB Trickz",
+            "Queralt Lahoz",
+            "Paris Paloma",
+            "Hemlocke Springs",
+            "Mind Enterprises",
+            "La Paloma",
+            "Sara Zozaya",
+            "Yerai Cortés",
+            "Marte Lasarte",
+            "Juicy Bae",
+            "Paula Tape",
+            "Dee Diggs",
+            "Sedef Adasí",
+            "Vlada",
+            "Radio Free Alice",
+            "Folk Bitch Trio",
+            "Hoonine",
+            "Las Petunias",
+            "Westside Cowboy",
+            "Amore",
+            "Metrika",
+            "Aimarz",
+            "Mattias El Mansouri",
+            "Don West"
           ],
-          "sourceUrl": "https://es.wikipedia.org/wiki/Bilbao_BBK_Live"
+          "sourceUrl": "https://bilbaobbklive.com"
         },
         {
           "year": 2025,
@@ -37,76 +90,301 @@
           "endDate": "2025-07-12",
           "lineup": [
             "Pulp",
-            "Raye",
             "Kylie Minogue",
+            "Raye",
+            "Bicep",
+            "Kaytranada",
+            "Michael Kiwanuka",
             "Bad Gyal",
             "Nathy Peluso",
             "Damiano David",
-            "Michael Kiwanuka",
-            "Kaytranada",
+            "Amyl and the Sniffers",
+            "Orbital",
+            "Polo & Pan",
             "Sparks",
             "Carolina Durante",
             "Amaia",
-            "Polo & Pan",
-            "Orbital",
+            "The Blessed Madonna",
+            "L'Impératrice",
+            "Ca7riel y Paco Amoroso",
+            "Japanese Breakfast",
+            "Judeline",
+            "Cala Vento",
+            "English Teacher",
             "Hinds",
             "María Arnal",
+            "Wunderhorse",
             "Sidonie",
             "Hidrogenesse",
+            "Baiuca",
+            "Jalen Ngonda",
+            "Jessica Pratt",
+            "Obongjayar",
+            "Rusowsky",
+            "Alice Phoebe Lou",
+            "Fat Dog",
+            "Heartworms",
+            "Makaya McCraven",
+            "Viva Belgrado",
+            "Avalon Emerson",
+            "Octo Octa",
+            "Pearson Sound",
+            "Roman Flügel",
+            "Tiga",
+            "Cora Novoa",
+            "Carista",
+            "CC:Disco!",
+            "Fafi Abdel Nour",
+            "Jennifer Loveless",
+            "Verraco",
+            "Oma Totem",
+            "Vladimir Ivkovic",
+            "Hofe",
+            "Mirua",
+            "Carlos Ares",
+            "Julieta",
+            "Sofie Royer",
+            "pablopablo",
+            "Abhir",
             "Manuka Honey",
             "Merca Bae",
+            "Janus Lester",
+            "Sal del Coche",
+            "Xsakara",
+            "Eider",
+            "Malko",
             "Drummie",
-            "Kinara"
+            "Kinara",
+            "Nusar3000"
           ],
-          "sourceUrl": "https://es.wikipedia.org/wiki/Bilbao_BBK_Live"
+          "sourceUrl": "https://bilbaobbklive.com"
         },
         {
           "year": 2024,
-          "startDate": "2024-07-01",
+          "startDate": "2024-07-11",
+          "endDate": "2024-07-13",
           "lineup": [
             "Massive Attack",
+            "Arcade Fire",
             "Jungle",
+            "The Prodigy",
             "Grace Jones",
             "Underworld",
-            "Slowdive"
+            "Slowdive",
+            "Overmono",
+            "AIR",
+            "Parcels",
+            "Khruangbin",
+            "Los Planetas",
+            "Folamour",
+            "Alvvays",
+            "Ezra Collective",
+            "Noname",
+            "Ralphie Choo",
+            "Mulatu Astatke",
+            "Cymande",
+            "Death from Above 1979",
+            "Sen Senra",
+            "Shygirl",
+            "El Columpio Asesino",
+            "Los Bitchos",
+            "Zea Mays",
+            "Standstill",
+            "Alcalá Norte",
+            "María José Llergo",
+            "Derby Motoreta's Burrito Kachimba",
+            "Jordan Rakei",
+            "Lewis OfMan",
+            "Albert Pla",
+            "Shinova",
+            "Queralt Lahoz",
+            "Jimena Amarillo",
+            "Melenas",
+            "Mujeres",
+            "NewDad",
+            "Chalk",
+            "Dharmacide",
+            "Ezezez",
+            "Aiko el Grupo",
+            "Karavana",
+            "Mezerg",
+            "El Buen Hijo",
+            "Samantha Hudson",
+            "Oki Moki",
+            "Good Neighbours",
+            "Marcel Dettmann",
+            "John Talabot",
+            "Djrum",
+            "Sofia Kourtesis",
+            "DJ Tennis",
+            "Jennifer Cardini",
+            "Nicola Cruz",
+            "Cormac",
+            "Ogazón",
+            "Nathan Micay",
+            "JASSS",
+            "Facta & K-Lone",
+            "Nazar",
+            "Budino",
+            "Gabrielle Kwarteng",
+            "Parquesvr",
+            "La Habitación Roja",
+            "Chancha Vía Circuito",
+            "Repión"
           ],
-          "sourceUrl": "https://es.wikipedia.org/wiki/Bilbao_BBK_Live"
+          "sourceUrl": "https://bilbaobbklive.com"
         },
         {
           "year": 2023,
-          "startDate": "2023-07-01",
+          "startDate": "2023-07-06",
+          "endDate": "2023-07-08",
           "lineup": [
             "Arctic Monkeys",
             "Florence + The Machine",
             "The Chemical Brothers",
-            "Idles",
-            "Phoenix"
+            "Pavement",
+            "Phoenix",
+            "The Blaze",
+            "Jamie xx",
+            "M83",
+            "Röyksopp",
+            "Fever Ray",
+            "IDLES",
+            "Róisín Murphy",
+            "Duki",
+            "Love of Lesbian",
+            "Perfume Genius",
+            "Arca",
+            "Young Fathers",
+            "070 Shake",
+            "Amaia",
+            "Arde Bogotá",
+            "Dry Cleaning",
+            "The Murder Capital",
+            "The Last Dinner Party",
+            "Leftfield",
+            "Daniel Avery",
+            "Tinariwen",
+            "Ry X",
+            "Avalon Emerson",
+            "Ben UFO",
+            "Call Super",
+            "HAAi",
+            "Job Jobse",
+            "John Talabot",
+            "Sherelle",
+            "Young Marco",
+            "Anz",
+            "Baiuca",
+            "Cala Vento",
+            "Delaporte",
+            "La Élite",
+            "Judeline",
+            "La Paloma",
+            "La Plazuela",
+            "Morgan",
+            "Merina Gris",
+            "Hofe x 4:40",
+            "Eneritz Furyak",
+            "Txopet",
+            "Ben Yart",
+            "Bengo",
+            "The Lathums",
+            "Art School Girlfriend",
+            "Miss Grit",
+            "Ouri",
+            "Malibu",
+            "Desire",
+            "Rojuu",
+            "Villano Antillano",
+            "Albany",
+            "María Escarmiento",
+            "Menta",
+            "Colectivo Da Silva",
+            "Gazzi",
+            "Dinamarca",
+            "Playback Maracas",
+            "Alex Serra & Totidub",
+            "Eee Gee",
+            "Rüdiger"
           ],
-          "sourceUrl": "https://es.wikipedia.org/wiki/Bilbao_BBK_Live"
+          "sourceUrl": "https://bilbaobbklive.com"
         },
         {
           "year": 2022,
-          "startDate": "2022-07-01",
+          "startDate": "2022-07-07",
+          "endDate": "2022-07-09",
           "lineup": [
             "LCD Soundsystem",
             "The Killers",
+            "Stromae",
             "J Balvin",
+            "Placebo",
             "Pet Shop Boys",
-            "Supergrass"
+            "Moderat",
+            "M.I.A.",
+            "Nathy Peluso",
+            "Phoebe Bridgers",
+            "Supergrass",
+            "Caribou",
+            "Four Tet",
+            "Rigoberta Bandini",
+            "Bomba Estéreo",
+            "Romy",
+            "Kelly Lee Owens",
+            "Nilüfer Yanya",
+            "Snail Mail",
+            "Moses Sumney",
+            "Lori Meyers",
+            "Zahara",
+            "Alizzz",
+            "WOS",
+            "Nacho Vegas",
+            "Dorian",
+            "Sen Senra",
+            "Mykki Blanco",
+            "Carolina Durante",
+            "Chill Mafia",
+            "Depresión Sonora",
+            "Mujeres",
+            "Cariño",
+            "Ginebras",
+            "Nøgen",
+            "Shego",
+            "Yawners",
+            "Axolotes Mexicanos",
+            "Venturi",
+            "Erik Urano",
+            "Simona",
+            "L-R"
           ],
-          "sourceUrl": "https://es.wikipedia.org/wiki/Bilbao_BBK_Live"
+          "sourceUrl": "https://bilbaobbklive.com"
         },
         {
           "year": 2021,
-          "startDate": "2021-10-01",
+          "startDate": "2021-10-07",
+          "endDate": "2021-11-13",
           "lineup": [
             "The Hives",
+            "Caribou",
             "Mando Diao",
             "Teenage Fanclub",
             "Rigoberta Bandini",
-            "León Benavente"
+            "León Benavente",
+            "El Columpio Asesino",
+            "Rodrigo Cuevas",
+            "Maria Arnal i Marcel Bagés",
+            "Novedades Carminha",
+            "Dorian",
+            "Zetak",
+            "Mastodonte",
+            "Gazzi",
+            "Venturi",
+            "Uniforms",
+            "Bulego",
+            "Omago"
           ],
-          "sourceUrl": "https://es.wikipedia.org/wiki/Bilbao_BBK_Live"
+          "sourceUrl": "https://bilbaobbklive.com"
         },
         {
           "year": 2019,
@@ -964,20 +1242,137 @@
       ],
       "editions": [
         {
-          "year": 2024,
-          "startDate": "2024-07-01",
+          "year": 2026,
+          "startDate": "2026-06-18",
+          "endDate": "2026-06-20",
+          "sourceUrl": "https://azkenarockfestival.com",
           "lineup": [
-            "Jane's Addiction",
+            "Alice Cooper",
+            "Social Distortion",
+            "The Hives",
+            "Counting Crows",
+            "Sugar",
+            "Jason Isbell and the 400 Unit",
+            "Sleaford Mods",
+            "Carpenter Brut",
+            "Imelda May",
+            "Circle Jerks",
+            "The Adicts",
+            "Superchunk",
+            "Therapy?",
+            "Corrosion of Conformity",
+            "Old Crow Medicine Show",
+            "Voivod",
+            "Los Enemigos",
+            "Evaristo",
+            "Alcalá Norte",
+            "Tropical Fuck Storm",
+            "DeWolff",
+            "Robert Finley",
+            "The Temperance Movement",
+            "Hällas",
+            "The Del Fuegos",
+            "The Damn Truth",
+            "Discharge",
+            "The Dwarves",
+            "Starbenders",
+            "Vandoliers",
+            "Lady Banana",
+            "Black Maracas",
+            "Bridge City Sinners",
+            "Henge",
+            "Rodeo",
+            "Lepora",
+            "Nhil",
+            "Split Dogs",
+            "Bywater Call",
+            "Les Robots",
+            "Cuir"
+          ]
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-06-19",
+          "endDate": "2025-06-21",
+          "sourceUrl": "https://azkenarockfestival.com",
+          "lineup": [
+            "John Fogerty",
+            "Manic Street Preachers",
+            "The Flaming Lips",
+            "Dinosaur Jr.",
+            "The Damned",
+            "Lucinda Williams",
+            "Public Image Limited",
+            "The Hellacopters",
+            "Richard Hawley",
+            "Melissa Etheridge",
+            "Buzzcocks",
+            "Turbonegro",
+            "Dead Kennedys",
+            "Margo Price",
+            "The Lemon Twigs",
+            "Cherie Currie",
+            "Kitty, Daisy & Lewis",
+            "Quique González",
+            "Derby Motoreta's Burrito Kachimba",
+            "Los Straitjackets",
+            "Lee Rocker",
+            "Diamond Dogs",
+            "The Chesterfield Kings",
+            "Reckless Kelly",
+            "Robert Jon & The Wreck",
+            "C.O.F.F.I.N.",
+            "Kaotiko",
+            "Ezezez",
+            "Libe",
+            "Wau y los Arrrghs!!!",
+            "Escape-ism",
+            "Sarria",
+            "Laurie Wright",
+            "Bobbie Dazzle",
+            "Psilicon Flesh",
+            "Eh, Mertxe!",
+            "The Pill",
+            "The Devils",
+            "The Neanderthals"
+          ]
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-06-20",
+          "endDate": "2024-06-22",
+          "lineup": [
             "Queens of the Stone Age",
-            "Ty Segall",
-            "L7",
-            "Bonafide",
-            "Arde Bogotá",
-            "Band of Horses",
+            "Jane's Addiction",
             "Sheryl Crow",
-            "Mavis Staples"
+            "Band of Horses",
+            "Mavis Staples",
+            "L7",
+            "Ty Segall",
+            "Warren Haynes Band",
+            "Arde Bogotá",
+            "Redd Kross",
+            "Barry Adamson",
+            "Psychedelic Porn Crumpets",
+            "Tarque & La Asociación del Riff",
+            "The Real McKenzies",
+            "The Rain Parade",
+            "Demolition 23",
+            "Whispering Sons",
+            "Bala",
+            "Lendakaris Muertos",
+            "PiL.T",
+            "La Perra Blanco",
+            "The Black Halos",
+            "Brigade Loco",
+            "Ezpalak",
+            "Txopet",
+            "Dea Matrona",
+            "Bonafide",
+            "Lisa & The Lips",
+            "The Pickin' Boppers"
           ],
-          "sourceUrl": "https://es.wikipedia.org/wiki/Azkena_Rock_Festival"
+          "sourceUrl": "https://azkenarockfestival.com"
         },
         {
           "year": 2019,
@@ -9428,5 +9823,9598 @@
         }
       ]
     }
-  ]
+  ],
+  "artistTags": {
+    "...and you will know us by the trail of dead": [
+      "indie-rock",
+      "post-hardcore",
+      "alternative-rock"
+    ],
+    "(smog)": [
+      "indie",
+      "folk",
+      "americana",
+      "cantautor"
+    ],
+    "070 shake": [
+      "rap",
+      "electronic",
+      "pop"
+    ],
+    "12twelve": [
+      "spanish-indie",
+      "experimental",
+      "jazz"
+    ],
+    "2 many dj's": [
+      "electronic",
+      "club",
+      "mashup"
+    ],
+    "2 many dj’s": [
+      "electronic",
+      "club",
+      "mashup"
+    ],
+    "2 many dj's dj set": [
+      "electronic",
+      "club"
+    ],
+    "2hollis": [
+      "electronic",
+      "experimental",
+      "pop"
+    ],
+    "2manydjs": [
+      "electronic",
+      "club",
+      "house",
+      "techno"
+    ],
+    "47soul": [
+      "electronic",
+      "reggae",
+      "experimental"
+    ],
+    "a place to bury strangers": [
+      "rock",
+      "indie",
+      "grunge",
+      "experimental"
+    ],
+    "a. g. cook": [
+      "electronic",
+      "experimental",
+      "pop"
+    ],
+    "a$ap rocky": [
+      "rap",
+      "electronic"
+    ],
+    "abel selaocoe and the bantu ensemble": [
+      "clásica",
+      "folk",
+      "experimental"
+    ],
+    "abhir": [
+      "rap",
+      "electronic"
+    ],
+    "ac / dj": [
+      "tributo",
+      "rock"
+    ],
+    "acid house kings": [
+      "indie-pop",
+      "pop"
+    ],
+    "adam beyer": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "adam cohen": [
+      "cantautor",
+      "folk"
+    ],
+    "adam green": [
+      "indie",
+      "indie-pop",
+      "anti-folk",
+      "cantautor"
+    ],
+    "addison rae": [
+      "pop",
+      "electronic"
+    ],
+    "adg7": [
+      "folk",
+      "experimental"
+    ],
+    "adrift": [
+      "metal",
+      "sludge",
+      "spanish-indie"
+    ],
+    "agnostic front": [
+      "rock",
+      "metal",
+      "indie",
+      "hardcore-punk"
+    ],
+    "aiko el grupo": [
+      "punk",
+      "rock",
+      "indie"
+    ],
+    "aimarz": [
+      "electrónica",
+      "pop"
+    ],
+    "ainara legardon": [
+      "spanish-indie",
+      "experimental",
+      "folk",
+      "rock"
+    ],
+    "air": [
+      "electronic",
+      "ambient",
+      "indie"
+    ],
+    "aitch": [
+      "rap"
+    ],
+    "aj tracey": [
+      "rap",
+      "uk-garage"
+    ],
+    "akron/family": [
+      "folk",
+      "experimental",
+      "psychedelic"
+    ],
+    "alabama shakes": [
+      "blues",
+      "soul",
+      "rock"
+    ],
+    "alanis morissette": [
+      "rock",
+      "pop",
+      "alternative-rock",
+      "cantautor"
+    ],
+    "alanis morrisette": [
+      "rock",
+      "pop",
+      "alternative-rock",
+      "cantautor"
+    ],
+    "albaialeix": [
+      "euskal-scene",
+      "folk",
+      "tradicional"
+    ],
+    "albany": [
+      "spanish-indie",
+      "rap"
+    ],
+    "albert pla": [
+      "pop",
+      "clásica",
+      "rock"
+    ],
+    "alcala norte": [
+      "rock",
+      "spanish-indie",
+      "post-punk"
+    ],
+    "alcest": [
+      "rock",
+      "metal",
+      "indie"
+    ],
+    "alec benjamin": [
+      "indie",
+      "pop",
+      "cantautor"
+    ],
+    "alessi rose": [
+      "indie",
+      "pop",
+      "indie-pop"
+    ],
+    "alestorm": [
+      "rock",
+      "metal",
+      "hard-rock"
+    ],
+    "alex fx": [
+      "electronic",
+      "experimental",
+      "ambient",
+      "spanish-indie"
+    ],
+    "alex g": [
+      "indie",
+      "indie-rock",
+      "experimental"
+    ],
+    "alex serra & totidub": [
+      "electronic",
+      "dub",
+      "folk"
+    ],
+    "alexander robotnik": [
+      "electronic",
+      "synthpop",
+      "italo-disco"
+    ],
+    "alfie templeman": [
+      "indie-pop",
+      "indie"
+    ],
+    "alice cooper": [
+      "rock",
+      "hard-rock",
+      "shock-rock"
+    ],
+    "alice gold": [
+      "indie",
+      "folk",
+      "pop"
+    ],
+    "alice phoebe lou": [
+      "folk",
+      "indie",
+      "soul"
+    ],
+    "alien tango": [
+      "spanish-indie",
+      "psychedelic",
+      "pop"
+    ],
+    "alien weaponry": [
+      "metal",
+      "folk"
+    ],
+    "alison goldfrapp": [
+      "electronic",
+      "synthpop",
+      "pop"
+    ],
+    "alizzz": [
+      "spanish-indie",
+      "pop",
+      "electronic"
+    ],
+    "al·lergiques al pol·len": [
+      "indie",
+      "pop"
+    ],
+    "allison moorer": [
+      "americana",
+      "folk",
+      "country"
+    ],
+    "alma": [
+      "pop",
+      "electronic"
+    ],
+    "alma x": [
+      "spanish-indie",
+      "electronic"
+    ],
+    "almost monday": [
+      "indie",
+      "indie-pop",
+      "pop"
+    ],
+    "alogte oho & his sounds of joy": [
+      "folk",
+      "funk",
+      "soul"
+    ],
+    "alondra bentley": [
+      "spanish-indie",
+      "folk",
+      "indie-pop"
+    ],
+    "alt-j": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "alta avenue": [
+      "indie",
+      "pop"
+    ],
+    "altarage": [
+      "metal",
+      "death-metal",
+      "experimental"
+    ],
+    "alvvays": [
+      "indie",
+      "indie-pop",
+      "shoegaze"
+    ],
+    "alyona alyone": [
+      "rap",
+      "electronic"
+    ],
+    "amaarae": [
+      "pop",
+      "soul",
+      "electronic"
+    ],
+    "amadou & mariam": [
+      "folk",
+      "world"
+    ],
+    "amaia": [
+      "spanish-indie",
+      "indie-pop",
+      "pop",
+      "euskal-scene"
+    ],
+    "amanda palmer": [
+      "indie",
+      "cabaret",
+      "piano-rock"
+    ],
+    "amber mark": [
+      "pop",
+      "soul",
+      "electronic"
+    ],
+    "ambulance ltd": [
+      "indie",
+      "dream-pop",
+      "indie-rock"
+    ],
+    "amelie lens": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "american authors": [
+      "indie",
+      "pop",
+      "folk"
+    ],
+    "american music club": [
+      "indie",
+      "americana",
+      "rock"
+    ],
+    "amine": [
+      "rap"
+    ],
+    "amon amarth": [
+      "rock",
+      "metal",
+      "indie",
+      "nu-metal"
+    ],
+    "amor liquido": [
+      "spanish-indie",
+      "synthpop",
+      "indie-pop"
+    ],
+    "amore": [
+      "indie",
+      "synthpop",
+      "spanish-indie"
+    ],
+    "amyl & the sniffers": [
+      "punk",
+      "garage-rock",
+      "rock"
+    ],
+    "amyl and the sniffers": [
+      "punk",
+      "garage-rock"
+    ],
+    "ana curra": [
+      "spanish-indie",
+      "post-punk",
+      "punk",
+      "rock"
+    ],
+    "ana lua caiano": [
+      "folk",
+      "electronic",
+      "experimental"
+    ],
+    "anari": [
+      "rock",
+      "folk"
+    ],
+    "andre 3000": [
+      "rap",
+      "jazz",
+      "experimental",
+      "soul"
+    ],
+    "andreew": [
+      "indie",
+      "pop"
+    ],
+    "aneguria": [
+      "euskal-scene",
+      "rap",
+      "electronic"
+    ],
+    "angel olsen": [
+      "indie",
+      "folk",
+      "indie-rock"
+    ],
+    "angelique kidjo": [
+      "folk",
+      "pop",
+      "soul"
+    ],
+    "angelus apatrida": [
+      "metal",
+      "thrash-metal",
+      "spanish-indie"
+    ],
+    "anier": [
+      "rap",
+      "spanish-indie"
+    ],
+    "anne marie": [
+      "pop",
+      "electronic"
+    ],
+    "annelies monsere": [
+      "experimental",
+      "folk",
+      "ambient"
+    ],
+    "annie mac": [
+      "electronic",
+      "club",
+      "house"
+    ],
+    "anohni and the johnsons": [
+      "experimental",
+      "soul",
+      "art-pop"
+    ],
+    "anotr": [
+      "house",
+      "electronic",
+      "club"
+    ],
+    "anteros": [
+      "indie",
+      "pop",
+      "rock",
+      "indie-pop"
+    ],
+    "anthony naples": [
+      "electronic",
+      "house",
+      "ambient"
+    ],
+    "anthrax": [
+      "metal"
+    ],
+    "antifan": [
+      "spanish-indie",
+      "post-punk",
+      "rap"
+    ],
+    "antonia font": [
+      "indie-pop",
+      "spanish-indie"
+    ],
+    "antonim": [
+      "spanish-indie",
+      "pop"
+    ],
+    "antony & the johnsons": [
+      "experimental",
+      "soul",
+      "chamber-pop"
+    ],
+    "anyma": [
+      "electronic",
+      "techno",
+      "melodic-techno"
+    ],
+    "anz": [
+      "electronic",
+      "club",
+      "breakbeat"
+    ],
+    "aphonnic": [
+      "rock",
+      "metal",
+      "spanish-indie"
+    ],
+    "apparat": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "arab strap": [
+      "indie",
+      "indie-rock",
+      "slowcore"
+    ],
+    "arca": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "arcade fire": [
+      "indie",
+      "indie-rock",
+      "rock"
+    ],
+    "arch enemy": [
+      "rock",
+      "metal",
+      "indie",
+      "nu-metal"
+    ],
+    "archivo adxunto": [
+      "electronic",
+      "experimental"
+    ],
+    "arctic monkeys": [
+      "indie",
+      "indie-rock",
+      "rock"
+    ],
+    "arde bogota": [
+      "electrónica"
+    ],
+    "arlo parks": [
+      "indie",
+      "indie-pop",
+      "soul"
+    ],
+    "armand van helden": [
+      "house",
+      "trance",
+      "old-skool"
+    ],
+    "armin van buuren": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "arooj aftab": [
+      "experimental",
+      "folk",
+      "ambient"
+    ],
+    "arsian": [
+      "indie",
+      "rock",
+      "euskal-scene"
+    ],
+    "art school girlfriend": [
+      "ambient",
+      "electronic",
+      "indie"
+    ],
+    "asha puthli": [
+      "funk",
+      "soul",
+      "jazz",
+      "electronic"
+    ],
+    "ashnikko": [
+      "pop",
+      "rap",
+      "electronic"
+    ],
+    "aswad": [
+      "reggae"
+    ],
+    "at swim two birds": [
+      "spanish-indie",
+      "indie-pop",
+      "folk"
+    ],
+    "atavismo": [
+      "rock",
+      "psychedelic",
+      "spanish-indie"
+    ],
+    "athlete": [
+      "indie",
+      "indie-pop",
+      "rock"
+    ],
+    "atlas sound": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "atom heart": [
+      "electronic",
+      "experimental",
+      "ambient",
+      "techno"
+    ],
+    "audience": [
+      "rock",
+      "indie"
+    ],
+    "aurora": [
+      "indie",
+      "pop",
+      "electronic"
+    ],
+    "autechre": [
+      "electronic",
+      "experimental",
+      "ambient",
+      "idm"
+    ],
+    "avalon emerson": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "avatar": [
+      "metal",
+      "heavy-metal",
+      "alternative-rock"
+    ],
+    "avida dollars": [
+      "euskal-scene",
+      "post-punk",
+      "rock"
+    ],
+    "avril lavigne": [
+      "pop",
+      "rock",
+      "punk"
+    ],
+    "avulsed": [
+      "death-metal",
+      "black-metal"
+    ],
+    "axolotes mexicanos": [
+      "spanish-indie",
+      "indie-pop",
+      "punk"
+    ],
+    "ayra starr": [
+      "pop",
+      "soul"
+    ],
+    "b.b. king": [
+      "blues",
+      "soul"
+    ],
+    "b1n0": [
+      "electronic",
+      "experimental",
+      "spanish-indie"
+    ],
+    "baby keem": [
+      "rap"
+    ],
+    "back in town": [
+      "rock",
+      "indie"
+    ],
+    "bad gyal": [
+      "spanish-indie",
+      "pop",
+      "electronic"
+    ],
+    "bad religion": [
+      "rock",
+      "metal"
+    ],
+    "badbadnotgood": [
+      "jazz",
+      "experimental",
+      "soul"
+    ],
+    "baiuca": [
+      "electronic",
+      "folk",
+      "experimental"
+    ],
+    "bajofondo": [
+      "electronic",
+      "experimental",
+      "tango"
+    ],
+    "bala": [
+      "rock",
+      "metal",
+      "spanish-indie"
+    ],
+    "balming tiger": [
+      "indie",
+      "rap",
+      "experimental"
+    ],
+    "balthazar": [
+      "indie",
+      "indie-rock",
+      "pop"
+    ],
+    "band of horses": [
+      "indie",
+      "rock",
+      "folk"
+    ],
+    "bandera negra djs": [
+      "electronic",
+      "club",
+      "rock"
+    ],
+    "banderanegra djs": [
+      "electronic",
+      "club"
+    ],
+    "barrington levy": [
+      "reggae",
+      "dancehall"
+    ],
+    "barry adamson": [
+      "experimental",
+      "post-punk",
+      "jazz"
+    ],
+    "barry can't swim": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "barry gibb": [
+      "pop",
+      "folk"
+    ],
+    "basement jaxx": [
+      "electronic",
+      "house"
+    ],
+    "bashment": [
+      "electronic",
+      "club"
+    ],
+    "bassekou kouyate": [
+      "world-music",
+      "folk",
+      "blues"
+    ],
+    "bateu matou": [
+      "dance"
+    ],
+    "batushka": [
+      "metal",
+      "black-metal",
+      "experimental"
+    ],
+    "bauhaus": [
+      "post-punk",
+      "rock"
+    ],
+    "baxter dury": [
+      "indie",
+      "pop",
+      "experimental"
+    ],
+    "bb trickz": [
+      "rap",
+      "spanish-indie"
+    ],
+    "beabadoobee": [
+      "rock",
+      "indie",
+      "electronic",
+      "indie-rock"
+    ],
+    "beach house": [
+      "indie",
+      "dream-pop",
+      "indie-pop"
+    ],
+    "bearadoobee": [
+      "indie-rock",
+      "indie-pop"
+    ],
+    "beasts of bourbon": [
+      "rock",
+      "garage-rock",
+      "blues"
+    ],
+    "beck": [
+      "indie",
+      "rock",
+      "experimental"
+    ],
+    "becky hill": [
+      "drum-and-bass",
+      "pop",
+      "electronic",
+      "edm"
+    ],
+    "beef": [
+      "spanish-indie",
+      "indie-rock",
+      "alternative-rock"
+    ],
+    "bejo": [
+      "rap",
+      "urban",
+      "spanish-indie"
+    ],
+    "belako": [
+      "post-punk",
+      "indie-rock",
+      "euskal-scene",
+      "punk"
+    ],
+    "belatz": [
+      "euskal-scene",
+      "rock",
+      "indie"
+    ],
+    "belen aguilera": [
+      "pop",
+      "spanish-indie"
+    ],
+    "bellako": [
+      "metal",
+      "hardcore-punk",
+      "spanish-indie"
+    ],
+    "belle & sebastian": [
+      "indie-pop",
+      "indie",
+      "folk"
+    ],
+    "bellydance superstars & the desert roses": [
+      "world-music"
+    ],
+    "beluga": [
+      "spanish-indie",
+      "rock",
+      "indie-rock"
+    ],
+    "ben harper": [
+      "blues",
+      "folk",
+      "soul"
+    ],
+    "ben howard": [
+      "folk",
+      "indie",
+      "cantautor"
+    ],
+    "ben ufo": [
+      "electronic",
+      "uk-garage",
+      "club",
+      "breakbeat"
+    ],
+    "ben yart": [
+      "alternative-rap"
+    ],
+    "bengo": [
+      "electrónica",
+      "reggae",
+      "pop"
+    ],
+    "benighted": [
+      "metal"
+    ],
+    "benjamin biolay": [
+      "pop",
+      "chanson",
+      "indie"
+    ],
+    "benjamin clementine": [
+      "indie",
+      "soul",
+      "experimental"
+    ],
+    "benji b": [
+      "electronic",
+      "club"
+    ],
+    "benny b": [
+      "rap"
+    ],
+    "benson boone": [
+      "pop",
+      "rock",
+      "cantautor"
+    ],
+    "berg sans nipple": [
+      "electronic",
+      "indie",
+      "experimental"
+    ],
+    "berri txarrak": [
+      "euskal-scene",
+      "rock",
+      "metal"
+    ],
+    "bestia bebe": [
+      "indie",
+      "indie-rock",
+      "garage-rock"
+    ],
+    "beth orton": [
+      "indie",
+      "folk",
+      "electronic"
+    ],
+    "beyonce": [
+      "pop",
+      "soul"
+    ],
+    "beyond the black": [
+      "metal",
+      "symphonic-metal"
+    ],
+    "bicep": [
+      "electronic",
+      "breakbeat",
+      "uk-electronic",
+      "live-av"
+    ],
+    "biffy clyro": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "big freedia": [
+      "electronic",
+      "club",
+      "rap"
+    ],
+    "big thief": [
+      "indie",
+      "indie-rock",
+      "folk"
+    ],
+    "biig piig": [
+      "electronic",
+      "indie-pop",
+      "soul"
+    ],
+    "billie & the kids": [
+      "blues",
+      "rock",
+      "folk"
+    ],
+    "billie eilish": [
+      "pop",
+      "indie",
+      "electronic"
+    ],
+    "billy bragg": [
+      "rock",
+      "metal"
+    ],
+    "billy talent": [
+      "rock",
+      "metal"
+    ],
+    "biok": [
+      "euskal-scene",
+      "electronic",
+      "synthpop"
+    ],
+    "birds in row": [
+      "punk",
+      "post-hardcore"
+    ],
+    "bis": [
+      "indie",
+      "indie-pop",
+      "electronic"
+    ],
+    "bishi": [
+      "experimental",
+      "electronic",
+      "indie"
+    ],
+    "bjork": [
+      "electronic",
+      "experimental",
+      "indie"
+    ],
+    "bjorn again": [
+      "tributo",
+      "pop"
+    ],
+    "black country, new road": [
+      "experimental",
+      "post-rock",
+      "indie-rock"
+    ],
+    "black dyke band": [
+      "clasica",
+      "brass"
+    ],
+    "black horde": [
+      "metal",
+      "rock"
+    ],
+    "black maracas": [
+      "rock",
+      "garage-rock",
+      "spanish-indie"
+    ],
+    "black midi": [
+      "experimental",
+      "rock",
+      "math-rock"
+    ],
+    "black mountain": [
+      "psychedelic",
+      "rock",
+      "indie-rock"
+    ],
+    "black pumas": [
+      "soul",
+      "blues",
+      "psychedelic",
+      "funk"
+    ],
+    "black uhuru": [
+      "reggae",
+      "dub"
+    ],
+    "blackberry smoke": [
+      "rock",
+      "americana",
+      "blues"
+    ],
+    "blackstrobe": [
+      "electronic",
+      "techno",
+      "synthpop"
+    ],
+    "blake": [
+      "rap",
+      "spanish-indie"
+    ],
+    "blasted mechanism": [
+      "electronic",
+      "rock",
+      "experimental"
+    ],
+    "blaze out": [
+      "metal"
+    ],
+    "blaze the trail": [
+      "metal",
+      "punk"
+    ],
+    "bleachers": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "bleed from within": [
+      "metal"
+    ],
+    "blind rage and violence": [
+      "metal",
+      "thrash-metal"
+    ],
+    "bloc party": [
+      "indie-rock",
+      "post-punk",
+      "indie"
+    ],
+    "blondie": [
+      "rock",
+      "pop",
+      "punk"
+    ],
+    "blondshell": [
+      "indie",
+      "rock",
+      "alternative-rock",
+      "grunge"
+    ],
+    "blood orange": [
+      "soul",
+      "funk",
+      "electronic"
+    ],
+    "bloodbath": [
+      "metal",
+      "death-metal"
+    ],
+    "bloodshot bill": [
+      "blues",
+      "garage-rock",
+      "rock"
+    ],
+    "bloodsimple": [
+      "metal",
+      "rock"
+    ],
+    "blossoms": [
+      "indie",
+      "indie-pop",
+      "pop"
+    ],
+    "blur": [
+      "indie",
+      "indie-rock",
+      "pop"
+    ],
+    "bob cosby": [
+      "electronic",
+      "club"
+    ],
+    "bob cosby djs": [
+      "electronic",
+      "club"
+    ],
+    "bob log iii": [
+      "blues",
+      "garage-rock",
+      "experimental"
+    ],
+    "bob vylan": [
+      "punk",
+      "rap",
+      "rock"
+    ],
+    "bobbie dazzle": [
+      "glam-rock",
+      "rock"
+    ],
+    "bolu2 death": [
+      "metal",
+      "electronic"
+    ],
+    "bomba estereo": [
+      "electronic",
+      "indie",
+      "folk"
+    ],
+    "bombay bicycle club": [
+      "indie",
+      "indie-rock",
+      "electronic"
+    ],
+    "bombazine": [
+      "rock",
+      "blues"
+    ],
+    "bon iver": [
+      "indie",
+      "folk",
+      "americana"
+    ],
+    "bonafide": [
+      "rock",
+      "blues"
+    ],
+    "bonde do role": [
+      "electronic",
+      "baile-funk",
+      "club"
+    ],
+    "bonecarver": [
+      "metal",
+      "deathcore"
+    ],
+    "bones of minerva": [
+      "metal",
+      "experimental"
+    ],
+    "bonobo": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "bootie brown": [
+      "rap"
+    ],
+    "boredoms": [
+      "experimental",
+      "rock",
+      "psychedelic"
+    ],
+    "borrokan": [
+      "euskal-scene",
+      "rock",
+      "experimental",
+      "indie"
+    ],
+    "bourbon kings": [
+      "rap",
+      "rock",
+      "euskal-scene"
+    ],
+    "boy azooga": [
+      "indie",
+      "rock"
+    ],
+    "boys noize": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "brand new": [
+      "indie-rock",
+      "punk",
+      "emo"
+    ],
+    "brandi carlile": [
+      "folk",
+      "americana",
+      "cantautor"
+    ],
+    "branko": [
+      "electronic",
+      "club",
+      "experimental"
+    ],
+    "brant bjork": [
+      "rock",
+      "stoner-rock",
+      "psychedelic"
+    ],
+    "brass against": [
+      "rock",
+      "metal",
+      "funk"
+    ],
+    "bridge city sinners": [
+      "folk",
+      "americana"
+    ],
+    "brielah": [
+      "euskal-scene",
+      "ambient",
+      "experimental"
+    ],
+    "brigade loco": [
+      "punk"
+    ],
+    "brigitte fontaine": [
+      "experimental",
+      "pop",
+      "chanson"
+    ],
+    "bring me the horizon": [
+      "rock",
+      "metal",
+      "indie",
+      "nu-metal"
+    ],
+    "bristol reggae orchestra and windrush choir": [
+      "reggae",
+      "coral"
+    ],
+    "british sea power": [
+      "indie",
+      "indie-rock",
+      "post-punk"
+    ],
+    "brittany howard": [
+      "soul",
+      "rock",
+      "blues",
+      "funk"
+    ],
+    "brockhampton": [
+      "rap",
+      "indie"
+    ],
+    "brother": [
+      "rock",
+      "folk"
+    ],
+    "brothers till we die": [
+      "metal",
+      "punk"
+    ],
+    "bruce springsteen & the e street band": [
+      "rock",
+      "americana"
+    ],
+    "brutalismus 3000": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "brutus": [
+      "rock",
+      "indie",
+      "grunge",
+      "experimental"
+    ],
+    "budino": [
+      "electronic",
+      "house",
+      "ambient"
+    ],
+    "bulego": [
+      "pop",
+      "euskal-scene"
+    ],
+    "bullet for my valentine": [
+      "rock",
+      "metal",
+      "indie",
+      "nu-metal"
+    ],
+    "burna boy": [
+      "afrobeats",
+      "pop",
+      "dancehall"
+    ],
+    "burning spear": [
+      "reggae",
+      "roots-reggae",
+      "dub"
+    ],
+    "bury tomorrow": [
+      "metal",
+      "metalcore"
+    ],
+    "buscabulla": [
+      "indie",
+      "electronic",
+      "pop"
+    ],
+    "busta rhymes": [
+      "rap"
+    ],
+    "busy p": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "buzzcocks": [
+      "punk",
+      "pop",
+      "rock"
+    ],
+    "bywater call": [
+      "blues",
+      "soul",
+      "rock"
+    ],
+    "c.o.f.f.i.n.": [
+      "punk",
+      "garage-rock",
+      "rock"
+    ],
+    "ca7riel & paco amoroso": [
+      "rap",
+      "experimental",
+      "electronic"
+    ],
+    "ca7riel y paco amoroso": [
+      "rap",
+      "experimental",
+      "electronic"
+    ],
+    "cabeza de caballo": [
+      "rock",
+      "stoner-rock",
+      "experimental"
+    ],
+    "caboverde": [
+      "rock",
+      "indie",
+      "euskal-scene"
+    ],
+    "cala vento": [
+      "spanish-indie",
+      "indie-rock",
+      "rock"
+    ],
+    "calc": [
+      "indie",
+      "rock",
+      "math-rock"
+    ],
+    "caliban": [
+      "metal",
+      "metalcore"
+    ],
+    "call super": [
+      "electronic",
+      "club",
+      "uk-electronic",
+      "ambient"
+    ],
+    "calvin harris": [
+      "house",
+      "trance",
+      "techno",
+      "hardcore-hardstyle"
+    ],
+    "camera obscura": [
+      "indie",
+      "indie-pop",
+      "twee-pop"
+    ],
+    "cameron winter": [
+      "indie-rock",
+      "rock"
+    ],
+    "camilla cabello": [
+      "pop",
+      "latin"
+    ],
+    "candi staton": [
+      "soul",
+      "disco",
+      "gospel"
+    ],
+    "cane hill": [
+      "metal",
+      "experimental"
+    ],
+    "capitao fausto": [
+      "indie",
+      "pop",
+      "rock"
+    ],
+    "car seat headrest": [
+      "indie",
+      "indie-rock",
+      "lo-fi"
+    ],
+    "cara delevingne": [
+      "pop"
+    ],
+    "cardi b": [
+      "rap"
+    ],
+    "caribou": [
+      "electronic",
+      "experimental",
+      "ambient"
+    ],
+    "carino": [
+      "pop",
+      "spanish-indie",
+      "indie-pop"
+    ],
+    "carista": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "carl cox": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "carl craig": [
+      "electronic",
+      "club",
+      "techno",
+      "house"
+    ],
+    "carlos ares": [
+      "spanish-indie",
+      "folk",
+      "pop"
+    ],
+    "carlos vudu y el clan jukebox plays tom petty": [
+      "tributo",
+      "rock"
+    ],
+    "carlota flaneur": [
+      "spanish-indie",
+      "indie-pop",
+      "folk"
+    ],
+    "carly rae jepsen": [
+      "pop",
+      "indie-pop"
+    ],
+    "carolina deslandes & barbara tinoco": [
+      "pop",
+      "cantautor"
+    ],
+    "carolina durante": [
+      "pop-latino"
+    ],
+    "caroline polachek": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "carpenter brut": [
+      "electronic",
+      "synthwave",
+      "industrial"
+    ],
+    "casiotone for the painfully alone": [
+      "indie",
+      "lo-fi",
+      "electronic"
+    ],
+    "cassandra jenkins": [
+      "folk",
+      "indie",
+      "ambient"
+    ],
+    "cat power": [
+      "indie",
+      "folk",
+      "rock",
+      "cantautor"
+    ],
+    "cathexia": [
+      "metal"
+    ],
+    "catnapp": [
+      "electronic",
+      "experimental",
+      "club"
+    ],
+    "catorce": [
+      "rock",
+      "post-rock",
+      "spanish-indie"
+    ],
+    "cavetown": [
+      "indie",
+      "indie-pop",
+      "folk"
+    ],
+    "cc:disco!": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "ccl": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "cecilia payne": [
+      "spanish-indie",
+      "indie-pop",
+      "euskal-scene"
+    ],
+    "cecilio g.": [
+      "rap"
+    ],
+    "celeste": [
+      "soul",
+      "jazz",
+      "pop"
+    ],
+    "central cee": [
+      "rap",
+      "uk-garage"
+    ],
+    "centro-matic": [
+      "indie",
+      "rock",
+      "americana"
+    ],
+    "chalk": [
+      "indie-rock",
+      "post-punk",
+      "electronic",
+      "indie"
+    ],
+    "chancha via circuito": [
+      "electronic",
+      "experimental",
+      "folk"
+    ],
+    "chanel beads": [
+      "experimental",
+      "indie",
+      "electronic",
+      "ambient"
+    ],
+    "chappell roan": [
+      "pop",
+      "indie-pop"
+    ],
+    "charli xcx": [
+      "electronic",
+      "pop",
+      "club"
+    ],
+    "charli xcx & troye sivan": [
+      "pop",
+      "electronic",
+      "club"
+    ],
+    "charlotte adigery": [
+      "electronic",
+      "experimental",
+      "synthpop"
+    ],
+    "charlotte de witte": [
+      "house",
+      "techno",
+      "electronic",
+      "club"
+    ],
+    "cherie currie": [
+      "rock",
+      "glam-rock",
+      "punk"
+    ],
+    "chic": [
+      "funk",
+      "soul",
+      "pop"
+    ],
+    "chicks on speed": [
+      "electronic",
+      "synthpop",
+      "experimental",
+      "indie"
+    ],
+    "childish gambino": [
+      "rap",
+      "soul",
+      "electronic"
+    ],
+    "childrain": [
+      "euskal-scene",
+      "metal"
+    ],
+    "children of bodom": [
+      "rock",
+      "metal",
+      "indie"
+    ],
+    "chill mafia": [
+      "euskal-scene",
+      "rap",
+      "electronic"
+    ],
+    "chipmunk": [
+      "rap",
+      "pop"
+    ],
+    "chris masuak & the viveiro wave riders association": [
+      "rock",
+      "garage-rock",
+      "spanish-indie"
+    ],
+    "chris robinson brotherhood": [
+      "rock",
+      "folk",
+      "americana"
+    ],
+    "christian lee hutson": [
+      "indie",
+      "folk",
+      "americana",
+      "cantautor"
+    ],
+    "christine and the queens": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "chucho": [
+      "spanish-indie",
+      "indie-rock",
+      "pop"
+    ],
+    "chvrches": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "cigarettes after sex": [
+      "dream-pop",
+      "indie",
+      "ambient",
+      "slowcore"
+    ],
+    "cinerama": [
+      "indie",
+      "indie-pop",
+      "orchestral-pop"
+    ],
+    "circa waves": [
+      "indie",
+      "indie-rock",
+      "rock"
+    ],
+    "circle jerks": [
+      "punk",
+      "hardcore-punk",
+      "rock"
+    ],
+    "city and colour": [
+      "folk",
+      "indie",
+      "americana"
+    ],
+    "ciutat": [
+      "spanish-indie",
+      "electronic",
+      "pop"
+    ],
+    "cl": [
+      "pop",
+      "rap"
+    ],
+    "clare maguire": [
+      "pop",
+      "soul",
+      "cantautor"
+    ],
+    "clem snide": [
+      "indie",
+      "folk",
+      "alternative-country"
+    ],
+    "clint": [
+      "spanish-indie",
+      "post-rock",
+      "instrumental"
+    ],
+    "clipse": [
+      "rap"
+    ],
+    "cloud nothings": [
+      "indie-rock",
+      "punk",
+      "garage-rock"
+    ],
+    "club makumba": [
+      "rock",
+      "experimental",
+      "folk"
+    ],
+    "clutch": [
+      "metal",
+      "hard-rock"
+    ],
+    "cmat": [
+      "indie-pop",
+      "country",
+      "pop"
+    ],
+    "cobra killer": [
+      "electronic",
+      "experimental",
+      "punk"
+    ],
+    "coconot": [
+      "spanish-indie",
+      "indie-pop",
+      "lo-fi"
+    ],
+    "cold cave": [
+      "rock",
+      "indie",
+      "punk",
+      "electronic"
+    ],
+    "cold war kids": [
+      "indie-rock",
+      "rock",
+      "americana"
+    ],
+    "colder": [
+      "electronic",
+      "post-punk",
+      "minimal-synth"
+    ],
+    "coldplay": [
+      "pop",
+      "rock",
+      "indie"
+    ],
+    "colectivo da silva": [
+      "indie",
+      "spanish-indie",
+      "indie-pop",
+      "pop"
+    ],
+    "confidence man": [
+      "electronic",
+      "dance-pop",
+      "club"
+    ],
+    "console": [
+      "electronic",
+      "experimental",
+      "ambient",
+      "indie"
+    ],
+    "control de plagas": [
+      "punk",
+      "spanish-indie"
+    ],
+    "converge": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "cooper": [
+      "spanish-indie",
+      "pop",
+      "mod",
+      "indie-pop"
+    ],
+    "cora novoa": [
+      "electronic",
+      "techno",
+      "ambient"
+    ],
+    "corinne bailey rae": [
+      "soul",
+      "jazz",
+      "pop"
+    ],
+    "cormac": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "corrine bailey rae": [
+      "soul",
+      "jazz"
+    ],
+    "corrosion of conformity": [
+      "metal",
+      "heavy-metal",
+      "sludge-metal"
+    ],
+    "corto.alto": [
+      "jazz",
+      "experimental",
+      "electronic"
+    ],
+    "counting crows": [
+      "rock",
+      "indie",
+      "americana"
+    ],
+    "courtney barnett": [
+      "indie-rock",
+      "post-punk",
+      "electronic",
+      "indie"
+    ],
+    "cradle of filth": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "craig david": [
+      "electronic",
+      "pop",
+      "soul"
+    ],
+    "creeper": [
+      "rock",
+      "punk"
+    ],
+    "crim": [
+      "punk",
+      "rock",
+      "spanish-indie"
+    ],
+    "crisix": [
+      "metal",
+      "thrash-metal",
+      "spanish-indie"
+    ],
+    "cristian varela": [
+      "electronic",
+      "techno"
+    ],
+    "cristian vogel": [
+      "electronic",
+      "techno",
+      "experimental",
+      "club"
+    ],
+    "cro": [
+      "rap",
+      "pop",
+      "electronic"
+    ],
+    "cro!": [
+      "rap",
+      "pop",
+      "electronic"
+    ],
+    "crosby, stills and nash": [
+      "folk-rock",
+      "americana",
+      "rock"
+    ],
+    "crossfaith": [
+      "electronic",
+      "metal",
+      "metalcore"
+    ],
+    "crowded house": [
+      "rock",
+      "indie",
+      "pop-rock"
+    ],
+    "crystal lake": [
+      "metal",
+      "metalcore",
+      "punk"
+    ],
+    "cuir": [
+      "punk",
+      "electronic",
+      "spanish-indie"
+    ],
+    "cult of luna": [
+      "metal",
+      "experimental"
+    ],
+    "cupcakke": [
+      "rap"
+    ],
+    "cupido": [
+      "indie",
+      "pop"
+    ],
+    "current 93": [
+      "experimental",
+      "folk"
+    ],
+    "cut copy": [
+      "electronic",
+      "indie-pop",
+      "synthpop"
+    ],
+    "cymande": [
+      "funk",
+      "soul",
+      "reggae"
+    ],
+    "cymbals eat guitars": [
+      "indie-rock",
+      "math-rock",
+      "rock"
+    ],
+    "cyndi lauper": [
+      "pop",
+      "rock"
+    ],
+    "d-block europe": [
+      "rap"
+    ],
+    "da weasel": [
+      "rap",
+      "rock"
+    ],
+    "dagla": [
+      "electronic",
+      "ambient"
+    ],
+    "dagoba": [
+      "metal",
+      "groove-metal"
+    ],
+    "dakhabrakha": [
+      "world",
+      "folk",
+      "experimental"
+    ],
+    "damiano david": [
+      "rock",
+      "pop"
+    ],
+    "damien rice": [
+      "cantautor",
+      "folk"
+    ],
+    "dan mangan": [
+      "folk",
+      "indie",
+      "cantautor"
+    ],
+    "dani fernandez": [
+      "pop",
+      "cantautor"
+    ],
+    "daniel avery": [
+      "electronic",
+      "club",
+      "techno"
+    ],
+    "daniless": [
+      "electronic",
+      "indie"
+    ],
+    "danko jones": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "danny brown": [
+      "rap",
+      "experimental",
+      "electronic"
+    ],
+    "danny l harle": [
+      "electronic",
+      "synthpop",
+      "club"
+    ],
+    "danzig": [
+      "metal",
+      "rock",
+      "punk"
+    ],
+    "dark dj": [
+      "electronic",
+      "club"
+    ],
+    "dark funeral": [
+      "metal"
+    ],
+    "darkside": [
+      "electronic",
+      "experimental",
+      "psychedelic"
+    ],
+    "dave clarke": [
+      "electronic",
+      "techno",
+      "club"
+    ],
+    "david byrne": [
+      "art-rock",
+      "experimental",
+      "indie",
+      "spanish-indie"
+    ],
+    "david guetta": [
+      "techno",
+      "hard-house",
+      "hardcore-hardstyle",
+      "hard-dance"
+    ],
+    "david holmes": [
+      "electronic",
+      "trip-hop",
+      "ambient"
+    ],
+    "dayna kurtz": [
+      "blues",
+      "folk",
+      "jazz",
+      "americana"
+    ],
+    "daytime tv": [
+      "rock",
+      "indie"
+    ],
+    "de la soul": [
+      "rap",
+      "spanish-indie"
+    ],
+    "de staat": [
+      "rock",
+      "indie-rock",
+      "experimental"
+    ],
+    "dea matrona": [
+      "rock",
+      "indie"
+    ],
+    "dead cross": [
+      "metal",
+      "punk",
+      "experimental"
+    ],
+    "dead elvis & his one man grave": [
+      "garage-rock",
+      "punk",
+      "blues"
+    ],
+    "dead kennedys": [
+      "punk",
+      "hardcore-punk",
+      "post-punk"
+    ],
+    "deadbeatz": [
+      "rock",
+      "garage-rock"
+    ],
+    "deadland ritual": [
+      "rock",
+      "metal"
+    ],
+    "deadmau5": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "death from above 1979": [
+      "rock",
+      "garage-rock",
+      "punk"
+    ],
+    "death in vegas": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "decapitated": [
+      "metal",
+      "death-metal"
+    ],
+    "decibelios joe": [
+      "euskal-scene",
+      "indie-rock",
+      "noise-rock"
+    ],
+    "declan mckenna": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "dee diggs": [
+      "electronic",
+      "club"
+    ],
+    "deejay kamala": [
+      "electronic",
+      "club",
+      "rap"
+    ],
+    "deerhoof": [
+      "indie",
+      "experimental",
+      "math-rock"
+    ],
+    "deerhunter": [
+      "indie",
+      "psychedelic",
+      "experimental"
+    ],
+    "definitive jux live!": [
+      "rap",
+      "electronic"
+    ],
+    "deftones": [
+      "metal",
+      "experimental"
+    ],
+    "del water gap": [
+      "indie",
+      "indie-pop"
+    ],
+    "delaporte": [
+      "spanish-indie",
+      "electronic",
+      "synthpop"
+    ],
+    "dellafuente": [
+      "rap",
+      "flamenco",
+      "spanish-indie"
+    ],
+    "demob happy": [
+      "rock",
+      "garage-rock",
+      "indie"
+    ],
+    "demolition 23": [
+      "rock",
+      "punk"
+    ],
+    "dena": [
+      "stoner",
+      "rock",
+      "euskal-scene"
+    ],
+    "denzel curry": [
+      "rap"
+    ],
+    "depeche mode": [
+      "synthpop",
+      "electronic",
+      "rock"
+    ],
+    "depedro": [
+      "coral",
+      "rock",
+      "pop"
+    ],
+    "depresion sonora": [
+      "indie",
+      "spanish-indie",
+      "post-punk",
+      "synthpop"
+    ],
+    "der dritte raum": [
+      "electronic",
+      "trance",
+      "techno"
+    ],
+    "derby motoreta's burrito kachimba": [
+      "spanish-indie",
+      "psychedelic",
+      "rock"
+    ],
+    "dermot kennedy": [
+      "rock",
+      "indie",
+      "electronic"
+    ],
+    "derrick carter": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "desert": [
+      "electronic",
+      "ambient",
+      "spanish-indie"
+    ],
+    "desire": [
+      "synthpop",
+      "electronic",
+      "indie"
+    ],
+    "destruction": [
+      "metal",
+      "thrash-metal"
+    ],
+    "detroit social club": [
+      "indie-rock",
+      "rock"
+    ],
+    "devendra banhart": [
+      "folk",
+      "psychedelic",
+      "indie"
+    ],
+    "devil in me": [
+      "punk"
+    ],
+    "dewolff": [
+      "rock",
+      "psychedelic",
+      "blues"
+    ],
+    "dharmacide": [
+      "spanish-indie",
+      "post-punk",
+      "shoegaze"
+    ],
+    "diamond dogs": [
+      "rock",
+      "glam-rock",
+      "garage-rock"
+    ],
+    "diana ross": [
+      "soul",
+      "pop",
+      "disco"
+    ],
+    "die antwoord": [
+      "electronic",
+      "rap",
+      "experimental"
+    ],
+    "diego rj (r3)": [
+      "rock",
+      "garage-rock"
+    ],
+    "diiv": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "dijon": [
+      "indie",
+      "soul",
+      "experimental"
+    ],
+    "dillom": [
+      "rap",
+      "experimental"
+    ],
+    "dinamarca": [
+      "electronic",
+      "club",
+      "experimental"
+    ],
+    "dino d'santiago": [
+      "soul",
+      "electronic",
+      "pop"
+    ],
+    "dinosaur jr.": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "diplo": [
+      "electronic",
+      "club",
+      "house"
+    ],
+    "discharge": [
+      "punk",
+      "metal"
+    ],
+    "disclosure": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "disclosure dj set": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "dixon": [
+      "electronic",
+      "club",
+      "pop",
+      "indie"
+    ],
+    "dizzee rascal": [
+      "rock",
+      "old-skool",
+      "pop",
+      "metal"
+    ],
+    "dj coco": [
+      "electronic",
+      "indie",
+      "club"
+    ],
+    "dj dexter": [
+      "electronic",
+      "rap"
+    ],
+    "dj godfather": [
+      "electronic",
+      "club"
+    ],
+    "dj harvey": [
+      "electronic",
+      "club"
+    ],
+    "dj mato": [
+      "electronic",
+      "club"
+    ],
+    "dj mr.howard": [
+      "electronic",
+      "club"
+    ],
+    "dj nobu": [
+      "techno",
+      "electronic",
+      "club"
+    ],
+    "dj psychocandy": [
+      "electronic",
+      "indie",
+      "club"
+    ],
+    "dj rush": [
+      "techno",
+      "electronic",
+      "club"
+    ],
+    "dj shadow": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "dj sta": [
+      "electronic",
+      "club"
+    ],
+    "dj tennis": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "dj yoda": [
+      "electronic",
+      "rap",
+      "experimental"
+    ],
+    "dj’s are not rockstars": [
+      "electronic",
+      "electro",
+      "club"
+    ],
+    "dj/goo": [
+      "electronic",
+      "club"
+    ],
+    "dj/rupture": [
+      "electronic",
+      "experimental",
+      "mashup"
+    ],
+    "djake": [
+      "electronic"
+    ],
+    "djrum": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "djs": [
+      "electronic",
+      "club"
+    ],
+    "doechii": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "doja cat": [
+      "pop",
+      "rap",
+      "electronic"
+    ],
+    "dollar bill & his one man band": [
+      "blues",
+      "rock"
+    ],
+    "dominique a": [
+      "french-pop",
+      "cantautor",
+      "indie"
+    ],
+    "don broco": [
+      "rock",
+      "indie"
+    ],
+    "don mclean": [
+      "folk",
+      "cantautor",
+      "pop"
+    ],
+    "don west": [
+      "indie",
+      "rock"
+    ],
+    "donato dozzy": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "donnacha costello": [
+      "electronic",
+      "ambient",
+      "minimal-techno"
+    ],
+    "dorian": [
+      "spanish-indie",
+      "indie-pop",
+      "synthpop"
+    ],
+    "dorian electra": [
+      "electronic",
+      "pop",
+      "experimental"
+    ],
+    "dreamcatcher": [
+      "electronic",
+      "pop"
+    ],
+    "dropkick murphys": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "drummie": [
+      "electronic",
+      "club"
+    ],
+    "dry cleaning": [
+      "post-punk",
+      "indie-rock",
+      "experimental"
+    ],
+    "dry the river": [
+      "indie",
+      "folk-rock",
+      "indie-rock"
+    ],
+    "dua lipa": [
+      "pop",
+      "electronic"
+    ],
+    "duki": [
+      "rap"
+    ],
+    "eagles of death metal": [
+      "rock",
+      "garage-rock"
+    ],
+    "easy life": [
+      "indie-pop",
+      "rap",
+      "indie"
+    ],
+    "easy star all-stars": [
+      "reggae",
+      "dub"
+    ],
+    "eat meat": [
+      "electronic",
+      "experimental",
+      "industrial"
+    ],
+    "ed harcourt": [
+      "indie",
+      "cantautor",
+      "folk",
+      "piano-rock"
+    ],
+    "ed is dead": [
+      "electronic",
+      "ambient",
+      "experimental",
+      "techno"
+    ],
+    "edison woods": [
+      "indie",
+      "experimental",
+      "chamber-pop"
+    ],
+    "editors": [
+      "indie",
+      "indie-rock",
+      "post-punk"
+    ],
+    "edu anmu": [
+      "electronic",
+      "club"
+    ],
+    "eee gee": [
+      "indie",
+      "pop",
+      "indie-pop"
+    ],
+    "eh, mertxe!": [
+      "euskal-scene",
+      "punk",
+      "rock"
+    ],
+    "eider": [
+      "euskal-scene",
+      "indie",
+      "pop"
+    ],
+    "einsturzende neubauten": [
+      "experimental",
+      "industrial",
+      "rock"
+    ],
+    "el altar del holocausto": [
+      "rock",
+      "indie"
+    ],
+    "el buen hijo": [
+      "spanish-indie",
+      "indie-pop",
+      "pop"
+    ],
+    "el columpio asesino": [
+      "euskal-scene",
+      "spanish-indie",
+      "post-punk",
+      "electronic"
+    ],
+    "el mato a un policia motorizado": [
+      "indie-rock",
+      "spanish-indie"
+    ],
+    "el ultimo vecino": [
+      "verbena",
+      "pop"
+    ],
+    "el viejo zorro y la gallina": [
+      "folk",
+      "rock"
+    ],
+    "elbow": [
+      "indie",
+      "rock",
+      "british"
+    ],
+    "electric monolith": [
+      "rock",
+      "stoner-rock",
+      "psychedelic"
+    ],
+    "elena": [
+      "spanish-indie",
+      "indie-pop",
+      "electronic"
+    ],
+    "ella eyre": [
+      "drum-and-bass",
+      "pop",
+      "electronic",
+      "reggae"
+    ],
+    "ellen alien": [
+      "electronic",
+      "techno",
+      "club"
+    ],
+    "ellen allien": [
+      "electronic",
+      "electro",
+      "acid",
+      "techno"
+    ],
+    "ellen allien & apparat": [
+      "electronic",
+      "techno",
+      "ambient"
+    ],
+    "elton john": [
+      "pop",
+      "rock",
+      "cantautor"
+    ],
+    "eluveitie": [
+      "folk-metal",
+      "metal"
+    ],
+    "elvis costello": [
+      "rock",
+      "pop",
+      "cantautor"
+    ],
+    "elvis costello and the imposters": [
+      "rock",
+      "new-wave",
+      "pop"
+    ],
+    "emiliana torrini": [
+      "indie",
+      "folk",
+      "trip-hop"
+    ],
+    "emma-jean thackray": [
+      "jazz",
+      "electronic",
+      "funk"
+    ],
+    "empire of the sun": [
+      "electronic",
+      "pop",
+      "synthpop"
+    ],
+    "en vogue": [
+      "soul",
+      "pop"
+    ],
+    "eneritz furyak": [
+      "euskal-scene",
+      "folk",
+      "experimental"
+    ],
+    "engineers": [
+      "indie",
+      "shoegaze",
+      "ambient"
+    ],
+    "english teacher": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "enter shikari": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "erabatera": [
+      "euskal-scene",
+      "indie-rock",
+      "rock"
+    ],
+    "eric prydz": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "erik urano": [
+      "spanish-indie",
+      "rap",
+      "electronic",
+      "ambient"
+    ],
+    "erol alkan": [
+      "electronic",
+      "club",
+      "indie"
+    ],
+    "erykah badu": [
+      "soul",
+      "jazz",
+      "funk"
+    ],
+    "escape-ism": [
+      "experimental",
+      "indie",
+      "rock"
+    ],
+    "esg": [
+      "post-punk",
+      "funk",
+      "experimental"
+    ],
+    "eskean kristo": [
+      "rock",
+      "garage-rock",
+      "euskal-scene"
+    ],
+    "esplendor geometrico": [
+      "electronic",
+      "experimental",
+      "industrial",
+      "spanish-indie"
+    ],
+    "ethel cain": [
+      "indie",
+      "dream-pop",
+      "ambient"
+    ],
+    "evaristo": [
+      "punk",
+      "euskal-scene",
+      "rock"
+    ],
+    "experience": [
+      "experimental",
+      "rock",
+      "indie"
+    ],
+    "explosions in the sky": [
+      "indie",
+      "rock",
+      "experimental"
+    ],
+    "ezezez": [
+      "jazz",
+      "punk",
+      "rock",
+      "reggae"
+    ],
+    "ezpalak": [
+      "euskal-scene",
+      "indie-rock",
+      "punk"
+    ],
+    "ezra collective": [
+      "electronic",
+      "club",
+      "rock",
+      "pop"
+    ],
+    "ezra koenig": [
+      "indie",
+      "pop",
+      "rock"
+    ],
+    "fabio & grooverider and the outlook orchestra": [
+      "electronic",
+      "breakbeat",
+      "experimental"
+    ],
+    "facta & k-lone": [
+      "electronic",
+      "uk-garage",
+      "club"
+    ],
+    "fafi abdel nour": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "faith no more": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "faithless": [
+      "house",
+      "trance",
+      "old-skool"
+    ],
+    "fat dog": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "fat white family": [
+      "rock",
+      "post-punk",
+      "garage-rock",
+      "psychedelic"
+    ],
+    "father john misty": [
+      "folk",
+      "indie",
+      "americana"
+    ],
+    "fatoumata diawara": [
+      "folk",
+      "world"
+    ],
+    "favx": [
+      "spanish-indie",
+      "rock",
+      "indie-rock"
+    ],
+    "fear factory": [
+      "rock",
+      "metal",
+      "indie"
+    ],
+    "feeble little horse": [
+      "indie-rock",
+      "noise-pop",
+      "shoegaze"
+    ],
+    "feliz da housecat": [
+      "electronic",
+      "house",
+      "electroclash"
+    ],
+    "femi kuti": [
+      "world",
+      "jazz",
+      "funk"
+    ],
+    "femme falafel": [
+      "indie",
+      "rock"
+    ],
+    "fermin muguruza & afro-basque fire brigade": [
+      "euskal-scene",
+      "reggae",
+      "dub"
+    ],
+    "fernando alfaro & nacho vegas": [
+      "spanish-indie",
+      "indie-rock",
+      "cantautor"
+    ],
+    "fernando alfaro y los alienistas": [
+      "spanish-indie",
+      "rock",
+      "cantautor"
+    ],
+    "fernando navarro": [
+      "cantautor",
+      "rock",
+      "americana"
+    ],
+    "ferran palau": [
+      "folk"
+    ],
+    "fever 333": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "fever ray": [
+      "electronic",
+      "experimental",
+      "ambient"
+    ],
+    "field music": [
+      "indie",
+      "rock",
+      "experimental"
+    ],
+    "finneas": [
+      "indie",
+      "pop",
+      "cantautor"
+    ],
+    "first aid kit": [
+      "folk",
+      "americana",
+      "indie-pop"
+    ],
+    "fischerspooner": [
+      "electronic",
+      "synthpop",
+      "dance-punk",
+      "club"
+    ],
+    "fishbone": [
+      "rock",
+      "funk",
+      "reggae"
+    ],
+    "fisherman's friends": [
+      "folk",
+      "coral"
+    ],
+    "fito & fitipaldis": [
+      "rock",
+      "blues",
+      "euskal-scene"
+    ],
+    "fka twigs": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "fleet foxes": [
+      "folk",
+      "indie",
+      "americana"
+    ],
+    "fleshgod apocalypse": [
+      "metal"
+    ],
+    "floating points": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "florence + the machine": [
+      "indie",
+      "pop",
+      "folk"
+    ],
+    "florence and the machine": [
+      "indie",
+      "indie-rock",
+      "pop"
+    ],
+    "florence arman": [
+      "pop",
+      "indie"
+    ],
+    "florence sinclair": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "flowerovlove": [
+      "indie",
+      "indie-pop"
+    ],
+    "foals": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "folamour": [
+      "techno"
+    ],
+    "folamour (a/v)": [
+      "electronic",
+      "house",
+      "disco"
+    ],
+    "folk bitch trio": [
+      "folk",
+      "indie",
+      "americana"
+    ],
+    "fontaines d.c.": [
+      "post-punk",
+      "indie-rock",
+      "irish",
+      "pop"
+    ],
+    "fontaines dc": [
+      "post-punk",
+      "rock",
+      "indie-rock"
+    ],
+    "foo fighters": [
+      "rock",
+      "indie-rock"
+    ],
+    "foo fighters (billed as \"the churnups\")": [
+      "rock",
+      "metal",
+      "indie"
+    ],
+    "foster the people": [
+      "indie",
+      "indie-pop",
+      "pop"
+    ],
+    "four tet": [
+      "electronic",
+      "uk-electronic",
+      "house",
+      "ambient"
+    ],
+    "foxing": [
+      "indie",
+      "rock",
+      "math-rock"
+    ],
+    "francesco farfa": [
+      "electronic",
+      "trance",
+      "progressive-house"
+    ],
+    "francoiz breut": [
+      "indie-pop",
+      "cantautor",
+      "french-pop"
+    ],
+    "frank carter & the rattlesnakes": [
+      "punk",
+      "rock"
+    ],
+    "franz ferdinand": [
+      "indie-rock",
+      "rock",
+      "post-punk"
+    ],
+    "fred again": [
+      "electronic",
+      "club"
+    ],
+    "fred again..": [
+      "electronic",
+      "club",
+      "ambient"
+    ],
+    "freddie gibbs & madlib": [
+      "rap"
+    ],
+    "freddie gibbs and madlib": [
+      "rap"
+    ],
+    "free city": [
+      "punk",
+      "rock",
+      "euskal-scene"
+    ],
+    "french toast": [
+      "experimental",
+      "indie-rock",
+      "post-rock"
+    ],
+    "friendly fires": [
+      "indie",
+      "electronic",
+      "dance-rock",
+      "pop"
+    ],
+    "front 242": [
+      "electronic",
+      "industrial",
+      "ebm"
+    ],
+    "fujiya & miyagi": [
+      "electronic",
+      "rock",
+      "experimental"
+    ],
+    "fusa nocta": [
+      "electronic",
+      "pop",
+      "spanish-indie"
+    ],
+    "future": [
+      "rap"
+    ],
+    "future bible heroes": [
+      "electronic",
+      "synthpop",
+      "indie-pop"
+    ],
+    "future islands": [
+      "indie",
+      "synthpop",
+      "post-punk"
+    ],
+    "fuzz forward": [
+      "rock",
+      "stoner",
+      "spanish-indie"
+    ],
+    "gabriela richardson": [
+      "spanish-indie",
+      "pop",
+      "electronic"
+    ],
+    "gabriella cilmi": [
+      "pop",
+      "soul",
+      "blues"
+    ],
+    "gabrielle aplin": [
+      "indie",
+      "folk",
+      "pop"
+    ],
+    "gabrielle kwarteng": [
+      "electronic",
+      "club"
+    ],
+    "gabriels": [
+      "soul",
+      "electronic",
+      "experimental"
+    ],
+    "gaerea": [
+      "metal",
+      "black-metal"
+    ],
+    "gang gang dance": [
+      "experimental",
+      "electronic",
+      "indie"
+    ],
+    "gang of youths": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "garbage": [
+      "rock",
+      "indie"
+    ],
+    "garbayo": [
+      "rock",
+      "indie",
+      "pop"
+    ],
+    "garzon": [
+      "spanish-indie",
+      "rock"
+    ],
+    "gavin james": [
+      "pop",
+      "cantautor",
+      "folk"
+    ],
+    "gaz coombes": [
+      "indie",
+      "rock",
+      "pop",
+      "singer-songwriter"
+    ],
+    "gazzi": [
+      "electronic",
+      "club",
+      "uk-garage"
+    ],
+    "geese": [
+      "indie-rock",
+      "rock",
+      "post-punk"
+    ],
+    "gel": [
+      "punk",
+      "rock"
+    ],
+    "generation sex": [
+      "punk",
+      "rock"
+    ],
+    "gengahr": [
+      "indie",
+      "indie-pop",
+      "psychedelic"
+    ],
+    "gentleman clef": [
+      "spanish-indie",
+      "folk",
+      "pop"
+    ],
+    "geordie greep": [
+      "experimental",
+      "rock",
+      "math-rock"
+    ],
+    "george fitzgerald": [
+      "electronic",
+      "ambient",
+      "house"
+    ],
+    "georgia": [
+      "electronic",
+      "synthpop",
+      "pop"
+    ],
+    "ghost": [
+      "rock",
+      "metal"
+    ],
+    "giante": [
+      "euskal-scene",
+      "indie-rock",
+      "rock"
+    ],
+    "ginebras": [
+      "indie",
+      "pop"
+    ],
+    "ginesta": [
+      "indie",
+      "pop",
+      "folk"
+    ],
+    "ginferno": [
+      "spanish-indie",
+      "rock",
+      "experimental"
+    ],
+    "girl in red": [
+      "indie",
+      "indie-pop",
+      "bedroom-pop"
+    ],
+    "girls against boys": [
+      "rock",
+      "metal"
+    ],
+    "girlschool": [
+      "metal",
+      "hard-rock"
+    ],
+    "gisela joao": [
+      "folk",
+      "world"
+    ],
+    "glass animals": [
+      "indie",
+      "electronic",
+      "indie-pop",
+      "psychedelic"
+    ],
+    "glass beams": [
+      "psychedelic",
+      "experimental",
+      "electronic"
+    ],
+    "glassjaw": [
+      "rock",
+      "metal",
+      "experimental"
+    ],
+    "gloria groove": [
+      "pop",
+      "rap",
+      "electronic"
+    ],
+    "gluecifer": [
+      "rock",
+      "garage-rock",
+      "hard-rock"
+    ],
+    "goat": [
+      "psychedelic",
+      "rock",
+      "experimental"
+    ],
+    "godspeed you! black emperor": [
+      "post-rock",
+      "experimental",
+      "ambient"
+    ],
+    "gojira": [
+      "metal",
+      "experimental"
+    ],
+    "gold chains": [
+      "electronic",
+      "electro",
+      "rap",
+      "club"
+    ],
+    "golden silvers": [
+      "indie",
+      "post-punk",
+      "pop"
+    ],
+    "goldie lookin' chain": [
+      "rap",
+      "electronic"
+    ],
+    "gonzales": [
+      "electronic",
+      "jazz",
+      "piano"
+    ],
+    "good neighbours": [
+      "indie",
+      "indie-pop",
+      "pop"
+    ],
+    "gorilla biscuits": [
+      "rock",
+      "metal",
+      "indie",
+      "hardcore-punk"
+    ],
+    "gorillaz": [
+      "indie",
+      "electronic",
+      "pop"
+    ],
+    "gorillaz (replaced u2)": [
+      "indie",
+      "electronic",
+      "pop"
+    ],
+    "gossip": [
+      "indie",
+      "rock",
+      "dance-punk"
+    ],
+    "grace ives": [
+      "electronic",
+      "indie-pop",
+      "synthpop"
+    ],
+    "grace jones": [
+      "electronic",
+      "pop",
+      "soul"
+    ],
+    "gracie abrams": [
+      "pop",
+      "indie-pop",
+      "cantautor"
+    ],
+    "graeme park": [
+      "house"
+    ],
+    "graveyard": [
+      "rock",
+      "blues",
+      "psychedelic"
+    ],
+    "green desert water": [
+      "rock",
+      "psychedelic",
+      "spanish-indie"
+    ],
+    "green velvet": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "greenclass": [
+      "electronic",
+      "indie"
+    ],
+    "greentea peng": [
+      "soul",
+      "dub",
+      "experimental"
+    ],
+    "greta van fleet": [
+      "rock",
+      "blues"
+    ],
+    "grimes": [
+      "electronic",
+      "synthpop",
+      "experimental"
+    ],
+    "griz": [
+      "electronic",
+      "funk",
+      "experimental"
+    ],
+    "groove armada": [
+      "electronic",
+      "house"
+    ],
+    "grupo de expertos sol y nieve": [
+      "spanish-indie",
+      "pop",
+      "folk"
+    ],
+    "grupo de expertos solynieve": [
+      "spanish-indie",
+      "rock",
+      "folk"
+    ],
+    "grupo salvaje": [
+      "spanish-indie",
+      "rock",
+      "indie-rock"
+    ],
+    "gui aly": [
+      "electronic",
+      "indie"
+    ],
+    "guns n' roses": [
+      "rock",
+      "metal"
+    ],
+    "haai": [
+      "electronic",
+      "club"
+    ],
+    "haim": [
+      "pop",
+      "rock",
+      "indie"
+    ],
+    "hak baker": [
+      "indie",
+      "folk",
+      "punk"
+    ],
+    "hal9000": [
+      "electronic",
+      "techno"
+    ],
+    "half foot outside": [
+      "euskal-scene",
+      "indie-rock",
+      "post-hardcore"
+    ],
+    "hallas": [
+      "rock",
+      "indie",
+      "grunge",
+      "experimental"
+    ],
+    "halsey": [
+      "pop",
+      "indie"
+    ],
+    "hamlet": [
+      "metal"
+    ],
+    "hana": [
+      "electronic",
+      "trance",
+      "techno"
+    ],
+    "hangman's chair": [
+      "metal",
+      "doom-metal",
+      "sludge"
+    ],
+    "hard gz": [
+      "rap"
+    ],
+    "headie one": [
+      "rap"
+    ],
+    "heal": [
+      "indie",
+      "post-punk",
+      "rock"
+    ],
+    "heartworms": [
+      "post-punk",
+      "rock"
+    ],
+    "heilung": [
+      "experimental",
+      "folk",
+      "ambient"
+    ],
+    "helena": [
+      "indie",
+      "pop"
+    ],
+    "helena hauff": [
+      "electronic",
+      "club",
+      "techno",
+      "hard-house"
+    ],
+    "hell": [
+      "electronic",
+      "techno",
+      "experimental"
+    ],
+    "hemlocke springs": [
+      "indie-pop",
+      "synthpop",
+      "indie"
+    ],
+    "henge": [
+      "rock",
+      "electrónica"
+    ],
+    "herbie hancock": [
+      "jazz",
+      "fusion",
+      "electronic"
+    ],
+    "hidrogenesse": [
+      "spanish-indie",
+      "synthpop",
+      "electronic"
+    ],
+    "high vis": [
+      "punk",
+      "post-punk"
+    ],
+    "higher power": [
+      "punk",
+      "alternative-rock"
+    ],
+    "highlights": [
+      "indie",
+      "rock"
+    ],
+    "highly suspect": [
+      "rock",
+      "metal",
+      "indie",
+      "nu-metal"
+    ],
+    "hinds": [
+      "spanish-indie",
+      "indie-rock",
+      "garage-rock"
+    ],
+    "hofe": [
+      "electronic",
+      "indie-pop",
+      "club",
+      "euskal-scene"
+    ],
+    "hofe x 4:40": [
+      "euskal-scene",
+      "rap",
+      "electronic"
+    ],
+    "holger czukay": [
+      "electronic",
+      "experimental",
+      "krautrock",
+      "ambient"
+    ],
+    "holly humberstone": [
+      "rock",
+      "indie",
+      "electronic"
+    ],
+    "hombre lobo internacional": [
+      "garage-rock",
+      "punk"
+    ],
+    "honey dijon": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "honney.azz x b-mywingz": [
+      "electronic",
+      "club",
+      "experimental"
+    ],
+    "hoonine": [
+      "euskal-scene",
+      "indie",
+      "pop"
+    ],
+    "hope tala": [
+      "soul",
+      "pop"
+    ],
+    "horsegiirl": [
+      "electronic",
+      "club",
+      "punk"
+    ],
+    "hot chip": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "hot chip megamix": [
+      "electronic",
+      "synthpop",
+      "dance",
+      "indie"
+    ],
+    "hudson mohawke": [
+      "electronic",
+      "experimental",
+      "rap"
+    ],
+    "hugo race & michelangelo russo": [
+      "experimental",
+      "blues",
+      "rock"
+    ],
+    "hunee": [
+      "electronic",
+      "club",
+      "techno",
+      "house"
+    ],
+    "hurray for the riff raff": [
+      "folk",
+      "americana",
+      "indie"
+    ],
+    "hurts": [
+      "techno",
+      "hardcore-hardstyle"
+    ],
+    "hvob live": [
+      "electronic",
+      "ambient",
+      "club"
+    ],
+    "i am kloot": [
+      "indie",
+      "indie-pop",
+      "folk"
+    ],
+    "i love ufo": [
+      "euskal-scene",
+      "indie",
+      "rock"
+    ],
+    "iamddb": [
+      "soul",
+      "rap",
+      "electronic"
+    ],
+    "ian pooley": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "ibibio sound machine": [
+      "electronic",
+      "funk",
+      "afrobeat"
+    ],
+    "ider": [
+      "indie-pop",
+      "electronic",
+      "indie"
+    ],
+    "idi bihotz": [
+      "euskal-scene",
+      "metal"
+    ],
+    "idles": [
+      "post-punk",
+      "punk",
+      "indie-rock",
+      "rock"
+    ],
+    "iggy pop": [
+      "rock",
+      "punk"
+    ],
+    "iggy pop’s stooges": [
+      "rock",
+      "punk",
+      "garage-rock"
+    ],
+    "ignite": [
+      "punk"
+    ],
+    "ikara colt": [
+      "punk",
+      "post-punk",
+      "indie-rock",
+      "garage-rock"
+    ],
+    "ill nino": [
+      "metal",
+      "nu-metal"
+    ],
+    "imagine dragons": [
+      "rock",
+      "pop"
+    ],
+    "imelda may": [
+      "rock",
+      "blues",
+      "rockabilly"
+    ],
+    "imogen heap": [
+      "electronic",
+      "indie",
+      "synthpop"
+    ],
+    "in case of fire": [
+      "rock",
+      "indie"
+    ],
+    "incubus": [
+      "rock",
+      "metal",
+      "indie"
+    ],
+    "infinity song": [
+      "folk",
+      "soul",
+      "pop"
+    ],
+    "inglorious": [
+      "rock",
+      "hard-rock"
+    ],
+    "inhaler": [
+      "indie",
+      "indie-rock",
+      "rock"
+    ],
+    "inmir": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "interlinked by birmingham royal ballet": [
+      "clasica",
+      "experimental"
+    ],
+    "internet 2": [
+      "spanish-indie",
+      "indie-pop"
+    ],
+    "interpol": [
+      "post-punk",
+      "indie-rock",
+      "indie"
+    ],
+    "iseo & dodosound": [
+      "euskal-scene",
+      "reggae",
+      "dub",
+      "electronic"
+    ],
+    "ishmael ensemble": [
+      "jazz",
+      "electronic",
+      "ambient"
+    ],
+    "isis": [
+      "electronic",
+      "house",
+      "acid"
+    ],
+    "isobel campbell": [
+      "indie",
+      "folk",
+      "dream-pop"
+    ],
+    "ivan smagghe": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "izaro": [
+      "cantautor"
+    ],
+    "j balvin": [
+      "urban",
+      "regula",
+      "pop"
+    ],
+    "j mascis": [
+      "indie-rock",
+      "alternative-rock",
+      "folk"
+    ],
+    "j.f. leon": [
+      "rock",
+      "americana"
+    ],
+    "jack johnson": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "jackson browne": [
+      "folk",
+      "americana",
+      "cantautor"
+    ],
+    "jacob collier": [
+      "jazz",
+      "soul",
+      "experimental"
+    ],
+    "jade thirlwall": [
+      "pop",
+      "dance-pop"
+    ],
+    "jalen ngonda": [
+      "soul",
+      "blues"
+    ],
+    "james": [
+      "spanish-indie",
+      "rock",
+      "indie-rock",
+      "pop"
+    ],
+    "james blake": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "james chance & the contortions": [
+      "post-punk",
+      "no-wave",
+      "jazz"
+    ],
+    "james hunter": [
+      "soul",
+      "blues",
+      "r-b"
+    ],
+    "james taylor quartet": [
+      "jazz",
+      "funk",
+      "soul"
+    ],
+    "jamie webster": [
+      "folk",
+      "rock",
+      "indie"
+    ],
+    "jamie xx": [
+      "electronic",
+      "indie",
+      "club"
+    ],
+    "jane's addiction": [
+      "rock",
+      "indie",
+      "metal"
+    ],
+    "janelle monae": [
+      "pop",
+      "soul",
+      "funk",
+      "electronic"
+    ],
+    "janus lester": [
+      "electrónica",
+      "folk",
+      "pop"
+    ],
+    "japanese breakfast": [
+      "indie",
+      "indie-pop",
+      "dream-pop"
+    ],
+    "jarvis cocker": [
+      "indie",
+      "rock",
+      "pop"
+    ],
+    "jason forrest": [
+      "electronic",
+      "breakbreak",
+      "experimental"
+    ],
+    "jason isbell and the 400 unit": [
+      "rock",
+      "americana",
+      "folk"
+    ],
+    "jason mraz": [
+      "pop",
+      "folk"
+    ],
+    "jasss": [
+      "electronic",
+      "techno"
+    ],
+    "jd mcpherson": [
+      "americana",
+      "blues",
+      "rock"
+    ],
+    "jeff mills": [
+      "electronic",
+      "techno",
+      "electro"
+    ],
+    "jennie": [
+      "pop",
+      "rap"
+    ],
+    "jennifer cardini": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "jennifer loveless": [
+      "electronic",
+      "club"
+    ],
+    "jessica pratt": [
+      "folk",
+      "indie",
+      "dream-pop"
+    ],
+    "jessie ware": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "jhay cortez": [
+      "rap"
+    ],
+    "jhon acquaviva": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "jimena amarillo": [
+      "electrónica",
+      "pop"
+    ],
+    "jinjer": [
+      "rock",
+      "metal",
+      "indie",
+      "nu-metal"
+    ],
+    "joan jett & the blackhearts": [
+      "rock",
+      "punk"
+    ],
+    "job jobse": [
+      "techno",
+      "tech-house",
+      "electro-house",
+      "electronic"
+    ],
+    "jody wildgoose": [
+      "folk",
+      "cantautor"
+    ],
+    "joe bonamassa": [
+      "blues",
+      "rock"
+    ],
+    "joe crepusculo": [
+      "spanish-indie",
+      "electronic",
+      "pop"
+    ],
+    "joe la reina": [
+      "spanish-indie",
+      "indie-pop",
+      "folk"
+    ],
+    "joey bada$$": [
+      "rap"
+    ],
+    "joey valence & brae": [
+      "rap",
+      "electronic"
+    ],
+    "john fogerty": [
+      "rock",
+      "americana"
+    ],
+    "john grant": [
+      "indie",
+      "pop",
+      "cantautor"
+    ],
+    "john lord fonda live": [
+      "electronic",
+      "techno",
+      "experimental"
+    ],
+    "john newman": [
+      "house",
+      "trance",
+      "techno",
+      "hardcore-hardstyle"
+    ],
+    "john parish": [
+      "indie-rock",
+      "alternative-rock",
+      "experimental"
+    ],
+    "john paul keith": [
+      "americana",
+      "rock"
+    ],
+    "john roderick": [
+      "indie",
+      "cantautor",
+      "indie-rock"
+    ],
+    "john talabot": [
+      "electronic",
+      "house",
+      "club",
+      "techno"
+    ],
+    "johnny marr": [
+      "rock",
+      "indie"
+    ],
+    "jonathan bree": [
+      "indie",
+      "experimental",
+      "pop"
+    ],
+    "jools holland": [
+      "jazz",
+      "blues",
+      "boogie-woogie"
+    ],
+    "jools holland & his rhythm & blues orchestra": [
+      "blues",
+      "jazz",
+      "soul"
+    ],
+    "jordan rakei": [
+      "soul",
+      "jazz",
+      "electronic"
+    ],
+    "jorge palma": [
+      "cantautor",
+      "folk"
+    ],
+    "jorge reyes": [
+      "electronic",
+      "experimental",
+      "ambient",
+      "folk"
+    ],
+    "joris voorn": [
+      "techno"
+    ],
+    "jorja smith": [
+      "soul",
+      "pop"
+    ],
+    "jose padilla (dj)": [
+      "electronic",
+      "ambient",
+      "balearic",
+      "house"
+    ],
+    "josh wink": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "joshua radin": [
+      "folk",
+      "indie",
+      "cantautor"
+    ],
+    "joy crookes": [
+      "soul",
+      "pop"
+    ],
+    "judas priest": [
+      "metal",
+      "rock"
+    ],
+    "judeline": [
+      "spanish-indie",
+      "pop",
+      "experimental"
+    ],
+    "juicy bae": [
+      "rap",
+      "spanish-indie"
+    ],
+    "julia colom": [
+      "folk",
+      "cantautor"
+    ],
+    "julia jacklin": [
+      "folk",
+      "indie",
+      "singer-songwriter"
+    ],
+    "julie byrne": [
+      "folk",
+      "ambient",
+      "indie"
+    ],
+    "julie delpy": [
+      "pop",
+      "folk",
+      "cantautor"
+    ],
+    "julieta": [
+      "pop",
+      "electronic"
+    ],
+    "jungle": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "junkie xl": [
+      "electronic",
+      "breakbeat",
+      "industrial"
+    ],
+    "jupiter & okwess international": [
+      "world-music",
+      "afrobeat",
+      "funk"
+    ],
+    "just": [
+      "electronic"
+    ],
+    "justice": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "kacey musgraves": [
+      "folk",
+      "americana",
+      "pop"
+    ],
+    "kae tempest": [
+      "rap",
+      "spoken-word",
+      "experimental"
+    ],
+    "kaiser chiefs": [
+      "rock",
+      "pop"
+    ],
+    "kali uchis": [
+      "pop",
+      "soul",
+      "indie"
+    ],
+    "kanda bongo man": [
+      "world",
+      "dance"
+    ],
+    "kaotiko": [
+      "euskal-scene",
+      "punk",
+      "rock"
+    ],
+    "kara jackson": [
+      "folk",
+      "experimental",
+      "soul"
+    ],
+    "karavana": [
+      "spanish-indie",
+      "indie-rock",
+      "garage-rock"
+    ],
+    "kate bollinger": [
+      "indie-pop",
+      "folk",
+      "pop"
+    ],
+    "kate nash": [
+      "indie-pop",
+      "pop",
+      "cantautor"
+    ],
+    "katy perry": [
+      "pop"
+    ],
+    "kause 4 konflikt": [
+      "punk",
+      "euskal-scene"
+    ],
+    "kaytranada": [
+      "electronic",
+      "house",
+      "funk"
+    ],
+    "keane": [
+      "pop",
+      "rock"
+    ],
+    "kelis": [
+      "electronic",
+      "pop",
+      "soul"
+    ],
+    "kelly lee owens": [
+      "electronic",
+      "techno-pop",
+      "dream-pop",
+      "uk-electronic"
+    ],
+    "kelman duran & pedro da linha": [
+      "electronic",
+      "club",
+      "experimental"
+    ],
+    "ken ishii": [
+      "electronic",
+      "techno",
+      "club"
+    ],
+    "kendrick lamar": [
+      "rap"
+    ],
+    "kenny beats": [
+      "electronic",
+      "rap",
+      "experimental"
+    ],
+    "kenny rogers": [
+      "country",
+      "folk",
+      "pop"
+    ],
+    "kero kero bonito": [
+      "indie-pop",
+      "electronic"
+    ],
+    "kevin parker": [
+      "indie",
+      "psychedelic",
+      "rock"
+    ],
+    "khruangbin": [
+      "indie",
+      "psychedelic",
+      "funk"
+    ],
+    "ki/ki": [
+      "house",
+      "techno",
+      "electronic",
+      "club"
+    ],
+    "kid 606": [
+      "electronic",
+      "experimental",
+      "idm"
+    ],
+    "kids of rage": [
+      "punk",
+      "spanish-indie"
+    ],
+    "kikagaku moyo": [
+      "psychedelic",
+      "rock",
+      "folk"
+    ],
+    "killer mike": [
+      "rap"
+    ],
+    "killing joke": [
+      "post-punk",
+      "rock",
+      "experimental"
+    ],
+    "killswitch engage": [
+      "metal",
+      "hard-rock"
+    ],
+    "kim deal": [
+      "indie-rock",
+      "rock",
+      "indie"
+    ],
+    "kinara": [
+      "electronic"
+    ],
+    "king automatic": [
+      "garage-rock",
+      "experimental",
+      "electronic"
+    ],
+    "king diamond": [
+      "metal"
+    ],
+    "king gizzard & the lizard wizard": [
+      "rock",
+      "metal",
+      "indie",
+      "synth-pop"
+    ],
+    "king krule": [
+      "indie",
+      "experimental",
+      "jazz"
+    ],
+    "king princess": [
+      "indie-pop",
+      "pop"
+    ],
+    "kingfishr": [
+      "folk",
+      "indie",
+      "americana"
+    ],
+    "kings of leon": [
+      "rock",
+      "indie-rock"
+    ],
+    "kitai": [
+      "rock",
+      "indie",
+      "spanish-indie"
+    ],
+    "kitty, daisy & lewis": [
+      "blues",
+      "rockabilly",
+      "rhythm-and-blues"
+    ],
+    "kneecap": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "knocked loose": [
+      "metal",
+      "punk"
+    ],
+    "koffee": [
+      "dancehall",
+      "reggae"
+    ],
+    "kojey radical": [
+      "rap",
+      "soul",
+      "electronic"
+    ],
+    "kokoscha": [
+      "spanish-indie",
+      "indie-pop",
+      "post-punk"
+    ],
+    "kokoshca": [
+      "euskal-scene",
+      "indie-rock",
+      "rock"
+    ],
+    "kompakt sound system": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "kontrust": [
+      "metal",
+      "alternative-metal"
+    ],
+    "korpiklaani": [
+      "rock",
+      "metal",
+      "hard-rock"
+    ],
+    "kreator": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "krept and konan": [
+      "rap"
+    ],
+    "kris kristofferson": [
+      "folk",
+      "americana",
+      "cantautor"
+    ],
+    "krystal klear": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "kula shaker": [
+      "indie",
+      "psychedelic",
+      "rock"
+    ],
+    "kvelertak": [
+      "metal",
+      "punk",
+      "rock"
+    ],
+    "kylesa": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "kylie minogue": [
+      "pop",
+      "electronic"
+    ],
+    "l-r": [
+      "folk",
+      "experimental",
+      "rock"
+    ],
+    "l'imperatrice": [
+      "electronic",
+      "indie-pop",
+      "funk"
+    ],
+    "l7": [
+      "punk",
+      "grunge",
+      "rock"
+    ],
+    "la buena vida": [
+      "spanish-indie",
+      "indie-pop",
+      "euskal-scene"
+    ],
+    "la casa azul": [
+      "pop",
+      "indie"
+    ],
+    "la dispute": [
+      "post-hardcore",
+      "indie",
+      "rock"
+    ],
+    "la elite": [
+      "spanish-indie",
+      "punk",
+      "synthpop"
+    ],
+    "la femme": [
+      "indie",
+      "synthpop",
+      "psychedelic"
+    ],
+    "la habitacion roja": [
+      "spanish-indie",
+      "indie",
+      "indie-rock"
+    ],
+    "la m.o.d.a.": [
+      "folk",
+      "rock",
+      "spanish-indie"
+    ],
+    "la paloma": [
+      "indie-rock",
+      "post-punk",
+      "spanish-indie"
+    ],
+    "la pegatina": [
+      "jazz"
+    ],
+    "la perra blanco": [
+      "rock",
+      "soul"
+    ],
+    "la plazuela": [
+      "spanish-indie",
+      "flamenco",
+      "electronic"
+    ],
+    "la presidente": [
+      "electronic",
+      "indie"
+    ],
+    "la zowi": [
+      "rap",
+      "spanish-indie"
+    ],
+    "lady banana": [
+      "rock",
+      "garage-rock",
+      "spanish-indie"
+    ],
+    "lady gaga": [
+      "pop",
+      "dance-pop",
+      "electronic"
+    ],
+    "lagwagon": [
+      "jazz",
+      "punk",
+      "rock",
+      "pop"
+    ],
+    "laia": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "lamb of god": [
+      "metal"
+    ],
+    "lambchop": [
+      "americana",
+      "indie",
+      "folk"
+    ],
+    "lana del rey": [
+      "indie",
+      "pop",
+      "dream-pop"
+    ],
+    "landmvrks": [
+      "metal",
+      "metalcore",
+      "punk"
+    ],
+    "lankum": [
+      "folk",
+      "experimental",
+      "drone"
+    ],
+    "larry tee": [
+      "electronic",
+      "electroclash",
+      "club"
+    ],
+    "las dolores": [
+      "spanish-indie",
+      "post-punk",
+      "garage-rock"
+    ],
+    "las ligas menores": [
+      "indie-rock",
+      "indie-pop",
+      "spanish-indie"
+    ],
+    "las odio": [
+      "spanish-indie",
+      "punk",
+      "indie-rock"
+    ],
+    "las petunias": [
+      "indie",
+      "punk",
+      "pop"
+    ],
+    "las vaquitas": [
+      "spanish-indie",
+      "folk",
+      "indie-pop"
+    ],
+    "laura marling": [
+      "folk",
+      "indie",
+      "cantautor"
+    ],
+    "lauren harris": [
+      "rock"
+    ],
+    "laurent garnier": [
+      "techno",
+      "electronic",
+      "house"
+    ],
+    "laurie wright": [
+      "indie",
+      "rock",
+      "pop"
+    ],
+    "lay low": [
+      "folk",
+      "country",
+      "americana"
+    ],
+    "lcd soundsystem": [
+      "indie",
+      "electronic",
+      "dance-punk"
+    ],
+    "le hammond inferno": [
+      "electronic",
+      "indie",
+      "lounge"
+    ],
+    "le jonathan reilly": [
+      "spanish-indie",
+      "indie-rock",
+      "lo-fi"
+    ],
+    "le tigre": [
+      "electronic",
+      "indie",
+      "punk"
+    ],
+    "lee bains iii & the glory fires": [
+      "rock",
+      "americana"
+    ],
+    "lee rocker": [
+      "rockabilly",
+      "blues",
+      "rock"
+    ],
+    "leftfield": [
+      "electronic",
+      "techno",
+      "electro"
+    ],
+    "lefty": [
+      "rock",
+      "indie"
+    ],
+    "legowelt": [
+      "electronic",
+      "techno",
+      "ambient"
+    ],
+    "lendakaris muertos": [
+      "punk",
+      "rock"
+    ],
+    "leo jimenez": [
+      "metal",
+      "rock"
+    ],
+    "leon benavente": [
+      "spanish-indie",
+      "indie-rock",
+      "rock"
+    ],
+    "leon bridges": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "lepoka": [
+      "metal",
+      "folk"
+    ],
+    "lepora": [
+      "rock",
+      "euskal-scene"
+    ],
+    "leprous": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "les amazones d'afrique": [
+      "world",
+      "folk"
+    ],
+    "les robots": [
+      "rock",
+      "electronic"
+    ],
+    "les savy fav": [
+      "indie-rock",
+      "post-punk",
+      "punk"
+    ],
+    "lester y eliza": [
+      "spanish-indie",
+      "indie-pop"
+    ],
+    "let's eat grandma": [
+      "experimental",
+      "pop",
+      "indie",
+      "synthpop"
+    ],
+    "lewis capaldi": [
+      "pop",
+      "cantautor"
+    ],
+    "lewis capaldi (billed as tba)": [
+      "pop",
+      "cantautor",
+      "soul"
+    ],
+    "lewis ofman": [
+      "electronic",
+      "indie",
+      "synthpop"
+    ],
+    "lhast": [
+      "rap",
+      "electronic"
+    ],
+    "liam gallagher": [
+      "rock",
+      "indie-rock",
+      "britpop"
+    ],
+    "lianne la havas": [
+      "soul",
+      "folk",
+      "pop"
+    ],
+    "libe": [
+      "euskal-scene",
+      "rock",
+      "indie-rock"
+    ],
+    "lil nas x": [
+      "pop",
+      "rap"
+    ],
+    "lily allen": [
+      "pop",
+      "indie-pop"
+    ],
+    "linda martini": [
+      "indie-rock",
+      "post-punk"
+    ],
+    "lionheart": [
+      "metal",
+      "punk"
+    ],
+    "lisa & the lips": [
+      "soul",
+      "funk"
+    ],
+    "little simz": [
+      "rap",
+      "soul",
+      "electronic"
+    ],
+    "lizzo": [
+      "pop",
+      "soul",
+      "funk"
+    ],
+    "lloyd cole": [
+      "indie",
+      "pop",
+      "cantautor"
+    ],
+    "lluis llach": [
+      "cantautor",
+      "folk",
+      "spanish-indie"
+    ],
+    "lo-fidelity allstars": [
+      "electronic",
+      "breakbeat",
+      "big-beat"
+    ],
+    "lola young": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "london grammar": [
+      "indie",
+      "dream-pop",
+      "electronic"
+    ],
+    "lorde": [
+      "pop",
+      "indie-pop"
+    ],
+    "lords of altamont": [
+      "rock",
+      "garage-rock",
+      "punk"
+    ],
+    "lori meyers": [
+      "spanish-indie",
+      "indie-rock",
+      "pop"
+    ],
+    "los bitchos": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "los carradine": [
+      "spanish-indie",
+      "indie-rock",
+      "power-pop"
+    ],
+    "los duques de monterrey": [
+      "rock",
+      "garage-rock"
+    ],
+    "los enemigos": [
+      "blues",
+      "rock"
+    ],
+    "los hacheros": [
+      "latin",
+      "salsa",
+      "jazz"
+    ],
+    "los invaders": [
+      "indie-rock",
+      "electronic"
+    ],
+    "los mambo jambo": [
+      "rock",
+      "jazz",
+      "blues",
+      "instrumental"
+    ],
+    "los planetas": [
+      "spanish-indie",
+      "indie-rock",
+      "psychedelic"
+    ],
+    "los punsetes": [
+      "indie-rock",
+      "spanish-indie",
+      "rock",
+      "indie"
+    ],
+    "los ronaldos": [
+      "spanish-indie",
+      "rock"
+    ],
+    "los straitjackets": [
+      "rock",
+      "metal"
+    ],
+    "los torontos": [
+      "rock",
+      "garage-rock",
+      "rhythm-and-blues"
+    ],
+    "los zigarros": [
+      "blues",
+      "rock"
+    ],
+    "lost angeles": [
+      "indie-pop",
+      "pop"
+    ],
+    "lost angeles djs": [
+      "electronic",
+      "club"
+    ],
+    "lostprophets": [
+      "rock",
+      "metal",
+      "alternative-rock"
+    ],
+    "lostregos": [
+      "metal",
+      "folk",
+      "spanish-indie"
+    ],
+    "lou reed": [
+      "rock",
+      "experimental",
+      "cantautor"
+    ],
+    "louis cole": [
+      "jazz",
+      "electronic",
+      "experimental"
+    ],
+    "louis dunford": [
+      "cantautor",
+      "folk",
+      "pop"
+    ],
+    "love of lesbian": [
+      "spanish-indie",
+      "indie",
+      "pop"
+    ],
+    "loyle carner": [
+      "rap",
+      "jazz"
+    ],
+    "lucero": [
+      "americana",
+      "rock",
+      "folk"
+    ],
+    "lucinda williams": [
+      "americana",
+      "folk",
+      "rock"
+    ],
+    "lucy val": [
+      "indie",
+      "pop"
+    ],
+    "luke slater": [
+      "electronic",
+      "techno",
+      "ambient"
+    ],
+    "lukiek": [
+      "euskal-scene",
+      "indie-rock",
+      "rock",
+      "indie"
+    ],
+    "lykke li": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "m.i.a.": [
+      "electronic",
+      "rap",
+      "experimental"
+    ],
+    "m83": [
+      "electronic",
+      "indie",
+      "synthpop"
+    ],
+    "mabel": [
+      "pop",
+      "electronic",
+      "soul"
+    ],
+    "mac demarco": [
+      "indie",
+      "indie-pop",
+      "rock"
+    ],
+    "macaco": [
+      "flamenco",
+      "reggae",
+      "soul"
+    ],
+    "maceo parker": [
+      "funk",
+      "jazz",
+      "soul"
+    ],
+    "machina": [
+      "rock",
+      "metal",
+      "euskal-scene"
+    ],
+    "machine girl": [
+      "electronic",
+      "experimental",
+      "industrial",
+      "punk"
+    ],
+    "machine gun kelly": [
+      "rock",
+      "pop-punk",
+      "rap"
+    ],
+    "macromassa": [
+      "electronic",
+      "experimental",
+      "industrial",
+      "spanish-indie"
+    ],
+    "mad martin trio": [
+      "americana",
+      "rock"
+    ],
+    "mad professor": [
+      "electronic",
+      "club",
+      "techno",
+      "house"
+    ],
+    "maelstrom & louisahhh": [
+      "electronic",
+      "techno",
+      "experimental"
+    ],
+    "magdalena bay": [
+      "synthpop",
+      "indie-pop",
+      "electronic"
+    ],
+    "maggie rogers": [
+      "indie",
+      "pop",
+      "folk"
+    ],
+    "mahalia": [
+      "soul",
+      "pop"
+    ],
+    "main line 10": [
+      "punk",
+      "spanish-indie"
+    ],
+    "maisie peters": [
+      "pop",
+      "indie-pop"
+    ],
+    "makaya mccraven": [
+      "jazz",
+      "experimental"
+    ],
+    "malibu": [
+      "ambient",
+      "electronic"
+    ],
+    "malko": [
+      "euskal-scene",
+      "rock"
+    ],
+    "mall grab": [
+      "techno",
+      "hard-house",
+      "hard-trance",
+      "hard-dance"
+    ],
+    "mallu magalhaes": [
+      "folk",
+      "indie-pop"
+    ],
+    "mamagigi's": [
+      "rock",
+      "garage-rock"
+    ],
+    "man or astro-man?": [
+      "indie",
+      "experimental",
+      "surf-rock"
+    ],
+    "mando diao": [
+      "rock",
+      "indie-rock",
+      "pop"
+    ],
+    "manel": [
+      "indie-pop",
+      "spanish-indie"
+    ],
+    "manel cruz": [
+      "indie",
+      "rock",
+      "cantautor"
+    ],
+    "maneskin": [
+      "rock",
+      "alternative-rock"
+    ],
+    "manic street preachers": [
+      "rock",
+      "indie-rock",
+      "post-punk"
+    ],
+    "mannequin pussy": [
+      "punk",
+      "indie-rock",
+      "garage-rock"
+    ],
+    "manos de topo": [
+      "spanish-indie",
+      "indie-pop",
+      "cantautor"
+    ],
+    "manuka honey": [
+      "electronic",
+      "club",
+      "experimental"
+    ],
+    "mao morta": [
+      "indie-rock",
+      "post-punk",
+      "electronic",
+      "indie"
+    ],
+    "marah": [
+      "americana",
+      "folk",
+      "rock"
+    ],
+    "marala": [
+      "folk",
+      "cantautor"
+    ],
+    "marcel dettmann": [
+      "techno",
+      "electronic",
+      "house",
+      "club"
+    ],
+    "margo price": [
+      "americana",
+      "country",
+      "folk"
+    ],
+    "maria arnal": [
+      "spanish-indie",
+      "folk",
+      "experimental",
+      "euskal-scene"
+    ],
+    "maria arnal i marcel bages": [
+      "spanish-indie",
+      "folk",
+      "experimental",
+      "pop"
+    ],
+    "maria del mar bonet": [
+      "folk",
+      "cantautor"
+    ],
+    "maria escarmiento": [
+      "spanish-indie",
+      "pop",
+      "electronic"
+    ],
+    "maria guadana": [
+      "spanish-indie",
+      "folk",
+      "rock"
+    ],
+    "maria hein": [
+      "indie-pop",
+      "folk"
+    ],
+    "maria jose llergo": [
+      "flamenco",
+      "pop",
+      "experimental"
+    ],
+    "maribou state": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "marina": [
+      "pop",
+      "indie-pop"
+    ],
+    "marina and the diamonds": [
+      "pop",
+      "indie-pop",
+      "synthpop"
+    ],
+    "mark ambor": [
+      "pop",
+      "folk",
+      "indie"
+    ],
+    "markus schulz": [
+      "electronic",
+      "trance",
+      "club"
+    ],
+    "marte lasarte": [
+      "indie",
+      "rock",
+      "euskal-scene"
+    ],
+    "martini bros": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "mary gauthier": [
+      "americana",
+      "folk",
+      "cantautor",
+      "blues"
+    ],
+    "masego": [
+      "soul",
+      "jazz",
+      "funk"
+    ],
+    "massive attack": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "master boot record": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "master musicians of joujouka": [
+      "world-music",
+      "experimental",
+      "folk"
+    ],
+    "mastodon": [
+      "metal",
+      "rock"
+    ],
+    "mastodonte": [
+      "spanish-indie",
+      "rock",
+      "pop"
+    ],
+    "matt elliott": [
+      "folk",
+      "experimental",
+      "indie"
+    ],
+    "matthew halsall": [
+      "jazz",
+      "ambient",
+      "spiritual-jazz"
+    ],
+    "mattias el mansouri": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "mavis staples": [
+      "soul",
+      "gospel",
+      "blues"
+    ],
+    "mazoni": [
+      "spanish-indie",
+      "indie-pop",
+      "rock"
+    ],
+    "mc50": [
+      "rock",
+      "garage-rock",
+      "punk"
+    ],
+    "me and that man": [
+      "blues",
+      "folk",
+      "rock"
+    ],
+    "me fritos and the gimme cheetos": [
+      "rock",
+      "punk",
+      "euskal-scene"
+    ],
+    "meat puppets": [
+      "indie",
+      "rock",
+      "punk"
+    ],
+    "megan thee stallion": [
+      "rap"
+    ],
+    "megane mercury": [
+      "spanish-indie",
+      "pop",
+      "electronic"
+    ],
+    "megara": [
+      "metal",
+      "rock",
+      "spanish-indie"
+    ],
+    "melenas": [
+      "euskal-scene",
+      "spanish-indie",
+      "garage-rock",
+      "indie-pop"
+    ],
+    "melissa etheridge": [
+      "rock",
+      "pop",
+      "americana"
+    ],
+    "meltdown": [
+      "metal",
+      "punk",
+      "spanish-indie"
+    ],
+    "melvins": [
+      "rock",
+      "indie",
+      "grunge",
+      "experimental"
+    ],
+    "men i trust": [
+      "indie",
+      "dream-pop",
+      "indie-pop"
+    ],
+    "menta": [
+      "spanish-indie",
+      "indie-rock",
+      "post-punk"
+    ],
+    "merca bae": [
+      "electronic",
+      "club",
+      "breakbeat"
+    ],
+    "merina gris": [
+      "euskal-scene",
+      "electronic",
+      "pop"
+    ],
+    "metallica": [
+      "metal",
+      "rock"
+    ],
+    "metric": [
+      "indie-rock",
+      "synthpop",
+      "indie-pop"
+    ],
+    "metrika": [
+      "rap",
+      "urban"
+    ],
+    "metronomy": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "meu": [
+      "spanish-indie",
+      "indie-rock",
+      "lo-fi"
+    ],
+    "meute": [
+      "electronic",
+      "techno",
+      "experimental"
+    ],
+    "mexrrissey": [
+      "world",
+      "pop",
+      "rock",
+      "indie"
+    ],
+    "mezerg": [
+      "electronic",
+      "experimental",
+      "house"
+    ],
+    "micah p. hinson": [
+      "americana",
+      "folk",
+      "cantautor"
+    ],
+    "michael gira": [
+      "experimental",
+      "rock",
+      "dark-ambient",
+      "folk"
+    ],
+    "michael kiwanuka": [
+      "soul",
+      "folk",
+      "blues"
+    ],
+    "michael mayer": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "micky & the buzz": [
+      "rockabilly",
+      "garage-rock",
+      "euskal-scene"
+    ],
+    "migala": [
+      "spanish-indie",
+      "experimental",
+      "slowcore",
+      "folk"
+    ],
+    "mike servito": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "miles kane": [
+      "rock",
+      "indie-rock",
+      "pop"
+    ],
+    "miley cyrus": [
+      "pop",
+      "rock"
+    ],
+    "miley cyrus (replacing cardi b)": [
+      "pop",
+      "rock"
+    ],
+    "milk teeth": [
+      "punk",
+      "rock",
+      "grunge"
+    ],
+    "millencolin": [
+      "punk",
+      "hardcore-punk",
+      "hard-rock"
+    ],
+    "mind enterprises": [
+      "electronic",
+      "synthpop",
+      "disco"
+    ],
+    "miqui brightside": [
+      "electronic",
+      "club",
+      "house"
+    ],
+    "mirua": [
+      "euskal-scene",
+      "indie-pop",
+      "electronic"
+    ],
+    "misconduct": [
+      "punk",
+      "rock"
+    ],
+    "mishima": [
+      "spanish-indie",
+      "indie-pop",
+      "pop",
+      "rock"
+    ],
+    "misiva": [
+      "rock",
+      "punk",
+      "euskal-scene"
+    ],
+    "miss grit": [
+      "experimental",
+      "indie",
+      "electronic"
+    ],
+    "miss kittin": [
+      "electronic",
+      "club"
+    ],
+    "mitski": [
+      "indie",
+      "indie-rock",
+      "pop"
+    ],
+    "mixmaster morris": [
+      "electronic",
+      "techno",
+      "electro"
+    ],
+    "mj lenderman": [
+      "indie-rock",
+      "americana",
+      "folk"
+    ],
+    "mk.gee": [
+      "indie",
+      "experimental",
+      "pop"
+    ],
+    "ml buch": [
+      "experimental",
+      "ambient",
+      "indie"
+    ],
+    "moby": [
+      "electronic",
+      "ambient",
+      "house"
+    ],
+    "moderat": [
+      "electronic",
+      "ambient",
+      "techno"
+    ],
+    "modeselektor": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "modeselektor live": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "modest mouse": [
+      "indie-rock",
+      "rock"
+    ],
+    "modey lemon": [
+      "garage-rock",
+      "indie-rock",
+      "psychedelic"
+    ],
+    "mogwai": [
+      "experimental",
+      "rock",
+      "indie"
+    ],
+    "molchat doma": [
+      "post-punk",
+      "synthpop",
+      "electronic"
+    ],
+    "molina molina": [
+      "spanish-indie",
+      "pop",
+      "synthpop"
+    ],
+    "moonchild sanelly": [
+      "electronic",
+      "experimental",
+      "club"
+    ],
+    "mora": [
+      "latin",
+      "reggaeton",
+      "pop"
+    ],
+    "morad": [
+      "rap",
+      "spanish-indie"
+    ],
+    "morgan": [
+      "electronic",
+      "club"
+    ],
+    "mori": [
+      "euskal-scene",
+      "indie-pop",
+      "electronic"
+    ],
+    "morning again": [
+      "metal",
+      "punk"
+    ],
+    "mos def": [
+      "rap"
+    ],
+    "moses sumney": [
+      "soul",
+      "experimental",
+      "indie"
+    ],
+    "mother mother": [
+      "rock",
+      "indie",
+      "alternative-rock"
+    ],
+    "motorhead": [
+      "rock",
+      "metal",
+      "punk"
+    ],
+    "mott the hoople": [
+      "rock",
+      "glam-rock"
+    ],
+    "mount kimbie": [
+      "electronic",
+      "ambient",
+      "post-dubstep",
+      "experimental"
+    ],
+    "moura": [
+      "rock",
+      "folk",
+      "psychedelic"
+    ],
+    "mourn": [
+      "spanish-indie",
+      "indie-rock",
+      "post-punk"
+    ],
+    "mr cool b2b mr hyde": [
+      "electronic",
+      "club",
+      "house"
+    ],
+    "mr hudson": [
+      "pop",
+      "electronic",
+      "r-b"
+    ],
+    "ms. lauryn hill": [
+      "soul",
+      "rap"
+    ],
+    "ms. nina": [
+      "urban",
+      "electronic"
+    ],
+    "muchachito bombo infierno": [
+      "folk",
+      "pop",
+      "rock"
+    ],
+    "mueveloreina": [
+      "electronic",
+      "spanish-indie",
+      "urban"
+    ],
+    "mujeres": [
+      "jazz"
+    ],
+    "mulatu astatke": [
+      "jazz",
+      "experimental",
+      "folk"
+    ],
+    "municipal waste": [
+      "metal",
+      "thrash-metal",
+      "punk"
+    ],
+    "munk (gomma dj’s)": [
+      "electronic",
+      "house",
+      "disco",
+      "club"
+    ],
+    "muse": [
+      "rock",
+      "indie",
+      "electronic"
+    ],
+    "mute": [
+      "rock"
+    ],
+    "my bloody valentine": [
+      "shoegaze",
+      "indie",
+      "rock",
+      "noise-pop"
+    ],
+    "my morning jacket": [
+      "rock",
+      "americana",
+      "folk"
+    ],
+    "mykki blanco": [
+      "electronic",
+      "experimental",
+      "rap"
+    ],
+    "n*e*r*d": [
+      "rap",
+      "funk",
+      "rock"
+    ],
+    "nacho vegas": [
+      "spanish-indie",
+      "cantautor",
+      "folk"
+    ],
+    "nacho vegas y las esferas invisibles": [
+      "spanish-indie",
+      "cantautor",
+      "folk"
+    ],
+    "nadia rose": [
+      "rap"
+    ],
+    "nadine shah": [
+      "indie",
+      "post-punk",
+      "art-rock"
+    ],
+    "nando discontrol": [
+      "electronic",
+      "club",
+      "house"
+    ],
+    "nao": [
+      "soul",
+      "electronic"
+    ],
+    "nas": [
+      "rap"
+    ],
+    "nasty": [
+      "rock",
+      "metal",
+      "indie",
+      "hardcore-punk"
+    ],
+    "natalia lacunza": [
+      "euskal-scene",
+      "spanish-indie",
+      "pop",
+      "indie-pop"
+    ],
+    "nathan micay": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "nathy peluso": [
+      "rap",
+      "soul",
+      "pop"
+    ],
+    "nazar": [
+      "electronic",
+      "experimental",
+      "club"
+    ],
+    "nebula": [
+      "rock",
+      "garage-rock"
+    ],
+    "neil young and the chrome hearts": [
+      "rock",
+      "folk",
+      "blues"
+    ],
+    "neila": [
+      "metal",
+      "experimental"
+    ],
+    "nelly furtado": [
+      "pop",
+      "electronic",
+      "folk"
+    ],
+    "neuman": [
+      "spanish-indie",
+      "indie-rock",
+      "rock",
+      "indie"
+    ],
+    "new order": [
+      "electronic",
+      "synthpop",
+      "indie"
+    ],
+    "newdad": [
+      "indie",
+      "shoegaze",
+      "dream-pop"
+    ],
+    "neyna": [
+      "pop",
+      "soul"
+    ],
+    "nhil": [
+      "soul",
+      "funk",
+      "euskal-scene"
+    ],
+    "nia archives": [
+      "electronic",
+      "breakbeat",
+      "club"
+    ],
+    "nick cave & the bad seeds": [
+      "rock",
+      "post-punk",
+      "experimental"
+    ],
+    "nick cave and the bad seeds": [
+      "rock",
+      "post-punk",
+      "experimental"
+    ],
+    "nick lowe": [
+      "rock",
+      "metal"
+    ],
+    "nicki nicole": [
+      "rap",
+      "pop",
+      "electronic"
+    ],
+    "nico duportal and his rhytim dudes": [
+      "blues",
+      "americana"
+    ],
+    "nicola cruz": [
+      "electronic",
+      "experimental",
+      "ambient"
+    ],
+    "nicola cruz live": [
+      "electronic",
+      "experimental"
+    ],
+    "nidia": [
+      "electronic",
+      "experimental",
+      "club"
+    ],
+    "nightmares on wax": [
+      "house",
+      "trance",
+      "old-skool"
+    ],
+    "nile rodgers & chic": [
+      "funk",
+      "soul",
+      "disco"
+    ],
+    "nils frahm": [
+      "ambient",
+      "experimental",
+      "electronic"
+    ],
+    "nilufer yanya": [
+      "indie",
+      "indie-rock"
+    ],
+    "nina coyote eta chico tornado": [
+      "punk",
+      "metal",
+      "rock"
+    ],
+    "nina kravitz": [
+      "techno",
+      "electronic",
+      "house"
+    ],
+    "nina kraviz": [
+      "electronic",
+      "club",
+      "techno",
+      "house"
+    ],
+    "nina nastasia": [
+      "folk",
+      "indie",
+      "cantautor"
+    ],
+    "ninajirachi": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "nine inch nails": [
+      "rock",
+      "electronic",
+      "industrial",
+      "alternative-rock"
+    ],
+    "nitin sawhney": [
+      "electronic",
+      "ambient",
+      "jazz",
+      "experimental"
+    ],
+    "no neck blues band": [
+      "experimental",
+      "blues",
+      "psychedelic"
+    ],
+    "noah kahan": [
+      "folk",
+      "indie",
+      "americana",
+      "pop"
+    ],
+    "noel gallagher's high flying birds": [
+      "rock",
+      "indie",
+      "pop"
+    ],
+    "noel gallagher’s high flying birds": [
+      "rock",
+      "pop",
+      "spanish-indie"
+    ],
+    "nøgen": [
+      "folk",
+      "pop"
+    ],
+    "noisy": [
+      "electronic",
+      "indie",
+      "rap"
+    ],
+    "noname": [
+      "rap",
+      "soul",
+      "jazz"
+    ],
+    "norah jones": [
+      "jazz",
+      "folk",
+      "cantautor"
+    ],
+    "nothing but thieves": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "nourished by time": [
+      "electronic",
+      "soul",
+      "indie",
+      "lo-fi"
+    ],
+    "nova twins": [
+      "rock",
+      "punk",
+      "experimental"
+    ],
+    "novedades carminha": [
+      "spanish-indie",
+      "garage-rock",
+      "pop"
+    ],
+    "nu genea": [
+      "electronic",
+      "funk",
+      "disco"
+    ],
+    "nubiyan twist": [
+      "jazz",
+      "soul",
+      "funk"
+    ],
+    "nubya garcia": [
+      "clásica",
+      "jazz",
+      "electrónica",
+      "rap"
+    ],
+    "nuevo catecismo catolico": [
+      "euskal-scene",
+      "punk",
+      "rock"
+    ],
+    "numbers": [
+      "indie",
+      "experimental",
+      "post-punk"
+    ],
+    "numen": [
+      "tributo",
+      "coral",
+      "metal"
+    ],
+    "nun": [
+      "electronic",
+      "experimental"
+    ],
+    "nunatak": [
+      "spanish-indie",
+      "folk",
+      "indie-rock"
+    ],
+    "nusar3000": [
+      "electronic",
+      "experimental",
+      "club"
+    ],
+    "nxworries": [
+      "soul",
+      "rap",
+      "funk"
+    ],
+    "obongjayar": [
+      "soul",
+      "electronic",
+      "experimental"
+    ],
+    "octo octa": [
+      "techno",
+      "tech-house",
+      "electro-house",
+      "electronic"
+    ],
+    "of monsters and men": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "off!": [
+      "punk",
+      "rock"
+    ],
+    "ogazon": [
+      "electronic",
+      "club"
+    ],
+    "oki moki": [
+      "euskal-scene",
+      "indie-rock",
+      "lo-fi"
+    ],
+    "oklou": [
+      "electronic",
+      "ambient",
+      "dream-pop"
+    ],
+    "olatz salvador": [
+      "electrónica"
+    ],
+    "old crow medicine show": [
+      "folk",
+      "americana",
+      "country"
+    ],
+    "olivia dean": [
+      "soul",
+      "pop"
+    ],
+    "olivia rodrigo": [
+      "pop",
+      "indie",
+      "rock"
+    ],
+    "oma totem": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "omago": [
+      "euskal-scene",
+      "indie",
+      "rock"
+    ],
+    "omah lay": [
+      "electronic",
+      "pop",
+      "soul"
+    ],
+    "omar apollo": [
+      "pop",
+      "soul",
+      "indie-pop"
+    ],
+    "omar souleyman": [
+      "electronic",
+      "experimental"
+    ],
+    "one direction drive": [
+      "tributo"
+    ],
+    "onza": [
+      "metal",
+      "rock"
+    ],
+    "opeth": [
+      "metal",
+      "progressive"
+    ],
+    "optimo": [
+      "house"
+    ],
+    "oques grasses": [
+      "pop",
+      "reggae",
+      "folk"
+    ],
+    "orbital": [
+      "electronic",
+      "techno",
+      "ambient"
+    ],
+    "orchestra baobab": [
+      "folk"
+    ],
+    "ornatos violeta": [
+      "rock",
+      "indie"
+    ],
+    "os quatro e meia": [
+      "pop",
+      "folk"
+    ],
+    "oscar mulero": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "oso leone": [
+      "spanish-indie",
+      "experimental",
+      "ambient"
+    ],
+    "our hollow, our home": [
+      "metal",
+      "metalcore"
+    ],
+    "ouri": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "outgravity": [
+      "electronic",
+      "breakbeat"
+    ],
+    "overmono": [
+      "electronic",
+      "uk-garage",
+      "breakbeat",
+      "club"
+    ],
+    "oxia": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "ozric tentacles": [
+      "folk",
+      "funk",
+      "indie",
+      "world"
+    ],
+    "pablopablo": [
+      "pop",
+      "electronic",
+      "indie",
+      "experimental"
+    ],
+    "pabst": [
+      "rock",
+      "grunge",
+      "garage-rock"
+    ],
+    "palace": [
+      "indie",
+      "indie-rock"
+    ],
+    "paloma faith": [
+      "pop",
+      "soul",
+      "jazz"
+    ],
+    "paolo nutini": [
+      "soul",
+      "folk",
+      "rock"
+    ],
+    "papillon": [
+      "rap",
+      "electronic"
+    ],
+    "paradise lost": [
+      "rock",
+      "metal",
+      "indie"
+    ],
+    "parcels": [
+      "indie",
+      "pop",
+      "funk"
+    ],
+    "paris paloma": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "parker & lily": [
+      "indie",
+      "dream-pop",
+      "folk"
+    ],
+    "parkway drive": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "parov stelar": [
+      "electronic",
+      "electro-swing",
+      "jazz"
+    ],
+    "parquesvr": [
+      "spanish-indie",
+      "rock",
+      "euskal-scene",
+      "punk"
+    ],
+    "parquet courts": [
+      "indie",
+      "punk",
+      "garage-rock",
+      "post-punk"
+    ],
+    "party hard dj": [
+      "electronic",
+      "club"
+    ],
+    "pat briggs (psychotica)": [
+      "rock",
+      "indie",
+      "experimental"
+    ],
+    "patti smith": [
+      "rock",
+      "metal"
+    ],
+    "paul carrack": [
+      "pop",
+      "soul",
+      "rock"
+    ],
+    "paul heaton": [
+      "pop",
+      "indie",
+      "cantautor"
+    ],
+    "paul kalkbrenner": [
+      "techno"
+    ],
+    "paul mccartney": [
+      "rock",
+      "pop",
+      "classic-rock"
+    ],
+    "paul oakenfold": [
+      "house",
+      "clásica",
+      "disco-house"
+    ],
+    "paul simon": [
+      "folk",
+      "pop",
+      "world-music"
+    ],
+    "paula tape": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "pauline en la playa": [
+      "spanish-indie",
+      "indie-pop",
+      "folk"
+    ],
+    "pavement": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "pavvla": [
+      "indie",
+      "indie-pop",
+      "spanish-indie"
+    ],
+    "peaches": [
+      "electronic",
+      "electroclash",
+      "punk",
+      "experimental"
+    ],
+    "pearl jam": [
+      "rock",
+      "grunge"
+    ],
+    "pearson sound": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "pedro da linha b2b riot": [
+      "electronic",
+      "club"
+    ],
+    "peggy gou": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "pelo mono": [
+      "rock",
+      "blues",
+      "experimental"
+    ],
+    "pendulum": [
+      "electronic",
+      "drum-and-bass",
+      "rock"
+    ],
+    "perfume": [
+      "electronic",
+      "pop",
+      "synthpop"
+    ],
+    "perfume genius": [
+      "indie",
+      "experimental",
+      "pop"
+    ],
+    "perry farrell's kind heaven orchestra": [
+      "rock",
+      "indie",
+      "experimental"
+    ],
+    "persefone": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "pet fennec": [
+      "spanish-indie",
+      "indie-pop",
+      "dream-pop"
+    ],
+    "pet shop boys": [
+      "electronic",
+      "synthpop",
+      "pop"
+    ],
+    "pete doherty": [
+      "indie",
+      "rock",
+      "indie-rock"
+    ],
+    "philip h. anselmo & the illegals perform pantera": [
+      "metal",
+      "tributo"
+    ],
+    "phoebe bridgers": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "phoenix": [
+      "indie",
+      "indie-pop",
+      "rock"
+    ],
+    "phonos": [
+      "electronic",
+      "experimental",
+      "clásica"
+    ],
+    "photay": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "pil.t": [
+      "euskal-scene",
+      "rock",
+      "metal"
+    ],
+    "pinkpantheress": [
+      "electronic",
+      "uk-garage",
+      "pop"
+    ],
+    "pip blom": [
+      "indie",
+      "indie-rock",
+      "pop"
+    ],
+    "pixey": [
+      "indie-pop",
+      "electronic"
+    ],
+    "pixies": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "pj harvey": [
+      "indie",
+      "rock",
+      "experimental"
+    ],
+    "placebo": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "plaid": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "playa cuberris": [
+      "spanish-indie",
+      "indie-rock"
+    ],
+    "playback maracas": [
+      "electronic",
+      "indie",
+      "synthpop"
+    ],
+    "playboi carti": [
+      "rap",
+      "electronic"
+    ],
+    "pol": [
+      "indie",
+      "pop",
+      "electronic"
+    ],
+    "polo & pan": [
+      "electronic",
+      "indie",
+      "house"
+    ],
+    "polysics": [
+      "electronic",
+      "indie",
+      "rock"
+    ],
+    "pony bravo": [
+      "spanish-indie",
+      "rock",
+      "psychedelic"
+    ],
+    "porches": [
+      "indie",
+      "synthpop",
+      "dream-pop",
+      "indie-pop"
+    ],
+    "posdnuos": [
+      "rap"
+    ],
+    "power trip": [
+      "metal",
+      "punk",
+      "thrash-metal"
+    ],
+    "powersolo": [
+      "garage-rock",
+      "rock"
+    ],
+    "pretty girls make graves": [
+      "post-punk",
+      "indie-rock",
+      "punk"
+    ],
+    "primal scream": [
+      "rock",
+      "indie-rock",
+      "electronic"
+    ],
+    "primus": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "prin’ la la": [
+      "spanish-indie",
+      "indie-pop",
+      "twee"
+    ],
+    "princess nokia": [
+      "rap",
+      "indie"
+    ],
+    "princess superstar": [
+      "electronic",
+      "rap",
+      "club"
+    ],
+    "prophets of rage": [
+      "rock",
+      "metal",
+      "rap"
+    ],
+    "prosumer": [
+      "electronic",
+      "club"
+    ],
+    "protomartyr": [
+      "indie-rock",
+      "post-punk",
+      "electronic",
+      "indie"
+    ],
+    "psilicon flesh": [
+      "euskal-scene",
+      "rock",
+      "indie-rock"
+    ],
+    "psychedelic porn crumpets": [
+      "psychedelic",
+      "rock",
+      "indie-rock"
+    ],
+    "psychic tv": [
+      "experimental",
+      "electronic",
+      "industrial"
+    ],
+    "psychick warriors ov gaia": [
+      "electronic",
+      "experimental",
+      "ambient",
+      "industrial"
+    ],
+    "public image limited": [
+      "post-punk",
+      "experimental",
+      "rock"
+    ],
+    "public image ltd": [
+      "post-punk",
+      "experimental",
+      "rock"
+    ],
+    "pulp": [
+      "indie",
+      "indie-pop",
+      "spanish-indie"
+    ],
+    "pulp (billed as \"patchwork\")": [
+      "indie",
+      "rock",
+      "britpop"
+    ],
+    "purple disco machine": [
+      "electronic",
+      "house",
+      "funk"
+    ],
+    "puscifer": [
+      "rock",
+      "electronic",
+      "experimental"
+    ],
+    "pusha t": [
+      "rap"
+    ],
+    "pussycat and the dirty johnsons": [
+      "punk",
+      "rock"
+    ],
+    "queens of the stone age": [
+      "metal",
+      "rock"
+    ],
+    "quentin gas & los zingaros": [
+      "spanish-indie",
+      "flamenco",
+      "psychedelic"
+    ],
+    "queralt lahoz": [
+      "flamenco",
+      "soul",
+      "spanish-indie"
+    ],
+    "quique gonzalez": [
+      "rock",
+      "americana",
+      "cantautor",
+      "spanish-indie"
+    ],
+    "rachel chinouriri": [
+      "indie",
+      "indie-pop",
+      "soul"
+    ],
+    "radio free alice": [
+      "post-punk",
+      "indie-rock",
+      "rock"
+    ],
+    "radio moscow": [
+      "rock",
+      "psychedelic",
+      "blues-rock"
+    ],
+    "rag'n'bone man": [
+      "pop",
+      "rap",
+      "blues",
+      "soul"
+    ],
+    "rahim": [
+      "electronic",
+      "rap",
+      "experimental"
+    ],
+    "ralph myerz and the jack herren band": [
+      "electronic",
+      "disco",
+      "psychedelic"
+    ],
+    "ralphie choo": [
+      "experimental",
+      "pop",
+      "spanish-indie"
+    ],
+    "raly": [
+      "folk",
+      "cantautor"
+    ],
+    "ravyn lenae": [
+      "soul",
+      "indie"
+    ],
+    "raye": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "razorlight": [
+      "indie-rock",
+      "rock",
+      "pop"
+    ],
+    "reckless kelly": [
+      "americana",
+      "country",
+      "rock"
+    ],
+    "red axes": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "red gurd": [
+      "rock",
+      "metal"
+    ],
+    "red hand band": [
+      "indie-rock",
+      "rock"
+    ],
+    "red hot chili peppers": [
+      "rock",
+      "alternative-rock",
+      "funk-rock"
+    ],
+    "red hot chilli peppers": [
+      "rock",
+      "alternative-rock",
+      "funk-rock"
+    ],
+    "red velvet": [
+      "pop"
+    ],
+    "redd kross": [
+      "indie",
+      "rock",
+      "garage-rock"
+    ],
+    "reef": [
+      "house",
+      "rock",
+      "pop",
+      "indie"
+    ],
+    "regina spektor": [
+      "indie-pop",
+      "cantautor",
+      "piano-rock"
+    ],
+    "reigning sound": [
+      "garage-rock",
+      "rock",
+      "americana"
+    ],
+    "reignwolf": [
+      "rock",
+      "blues",
+      "garage-rock"
+    ],
+    "rels b": [
+      "rap",
+      "soul",
+      "spanish-indie"
+    ],
+    "rema": [
+      "pop",
+      "afrobeats"
+    ],
+    "remate": [
+      "spanish-indie",
+      "cantautor",
+      "experimental"
+    ],
+    "renaldo & clara": [
+      "indie-pop",
+      "pop"
+    ],
+    "repion": [
+      "rock",
+      "indie",
+      "pop"
+    ],
+    "residente": [
+      "rap",
+      "urban",
+      "latin"
+    ],
+    "reverend beat-man ft. sister nicole izobel garcia": [
+      "blues",
+      "garage-rock",
+      "punk"
+    ],
+    "rewind dj’s": [
+      "electronic",
+      "club",
+      "indie"
+    ],
+    "rews": [
+      "rock",
+      "indie"
+    ],
+    "rex the dog": [
+      "electronic",
+      "synthpop",
+      "house"
+    ],
+    "reyes torio": [
+      "folk",
+      "cantautor"
+    ],
+    "richard hawley": [
+      "indie",
+      "pop",
+      "rock"
+    ],
+    "richie hawtin": [
+      "electronic",
+      "club",
+      "pop",
+      "indie"
+    ],
+    "rick astley": [
+      "rock",
+      "pop"
+    ],
+    "ride": [
+      "indie-rock",
+      "shoegaze"
+    ],
+    "rigoberta bandini": [
+      "spanish-indie",
+      "pop",
+      "synthpop"
+    ],
+    "rilo kiley": [
+      "indie",
+      "indie-rock",
+      "indie-pop"
+    ],
+    "rina sawayama": [
+      "pop",
+      "electronic",
+      "dance-pop"
+    ],
+    "rise against": [
+      "punk",
+      "rock",
+      "indie"
+    ],
+    "rita ora": [
+      "pop",
+      "dance-pop",
+      "soul"
+    ],
+    "rival sons": [
+      "rock",
+      "metal"
+    ],
+    "rizzle kicks": [
+      "pop",
+      "rap",
+      "funk"
+    ],
+    "robbie williams": [
+      "pop",
+      "rock"
+    ],
+    "robert finley": [
+      "blues",
+      "soul"
+    ],
+    "robert jon & the wreck": [
+      "rock",
+      "blues"
+    ],
+    "robert plant & alison krauss": [
+      "americana",
+      "folk",
+      "rock"
+    ],
+    "robert smith": [
+      "post-punk",
+      "rock",
+      "indie"
+    ],
+    "robyn": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "roc marciano": [
+      "rap"
+    ],
+    "rock nights": [
+      "rock",
+      "indie"
+    ],
+    "rod stewart": [
+      "rock",
+      "pop",
+      "blues"
+    ],
+    "rodeo": [
+      "rock",
+      "euskal-scene"
+    ],
+    "rodrigo cuevas": [
+      "electrónica"
+    ],
+    "roisin murphy": [
+      "electronic",
+      "pop",
+      "club"
+    ],
+    "rojuu": [
+      "spanish-indie",
+      "experimental",
+      "rap"
+    ],
+    "role model": [
+      "indie-pop",
+      "pop"
+    ],
+    "rolling blackouts coastal fever": [
+      "indie",
+      "indie-rock",
+      "rock"
+    ],
+    "rolling stones": [
+      "rock",
+      "blues-rock",
+      "classic-rock"
+    ],
+    "roman flugel": [
+      "electronic",
+      "club"
+    ],
+    "rombo": [
+      "spanish-indie",
+      "indie-pop"
+    ],
+    "romy": [
+      "electronic",
+      "club",
+      "uk-electronic",
+      "techno"
+    ],
+    "roni size": [
+      "electronic",
+      "drum-and-bass",
+      "breakbeat"
+    ],
+    "roosevelt": [
+      "electronic",
+      "synthpop",
+      "indie-pop"
+    ],
+    "rosalia": [
+      "pop",
+      "flamenco",
+      "experimental",
+      "urban"
+    ],
+    "royal blood": [
+      "rock",
+      "metal"
+    ],
+    "royel otis": [
+      "indie-pop",
+      "indie-rock"
+    ],
+    "royksopp": [
+      "electronic",
+      "synthpop",
+      "ambient"
+    ],
+    "rudiger": [
+      "indie",
+      "folk",
+      "euskal-scene"
+    ],
+    "rudimental": [
+      "drum-and-bass",
+      "pop",
+      "electronic",
+      "reggae"
+    ],
+    "rufus du sol": [
+      "electronic",
+      "dance",
+      "house"
+    ],
+    "rufus t. firefly": [
+      "spanish-indie",
+      "psychedelic",
+      "indie-rock"
+    ],
+    "rufus wainwright": [
+      "cantautor",
+      "pop",
+      "indie"
+    ],
+    "rumer": [
+      "pop",
+      "folk",
+      "soul"
+    ],
+    "run the jewels": [
+      "rap",
+      "electronic"
+    ],
+    "ruper ordorika": [
+      "euskal-scene",
+      "cantautor",
+      "folk"
+    ],
+    "rural zombies": [
+      "euskal-scene",
+      "indie-rock",
+      "synthpop"
+    ],
+    "rusowsky": [
+      "spanish-indie",
+      "indie-pop",
+      "electronic"
+    ],
+    "ry x": [
+      "electronic",
+      "ambient",
+      "indie"
+    ],
+    "sabaton": [
+      "metal"
+    ],
+    "sabrina carpenter": [
+      "pop"
+    ],
+    "saint etienne": [
+      "indie",
+      "indie-pop",
+      "electronic"
+    ],
+    "sal del coche": [
+      "jazz"
+    ],
+    "salem": [
+      "electronic",
+      "witch-house",
+      "experimental",
+      "rap"
+    ],
+    "sam fender": [
+      "indie-rock",
+      "rock",
+      "indie"
+    ],
+    "sam smith": [
+      "pop",
+      "soul"
+    ],
+    "samantha hudson": [
+      "spanish-indie",
+      "electronic",
+      "pop"
+    ],
+    "sammy virji": [
+      "electronic",
+      "uk-garage",
+      "club"
+    ],
+    "sampha": [
+      "electronic",
+      "soul",
+      "experimental",
+      "ambient"
+    ],
+    "sandwell district": [
+      "electronic",
+      "techno",
+      "ambient"
+    ],
+    "santa salut": [
+      "rap",
+      "spanish-indie"
+    ],
+    "santo rostro": [
+      "rock",
+      "psychedelic"
+    ],
+    "saoirse": [
+      "electronic",
+      "house",
+      "techno"
+    ],
+    "sara zozaya": [
+      "indie",
+      "dream-pop",
+      "euskal-scene"
+    ],
+    "sarria": [
+      "rock",
+      "electrónica",
+      "soul"
+    ],
+    "say she she": [
+      "soul",
+      "funk",
+      "disco"
+    ],
+    "scanner": [
+      "electronic",
+      "experimental",
+      "ambient"
+    ],
+    "scissor sisters": [
+      "indie",
+      "pop",
+      "electronic",
+      "dance-pop"
+    ],
+    "scorn": [
+      "electronic",
+      "experimental",
+      "ambient",
+      "industrial"
+    ],
+    "scorpions": [
+      "metal",
+      "rock"
+    ],
+    "scowl": [
+      "punk",
+      "rock"
+    ],
+    "scratch perverts": [
+      "electronic",
+      "rap",
+      "turntablism",
+      "breakbeat"
+    ],
+    "sea girls": [
+      "indie",
+      "indie-rock",
+      "pop"
+    ],
+    "seasick steve": [
+      "blues",
+      "folk",
+      "rock"
+    ],
+    "second": [
+      "spanish-indie",
+      "indie-pop"
+    ],
+    "sedaios": [
+      "euskal-scene",
+      "experimental",
+      "rock"
+    ],
+    "sedef adasi": [
+      "electronic",
+      "techno",
+      "club"
+    ],
+    "seek 'em all": [
+      "tributo",
+      "metal"
+    ],
+    "sen senra": [
+      "spanish-indie",
+      "pop",
+      "electronic"
+    ],
+    "sensible soccers": [
+      "indie-rock",
+      "post-punk",
+      "electronic",
+      "indie"
+    ],
+    "sepultura": [
+      "metal"
+    ],
+    "serrabulho": [
+      "metal"
+    ],
+    "serrulla": [
+      "spanish-indie",
+      "indie"
+    ],
+    "seth troxler": [
+      "electronic",
+      "techno",
+      "tech-house",
+      "house"
+    ],
+    "seun kuti & egypt 80": [
+      "funk",
+      "jazz",
+      "soul"
+    ],
+    "sevdaliza": [
+      "electronic",
+      "experimental",
+      "pop"
+    ],
+    "seventeen": [
+      "pop",
+      "dance"
+    ],
+    "sex museum": [
+      "rock",
+      "euskal-scene",
+      "garage-rock"
+    ],
+    "sexy zebras": [
+      "punk",
+      "rock"
+    ],
+    "sfdk": [
+      "rap",
+      "spanish-indie"
+    ],
+    "sg lewis": [
+      "electronic",
+      "house",
+      "pop"
+    ],
+    "shaboozey": [
+      "country",
+      "americana",
+      "folk"
+    ],
+    "shakin' brothers": [
+      "rock",
+      "blues"
+    ],
+    "shakira": [
+      "pop",
+      "latin"
+    ],
+    "shame": [
+      "post-punk",
+      "rock",
+      "punk"
+    ],
+    "shania twain": [
+      "country",
+      "pop",
+      "americana"
+    ],
+    "sharon van etten": [
+      "indie",
+      "indie-rock",
+      "folk"
+    ],
+    "sharon van etten & the attachment theory": [
+      "indie",
+      "rock",
+      "folk"
+    ],
+    "sheafs": [
+      "rock",
+      "indie"
+    ],
+    "shego": [
+      "spanish-indie",
+      "indie-rock",
+      "post-punk"
+    ],
+    "shellac": [
+      "rock",
+      "experimental",
+      "post-punk"
+    ],
+    "sherelle": [
+      "electronic",
+      "techno",
+      "footwork"
+    ],
+    "sheryl crow": [
+      "pop",
+      "rock",
+      "americana"
+    ],
+    "shinova": [
+      "euskal-scene",
+      "spanish-indie",
+      "rock"
+    ],
+    "shygirl": [
+      "electronic",
+      "club",
+      "experimental"
+    ],
+    "sidonie": [
+      "spanish-indie",
+      "indie-pop",
+      "psychedelic"
+    ],
+    "sigrid": [
+      "pop",
+      "indie-pop"
+    ],
+    "sigur ros": [
+      "indie",
+      "ambient",
+      "experimental"
+    ],
+    "silica gel": [
+      "indie-rock",
+      "psychedelic",
+      "experimental"
+    ],
+    "silicone soul": [
+      "electronic",
+      "house",
+      "deep-house"
+    ],
+    "simian mobile disco": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "simona": [
+      "electronic",
+      "pop",
+      "club"
+    ],
+    "sister sledge": [
+      "soul",
+      "funk",
+      "disco"
+    ],
+    "six burning knives": [
+      "metal",
+      "groove-metal",
+      "euskal-scene"
+    ],
+    "skepta": [
+      "rap",
+      "electronic",
+      "club"
+    ],
+    "skindred": [
+      "rock",
+      "metal",
+      "indie",
+      "nu-metal"
+    ],
+    "skinny pelembe": [
+      "electronic",
+      "indie",
+      "experimental"
+    ],
+    "skontra": [
+      "folk-metal",
+      "punk",
+      "euskal-scene"
+    ],
+    "skream": [
+      "electronic",
+      "bass",
+      "dubstep"
+    ],
+    "skrillex": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "skunk ananise": [
+      "rock",
+      "alternative-rock",
+      "metal"
+    ],
+    "skunk d.f.": [
+      "metal",
+      "alternative-metal",
+      "spanish-indie"
+    ],
+    "sky ferreira": [
+      "indie-pop",
+      "synthpop"
+    ],
+    "slam": [
+      "techno",
+      "hard-house",
+      "hard-trance",
+      "hard-dance"
+    ],
+    "slash": [
+      "rock",
+      "metal"
+    ],
+    "slaves": [
+      "punk",
+      "rock"
+    ],
+    "slayer": [
+      "metal"
+    ],
+    "slayer (final show in spain)": [
+      "metal",
+      "thrash-metal"
+    ],
+    "sleaford mods": [
+      "post-punk",
+      "electronic",
+      "punk"
+    ],
+    "sleater kinney": [
+      "indie",
+      "punk",
+      "indie-rock"
+    ],
+    "sleater-kinney": [
+      "indie-rock",
+      "punk",
+      "rock"
+    ],
+    "sleepytheprince": [
+      "electronic",
+      "experimental"
+    ],
+    "slipknot": [
+      "metal",
+      "nu-metal",
+      "alternative-rock"
+    ],
+    "slowdive": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "slowthai": [
+      "rap",
+      "punk"
+    ],
+    "smashing pumpkins": [
+      "rock",
+      "alternative-rock",
+      "indie-rock"
+    ],
+    "smog": [
+      "indie",
+      "folk",
+      "experimental"
+    ],
+    "snail mail": [
+      "indie",
+      "indie-rock",
+      "dream-pop"
+    ],
+    "snarky puppy": [
+      "jazz",
+      "funk",
+      "fusion"
+    ],
+    "snow patrol": [
+      "indie",
+      "rock",
+      "pop"
+    ],
+    "snow strippers": [
+      "electronic",
+      "synthpop",
+      "experimental"
+    ],
+    "social distortion": [
+      "punk",
+      "hardcore-punk",
+      "hard-rock"
+    ],
+    "sofia kourtesis": [
+      "electronic",
+      "house",
+      "club"
+    ],
+    "sofie royer": [
+      "indie-pop",
+      "synthpop"
+    ],
+    "soft play": [
+      "punk",
+      "rock",
+      "garage-rock"
+    ],
+    "sol lagarto": [
+      "rock",
+      "blues",
+      "spanish-indie"
+    ],
+    "solange": [
+      "soul",
+      "pop",
+      "electronic"
+    ],
+    "solea morente": [
+      "flamenco",
+      "spanish-indie",
+      "pop"
+    ],
+    "soledad brothers": [
+      "blues",
+      "garage-rock",
+      "rock"
+    ],
+    "soluna": [
+      "electronic",
+      "ambient"
+    ],
+    "somos la herencia": [
+      "spanish-indie",
+      "post-punk",
+      "electronic"
+    ],
+    "sons and daughters": [
+      "indie-rock",
+      "post-punk",
+      "indie"
+    ],
+    "sophie": [
+      "electronic",
+      "experimental",
+      "club",
+      "pop"
+    ],
+    "sophie ellis-bextor": [
+      "house",
+      "soul",
+      "funk",
+      "disco"
+    ],
+    "sophie hunger": [
+      "indie",
+      "folk",
+      "cantautor"
+    ],
+    "soulwax": [
+      "electronic",
+      "alternative-dance",
+      "club"
+    ],
+    "southern arts society": [
+      "indie",
+      "rock"
+    ],
+    "sparks": [
+      "rock",
+      "pop",
+      "experimental"
+    ],
+    "speakers corner quartet": [
+      "jazz",
+      "electronic",
+      "experimental"
+    ],
+    "spinal tap": [
+      "heavy-metal",
+      "comedy-rock",
+      "rock"
+    ],
+    "spiritualized": [
+      "space-rock",
+      "psychedelic",
+      "rock"
+    ],
+    "split dogs": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "spoon": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "sports team": [
+      "indie-rock",
+      "post-punk"
+    ],
+    "squeeze": [
+      "pop",
+      "rock",
+      "indie"
+    ],
+    "squid": [
+      "post-punk",
+      "experimental",
+      "indie-rock",
+      "math-rock"
+    ],
+    "st vincent": [
+      "indie",
+      "experimental",
+      "art-pop"
+    ],
+    "st. vincent": [
+      "indie",
+      "rock",
+      "experimental",
+      "pop"
+    ],
+    "standstill": [
+      "punk",
+      "rock"
+    ],
+    "star feminine band": [
+      "world",
+      "rock",
+      "indie"
+    ],
+    "starbenders": [
+      "rock",
+      "indie"
+    ],
+    "starcrawler": [
+      "rock",
+      "garage-rock",
+      "punk"
+    ],
+    "starsailor": [
+      "indie-rock",
+      "rock",
+      "folk"
+    ],
+    "stay": [
+      "spanish-indie",
+      "psychedelic",
+      "rock"
+    ],
+    "steel pulse": [
+      "reggae",
+      "dub"
+    ],
+    "stefflon don": [
+      "rap",
+      "electronic"
+    ],
+    "stereolab": [
+      "indie",
+      "krautrock",
+      "experimental"
+    ],
+    "steve albini": [
+      "rock",
+      "experimental",
+      "punk"
+    ],
+    "steve aoki": [
+      "house",
+      "trance",
+      "techno",
+      "hardcore-hardstyle"
+    ],
+    "steve earle": [
+      "americana",
+      "folk",
+      "rock"
+    ],
+    "steve mackey": [
+      "indie",
+      "rock",
+      "electronic"
+    ],
+    "stevie wonder": [
+      "soul",
+      "funk",
+      "pop"
+    ],
+    "stone sour": [
+      "rock",
+      "metal"
+    ],
+    "stooges": [
+      "rock",
+      "punk",
+      "garage-rock"
+    ],
+    "storm mollison": [
+      "electronic",
+      "house",
+      "electro"
+    ],
+    "stormzy": [
+      "rap",
+      "grime",
+      "electronic",
+      "club"
+    ],
+    "stornoway": [
+      "indie",
+      "folk-pop",
+      "indie-pop"
+    ],
+    "stray cats": [
+      "rock",
+      "blues"
+    ],
+    "stromae": [
+      "electronic",
+      "pop",
+      "rap"
+    ],
+    "sua": [
+      "euskal-scene",
+      "rock",
+      "punk"
+    ],
+    "sudan archives": [
+      "experimental",
+      "electronic",
+      "soul"
+    ],
+    "suede": [
+      "rock",
+      "indie-rock",
+      "post-punk",
+      "britpop"
+    ],
+    "sugababes": [
+      "pop",
+      "soul"
+    ],
+    "sugar": [
+      "indie",
+      "indie-rock",
+      "alternative-rock"
+    ],
+    "suicide silence": [
+      "metal"
+    ],
+    "sum 41": [
+      "punk",
+      "rock"
+    ],
+    "sun kil moon": [
+      "folk",
+      "indie",
+      "americana"
+    ],
+    "super collider": [
+      "electronic",
+      "experimental",
+      "club"
+    ],
+    "superchunk": [
+      "indie",
+      "indie-rock",
+      "punk"
+    ],
+    "supergrass": [
+      "rock",
+      "pop",
+      "indie",
+      "electronic"
+    ],
+    "surf curse": [
+      "indie",
+      "indie-rock",
+      "garage-rock"
+    ],
+    "surfbort": [
+      "punk",
+      "garage-rock"
+    ],
+    "surfin bichos": [
+      "spanish-indie",
+      "indie-rock",
+      "rock"
+    ],
+    "sven hammond": [
+      "blues",
+      "soul",
+      "rock"
+    ],
+    "sven vath": [
+      "electronic",
+      "club",
+      "house",
+      "techno"
+    ],
+    "swit eme": [
+      "rap",
+      "spanish-indie"
+    ],
+    "sylvan esso": [
+      "electronic",
+      "indie-pop",
+      "synthpop"
+    ],
+    "sza": [
+      "soul",
+      "pop"
+    ],
+    "taaliah": [
+      "electronic",
+      "club"
+    ],
+    "tachenko": [
+      "spanish-indie",
+      "indie-pop",
+      "pop"
+    ],
+    "taj mahal": [
+      "blues",
+      "folk",
+      "soul"
+    ],
+    "tame impala": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "tanner adell": [
+      "country",
+      "pop",
+      "folk"
+    ],
+    "tarque & la asociacion del riff": [
+      "rock",
+      "spanish-indie"
+    ],
+    "tash sultana": [
+      "indie",
+      "folk",
+      "experimental"
+    ],
+    "technasia": [
+      "electronic",
+      "techno",
+      "club"
+    ],
+    "teddy bautista": [
+      "rock",
+      "experimental",
+      "spanish-indie"
+    ],
+    "teddy swims": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "teenage fanclub": [
+      "indie",
+      "indie-rock",
+      "pop"
+    ],
+    "tegan and sara": [
+      "indie-pop",
+      "pop",
+      "indie"
+    ],
+    "teksuo": [
+      "metal",
+      "metalcore",
+      "euskal-scene"
+    ],
+    "telefax": [
+      "electronic",
+      "synthpop",
+      "indie"
+    ],
+    "temples": [
+      "psychedelic",
+      "rock",
+      "indie",
+      "pop"
+    ],
+    "tems": [
+      "soul",
+      "afrobeats"
+    ],
+    "terror": [
+      "punk",
+      "hardcore-punk",
+      "hard-rock"
+    ],
+    "tesla": [
+      "rock",
+      "metal"
+    ],
+    "testament": [
+      "metal"
+    ],
+    "teti": [
+      "electronic"
+    ],
+    "teto preto": [
+      "electronic",
+      "experimental",
+      "club"
+    ],
+    "texas": [
+      "pop",
+      "rock",
+      "indie"
+    ],
+    "thalia zedek": [
+      "indie",
+      "rock",
+      "folk"
+    ],
+    "thandii": [
+      "indie",
+      "pop",
+      "soul"
+    ],
+    "the (international) noise conspiracy": [
+      "punk",
+      "rock"
+    ],
+    "the 1975": [
+      "indie",
+      "pop",
+      "synthpop"
+    ],
+    "the 5.6.7.8's": [
+      "garage-rock",
+      "punk",
+      "rock"
+    ],
+    "the adicts": [
+      "punk",
+      "rock"
+    ],
+    "the allnighters": [
+      "euskal-scene",
+      "soul",
+      "rock"
+    ],
+    "the amazons": [
+      "rock",
+      "indie-rock",
+      "garage-rock"
+    ],
+    "the avalanches": [
+      "indie",
+      "electronic",
+      "uk-electronic",
+      "club"
+    ],
+    "the b-52's": [
+      "pop",
+      "indie",
+      "rock"
+    ],
+    "the bears": [
+      "rock",
+      "indie-rock"
+    ],
+    "the bears.": [
+      "rock",
+      "indie-rock"
+    ],
+    "the black crowes": [
+      "rock",
+      "blues"
+    ],
+    "the black eyed peas": [
+      "pop",
+      "rap",
+      "electronic"
+    ],
+    "the black halos": [
+      "punk",
+      "rock"
+    ],
+    "the black keys": [
+      "rock",
+      "blues-rock",
+      "garage-rock"
+    ],
+    "the black panthys party": [
+      "euskal-scene",
+      "punk"
+    ],
+    "the black velvets": [
+      "rock",
+      "indie-rock"
+    ],
+    "the black wizards": [
+      "rock",
+      "stoner-rock",
+      "psychedelic"
+    ],
+    "the blaze": [
+      "electronic",
+      "house",
+      "ambient"
+    ],
+    "the blessed madonna": [
+      "electronic",
+      "club"
+    ],
+    "the bluetones": [
+      "indie",
+      "folk",
+      "1990s",
+      "brit-pop"
+    ],
+    "the bootleg beatles with the pepperland sinfonia": [
+      "tributo",
+      "rock",
+      "clasica"
+    ],
+    "the boxer rebellion": [
+      "indie-rock",
+      "indie"
+    ],
+    "the bravery": [
+      "synthpop",
+      "indie-rock",
+      "post-punk"
+    ],
+    "the breeders": [
+      "indie-rock",
+      "alternative-rock",
+      "rock"
+    ],
+    "the brian jonestown massacre": [
+      "psychedelic",
+      "rock",
+      "indie"
+    ],
+    "the broken family band": [
+      "indie-rock",
+      "americana"
+    ],
+    "the cardigans": [
+      "indie",
+      "pop",
+      "indie-pop"
+    ],
+    "the cat empire": [
+      "reggae",
+      "jazz",
+      "funk"
+    ],
+    "the chameleons": [
+      "post-punk",
+      "indie",
+      "rock"
+    ],
+    "the charades": [
+      "spanish-indie",
+      "garage-rock",
+      "surf"
+    ],
+    "the cheating hearts": [
+      "rock",
+      "garage-rock"
+    ],
+    "the cheese": [
+      "indie",
+      "rock"
+    ],
+    "the chemical brothers": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "the chesterfield kings": [
+      "garage-rock",
+      "rock",
+      "punk"
+    ],
+    "the chicks": [
+      "folk",
+      "country",
+      "pop"
+    ],
+    "the chills": [
+      "indie",
+      "indie-pop"
+    ],
+    "the comet is coming": [
+      "jazz",
+      "electronic",
+      "experimental"
+    ],
+    "the courettes": [
+      "rock",
+      "garage-rock"
+    ],
+    "the cure": [
+      "post-punk",
+      "rock",
+      "indie"
+    ],
+    "the cyborgs": [
+      "blues",
+      "electronic",
+      "rock"
+    ],
+    "the damn truth": [
+      "rock",
+      "psychedelic"
+    ],
+    "the damned": [
+      "rock",
+      "metal",
+      "punk",
+      "nu-metal"
+    ],
+    "the dare": [
+      "electronic",
+      "indie",
+      "club",
+      "dance-punk"
+    ],
+    "the darkness": [
+      "house",
+      "rock",
+      "pop",
+      "indie"
+    ],
+    "the dead weather": [
+      "rock",
+      "garage-rock",
+      "indie-rock"
+    ],
+    "the deadbeats": [
+      "electronic",
+      "breakbeat",
+      "club"
+    ],
+    "the deadly snakes": [
+      "garage-rock",
+      "blues",
+      "rock"
+    ],
+    "the dears": [
+      "indie-rock",
+      "baroque-pop"
+    ],
+    "the del fuegos": [
+      "rock",
+      "garage-rock",
+      "indie"
+    ],
+    "the delgados": [
+      "indie",
+      "indie-rock",
+      "alternative-rock"
+    ],
+    "the devil wears prada": [
+      "rock",
+      "metal",
+      "indie",
+      "nu-metal"
+    ],
+    "the devils": [
+      "garage-rock",
+      "blues",
+      "punk"
+    ],
+    "the dirtbombs": [
+      "garage-rock",
+      "punk",
+      "rock"
+    ],
+    "the divine comedy": [
+      "indie-pop",
+      "pop",
+      "chamber-pop"
+    ],
+    "the dream syndicate": [
+      "indie",
+      "rock",
+      "garage-rock"
+    ],
+    "the driver era": [
+      "indie",
+      "pop",
+      "rock"
+    ],
+    "the drones": [
+      "rock",
+      "metal"
+    ],
+    "the dubrovniks": [
+      "garage-rock",
+      "rock"
+    ],
+    "the dwarves": [
+      "punk",
+      "garage-rock"
+    ],
+    "the ellas": [
+      "spanish-indie",
+      "pop"
+    ],
+    "the feeling": [
+      "rock",
+      "pop"
+    ],
+    "the flaming lips": [
+      "indie",
+      "psychedelic",
+      "indie-rock"
+    ],
+    "the folk implosion": [
+      "indie",
+      "indie-rock",
+      "lo-fi"
+    ],
+    "the futureheads": [
+      "post-punk",
+      "indie-rock",
+      "punk"
+    ],
+    "the gift": [
+      "indie",
+      "pop",
+      "electronic"
+    ],
+    "the glimmer twins": [
+      "rock",
+      "indie"
+    ],
+    "the go-betweens": [
+      "indie",
+      "indie-pop",
+      "rock"
+    ],
+    "the good, the bad & the queen": [
+      "rock",
+      "indie-rock",
+      "experimental"
+    ],
+    "the hard quartet": [
+      "indie-rock",
+      "rock"
+    ],
+    "the heavy": [
+      "rock",
+      "soul",
+      "funk"
+    ],
+    "the hellacopters": [
+      "rock",
+      "garage-rock",
+      "punk"
+    ],
+    "the hidden cameras": [
+      "indie",
+      "indie-pop",
+      "chamber-pop"
+    ],
+    "the hillbilly moon explosion": [
+      "rock",
+      "rockabilly"
+    ],
+    "the hives": [
+      "rock",
+      "garage-rock",
+      "punk"
+    ],
+    "the hotrats": [
+      "rock",
+      "tributo"
+    ],
+    "the hu": [
+      "rock",
+      "metal",
+      "folk"
+    ],
+    "the human league": [
+      "house",
+      "rock",
+      "pop",
+      "indie"
+    ],
+    "the intergalactic republic of kongo": [
+      "experimental",
+      "electronic",
+      "indie"
+    ],
+    "the jesus and mary chain": [
+      "indie-rock",
+      "post-punk",
+      "shoegaze"
+    ],
+    "the jesus lizard": [
+      "rock",
+      "noise-rock",
+      "post-punk",
+      "indie"
+    ],
+    "the joy": [
+      "folk",
+      "gospel",
+      "ambient"
+    ],
+    "the killers": [
+      "indie",
+      "rock",
+      "indie-rock"
+    ],
+    "the kills": [
+      "indie-rock",
+      "garage-rock",
+      "post-punk"
+    ],
+    "the la's": [
+      "indie",
+      "pop",
+      "rock"
+    ],
+    "the ladybug transistor": [
+      "indie",
+      "indie-pop",
+      "folk"
+    ],
+    "the last dinner party": [
+      "indie",
+      "rock",
+      "pop"
+    ],
+    "the last internationale": [
+      "rock",
+      "blues"
+    ],
+    "the lathums": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "the lemon twigs": [
+      "rock",
+      "indie-pop",
+      "psychedelic"
+    ],
+    "the levitants": [
+      "spanish-indie",
+      "post-punk",
+      "indie-rock"
+    ],
+    "the libertines": [
+      "rock",
+      "indie-rock",
+      "garage-rock"
+    ],
+    "the light brigada": [
+      "indie",
+      "rock"
+    ],
+    "the lightning seeds": [
+      "pop",
+      "indie",
+      "rock"
+    ],
+    "the linda lindas": [
+      "punk",
+      "rock",
+      "indie-rock"
+    ],
+    "the living end": [
+      "punk",
+      "rock"
+    ],
+    "the long blondes": [
+      "spanish-indie",
+      "indie-pop",
+      "post-punk"
+    ],
+    "the low anthem": [
+      "folk",
+      "americana",
+      "indie"
+    ],
+    "the married monk": [
+      "indie",
+      "rock",
+      "folk"
+    ],
+    "the mars volta": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "the master musicians of joujouka": [
+      "folk",
+      "experimental"
+    ],
+    "the mfa": [
+      "electronic",
+      "ambient",
+      "club"
+    ],
+    "the moldy peaches": [
+      "indie",
+      "indie-rock",
+      "anti-folk"
+    ],
+    "the montgolfier brothers": [
+      "indie",
+      "indie-pop",
+      "dream-pop"
+    ],
+    "the mountain goats": [
+      "indie",
+      "folk",
+      "rock"
+    ],
+    "the murder capital": [
+      "post-punk",
+      "rock"
+    ],
+    "the national": [
+      "indie",
+      "indie-rock",
+      "rock"
+    ],
+    "the neanderthals": [
+      "garage-rock",
+      "surf",
+      "rock"
+    ],
+    "the noisettes": [
+      "indie-rock",
+      "soul",
+      "garage-rock"
+    ],
+    "the ocean": [
+      "metal",
+      "post-metal",
+      "progressive-metal"
+    ],
+    "the ocean collective": [
+      "metal",
+      "post-metal",
+      "progressive-metal"
+    ],
+    "the old fox & the hen": [
+      "folk",
+      "indie"
+    ],
+    "the orchids": [
+      "indie",
+      "indie-pop",
+      "twee-pop"
+    ],
+    "the others": [
+      "garage-rock",
+      "indie-rock"
+    ],
+    "the outside hours": [
+      "indie",
+      "rock"
+    ],
+    "the parrots": [
+      "spanish-indie",
+      "garage-rock",
+      "rock"
+    ],
+    "the pickin' boppers": [
+      "blues",
+      "folk"
+    ],
+    "the pill": [
+      "punk",
+      "rock"
+    ],
+    "the pinker tones": [
+      "spanish-indie",
+      "electronic"
+    ],
+    "the pogues": [
+      "punk",
+      "hardcore-punk",
+      "hard-rock"
+    ],
+    "the pretenders": [
+      "rock",
+      "pop"
+    ],
+    "the prodigy": [
+      "rock",
+      "metal",
+      "indie",
+      "nu-metal"
+    ],
+    "the psychotic monks": [
+      "post-punk",
+      "psychedelic",
+      "experimental"
+    ],
+    "the rain parade": [
+      "indie",
+      "rock",
+      "psychedelic"
+    ],
+    "the rakes": [
+      "indie-rock",
+      "post-punk"
+    ],
+    "the raven age": [
+      "metal",
+      "heavy-metal"
+    ],
+    "the real mckenzies": [
+      "punk",
+      "folk",
+      "rock"
+    ],
+    "the rogers sisters": [
+      "indie",
+      "post-punk",
+      "rock"
+    ],
+    "the russian futurists": [
+      "indie",
+      "synthpop",
+      "indie-pop"
+    ],
+    "the sabres of paradise": [
+      "electronic",
+      "ambient",
+      "experimental",
+      "techno"
+    ],
+    "the sadies": [
+      "rock",
+      "country",
+      "americana"
+    ],
+    "the saints": [
+      "house",
+      "trance",
+      "techno",
+      "hardcore-hardstyle"
+    ],
+    "the script": [
+      "pop",
+      "rock"
+    ],
+    "the secret society": [
+      "spanish-indie",
+      "indie-rock",
+      "folk"
+    ],
+    "the selecter": [
+      "reggae",
+      "punk"
+    ],
+    "the sensational second cousins": [
+      "folk",
+      "blues"
+    ],
+    "the sheepdogs": [
+      "rock",
+      "blues",
+      "americana"
+    ],
+    "the skatalites": [
+      "reggae"
+    ],
+    "the slow readers club": [
+      "indie",
+      "synthpop"
+    ],
+    "the smashing pumpkins": [
+      "rock",
+      "alternative-rock",
+      "shoegaze"
+    ],
+    "the snuts": [
+      "indie-rock",
+      "rock",
+      "indie"
+    ],
+    "the soul jacket": [
+      "rock",
+      "soul",
+      "blues"
+    ],
+    "the stands": [
+      "indie-rock",
+      "folk"
+    ],
+    "the staves": [
+      "folk",
+      "indie"
+    ],
+    "the steepwater band": [
+      "blues",
+      "rock"
+    ],
+    "the stranglers": [
+      "post-punk",
+      "punk",
+      "rock"
+    ],
+    "the streets": [
+      "electronic",
+      "uk-electronic",
+      "club",
+      "breakbeat"
+    ],
+    "the strokes": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "the strypes": [
+      "garage-rock",
+      "rock"
+    ],
+    "the temperance movement": [
+      "rock",
+      "blues-rock",
+      "americana"
+    ],
+    "the teskey brothers": [
+      "blues",
+      "soul",
+      "americana"
+    ],
+    "the thrills": [
+      "indie",
+      "indie-pop",
+      "folk"
+    ],
+    "the tyets": [
+      "pop",
+      "urban"
+    ],
+    "the unthanks": [
+      "folk",
+      "experimental"
+    ],
+    "the view": [
+      "house",
+      "rock",
+      "pop",
+      "indie"
+    ],
+    "the voidz": [
+      "rock",
+      "experimental",
+      "indie-rock"
+    ],
+    "the walkmen": [
+      "indie",
+      "indie-rock",
+      "rock"
+    ],
+    "the war on drugs": [
+      "house",
+      "rock",
+      "pop",
+      "rap"
+    ],
+    "the waterboys": [
+      "rock",
+      "metal"
+    ],
+    "the wedding present": [
+      "indie-rock",
+      "post-punk",
+      "indie"
+    ],
+    "the whip": [
+      "electronic",
+      "indie",
+      "dance-punk"
+    ],
+    "the white buffalo": [
+      "folk"
+    ],
+    "the who": [
+      "rock",
+      "indie"
+    ],
+    "the wombats": [
+      "indie",
+      "indie-rock",
+      "rock"
+    ],
+    "the wonder stuff": [
+      "house",
+      "rock",
+      "pop",
+      "indie"
+    ],
+    "the xx": [
+      "rock",
+      "pop",
+      "indie",
+      "indie-pop"
+    ],
+    "the yelling kitchen prince": [
+      "experimental",
+      "rock"
+    ],
+    "the zephyr bones": [
+      "indie",
+      "psychedelic",
+      "garage-rock"
+    ],
+    "the zephyrs": [
+      "indie",
+      "folk",
+      "slowcore"
+    ],
+    "the zutons": [
+      "indie-rock",
+      "rock",
+      "indie"
+    ],
+    "thee hypnotics": [
+      "rock",
+      "garage-rock",
+      "blues"
+    ],
+    "thee sacred souls": [
+      "soul"
+    ],
+    "therapy?": [
+      "rock",
+      "alternative-rock",
+      "metal"
+    ],
+    "they might be giants": [
+      "indie",
+      "rock",
+      "pop"
+    ],
+    "third son": [
+      "electronic",
+      "techno",
+      "ambient"
+    ],
+    "third world": [
+      "reggae",
+      "dub"
+    ],
+    "thirteen bled promises": [
+      "metal",
+      "deathcore",
+      "spanish-indie"
+    ],
+    "thirteen senses": [
+      "indie-rock",
+      "rock",
+      "piano-rock"
+    ],
+    "thirty seconds to mars": [
+      "rock",
+      "alternative-rock",
+      "pop"
+    ],
+    "this is lorelei": [
+      "indie",
+      "pop",
+      "indie-rock",
+      "post-punk"
+    ],
+    "thom yorke": [
+      "electronic",
+      "experimental",
+      "ambient"
+    ],
+    "thom yorke tomorrow's modern boxes": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "thrice": [
+      "rock",
+      "metal"
+    ],
+    "throes + the shine": [
+      "electronic",
+      "rock",
+      "experimental"
+    ],
+    "tiga": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "tim bernardes": [
+      "folk",
+      "cantautor",
+      "indie"
+    ],
+    "tinariwen": [
+      "folk",
+      "world"
+    ],
+    "tinchy stryder": [
+      "rock",
+      "old-skool",
+      "pop",
+      "metal"
+    ],
+    "tindersticks": [
+      "indie",
+      "experimental",
+      "folk"
+    ],
+    "tlc": [
+      "soul",
+      "pop"
+    ],
+    "tocotronic": [
+      "indie",
+      "indie-rock",
+      "post-punk",
+      "german-indie"
+    ],
+    "todd terry": [
+      "house",
+      "clásica"
+    ],
+    "tokimonsta": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "tokischa": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "tokyo sex destruction": [
+      "spanish-indie",
+      "garage-rock",
+      "punk",
+      "rock"
+    ],
+    "tom grennan": [
+      "pop",
+      "indie",
+      "soul"
+    ],
+    "tom jones": [
+      "soul",
+      "pop"
+    ],
+    "tom vek": [
+      "indie",
+      "electronic",
+      "experimental"
+    ],
+    "tom walker": [
+      "pop",
+      "cantautor",
+      "soul"
+    ],
+    "tomas cowabunga": [
+      "garage-rock",
+      "rock"
+    ],
+    "tomberlin": [
+      "folk",
+      "indie",
+      "americana"
+    ],
+    "toni love": [
+      "rock"
+    ],
+    "tony christie": [
+      "pop",
+      "easy-listening",
+      "vocal"
+    ],
+    "totengott": [
+      "metal",
+      "doom-metal",
+      "euskal-scene"
+    ],
+    "toundra": [
+      "spanish-indie",
+      "rock",
+      "math-rock",
+      "post-rock"
+    ],
+    "tourist": [
+      "electronic",
+      "ambient",
+      "house"
+    ],
+    "tourjets": [
+      "electronic",
+      "indie"
+    ],
+    "tove lo": [
+      "pop",
+      "electronic"
+    ],
+    "trallery": [
+      "metal",
+      "thrash-metal",
+      "spanish-indie"
+    ],
+    "tramhaus": [
+      "rock",
+      "post-punk",
+      "punk"
+    ],
+    "trans global underground": [
+      "electronic",
+      "experimental",
+      "dub",
+      "world"
+    ],
+    "transglobal underground": [
+      "electronic",
+      "experimental",
+      "dub",
+      "world"
+    ],
+    "treetop flyers": [
+      "folk",
+      "americana",
+      "rock"
+    ],
+    "tres tristes tigres": [
+      "indie",
+      "pop",
+      "experimental"
+    ],
+    "triangulo de amor bizarro": [
+      "rock",
+      "spanish-indie",
+      "noise-pop",
+      "indie-rock"
+    ],
+    "trivium": [
+      "metal",
+      "thrash-metal",
+      "heavy-metal"
+    ],
+    "tropical fuck storm": [
+      "rock",
+      "experimental",
+      "noise-rock"
+    ],
+    "troy von balthazar": [
+      "indie",
+      "lo-fi",
+      "indie-rock"
+    ],
+    "troye sivan": [
+      "pop",
+      "electronic"
+    ],
+    "true mountains": [
+      "rock",
+      "indie",
+      "euskal-scene"
+    ],
+    "turbokraks": [
+      "electronic",
+      "techno",
+      "euskal-scene"
+    ],
+    "turbonegro": [
+      "punk",
+      "rock"
+    ],
+    "turbowolf": [
+      "psychedelic",
+      "rock",
+      "punk"
+    ],
+    "turnstile": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "tutan come on": [
+      "euskal-scene",
+      "funk",
+      "soul"
+    ],
+    "tv girl": [
+      "indie",
+      "indie-pop",
+      "experimental"
+    ],
+    "tv on the radio": [
+      "indie-rock",
+      "experimental",
+      "post-punk"
+    ],
+    "twenty one pilots": [
+      "indie",
+      "rock",
+      "pop"
+    ],
+    "twin": [
+      "euskal-scene",
+      "indie",
+      "rock"
+    ],
+    "two door cinema club": [
+      "rock",
+      "indie",
+      "indie-pop",
+      "pop-rock"
+    ],
+    "two shell": [
+      "electronic",
+      "uk-garage",
+      "experimental"
+    ],
+    "txopet": [
+      "punk",
+      "rock",
+      "pop"
+    ],
+    "ty segall": [
+      "garage-rock",
+      "psychedelic",
+      "indie"
+    ],
+    "ty segall & freedom band": [
+      "garage-rock",
+      "rock",
+      "psychedelic"
+    ],
+    "tyler the creator": [
+      "rap",
+      "experimental",
+      "indie"
+    ],
+    "tyler, the creator": [
+      "rap",
+      "experimental",
+      "pop"
+    ],
+    "u2": [
+      "rock",
+      "pop",
+      "arena-rock"
+    ],
+    "ultralagrima": [
+      "euskal-scene",
+      "post-punk",
+      "punk",
+      "rock"
+    ],
+    "umek": [
+      "house",
+      "techno",
+      "electro"
+    ],
+    "undertow orchestra": [
+      "americana",
+      "folk",
+      "rock"
+    ],
+    "underworld": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "unida": [
+      "metal",
+      "rock"
+    ],
+    "uniforms": [
+      "spanish-indie",
+      "shoegaze",
+      "post-punk"
+    ],
+    "unsane": [
+      "rock",
+      "noise-rock",
+      "post-punk"
+    ],
+    "v v brown": [
+      "pop",
+      "indie",
+      "soul"
+    ],
+    "vacaciones": [
+      "spanish-indie",
+      "indie-pop",
+      "twee-pop"
+    ],
+    "vampire weekend": [
+      "indie",
+      "indie-rock",
+      "pop"
+    ],
+    "van morrison": [
+      "folk",
+      "soul",
+      "blues",
+      "rock"
+    ],
+    "vandoliers": [
+      "americana",
+      "punk",
+      "folk"
+    ],
+    "vapour space": [
+      "electronic",
+      "ambient",
+      "techno"
+    ],
+    "vashti bunyan": [
+      "folk",
+      "cantautor",
+      "indie"
+    ],
+    "venom prison": [
+      "metal",
+      "death-metal",
+      "punk"
+    ],
+    "venturi": [
+      "spanish-indie",
+      "garage-rock",
+      "rock"
+    ],
+    "verraco": [
+      "electronic",
+      "club"
+    ],
+    "vetiver": [
+      "folk",
+      "indie",
+      "psychedelic"
+    ],
+    "vetusta morla": [
+      "spanish-indie",
+      "indie-rock",
+      "rock"
+    ],
+    "vhaldemar": [
+      "metal",
+      "euskal-scene"
+    ],
+    "viagra boys": [
+      "post-punk",
+      "punk",
+      "garage-rock"
+    ],
+    "vic chesnutt": [
+      "cantautor",
+      "folk",
+      "indie"
+    ],
+    "vicknoise": [
+      "electronic",
+      "ambient",
+      "experimental"
+    ],
+    "vieux farka toure": [
+      "folk",
+      "world",
+      "blues"
+    ],
+    "villagers": [
+      "indie",
+      "folk"
+    ],
+    "villano antillano": [
+      "rap",
+      "electronic"
+    ],
+    "vince staples": [
+      "rap",
+      "electronic"
+    ],
+    "violent femmes": [
+      "indie",
+      "folk",
+      "rock"
+    ],
+    "vita imana": [
+      "metal"
+    ],
+    "vitalic": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
+    "viva belgrado": [
+      "jazz",
+      "punk",
+      "rock",
+      "indie"
+    ],
+    "viva blegrado": [
+      "spanish-indie",
+      "post-hardcore",
+      "screamo"
+    ],
+    "vlada": [
+      "electronic",
+      "club"
+    ],
+    "vladimir ivkovic": [
+      "electronic",
+      "club"
+    ],
+    "voivod": [
+      "metal",
+      "thrash-metal",
+      "progressive-metal"
+    ],
+    "voltaia": [
+      "rock",
+      "stoner-rock",
+      "euskal-scene"
+    ],
+    "vomitory": [
+      "metal"
+    ],
+    "vtss b2b lsdxoxo": [
+      "electronic",
+      "techno",
+      "club"
+    ],
+    "vurro": [
+      "rock",
+      "blues",
+      "experimental"
+    ],
+    "w.i.t.": [
+      "electronic",
+      "synthpop",
+      "clash"
+    ],
+    "warpaint": [
+      "indie",
+      "dream-pop",
+      "post-punk"
+    ],
+    "warren haynes band": [
+      "blues",
+      "rock",
+      "americana"
+    ],
+    "wasted wiltons": [
+      "rock",
+      "garage-rock"
+    ],
+    "water from your eyes": [
+      "experimental",
+      "indie-rock",
+      "electronic"
+    ],
+    "wau y los arrrghs!!!": [
+      "garage-rock",
+      "spanish-indie",
+      "rock"
+    ],
+    "waxahatchee": [
+      "folk",
+      "americana",
+      "indie-rock"
+    ],
+    "wednesday": [
+      "electronic",
+      "techno",
+      "house"
+    ],
+    "weezer": [
+      "rock",
+      "indie-rock",
+      "pop"
+    ],
+    "westside cowboy": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "wet cactus": [
+      "euskal-scene",
+      "rock",
+      "garage-rock",
+      "psychedelic"
+    ],
+    "wet leg": [
+      "indie-rock",
+      "garage-rock",
+      "indie"
+    ],
+    "weyes blood": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
+    ],
+    "while she sleeps": [
+      "metal",
+      "metalcore"
+    ],
+    "whispering sons": [
+      "post-punk",
+      "indie",
+      "experimental"
+    ],
+    "whitney": [
+      "indie",
+      "folk",
+      "indie-pop"
+    ],
+    "whomadewho": [
+      "electronic",
+      "house",
+      "tech-house",
+      "techno"
+    ],
+    "wiegedood": [
+      "metal",
+      "black-metal"
+    ],
+    "wilco": [
+      "rock",
+      "metal"
+    ],
+    "wiley": [
+      "electronic",
+      "rap"
+    ],
+    "willard grant conspiracy": [
+      "indie",
+      "americana",
+      "folk"
+    ],
+    "willie nelson": [
+      "folk",
+      "americana",
+      "blues"
+    ],
+    "within temptation": [
+      "metal",
+      "rock"
+    ],
+    "wizkid": [
+      "pop",
+      "electronic"
+    ],
+    "wolf alice": [
+      "indie",
+      "indie-rock",
+      "shoegaze"
+    ],
+    "wolfmother": [
+      "psychedelic",
+      "rock",
+      "metal"
+    ],
+    "wolfwolf": [
+      "garage-rock",
+      "blues",
+      "punk"
+    ],
+    "wormed": [
+      "metal",
+      "death-metal",
+      "experimental"
+    ],
+    "wos": [
+      "rap",
+      "rock",
+      "indie"
+    ],
+    "woven hand": [
+      "americana",
+      "folk",
+      "rock"
+    ],
+    "wunderhorse": [
+      "indie-rock",
+      "rock"
+    ],
+    "xavier rudd": [
+      "folk",
+      "reggae",
+      "cantautor"
+    ],
+    "xenia": [
+      "spanish-indie",
+      "synthpop",
+      "indie-pop"
+    ],
+    "xinovi": [
+      "euskal-scene",
+      "indie"
+    ],
+    "xiu xiu": [
+      "experimental",
+      "indie",
+      "post-punk"
+    ],
+    "xoel lopez": [
+      "pop",
+      "euskal-scene",
+      "indie",
+      "folk"
+    ],
+    "xsakara": [
+      "euskal-scene",
+      "rap"
+    ],
+    "xtinto": [
+      "rap"
+    ],
+    "yaeji": [
+      "electronic",
+      "house",
+      "indie"
+    ],
+    "yasiin bey": [
+      "rap",
+      "soul"
+    ],
+    "yawners": [
+      "punk",
+      "rock",
+      "pop"
+    ],
+    "yaya bey": [
+      "soul",
+      "electronic"
+    ],
+    "yeah yeah yeahs": [
+      "indie-rock",
+      "post-punk",
+      "dance-punk"
+    ],
+    "years & years": [
+      "pop",
+      "electronic",
+      "synthpop"
+    ],
+    "yen sung": [
+      "electronic",
+      "house"
+    ],
+    "yendry": [
+      "pop",
+      "soul",
+      "electronic"
+    ],
+    "yeovil town band": [
+      "clasica",
+      "folk"
+    ],
+    "yerai cortes": [
+      "flamenco",
+      "guitar",
+      "spanish-indie"
+    ],
+    "yo la tengo": [
+      "indie-rock",
+      "experimental",
+      "shoegaze"
+    ],
+    "yoasobi": [
+      "pop",
+      "electronic"
+    ],
+    "yonaka": [
+      "rock",
+      "indie-rock",
+      "metal"
+    ],
+    "young fathers": [
+      "experimental",
+      "electronic",
+      "rap"
+    ],
+    "young fresh fellows": [
+      "rock",
+      "garage-rock",
+      "indie"
+    ],
+    "young marco": [
+      "techno",
+      "tech-house",
+      "electro-house",
+      "electronic"
+    ],
+    "yousuke yukimatsu": [
+      "electronic",
+      "techno",
+      "experimental",
+      "club"
+    ],
+    "yung beef": [
+      "spanish-indie",
+      "rap",
+      "urban"
+    ],
+    "yung lean": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
+    "yungblud": [
+      "rock",
+      "pop",
+      "punk"
+    ],
+    "yussef dayes": [
+      "jazz",
+      "experimental",
+      "soul"
+    ],
+    "yusuf / cat stevens": [
+      "folk",
+      "cantautor",
+      "rock"
+    ],
+    "yves tumor": [
+      "experimental",
+      "electronic",
+      "rock"
+    ],
+    "yves tumor & its band": [
+      "experimental",
+      "electronic",
+      "indie"
+    ],
+    "za": [
+      "experimental",
+      "rock",
+      "math-rock"
+    ],
+    "zahara": [
+      "spanish-indie",
+      "pop",
+      "electronic"
+    ],
+    "zaho de sagazan": [
+      "synthpop",
+      "chanson",
+      "electronic"
+    ],
+    "zaz": [
+      "pop",
+      "jazz",
+      "folk"
+    ],
+    "zaza": [
+      "electronic",
+      "ambient"
+    ],
+    "zea mays": [
+      "jazz",
+      "rock"
+    ],
+    "zetak": [
+      "euskal-scene",
+      "electronic",
+      "pop"
+    ],
+    "zico chain": [
+      "rock",
+      "metal"
+    ],
+    "ziggy marley": [
+      "reggae"
+    ],
+    "zip": [
+      "electronic",
+      "club",
+      "techno",
+      "house"
+    ],
+    "zulu winter": [
+      "indie",
+      "indie-pop",
+      "synthpop"
+    ]
+  }
 }

@@ -361,9 +361,39 @@ export function assembleEventsFeed(
 
     if (canonicalLineup.length === 0) continue;
 
+    // Final safety guard: prevent single/duo-artist gigs without an explicit festival title
+    // from leaking into the catalog as `kind: 'festival'` (watchlist entries are exempt).
+    let finalKind = event.kind;
+    if (
+      finalKind === 'festival' &&
+      event.source !== 'gemini_search' &&
+      canonicalLineup.length <= 2
+    ) {
+      const normTitle = normalizeText(event.title);
+      const isSingleDayCycle =
+        !event.endsAt &&
+        canonicalLineup.length === 1 &&
+        /(?:^(?:festival|ciclo|negufest)[^:]{0,60}|^[^:]{2,50}\b(?:festival|fest)(?:\s+20\d{2})?):\s*\S/.test(
+          normTitle
+        );
+      const hasExplicitFestWord =
+        !isSingleDayCycle &&
+        /\b(?:festival|fest|weekender|bbk live|primavera sound|dekmantel|dantz festival|azkena rock|sonar|kalorama)\b/.test(
+          normTitle
+        );
+      if (!hasExplicitFestWord) {
+        const tagSet = new Set((event.inferredTags ?? []).map(normalizeText));
+        finalKind =
+          tagSet.has('club') || tagSet.has('rave') || event.source === 'resident_advisor'
+            ? 'club'
+            : 'concert';
+      }
+    }
+
     finalizedEvents.push(
       stripUndefinedFields({
         ...event,
+        kind: finalKind,
         venueId: venue.id,
         venueName: venue.name,
         municipality: venue.city,

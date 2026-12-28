@@ -2,6 +2,7 @@ import {
   BROAD_UMBRELLA_TAGS,
   buildMonthlyHeatmap,
   DEFAULT_SCORING_WEIGHTS,
+  explainArtistScore,
   filterDaySectionsByDistance,
   groupEventsByDay,
   haversineDistanceKm,
@@ -11,13 +12,14 @@ import {
   prepareScoringData,
   rankEvents,
   scoreEvent,
-  STRONG_NEGATIVE_CATEGORY_TAGS,
+  type ArtistScoreExplanation,
   type GroupByDayOptions,
   type PreparedScoringData,
   type ScoringContext,
 } from '../scoring';
 
 export { filterDaySectionsByDistance };
+export type { ArtistScoreExplanation };
 import type {
   Artist,
   Event,
@@ -136,12 +138,12 @@ export function selectRadarByDay(
         return false;
       }
       if (filter === 'nearby') {
-        return item.distanceKm <= weights.followedVenueMaxDistanceKm;
+        return item.distanceKm <= weights.nearbyMaxDistanceKm;
       }
       if (filter === 'travel_festivals') {
         return (
           item.event.kind === 'festival' ||
-          item.distanceKm > weights.followedVenueMaxDistanceKm
+          item.distanceKm > weights.nearbyMaxDistanceKm
         );
       }
       if (filter === 'interested') {
@@ -372,26 +374,13 @@ export function selectLearnedTagsProfile(
   );
 
   // Only expose tags that are actually penalized by scoring.ts:
-  // - Format categories (tributo, coral, clasica, ...) unless outweighed by positive likes/loves
   // - Explicit disliked styles from onboarding (when no positive weight overrides them)
-  // - Specific subgenres (never broad umbrella genres) with >= MIN_SUBGENRE_MUTE_CONSENSUS muted & 0 positive
+  // - Specific subgenres/styles (never broad umbrella genres) with >= MIN_SUBGENRE_MUTE_CONSENSUS muted & 0 positive
   const effectiveMutedMap = new Map<string, { label: string; weight: number; artistCount: number }>();
 
   for (const [key, entry] of mutedMap.entries()) {
     const positiveWeight = positiveMap.get(key)?.weight ?? 0;
-    const isStrongCat = STRONG_NEGATIVE_CATEGORY_TAGS.has(key);
     const isExplicit = explicitDisliked.has(key);
-
-    if (isStrongCat) {
-      if (isExplicit || entry.count * 2 > positiveWeight) {
-        effectiveMutedMap.set(key, {
-          label: entry.label,
-          weight: entry.count + (isExplicit ? 2 : 0),
-          artistCount: entry.count,
-        });
-      }
-      continue;
-    }
 
     if (isExplicit && positiveWeight === 0) {
       effectiveMutedMap.set(key, {
@@ -418,7 +407,7 @@ export function selectLearnedTagsProfile(
   for (const key of explicitDisliked) {
     if (effectiveMutedMap.has(key)) continue;
     const positiveWeight = positiveMap.get(key)?.weight ?? 0;
-    if (!STRONG_NEGATIVE_CATEGORY_TAGS.has(key) && positiveWeight > 0) continue;
+    if (positiveWeight > 0) continue;
     effectiveMutedMap.set(key, {
       label: key,
       weight: 2,
@@ -461,7 +450,7 @@ export interface LocalVenueItem {
 }
 
 /**
- * Returns local venues (Bilbao + Euskadi), followed venues first.
+ * Returns local venues (Bilbao + Euskadi), ordered by proximity & upcoming count.
  */
 export function selectLocalVenues(input: SelectorInput): LocalVenueItem[] {
   const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
@@ -484,11 +473,8 @@ export function selectLocalVenues(input: SelectorInput): LocalVenueItem[] {
       distanceKm: haversineDistanceKm(input.homeLocation, venue),
       upcomingCount: countByVenue[venue.id] ?? 0,
     }))
-    .filter((item) => item.distanceKm <= weights.followedVenueMaxDistanceKm)
+    .filter((item) => item.distanceKm <= weights.nearbyMaxDistanceKm)
     .sort((a, b) => {
-      if (a.venue.followed !== b.venue.followed) {
-        return a.venue.followed ? -1 : 1;
-      }
       if (b.upcomingCount !== a.upcomingCount) {
         return b.upcomingCount - a.upcomingCount;
       }
@@ -532,4 +518,13 @@ export function selectEventsForArtist(
     )
     .filter((item): item is ScoredEvent => Boolean(item))
     .sort((a, b) => compareIso(a.event.startsAt, b.event.startsAt));
+}
+
+export function selectArtistScoreExplanation(
+  input: SelectorInput,
+  artistId: string
+): ArtistScoreExplanation | null {
+  const ctx = buildScoringContext(input);
+  const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
+  return explainArtistScore(artistId, ctx, weights);
 }

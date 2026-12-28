@@ -455,9 +455,9 @@ export const EventDetailScreen: React.FC = () => {
         >
           <View style={styles.venueRow}>
             <Ionicons
-              name={venue.followed ? 'star' : 'location-outline'}
+              name="location-outline"
               size={15}
-              color={venue.followed ? COLORS.wouldGo : COLORS.textMuted}
+              color={COLORS.textMuted}
             />
             <Text style={styles.venueName} numberOfLines={1}>
               {venue.name} · {venue.city}, {venue.country}
@@ -507,13 +507,6 @@ export const EventDetailScreen: React.FC = () => {
                 Música {breakdown.musicScore >= 0 ? `+${breakdown.musicScore}` : breakdown.musicScore}
               </Text>
             </View>
-            {breakdown.followedVenuePoints > 0 && (
-              <View style={styles.breakdownChip}>
-                <Text style={styles.breakdownText}>
-                  Sala seguida +{breakdown.followedVenuePoints}
-                </Text>
-              </View>
-            )}
             {(breakdown.attendedFestivalPoints ?? 0) > 0 && (
               <View style={[styles.breakdownChip, styles.breakdownChipGold]}>
                 <Text style={styles.breakdownTextGold}>
@@ -530,6 +523,13 @@ export const EventDetailScreen: React.FC = () => {
               <View style={styles.breakdownChip}>
                 <Text style={styles.breakdownText}>
                   Distancia {breakdown.distancePenaltyPoints}
+                </Text>
+              </View>
+            )}
+            {breakdown.weekdayDistancePenaltyPoints < 0 && (
+              <View style={styles.breakdownChip}>
+                <Text style={styles.breakdownText}>
+                  Laborable {breakdown.weekdayDistancePenaltyPoints}
                 </Text>
               </View>
             )}

@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { normalizeText } from '../src/adapters/shared/normalization';
 import type {
+  EventsFeedPayload,
   PastFestivalEdition,
   PastFestivalsArchiveFile,
   PastFestivalSeries,
 } from '../src/types';
+import { enrichArtistNamesIntoCache } from './lib/enrichment/enrichArtists';
 import { loadLocalEnv } from './lib/env';
 import {
   generateGroundedJson,
@@ -15,6 +17,9 @@ import {
 import { fetchWithRetry, RADAR_BOT_USER_AGENT, sleep } from './lib/http';
 
 const ARCHIVE_PATH = path.resolve(process.cwd(), 'data/past-festivals.json');
+const FEED_PATH = path.resolve(process.cwd(), 'public/events.json');
+const SHORT_EDITION_MIN_YEAR = 2021;
+const SHORT_EDITION_MIN_ARTISTS = 15;
 
 interface WikiPageSpec {
   lang: 'en' | 'es' | 'pt' | 'ca' | 'it' | 'nl' | 'fr';
@@ -709,6 +714,126 @@ function mergeEditions(
   return Array.from(byYear.values()).sort((a, b) => b.year - a.year);
 }
 
+interface SingleEditionGroundedPayload {
+  startDate?: string | null;
+  endDate?: string | null;
+  lineup?: string[];
+}
+
+/**
+ * Enriches an incomplete past festival edition (e.g. BBK Live 2021–2026 where Wikipedia
+ * only mentioned 3–5 headliners) using Gemini + Google Search Grounding.
+ */
+async function enrichSingleShortEditionWithGrounding(
+  target: FestivalArchiveTarget,
+  edition: PastFestivalEdition,
+  todayKey: string
+): Promise<PastFestivalEdition | null> {
+  const existingHint = edition.lineup.slice(0, 12).join(', ');
+  const prompt = `Usa Google Search para obtener las fechas exactas y el cartel completo confirmado de la edición ${edition.year} del festival "${target.name}" (${target.city}, ${target.country}, web: ${target.officialUrl}).
+Algunos artistas ya conocidos de esa edición: ${existingHint}.
+
+Devuelve ÚNICAMENTE JSON válido con este esquema:
+{
+  "startDate": "${edition.year}-07-10",
+  "endDate": "${edition.year}-07-12",
+  "lineup": ["Headliner 1", "Headliner 2", "Artista 3", "..."]
+}
+
+Reglas estrictas:
+- Incluye SOLO artistas reales que actuaron o estuvieron confirmados oficialmente en "${target.name} ${edition.year}" (entre 25 y 60 artistas, empezando por cabezas de cartel y luego el resto del cartel).
+- NO mezcles artistas de otros años ni inventes nombres.
+- Si el cartel completo de ${edition.year} no está disponible en fuentes fiables, incluye solo los artistas realmente verificados.`;
+
+  try {
+    const res = await generateGroundedJson<SingleEditionGroundedPayload>(prompt, {
+      timeoutMs: 35_000,
+      temperature: 0,
+    });
+    const groundedLineup = sanitizeLineupList(res?.lineup, undefined, 70);
+    if (groundedLineup.length <= edition.lineup.length) {
+      return null;
+    }
+
+    const mergedLineup = sanitizeLineupList(
+      [...edition.lineup, ...groundedLineup],
+      undefined,
+      75
+    );
+    const prevIsPlaceholder = edition.startDate.endsWith('-07-01');
+    const validStart =
+      isValidPastDate(res?.startDate, todayKey) &&
+      res.startDate.startsWith(`${edition.year}-`)
+        ? res.startDate
+        : undefined;
+    const nextStart =
+      prevIsPlaceholder && validStart ? validStart : edition.startDate;
+    const validEnd =
+      isValidPastDate(res?.endDate, todayKey) &&
+      isReasonableFestivalSpan(nextStart, res.endDate)
+        ? res.endDate
+        : undefined;
+
+    return {
+      year: edition.year,
+      startDate: nextStart,
+      ...(validEnd ?? edition.endDate
+        ? { endDate: validEnd ?? edition.endDate }
+        : {}),
+      lineup: mergedLineup,
+      sourceUrl: edition.sourceUrl ?? target.officialUrl,
+    };
+  } catch (err) {
+    console.warn(
+      `  [warn] grounding single edition ${target.name} ${edition.year} failed: ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+    return null;
+  }
+}
+
+function loadFeedSeedArtistTags(): Record<string, string[]> {
+  const map: Record<string, string[]> = {};
+  try {
+    if (!fs.existsSync(FEED_PATH)) return map;
+    const feed = JSON.parse(
+      fs.readFileSync(FEED_PATH, 'utf8')
+    ) as EventsFeedPayload;
+    for (const artist of feed.artists ?? []) {
+      if (!artist?.name || !Array.isArray(artist.tags) || artist.tags.length === 0) {
+        continue;
+      }
+      const key = normalizeText(artist.name);
+      if (key && !map[key]) {
+        map[key] = artist.tags.slice(0, 5);
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+  return map;
+}
+
+function collectAllArchiveArtistNames(festivals: PastFestivalSeries[]): string[] {
+  // Prioritize most recent editions first (2026 -> 2025 -> ... -> older) so recent festivals
+  // always achieve near-100% style tag coverage first even under free-tier quotas.
+  const editionsWithNames: Array<{ year: number; lineup: string[] }> = [];
+  for (const series of festivals) {
+    for (const edition of series.editions) {
+      editionsWithNames.push({ year: edition.year, lineup: edition.lineup });
+    }
+  }
+  editionsWithNames.sort((a, b) => b.year - a.year);
+  const names: string[] = [];
+  for (const ed of editionsWithNames) {
+    for (const name of ed.lineup) {
+      names.push(name);
+    }
+  }
+  return names;
+}
+
 function readExistingArchive(): PastFestivalsArchiveFile {
   if (!fs.existsSync(ARCHIVE_PATH)) {
     return {
@@ -731,6 +856,9 @@ async function main(): Promise<void> {
   loadLocalEnv();
   const argv = process.argv.slice(2);
   const force = argv.includes('--force');
+  const fillShort = argv.includes('--fill-short');
+  const tagsOnly = argv.includes('--tags-only');
+  const skipTags = argv.includes('--skip-tags');
   const onlyIdx = argv.indexOf('--only');
   const onlyIds =
     onlyIdx >= 0 && argv[onlyIdx + 1]
@@ -752,6 +880,7 @@ async function main(): Promise<void> {
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const existingArchive = readExistingArchive();
+  const existingArtistTags = existingArchive.artistTags ?? {};
   const bySeriesId = new Map<string, PastFestivalSeries>(
     existingArchive.festivals.map((f) => [f.id, f])
   );
@@ -760,85 +889,152 @@ async function main(): Promise<void> {
     ? ARCHIVE_TARGETS.filter((t) => onlyIds.has(t.id))
     : ARCHIVE_TARGETS;
 
-  for (const target of targets) {
-    const existingSeries = bySeriesId.get(target.id);
-    if (
-      !force &&
-      existingSeries &&
-      existingSeries.editions.length >= 3
-    ) {
-      console.log(
-        `[skip] ${target.name} already cached (${existingSeries.editions.length} editions)`
-      );
-      continue;
-    }
+  const saveIncremental = (artistTagsMap = existingArtistTags) => {
+    const ordered = ARCHIVE_TARGETS.map((t) => bySeriesId.get(t.id)).filter(
+      (s): s is PastFestivalSeries => Boolean(s && s.editions.length > 0)
+    );
+    writeArchive({
+      schemaVersion: 1,
+      generatedAt: new Date().toISOString(),
+      festivals: ordered,
+      ...(Object.keys(artistTagsMap).length > 0
+        ? { artistTags: artistTagsMap }
+        : {}),
+    });
+  };
 
-    console.log(`[fetch] ${target.name} (${target.city})...`);
-    let collected: PastFestivalEdition[] = existingSeries?.editions ?? [];
+  if (!tagsOnly) {
+    for (const target of targets) {
+      const existingSeries = bySeriesId.get(target.id);
+      const needsWikiFetch =
+        force || !existingSeries || existingSeries.editions.length < 3;
 
-    for (const pageSpec of target.wikiPages) {
-      const page = await fetchWikipediaWikitext(pageSpec);
-      if (!page) {
-        console.log(`  - ${pageSpec.lang}:${pageSpec.title} (not found)`);
-        continue;
+      let collected: PastFestivalEdition[] = existingSeries?.editions ?? [];
+
+      if (needsWikiFetch) {
+        console.log(`[fetch] ${target.name} (${target.city})...`);
+        for (const pageSpec of target.wikiPages) {
+          const page = await fetchWikipediaWikitext(pageSpec);
+          if (!page) {
+            console.log(`  - ${pageSpec.lang}:${pageSpec.title} (not found)`);
+            continue;
+          }
+          console.log(
+            `  - ${pageSpec.lang}:${page.title} (${page.wikitext.length} chars)`
+          );
+          const extracted = await extractEditionsFromWikitext(
+            target,
+            page,
+            todayKey
+          );
+          console.log(`    -> extracted ${extracted.length} editions`);
+          collected = mergeEditions(collected, extracted);
+          await sleep(500);
+        }
+
+        if (collected.length < 3 && target.allowGroundingFallback) {
+          console.log(
+            `  - trying Search Grounding fallback for ${target.name}...`
+          );
+          const grounded = await extractEditionsWithGroundingFallback(
+            target,
+            todayKey
+          );
+          console.log(`    -> grounded ${grounded.length} editions`);
+          collected = mergeEditions(collected, grounded);
+        }
+      } else if (!fillShort) {
+        console.log(
+          `[skip] ${target.name} already cached (${existingSeries.editions.length} editions)`
+        );
       }
-      console.log(
-        `  - ${pageSpec.lang}:${page.title} (${page.wikitext.length} chars)`
-      );
-      const extracted = await extractEditionsFromWikitext(
-        target,
-        page,
-        todayKey
-      );
-      console.log(`    -> extracted ${extracted.length} editions`);
-      collected = mergeEditions(collected, extracted);
-      await sleep(500);
-    }
 
-    if (collected.length < 3 && target.allowGroundingFallback) {
-      console.log(`  - trying Search Grounding fallback for ${target.name}...`);
-      const grounded = await extractEditionsWithGroundingFallback(
-        target,
-        todayKey
-      );
-      console.log(`    -> grounded ${grounded.length} editions`);
-      collected = mergeEditions(collected, grounded);
-    }
+      // Enrich incomplete recent editions (< 15 artists since 2021) via Search Grounding
+      if ((fillShort || needsWikiFetch) && collected.length > 0) {
+        const shortEditions = collected.filter(
+          (ed) =>
+            ed.year >= SHORT_EDITION_MIN_YEAR &&
+            ed.lineup.length < SHORT_EDITION_MIN_ARTISTS
+        );
+        if (shortEditions.length > 0) {
+          console.log(
+            `[fill-short] ${target.name}: enriching ${shortEditions.length} short edition(s) (${shortEditions
+              .map((e) => `${e.year}:${e.lineup.length}`)
+              .join(', ')})...`
+          );
+          for (const shortEd of shortEditions) {
+            const enriched = await enrichSingleShortEditionWithGrounding(
+              target,
+              shortEd,
+              todayKey
+            );
+            if (enriched) {
+              console.log(
+                `    -> ${target.name} ${shortEd.year}: ${shortEd.lineup.length} -> ${enriched.lineup.length} artists`
+              );
+              collected = mergeEditions(collected, [enriched]);
+            }
+            await sleep(700);
+          }
+        }
+      }
 
-    if (collected.length > 0) {
-      const years = collected.map((e) => e.year);
-      const totalActs = collected.reduce((sum, e) => sum + e.lineup.length, 0);
-      console.log(
-        `  [ok] ${target.name}: ${collected.length} editions (${Math.min(
-          ...years
-        )}–${Math.max(...years)}), ${totalActs} artist slots`
-      );
-      bySeriesId.set(target.id, {
-        id: target.id,
-        name: target.name,
-        city: target.city,
-        country: target.country,
-        ...(target.venueId ? { venueId: target.venueId } : {}),
-        venueName: target.venueName,
-        lat: target.lat,
-        lng: target.lng,
-        officialUrl: target.officialUrl,
-        defaultTags: target.defaultTags,
-        editions: collected,
-      });
-
-      // Persist incrementally after each festival so progress is never lost
-      const ordered = ARCHIVE_TARGETS.map((t) => bySeriesId.get(t.id)).filter(
-        (s): s is PastFestivalSeries => Boolean(s && s.editions.length > 0)
-      );
-      writeArchive({
-        schemaVersion: 1,
-        generatedAt: new Date().toISOString(),
-        festivals: ordered,
-      });
-    } else {
-      console.log(`  [empty] ${target.name}: no past editions extracted`);
+      if (collected.length > 0) {
+        const years = collected.map((e) => e.year);
+        const totalActs = collected.reduce((sum, e) => sum + e.lineup.length, 0);
+        console.log(
+          `  [ok] ${target.name}: ${collected.length} editions (${Math.min(
+            ...years
+          )}–${Math.max(...years)}), ${totalActs} artist slots`
+        );
+        bySeriesId.set(target.id, {
+          id: target.id,
+          name: target.name,
+          city: target.city,
+          country: target.country,
+          ...(target.venueId ? { venueId: target.venueId } : {}),
+          venueName: target.venueName,
+          lat: target.lat,
+          lng: target.lng,
+          officialUrl: target.officialUrl,
+          defaultTags: target.defaultTags,
+          editions: collected,
+        });
+        saveIncremental();
+      } else {
+        console.log(`  [empty] ${target.name}: no past editions extracted`);
+      }
     }
+  }
+
+  // Enrich artist genre/style tags across all past festival editions into shared cache + archive.artistTags
+  if (!skipTags) {
+    const currentArchive = readExistingArchive();
+    const allNames = collectAllArchiveArtistNames(currentArchive.festivals);
+    const seedTagsByNormName = loadFeedSeedArtistTags();
+    console.log(
+      `[enrich-tags] Checking style tags for historical festival artists...`
+    );
+    const maxBatchesIdx = argv.indexOf('--max-batches');
+    const maxGeminiBatches =
+      maxBatchesIdx >= 0 && argv[maxBatchesIdx + 1]
+        ? Math.max(1, Number.parseInt(argv[maxBatchesIdx + 1], 10) || 40)
+        : 40;
+    const tagRes = await enrichArtistNamesIntoCache(allNames, {
+      seedTagsByNormName,
+      maxGeminiBatches,
+      geminiBatchSize: 30,
+      delayBetweenBatchesMs: 4_200,
+      onProgress: (msg) => console.log(`[enrich-tags] ${msg}`),
+    });
+    console.log(
+      `[enrich-tags] Tagged ${tagRes.taggedCount}/${tagRes.totalUnique} unique past-festival artists (cache hits=${tagRes.cacheHits}, gemini=${tagRes.geminiEnriched})`
+    );
+    writeArchive({
+      ...currentArchive,
+      generatedAt: new Date().toISOString(),
+      artistTags: tagRes.artistTags,
+    });
   }
 
   const finalArchive = readExistingArchive();
@@ -846,8 +1042,9 @@ async function main(): Promise<void> {
     (sum, f) => sum + f.editions.length,
     0
   );
+  const taggedArtistCount = Object.keys(finalArchive.artistTags ?? {}).length;
   console.log(
-    `[done] Saved ${finalArchive.festivals.length} festivals / ${totalEditions} historical editions to ${path.relative(
+    `[done] Saved ${finalArchive.festivals.length} festivals / ${totalEditions} historical editions / ${taggedArtistCount} tagged artists to ${path.relative(
       process.cwd(),
       ARCHIVE_PATH
     )}`

@@ -1,4 +1,4 @@
-import type { Artist, Event, Venue } from '../types';
+import type { Artist, Event } from '../types';
 
 export interface RadarLevelInfo {
   level: number;
@@ -11,7 +11,6 @@ export interface RadarLevelInfo {
   stats: {
     ratedArtists: number;
     interestedEvents: number;
-    followedVenues: number;
   };
 }
 
@@ -33,7 +32,6 @@ const LEVEL_TIERS: LevelTier[] = [
 export function computeRadarLevel(input: {
   artistsById: Record<string, Artist>;
   eventsById: Record<string, Event>;
-  venuesById: Record<string, Venue>;
 }): RadarLevelInfo {
   let xp = 0;
   let ratedArtists = 0;
@@ -55,14 +53,6 @@ export function computeRadarLevel(input: {
     if (event.intent === 'interested' || event.intent === 'attended') {
       xp += 3;
       interestedEvents += 1;
-    }
-  }
-
-  let followedVenues = 0;
-  for (const venue of Object.values(input.venuesById)) {
-    if (venue.followed) {
-      xp += 2;
-      followedVenues += 1;
     }
   }
 
@@ -97,7 +87,6 @@ export function computeRadarLevel(input: {
     stats: {
       ratedArtists,
       interestedEvents,
-      followedVenues,
     },
   };
 }

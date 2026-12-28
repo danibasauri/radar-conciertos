@@ -27,12 +27,14 @@ import {
 } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import { confirmAction } from '../utils/confirm';
+import { exportScoringDebugJson } from '../utils/debugExport';
 import {
   setFeedbackPreferences,
   triggerInteractionFeedback,
   useFeedbackPreferences,
 } from '../utils/feedback';
 import { formatEventDate, getTodayDateKey } from '../utils/format';
+import { clearArtistPreviewCache } from '../utils/musicPreview';
 import { computeRadarLevel } from '../utils/radarLevel';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -54,6 +56,10 @@ export const ProfileScreen: React.FC = () => {
   const [artistTab, setArtistTab] = useState<ArtistTab>('love');
   const [showPassedEvents, setShowPassedEvents] = useState(false);
   const [showAllAttended, setShowAllAttended] = useState(false);
+  const [exportingDebug, setExportingDebug] = useState(false);
+  const [debugStatusMessage, setDebugStatusMessage] = useState<string | null>(
+    null
+  );
   const { onScrollForTabBar, showTabBar } = useTabBarVisibility();
   const feedbackPrefs = useFeedbackPreferences();
   const todayKey = useMemo(() => getTodayDateKey(), []);
@@ -125,9 +131,8 @@ export const ProfileScreen: React.FC = () => {
       computeRadarLevel({
         artistsById: state.artistsById,
         eventsById: state.eventsById,
-        venuesById: state.venuesById,
       }),
-    [state.artistsById, state.eventsById, state.venuesById]
+    [state.artistsById, state.eventsById]
   );
 
   const visibleArtists = artistBuckets[artistTab];
@@ -163,6 +168,41 @@ export const ProfileScreen: React.FC = () => {
       }
     );
   };
+
+  const handleExportDebugJson = useCallback(async () => {
+    if (exportingDebug) return;
+    setExportingDebug(true);
+    setDebugStatusMessage(null);
+    try {
+      const res = await exportScoringDebugJson(selectorInput, {
+        todayKey,
+        feedGeneratedAt: state.feedGeneratedAt,
+        locationSource: state.locationSource,
+      });
+      setDebugStatusMessage(res.summary);
+    } catch (err) {
+      setDebugStatusMessage(
+        err instanceof Error
+          ? `Error al exportar: ${err.message}`
+          : 'No se pudo exportar el JSON de puntuaciones.'
+      );
+    } finally {
+      setExportingDebug(false);
+    }
+  }, [
+    exportingDebug,
+    selectorInput,
+    todayKey,
+    state.feedGeneratedAt,
+    state.locationSource,
+  ]);
+
+  const handleClearPreviewCache = useCallback(async () => {
+    await clearArtistPreviewCache();
+    setDebugStatusMessage(
+      'Caché de previews limpiada. Las próximas escuchas se recargarán de cero.'
+    );
+  }, []);
 
   return (
     <View style={styles.safeArea}>
@@ -300,44 +340,7 @@ export const ProfileScreen: React.FC = () => {
                   feedbackPrefs.hapticsEnabled && styles.prefChipTextActive,
                 ]}
               >
-                Vibración
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                const next = !feedbackPrefs.soundEnabled;
-                setFeedbackPreferences({ soundEnabled: next });
-                if (next) {
-                  triggerInteractionFeedback('like');
-                }
-              }}
-              style={({ pressed }) => [
-                styles.prefChip,
-                feedbackPrefs.soundEnabled && styles.prefChipActive,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: feedbackPrefs.soundEnabled }}
-            >
-              <Ionicons
-                name={
-                  feedbackPrefs.soundEnabled
-                    ? 'volume-medium-outline'
-                    : 'volume-mute-outline'
-                }
-                size={13}
-                color={
-                  feedbackPrefs.soundEnabled ? '#D8CEFF' : COLORS.textSubtle
-                }
-              />
-              <Text
-                style={[
-                  styles.prefChipText,
-                  feedbackPrefs.soundEnabled && styles.prefChipTextActive,
-                ]}
-              >
-                Sonidos UI
+                Vibración táctil
               </Text>
             </Pressable>
           </View>
@@ -715,6 +718,74 @@ export const ProfileScreen: React.FC = () => {
               ))}
             </View>
           )}
+        </View>
+
+        {/* 5. Diagnóstico y exportación del algoritmo */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleRow}>
+              <Ionicons
+                name="code-slash-outline"
+                size={16}
+                color={COLORS.textMuted}
+              />
+              <Text style={styles.sectionTitle}>Diagnóstico del algoritmo</Text>
+            </View>
+          </View>
+
+          <View style={styles.debugCard}>
+            <Text style={styles.debugDesc}>
+              Exporta en JSON tus puntuaciones por día, pesos actuales y resumen
+              de gustos para analizar y ajustar la normalización del Radar.
+            </Text>
+
+            <View style={styles.debugActionsRow}>
+              <Pressable
+                onPress={() => {
+                  void handleExportDebugJson();
+                }}
+                disabled={exportingDebug}
+                style={({ pressed }) => [
+                  styles.debugPrimaryBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                {exportingDebug ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons
+                    name="share-outline"
+                    size={15}
+                    color="#FFFFFF"
+                  />
+                )}
+                <Text style={styles.debugPrimaryText}>
+                  {exportingDebug ? 'Exportando...' : 'Exportar JSON'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  void handleClearPreviewCache();
+                }}
+                style={({ pressed }) => [
+                  styles.debugSecondaryBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="musical-notes-outline"
+                  size={14}
+                  color={COLORS.textMuted}
+                />
+                <Text style={styles.debugSecondaryText}>Reset previews</Text>
+              </Pressable>
+            </View>
+
+            {debugStatusMessage && (
+              <Text style={styles.debugStatusText}>{debugStatusMessage}</Text>
+            )}
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -1248,6 +1319,62 @@ const styles = StyleSheet.create({
   prefChipTextActive: {
     color: '#D8CEFF',
     fontWeight: '700',
+  },
+  debugCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    gap: SPACING.sm,
+  },
+  debugDesc: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    lineHeight: 17,
+  },
+  debugActionsRow: {
+    flexDirection: 'row',
+    gap: SPACING.xs,
+  },
+  debugPrimaryBtn: {
+    flex: 1.2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.accent,
+  },
+  debugPrimaryText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  debugSecondaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  debugSecondaryText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  debugStatusText: {
+    fontSize: 11.5,
+    color: COLORS.going,
+    lineHeight: 16,
   },
   pressed: {
     opacity: 0.78,

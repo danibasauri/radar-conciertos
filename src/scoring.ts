@@ -27,7 +27,6 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
   artistSuggested: 30,
 
   maxPositiveTagAffinity: 35,
-  mutedCategoryPenalty: 60,
   mutedGenrePenalty: 18,
   maxNegativeTagPenalty: 70,
 
@@ -37,20 +36,21 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
   lineupWeights: [1.0, 0.45, 0.25, 0.15],
   lineupTailWeight: 0.08,
 
-  followedVenueBonus: 25,
-  followedVenueMaxDistanceKm: 120,
+  nearbyMaxDistanceKm: 120,
 
   attendedRecurringFestivalBonus: 26,
   attendedRecurringFestivalCap: 40,
 
-  distanceFreeRadiusKm: 15,
+  distanceFreeRadiusKm: 20,
   distanceNearRadiusKm: 120,
-  distanceNearMaxPenalty: 25,
+  distanceNearMaxPenalty: 42,
   distanceMidRadiusKm: 400,
-  distanceMidMaxPenalty: 50,
+  distanceMidMaxPenalty: 58,
   distanceFarRadiusKm: 1500,
   distanceFarMaxPenalty: 80,
   distanceAbsoluteMaxPenalty: 85,
+  weekdayPenaltyRampEndKm: 40,
+  weekdayExtraDistancePenalty: 20,
 
   localSignalMaxDistanceKm: 30,
   travelSignalMinDistanceKm: 150,
@@ -120,16 +120,6 @@ const MAX_FOCUSED_COBILLING_LINEUP = 15;
 const MIN_IDF_CATALOG_SIZE = 50;
 
 export const MIN_SUBGENRE_MUTE_CONSENSUS = 3;
-
-export const STRONG_NEGATIVE_CATEGORY_TAGS = new Set([
-  'tributo',
-  'coral',
-  'clasica',
-  'gospel',
-  'infantil',
-  'musical',
-  'verbena',
-]);
 
 /**
  * Broad macro-genres that must NEVER be auto-penalized from muting individual artists
@@ -261,11 +251,12 @@ export function normalizeTag(tag: string): string {
 }
 
 /**
- * Continuous piecewise-linear distance penalty (no hard cutoff).
- * - 0..15 km (Bilbao / metro): 0
- * - 15..120 km (Euskadi / day drive): 0 -> -25
- * - 120..400 km (weekend trip): -25 -> -50
- * - 400..1500+ km (European flight): -50 -> -80 (absolute cap -85)
+ * Continuous distance penalty curve (no hard cutoff):
+ * - 0..20 km (Bilbao / Gran Bilbao metro): 0
+ * - 20..120 km (Euskadi / day drive, concave ramp): 0 -> -42
+ *   (e.g. Vitoria ~48-50 km ≈ -18, Donostia ~74-78 km ≈ -28/-29)
+ * - 120..400 km (weekend trip): -42 -> -58
+ * - 400..1500+ km (European flight): -58 -> -80 (absolute cap -85)
  */
 export function computeDistancePenalty(
   distanceKm: number,
@@ -281,7 +272,7 @@ export function computeDistancePenalty(
     const ratio =
       (distanceKm - weights.distanceFreeRadiusKm) /
       Math.max(1, weights.distanceNearRadiusKm - weights.distanceFreeRadiusKm);
-    penalty = ratio * weights.distanceNearMaxPenalty;
+    penalty = Math.pow(ratio, 0.7) * weights.distanceNearMaxPenalty;
   } else if (distanceKm <= weights.distanceMidRadiusKm) {
     const ratio =
       (distanceKm - weights.distanceNearRadiusKm) /
@@ -305,6 +296,54 @@ export function computeDistancePenalty(
   }
 
   const rounded = Math.round(penalty);
+  return rounded === 0 ? 0 : -rounded;
+}
+
+/**
+ * Returns true if a `YYYY-MM-DD` date falls on a weekday (Monday..Thursday).
+ */
+export function isWeekdayDateKey(dateKey: string): boolean {
+  const dt = parseDateKeyToUtcDate(dateKey);
+  if (!dt) return false;
+  const dow = dt.getUTCDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+  return dow >= 1 && dow <= 4;
+}
+
+/**
+ * Extra distance surcharge on workdays (Mon..Thu) for concerts/club nights outside
+ * the user's immediate local metro area (> 20 km, ramping smoothly to -20 pts at 40 km+).
+ * Multi-day festivals that extend into the weekend (Fri..Sun) are exempt.
+ */
+export function computeWeekdayDistancePenalty(
+  distanceKm: number,
+  dateKey: string,
+  event: Pick<Event, 'kind' | 'startsAt' | 'endsAt'>,
+  weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+): number {
+  if (distanceKm <= weights.distanceFreeRadiusKm) {
+    return 0;
+  }
+  if (!isWeekdayDateKey(dateKey)) {
+    return 0;
+  }
+
+  // Exempt multi-day festivals that cover at least one weekend day (Fri..Sun)
+  if (event.kind === 'festival' && event.endsAt) {
+    const keys = getEventDateKeys(event as Event);
+    if (keys.length > 1 && keys.some((k) => !isWeekdayDateKey(k))) {
+      return 0;
+    }
+  }
+
+  const rampSpan = Math.max(
+    1,
+    weights.weekdayPenaltyRampEndKm - weights.distanceFreeRadiusKm
+  );
+  const ratio = Math.min(
+    1,
+    Math.max(0, (distanceKm - weights.distanceFreeRadiusKm) / rampSpan)
+  );
+  const rounded = Math.round(ratio * weights.weekdayExtraDistancePenalty);
   return rounded === 0 ? 0 : -rounded;
 }
 
@@ -774,7 +813,6 @@ function computeArtistTagAffinity(
 ): {
   positiveTagPoints: number;
   negativeTagPoints: number;
-  hasStrongMutedCategory: boolean;
   matchedTags: string[];
   penalizedTags: string[];
 } {
@@ -790,7 +828,6 @@ function computeArtistTagAffinity(
     return {
       positiveTagPoints: 0,
       negativeTagPoints: 0,
-      hasStrongMutedCategory: false,
       matchedTags: [],
       penalizedTags: [],
     };
@@ -813,31 +850,18 @@ function computeArtistTagAffinity(
     return {
       positiveTagPoints: 0,
       negativeTagPoints: 0,
-      hasStrongMutedCategory: false,
       matchedTags: [],
       penalizedTags: [],
     };
   }
 
   let negativeTotal = 0;
-  let hasStrongMutedCategory = false;
   const penalizedTags: string[] = [];
 
   for (const [key, displayLabel] of targetTags.entries()) {
     const mutedCount = tagProfile.mutedCounts.get(key) ?? 0;
     const positiveWeight = tagProfile.positiveWeights.get(key) ?? 0;
     const isExplicitDisliked = tagProfile.explicitDislikedTags.has(key);
-
-    if (STRONG_NEGATIVE_CATEGORY_TAGS.has(key)) {
-      if (isExplicitDisliked || (mutedCount > 0 && mutedCount * 2 > positiveWeight)) {
-        hasStrongMutedCategory = true;
-        penalizedTags.push(displayLabel);
-        const effectiveCount = Math.max(1, mutedCount);
-        negativeTotal +=
-          weights.mutedCategoryPenalty + Math.min(2, effectiveCount - 1) * 10;
-      }
-      continue;
-    }
 
     if (isExplicitDisliked && positiveWeight === 0) {
       penalizedTags.push(displayLabel);
@@ -846,7 +870,7 @@ function computeArtistTagAffinity(
     }
 
     // Never auto-penalize broad umbrella genres (rock, pop, indie, electronic, etc.)
-    // from individual artist mutes. Narrow subgenres require clear consensus (>= 3 muted, 0 liked/loved).
+    // from individual artist mutes. Narrow subgenres/styles require organic consensus (>= 3 muted, 0 liked/loved).
     if (
       !BROAD_UMBRELLA_TAGS.has(key) &&
       mutedCount >= MIN_SUBGENRE_MUTE_CONSENSUS &&
@@ -863,23 +887,10 @@ function computeArtistTagAffinity(
       ? -Math.min(weights.maxNegativeTagPenalty, Math.round(negativeTotal))
       : 0;
 
-  // If a strong format category is muted (e.g. tributo, coral), do not award
-  // positive genre credit for overlapping broad tags like `rock`.
-  if (hasStrongMutedCategory) {
-    return {
-      positiveTagPoints: 0,
-      negativeTagPoints: cappedNegative,
-      hasStrongMutedCategory: true,
-      matchedTags: [],
-      penalizedTags,
-    };
-  }
-
   let positiveTotal = 0;
   const matchedTags: string[] = [];
 
   for (const [key, displayLabel] of targetTags.entries()) {
-    if (STRONG_NEGATIVE_CATEGORY_TAGS.has(key)) continue;
     const strength = tagProfile.positiveWeights.get(key) ?? 0;
     if (strength <= 0) continue;
     matchedTags.push(displayLabel);
@@ -897,7 +908,6 @@ function computeArtistTagAffinity(
   return {
     positiveTagPoints: cappedPositive,
     negativeTagPoints: cappedNegative,
-    hasStrongMutedCategory: false,
     matchedTags,
     penalizedTags,
   };
@@ -906,15 +916,10 @@ function computeArtistTagAffinity(
 function computeArtistCoBillingAffinity(
   artist: Artist,
   currentEventId: string,
-  hasStrongMutedCategory: boolean,
   prepared: PreparedScoringData,
   weights: ScoringWeights
 ): { coBillingPoints: number; relatedArtists: string[] } {
-  if (
-    artist.status === 'love' ||
-    artist.status === 'like' ||
-    hasStrongMutedCategory
-  ) {
+  if (artist.status === 'love' || artist.status === 'like') {
     return { coBillingPoints: 0, relatedArtists: [] };
   }
 
@@ -1223,7 +1228,6 @@ export function scoreEvent(
     const coBilling = computeArtistCoBillingAffinity(
       artist,
       event.id,
-      tagAffinity.hasStrongMutedCategory,
       prepared,
       weights
     );
@@ -1349,10 +1353,6 @@ export function scoreEvent(
   }
 
   const musicScore = Math.round(musicScoreFloat);
-  const followedVenuePoints =
-    venue.followed && distanceKm <= weights.followedVenueMaxDistanceKm
-      ? weights.followedVenueBonus
-      : 0;
 
   let attendedFestivalPoints = 0;
   let attendedFestivalYears: number[] | undefined;
@@ -1381,13 +1381,20 @@ export function scoreEvent(
     }
   }
 
+  const targetDateKey = options?.forDay ?? event.startsAt.slice(0, 10);
   const distancePenaltyPoints = computeDistancePenalty(distanceKm, weights);
+  const weekdayDistancePenaltyPoints = computeWeekdayDistancePenalty(
+    distanceKm,
+    targetDateKey,
+    event,
+    weights
+  );
 
   const total =
     musicScore +
-    followedVenuePoints +
     attendedFestivalPoints +
-    distancePenaltyPoints;
+    distancePenaltyPoints +
+    weekdayDistancePenaltyPoints;
 
   // Distant noise cutoff: keep the agenda clean of irrelevant far-away events
   // unless the user already marked the event as `interested` or `attended`.
@@ -1439,11 +1446,11 @@ export function scoreEvent(
         : undefined,
     intentBonusPoints: Math.round(intentSum),
     travelPassPenaltyPoints: Math.round(travelPassSum),
-    followedVenuePoints,
     attendedFestivalPoints:
       attendedFestivalPoints > 0 ? attendedFestivalPoints : undefined,
     attendedFestivalYears,
     distancePenaltyPoints,
+    weekdayDistancePenaltyPoints,
     distanceKm,
     matchedTags: matchedTagsSet.size > 0 ? Array.from(matchedTagsSet) : undefined,
     penalizedTags: penalizedTagsSet.size > 0 ? Array.from(penalizedTagsSet) : undefined,
@@ -1687,7 +1694,10 @@ export function groupEventsByDay(
       }
     }
 
-    let cachedFullScored: ScoredEvent | null | undefined;
+    // For multi-day events whose lineup isn't split by day, cache by weekday flag
+    // so Thursday vs Friday correctly reflect weekday distance penalties.
+    let cachedWeekdayScored: ScoredEvent | null | undefined;
+    let cachedWeekendScored: ScoredEvent | null | undefined;
 
     for (let idx = 0; idx < totalDays; idx += 1) {
       const dateKey = dateKeys[idx];
@@ -1704,14 +1714,22 @@ export function groupEventsByDay(
           ...options,
           forDay: dateKey,
         });
-      } else {
-        if (cachedFullScored === undefined) {
-          cachedFullScored = scoreEvent(event, effectiveContext, weights, {
+      } else if (isWeekdayDateKey(dateKey)) {
+        if (cachedWeekdayScored === undefined) {
+          cachedWeekdayScored = scoreEvent(event, effectiveContext, weights, {
             ...options,
-            forDay: undefined,
+            forDay: dateKey,
           });
         }
-        scored = cachedFullScored;
+        scored = cachedWeekdayScored;
+      } else {
+        if (cachedWeekendScored === undefined) {
+          cachedWeekendScored = scoreEvent(event, effectiveContext, weights, {
+            ...options,
+            forDay: dateKey,
+          });
+        }
+        scored = cachedWeekendScored;
       }
 
       if (!scored) continue;
@@ -1824,8 +1842,6 @@ interface ArtistUpcomingSummary {
   nearestDistanceKm: number;
   nearestCity: string;
   nearestVenueName: string;
-  touchesFollowedVenue: boolean;
-  followedVenueName?: string;
   sampleEvent: Event;
 }
 
@@ -1874,8 +1890,6 @@ export function findCalibrationCandidates(
       effectiveContext,
       prepared.venueDistanceById
     );
-    const isFollowedLocal =
-      venue.followed && distanceKm <= weights.followedVenueMaxDistanceKm;
 
     const seenInEvent = new Set<string>();
     for (const entry of event.lineup) {
@@ -1895,8 +1909,6 @@ export function findCalibrationCandidates(
           nearestDistanceKm: distanceKm,
           nearestCity: venue.city,
           nearestVenueName: venue.name,
-          touchesFollowedVenue: isFollowedLocal,
-          followedVenueName: isFollowedLocal ? venue.name : undefined,
           sampleEvent: event,
         });
       } else {
@@ -1906,10 +1918,6 @@ export function findCalibrationCandidates(
           existing.nearestCity = venue.city;
           existing.nearestVenueName = venue.name;
           existing.sampleEvent = event;
-        }
-        if (isFollowedLocal && !existing.touchesFollowedVenue) {
-          existing.touchesFollowedVenue = true;
-          existing.followedVenueName = venue.name;
         }
       }
     }
@@ -1938,7 +1946,6 @@ export function findCalibrationCandidates(
     const coBilling = computeArtistCoBillingAffinity(
       artist,
       '__calibration__',
-      tagAffinity.hasStrongMutedCategory,
       prepared,
       weights
     );
@@ -1955,7 +1962,6 @@ export function findCalibrationCandidates(
       }
     }
 
-    const strongCategoryTags: Array<{ key: string; label: string }> = [];
     const softMutedTags: Array<{ key: string; label: string; mutedCount: number }> = [];
     const explicitConflictTags: Array<{ key: string; label: string }> = [];
     const unfamiliarSpecificTags: Array<{ key: string; label: string }> = [];
@@ -1963,20 +1969,16 @@ export function findCalibrationCandidates(
     for (const [key, label] of targetTags.entries()) {
       const mutedCount = tagProfile.mutedCounts.get(key) ?? 0;
       const positiveWeight = tagProfile.positiveWeights.get(key) ?? 0;
-      const isStrongCat = STRONG_NEGATIVE_CATEGORY_TAGS.has(key);
       const isBroad = BROAD_UMBRELLA_TAGS.has(key);
       const isExplicit = tagProfile.explicitDislikedTags.has(key);
 
-      if (isStrongCat) {
-        strongCategoryTags.push({ key, label });
-      }
       if (isExplicit) {
         explicitConflictTags.push({ key, label });
       }
-      if (!isBroad && mutedCount > 0) {
+      if (!isBroad && mutedCount > 0 && positiveWeight === 0) {
         softMutedTags.push({ key, label, mutedCount });
       }
-      if (!isBroad && !isStrongCat && positiveWeight === 0) {
+      if (!isBroad && positiveWeight === 0) {
         unfamiliarSpecificTags.push({ key, label });
       }
     }
@@ -1984,7 +1986,6 @@ export function findCalibrationCandidates(
     // Pick a safe, specific non-umbrella tag the user can block in 1 tap (never broad umbrella genres)
     let suggestedBlockTag: string | undefined;
     const blockPool = [
-      ...strongCategoryTags,
       ...softMutedTags.map((t) => ({ key: t.key, label: t.label })),
       ...unfamiliarSpecificTags,
     ];
@@ -1992,7 +1993,7 @@ export function findCalibrationCandidates(
       if (BROAD_UMBRELLA_TAGS.has(item.key)) continue;
       if (tagProfile.explicitDislikedTags.has(item.key)) continue;
       const posW = tagProfile.positiveWeights.get(item.key) ?? 0;
-      if (posW > 0 && !STRONG_NEGATIVE_CATEGORY_TAGS.has(item.key)) continue;
+      if (posW > 0) continue;
       suggestedBlockTag = item.key;
       break;
     }
@@ -2034,10 +2035,6 @@ export function findCalibrationCandidates(
         );
         positiveStrength += Math.min(28, tagAffinity.positiveTagPoints);
       }
-      if (summary.touchesFollowedVenue && summary.followedVenueName) {
-        positiveParts.push(`Toca en ${summary.followedVenueName}`);
-        positiveStrength += 18;
-      }
 
       if (positiveStrength <= 0) continue;
 
@@ -2074,19 +2071,6 @@ export function findCalibrationCandidates(
         negativeStrength += 28;
       }
 
-      if (
-        strongCategoryTags.length > 0 &&
-        tagAffinity.penalizedTags.length === 0
-      ) {
-        negativeParts.push(
-          `Formato dudoso: ${strongCategoryTags
-            .slice(0, 2)
-            .map((t) => t.label)
-            .join(', ')}`
-        );
-        negativeStrength += 26;
-      }
-
       if (prepared.passedArtistIds.has(artist.id)) {
         negativeParts.push('Ya pasaste de una fecha suya');
         negativeStrength += 22;
@@ -2096,7 +2080,6 @@ export function findCalibrationCandidates(
         negativeStrength === 0 &&
         unfamiliarSpecificTags.length > 0 &&
         (coBilling.coBillingPoints > 0 ||
-          summary.touchesFollowedVenue ||
           (tagAffinity.positiveTagPoints > 0 &&
             tagAffinity.positiveTagPoints <= 16 &&
             unfamiliarSpecificTags.length >= 2))
@@ -2107,8 +2090,7 @@ export function findCalibrationCandidates(
             .map((t) => t.label)
             .join(', ')}`
         );
-        negativeStrength +=
-          coBilling.coBillingPoints > 0 || summary.touchesFollowedVenue ? 22 : 14;
+        negativeStrength += coBilling.coBillingPoints > 0 ? 22 : 14;
       }
 
       if (negativeStrength <= 0) continue;
@@ -2132,9 +2114,7 @@ export function findCalibrationCandidates(
           negativeSignal,
           contextBadge,
           suggestedBlockTag:
-            tagAffinity.penalizedTags.length > 0 ||
-            uniqueSoftMuted.length > 0 ||
-            strongCategoryTags.length > 0
+            tagAffinity.penalizedTags.length > 0 || uniqueSoftMuted.length > 0
               ? suggestedBlockTag
               : undefined,
           origin: 'catalog',
@@ -2143,20 +2123,13 @@ export function findCalibrationCandidates(
     } else {
       // mode === 'noise'
       const hasStrongPositivePull =
-        !tagAffinity.hasStrongMutedCategory &&
-        (tagAffinity.positiveTagPoints >= 14 || coBilling.coBillingPoints > 0);
+        tagAffinity.positiveTagPoints >= 14 || coBilling.coBillingPoints > 0;
       if (hasStrongPositivePull) continue;
 
       let noiseScore = 0;
       let negativeSignal = '';
 
-      if (strongCategoryTags.length > 0) {
-        noiseScore += 60;
-        negativeSignal = `Formato habitual de descarte: ${strongCategoryTags
-          .slice(0, 2)
-          .map((t) => t.label)
-          .join(', ')}`;
-      } else if (tagAffinity.negativeTagPoints < 0 && tagAffinity.penalizedTags.length > 0) {
+      if (tagAffinity.negativeTagPoints < 0 && tagAffinity.penalizedTags.length > 0) {
         noiseScore += 52;
         negativeSignal = `Coincide con estilos penalizados: ${tagAffinity.penalizedTags
           .slice(0, 2)
@@ -2169,7 +2142,7 @@ export function findCalibrationCandidates(
           .join(', ')}`;
       } else if (
         hasPositiveProfile &&
-        summary.nearestDistanceKm <= weights.followedVenueMaxDistanceKm &&
+        summary.nearestDistanceKm <= weights.nearbyMaxDistanceKm &&
         tagAffinity.positiveTagPoints === 0 &&
         unfamiliarSpecificTags.length > 0
       ) {
@@ -2187,7 +2160,6 @@ export function findCalibrationCandidates(
         priority,
         primaryTagKey:
           suggestedBlockTag ??
-          strongCategoryTags[0]?.key ??
           softMutedTags[0]?.key ??
           unfamiliarSpecificTags[0]?.key ??
           artist.id,
@@ -2232,4 +2204,303 @@ export function findCalibrationCandidates(
   }
 
   return selected;
+}
+
+export interface ArtistTagScoreDetail {
+  tag: string;
+  normalizedKey: string;
+  positiveStrength: number;
+  specificity: number;
+  rawPositivePoints: number;
+  mutedArtistCount: number;
+  isExplicitDisliked: boolean;
+  penalized: boolean;
+  penaltyReason?: 'explicit_disliked' | 'muted_consensus';
+  rawPenaltyPoints: number;
+}
+
+export interface ArtistScoreExplanation {
+  artist: Artist;
+  explicitPoints: number;
+  explicitReason: string;
+  positiveTagPoints: number;
+  positiveTagUncapped: number;
+  negativeTagPoints: number;
+  negativeTagUncapped: number;
+  tagDetails: ArtistTagScoreDetail[];
+  coBillingPoints: number;
+  coBillingUncapped: number;
+  coBillingRelatedArtists: Array<{ name: string; weight: number }>;
+  ambientCombinedCapped: boolean;
+  effectivePositiveTagPoints: number;
+  localIntentPoints: number;
+  localArtistIntentPoints: number;
+  localSceneIntentPoints: number;
+  travelIntentPoints: number;
+  travelArtistIntentPoints: number;
+  travelSceneIntentPoints: number;
+  travelPassPenaltyPoints: number;
+  /** Net standalone artist affinity at local distance (<= 20 km) */
+  localBaseScore: number;
+  inheritedEventTags: string[];
+  caps: {
+    maxPositiveTagAffinity: number;
+    maxCoBillingAffinity: number;
+    maxCombinedAmbientAffinity: number;
+    maxNegativeTagPenalty: number;
+  };
+}
+
+/**
+ * Produces a transparent, human-inspectable breakdown of how the scoring engine
+ * evaluates a single artist (explicit rating, IDF-weighted tags, negative tags,
+ * co-billing graph, ambient cap, and local/travel intent history).
+ */
+export function explainArtistScore(
+  artistId: string,
+  context: ScoringContext,
+  weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+): ArtistScoreExplanation | null {
+  const artist = context.artistsById[artistId];
+  if (!artist) return null;
+
+  const effectiveContext = withPreparedContext(context);
+  const prepared = effectiveContext.prepared!;
+  const tagProfile = prepared.tagProfile;
+
+  let explicitPoints = 0;
+  let explicitReason = 'Neutral (sin valoración explícita)';
+  if (artist.status === 'love') {
+    explicitPoints = weights.artistLove;
+    explicitReason = 'Imprescindible (Love)';
+  } else if (artist.status === 'like') {
+    explicitPoints = weights.artistLike;
+    explicitReason = 'Me gusta (Like)';
+  } else if (artist.status === 'muted') {
+    explicitPoints = 0;
+    explicitReason = 'Silenciado (excluido del Radar)';
+  } else if (artist.source === 'suggested') {
+    explicitPoints = weights.artistSuggested;
+    explicitReason = 'Sugerido por tu perfil / IA';
+  }
+
+  // Collect any inferredTags from solo/duo events for this artist (mirrors scoreEvent)
+  const ownKeys = new Set(artist.tags.map(normalizeTag).filter(Boolean));
+  const inheritedEventTags: string[] = [];
+  const seenInherited = new Set<string>();
+  for (const ev of effectiveContext.allEvents) {
+    if (ev.hidden || ev.lineup.length > 2 || !ev.inferredTags?.length) continue;
+    if (!ev.lineup.some((e) => e.artistId === artist.id)) continue;
+    for (const rawTag of ev.inferredTags) {
+      const key = normalizeTag(rawTag);
+      if (!key || ownKeys.has(key) || seenInherited.has(key)) continue;
+      seenInherited.add(key);
+      inheritedEventTags.push(rawTag.trim());
+    }
+  }
+
+  const targetTags = new Map<string, string>();
+  for (const rawTag of [...artist.tags, ...inheritedEventTags]) {
+    const key = normalizeTag(rawTag);
+    if (key && !targetTags.has(key)) {
+      targetTags.set(key, rawTag.trim());
+    }
+  }
+
+  const isExplicitlyRated =
+    artist.status === 'love' || artist.status === 'like';
+
+  const tagDetails: ArtistTagScoreDetail[] = [];
+  let negativeUncapped = 0;
+
+  for (const [key, displayLabel] of targetTags.entries()) {
+    const mutedCount = tagProfile.mutedCounts.get(key) ?? 0;
+    const positiveStrength = tagProfile.positiveWeights.get(key) ?? 0;
+    const specificity = tagProfile.tagSpecificity.get(key) ?? 1;
+    const isExplicitDisliked = tagProfile.explicitDislikedTags.has(key);
+
+    let penalized = false;
+    let penaltyReason: ArtistTagScoreDetail['penaltyReason'];
+    let rawPenaltyPoints = 0;
+
+    if (!isExplicitlyRated && artist.status !== 'muted') {
+      if (isExplicitDisliked && positiveStrength === 0) {
+        penalized = true;
+        penaltyReason = 'explicit_disliked';
+        rawPenaltyPoints = weights.mutedGenrePenalty * 2;
+        negativeUncapped += rawPenaltyPoints;
+      } else if (
+        !BROAD_UMBRELLA_TAGS.has(key) &&
+        mutedCount >= MIN_SUBGENRE_MUTE_CONSENSUS &&
+        positiveStrength === 0
+      ) {
+        penalized = true;
+        penaltyReason = 'muted_consensus';
+        const excess = mutedCount - MIN_SUBGENRE_MUTE_CONSENSUS + 1;
+        rawPenaltyPoints = Math.min(2, excess) * weights.mutedGenrePenalty;
+        negativeUncapped += rawPenaltyPoints;
+      }
+    }
+
+    const rawPositivePoints =
+      !isExplicitlyRated && artist.status !== 'muted' && positiveStrength > 0
+        ? Math.round(Math.min(18, 8 + positiveStrength * 4) * specificity * 10) /
+          10
+        : 0;
+
+    tagDetails.push({
+      tag: displayLabel,
+      normalizedKey: key,
+      positiveStrength,
+      specificity: Math.round(specificity * 100) / 100,
+      rawPositivePoints,
+      mutedArtistCount: mutedCount,
+      isExplicitDisliked,
+      penalized,
+      penaltyReason,
+      rawPenaltyPoints,
+    });
+  }
+
+  const positiveTagUncappedFloat = tagDetails.reduce(
+    (sum, d) => sum + d.rawPositivePoints,
+    0
+  );
+  const positiveTagUncapped = Math.round(positiveTagUncappedFloat);
+  const positiveTagPoints =
+    positiveTagUncappedFloat > 0
+      ? Math.min(
+          weights.maxPositiveTagAffinity,
+          Math.round(positiveTagUncappedFloat)
+        )
+      : 0;
+  const negativeTagUncapped = negativeUncapped > 0 ? -Math.round(negativeUncapped) : 0;
+  const negativeTagPoints =
+    negativeUncapped > 0
+      ? -Math.min(weights.maxNegativeTagPenalty, Math.round(negativeUncapped))
+      : 0;
+
+  // Co-billing links across all focused bills (synthetic exclude id so all real shared bills are visible)
+  const coBillingRelatedArtists: Array<{ name: string; weight: number }> = [];
+  let coBillingUncapped = 0;
+  let coBillingPoints = 0;
+
+  if (!isExplicitlyRated && artist.status !== 'muted') {
+    const links = prepared.coBillingLinksByArtist.get(artist.id) ?? [];
+    const weightBySeed = new Map<string, { name: string; weight: number }>();
+    const seenSeedEvent = new Set<string>();
+    let totalWeight = 0;
+
+    for (const link of links) {
+      const dedupKey = `${link.seedArtistId}::${link.eventId}`;
+      if (seenSeedEvent.has(dedupKey)) continue;
+      seenSeedEvent.add(dedupKey);
+      totalWeight += link.weight;
+      const prev = weightBySeed.get(link.seedArtistId);
+      if (prev) prev.weight += link.weight;
+      else {
+        weightBySeed.set(link.seedArtistId, {
+          name: link.seedArtistName,
+          weight: link.weight,
+        });
+      }
+    }
+
+    if (totalWeight > 0) {
+      coBillingUncapped = Math.round(totalWeight * 42);
+      coBillingPoints = Math.min(weights.maxCoBillingAffinity, coBillingUncapped);
+      for (const entry of Array.from(weightBySeed.values())
+        .sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name))
+        .slice(0, 5)) {
+        coBillingRelatedArtists.push({
+          name: entry.name,
+          weight: Math.round(entry.weight * 100) / 100,
+        });
+      }
+    }
+  }
+
+  let effectivePositiveTagPoints = positiveTagPoints;
+  let ambientCombinedCapped = false;
+  if (positiveTagPoints + coBillingPoints > weights.maxCombinedAmbientAffinity) {
+    ambientCombinedCapped = true;
+    effectivePositiveTagPoints = Math.max(
+      0,
+      weights.maxCombinedAmbientAffinity - coBillingPoints
+    );
+  }
+
+  // Local (0 km) and travel (500 km) intent calibration signals
+  const localIntent =
+    artist.status === 'muted'
+      ? {
+          intentPoints: 0,
+          artistIntentPoints: 0,
+          sceneIntentPoints: 0,
+          travelPassPenaltyPoints: 0,
+        }
+      : computeArtistIntentCalibration(artist, 0, effectiveContext, weights);
+
+  const travelIntent =
+    artist.status === 'muted'
+      ? {
+          intentPoints: 0,
+          artistIntentPoints: 0,
+          sceneIntentPoints: 0,
+          travelPassPenaltyPoints: 0,
+        }
+      : computeArtistIntentCalibration(
+          artist,
+          Math.max(weights.travelSignalMinDistanceKm + 100, 500),
+          effectiveContext,
+          weights
+        );
+
+  const localBaseScore =
+    artist.status === 'muted'
+      ? 0
+      : explicitPoints +
+        effectivePositiveTagPoints +
+        coBillingPoints +
+        negativeTagPoints +
+        localIntent.intentPoints;
+
+  tagDetails.sort((a, b) => {
+    if (a.penalized !== b.penalized) return a.penalized ? -1 : 1;
+    if (b.rawPositivePoints !== a.rawPositivePoints) {
+      return b.rawPositivePoints - a.rawPositivePoints;
+    }
+    return a.tag.localeCompare(b.tag);
+  });
+
+  return {
+    artist,
+    explicitPoints,
+    explicitReason,
+    positiveTagPoints,
+    positiveTagUncapped,
+    negativeTagPoints,
+    negativeTagUncapped,
+    tagDetails,
+    coBillingPoints,
+    coBillingUncapped,
+    coBillingRelatedArtists,
+    ambientCombinedCapped,
+    effectivePositiveTagPoints,
+    localIntentPoints: localIntent.intentPoints,
+    localArtistIntentPoints: localIntent.artistIntentPoints,
+    localSceneIntentPoints: localIntent.sceneIntentPoints,
+    travelIntentPoints: travelIntent.intentPoints,
+    travelArtistIntentPoints: travelIntent.artistIntentPoints,
+    travelSceneIntentPoints: travelIntent.sceneIntentPoints,
+    travelPassPenaltyPoints: travelIntent.travelPassPenaltyPoints,
+    localBaseScore,
+    inheritedEventTags,
+    caps: {
+      maxPositiveTagAffinity: weights.maxPositiveTagAffinity,
+      maxCoBillingAffinity: weights.maxCoBillingAffinity,
+      maxCombinedAmbientAffinity: weights.maxCombinedAmbientAffinity,
+      maxNegativeTagPenalty: weights.maxNegativeTagPenalty,
+    },
+  };
 }

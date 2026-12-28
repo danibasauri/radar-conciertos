@@ -52,7 +52,8 @@ export interface Venue {
   country: string;
   lat: number;
   lng: number;
-  followed: boolean;
+  /** @deprecated Venue following was removed; kept optional for feed backwards compatibility. */
+  followed?: boolean;
   neighborhood?: string;
   capacity?: number;
   sourceUrl?: string;
@@ -130,9 +131,8 @@ export interface ScoringWeights {
   artistLike: number;
   artistSuggested: number;
 
-  // Tag/scene affinity (positive discovery + muted penalty)
+  // Tag/scene affinity (positive discovery + organic muted penalty)
   maxPositiveTagAffinity: number;
-  mutedCategoryPenalty: number;
   mutedGenrePenalty: number;
   maxNegativeTagPenalty: number;
 
@@ -144,15 +144,14 @@ export interface ScoringWeights {
   lineupWeights: number[];
   lineupTailWeight: number;
 
-  // Local followed-venue context
-  followedVenueBonus: number;
-  followedVenueMaxDistanceKm: number;
+  // Regional radius for local/nearby filters and venue browse ordering
+  nearbyMaxDistanceKm: number;
 
   // Recurring festival loyalty from past `attended` ("Fui") editions
   attendedRecurringFestivalBonus: number;
   attendedRecurringFestivalCap: number;
 
-  // Continuous piecewise-linear distance penalty curve (no hard cutoff)
+  // Continuous distance penalty curve (no hard cutoff) + weekday surcharge
   distanceFreeRadiusKm: number;
   distanceNearRadiusKm: number;
   distanceNearMaxPenalty: number;
@@ -161,6 +160,8 @@ export interface ScoringWeights {
   distanceFarRadiusKm: number;
   distanceFarMaxPenalty: number;
   distanceAbsoluteMaxPenalty: number;
+  weekdayPenaltyRampEndKm: number;
+  weekdayExtraDistancePenalty: number;
 
   // Local vs. travel calibration from `interested` / `passed` history
   localSignalMaxDistanceKm: number;
@@ -208,10 +209,10 @@ export interface ScoreBreakdown {
   coBillingRelatedArtists?: string[];
   intentBonusPoints: number;
   travelPassPenaltyPoints: number;
-  followedVenuePoints: number;
   attendedFestivalPoints?: number;
   attendedFestivalYears?: number[];
   distancePenaltyPoints: number;
+  weekdayDistancePenaltyPoints: number;
   distanceKm: number;
   matchedTags?: string[];
   penalizedTags?: string[];
@@ -379,6 +380,8 @@ export interface PastFestivalsArchiveFile {
   schemaVersion: 1;
   generatedAt: string;
   festivals: PastFestivalSeries[];
+  /** Compact normalized-artist-name -> style tags map shared across all historical editions */
+  artistTags?: Record<string, string[]>;
 }
 
 /**
@@ -390,7 +393,6 @@ export interface PersistedUserOverrides {
   artistStatuses: Record<string, ArtistStatus>;
   addedArtists: Record<string, Artist>;
   eventIntents: Record<string, EventIntent | null>;
-  followedVenues: Record<string, boolean>;
   onboardingCompleted: boolean;
   selectedSeeds: string[];
   onboardingProfile: OnboardingProfile;

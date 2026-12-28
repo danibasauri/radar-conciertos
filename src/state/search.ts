@@ -351,8 +351,8 @@ function buildFallbackMutedScoredEvent(
     negativeTagPoints: 0,
     intentBonusPoints: 0,
     travelPassPenaltyPoints: 0,
-    followedVenuePoints: 0,
     distancePenaltyPoints: 0,
+    weekdayDistancePenaltyPoints: 0,
     distanceKm,
     artistContributions: [],
     total: 0,
@@ -636,7 +636,6 @@ function computeVenueRankScore(
   matchScore: number
 ): number {
   let score = matchScore * 10;
-  if (item.venue.followed) score += 85;
   if (item.distanceKm <= 25) score += 55;
   else if (item.distanceKm <= 120) score += 35;
   else if (item.distanceKm <= 400) score += 10;
@@ -765,11 +764,8 @@ export function executeGlobalSearch(
         rankScore: computeVenueRankScore(item, 0),
       }))
       .sort((a, b) => {
-        if (a.venue.followed !== b.venue.followed) {
-          return a.venue.followed ? -1 : 1;
-        }
-        const aLocal = a.distanceKm <= weights.followedVenueMaxDistanceKm;
-        const bLocal = b.distanceKm <= weights.followedVenueMaxDistanceKm;
+        const aLocal = a.distanceKm <= weights.nearbyMaxDistanceKm;
+        const bLocal = b.distanceKm <= weights.nearbyMaxDistanceKm;
         if (aLocal !== bLocal) return aLocal ? -1 : 1;
         if (b.upcomingCount !== a.upcomingCount) {
           return b.upcomingCount - a.upcomingCount;

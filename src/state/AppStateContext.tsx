@@ -58,7 +58,6 @@ function createEmptyOverrides(): PersistedUserOverrides {
     artistStatuses: {},
     addedArtists: {},
     eventIntents: {},
-    followedVenues: {},
     onboardingCompleted: false,
     selectedSeeds: [],
     onboardingProfile: createEmptyOnboardingProfile(),
@@ -196,11 +195,9 @@ function mergeSeedWithOverrides(
   const venuesById: Record<string, Venue> = {};
   for (const venue of [...bundle.feed.venues, ...archiveBundle.venues]) {
     if (venuesById[venue.id]) continue;
-    const followedOverride = overrides.followedVenues[venue.id];
     venuesById[venue.id] = {
       ...venue,
-      followed:
-        typeof followedOverride === 'boolean' ? followedOverride : venue.followed,
+      followed: false,
     };
   }
 
@@ -209,7 +206,6 @@ function mergeSeedWithOverrides(
     if (eventsById[event.id]) continue;
     // Ensure dynamically discovered live venues exist in venuesById
     if (!venuesById[event.venueId] && event.venueName) {
-      const followedOverride = overrides.followedVenues[event.venueId];
       venuesById[event.venueId] = {
         id: event.venueId,
         name: event.venueName,
@@ -217,7 +213,7 @@ function mergeSeedWithOverrides(
         country: 'España',
         lat: event.venueLat ?? BASAURI_HOME_LOCATION.lat,
         lng: event.venueLng ?? BASAURI_HOME_LOCATION.lng,
-        followed: typeof followedOverride === 'boolean' ? followedOverride : false,
+        followed: false,
       };
     }
 
@@ -314,7 +310,6 @@ type Action =
   | { type: 'UPSERT_NORMALIZED_SEEDS'; artists: Artist[] }
   | { type: 'SET_EVENT_INTENT'; eventId: string; intent: EventIntent | undefined }
   | { type: 'TOGGLE_EVENT_INTENT'; eventId: string; intent: EventIntent }
-  | { type: 'TOGGLE_FOLLOW_VENUE'; venueId: string }
   | { type: 'SET_ONBOARDING_PROFILE'; profile: OnboardingProfile }
   | { type: 'TOGGLE_DISLIKED_STYLE_TAG'; tag: string }
   | { type: 'SET_TUNER_ROUND'; roundIndex: number }
@@ -534,32 +529,6 @@ function appReducer(state: AppState, action: Action): AppState {
       };
     }
 
-    case 'TOGGLE_FOLLOW_VENUE': {
-      const existing = state.venuesById[action.venueId];
-      if (!existing) return state;
-
-      const nextFollowed = !existing.followed;
-      const overrides: PersistedUserOverrides = {
-        ...state.overrides,
-        followedVenues: {
-          ...state.overrides.followedVenues,
-          [action.venueId]: nextFollowed,
-        },
-      };
-
-      return {
-        ...state,
-        venuesById: {
-          ...state.venuesById,
-          [action.venueId]: {
-            ...existing,
-            followed: nextFollowed,
-          },
-        },
-        overrides,
-      };
-    }
-
     case 'SET_ONBOARDING_PROFILE': {
       const derivedSeeds = [
         ...action.profile.selectedVibes,
@@ -725,7 +694,6 @@ export interface AppContextValue {
   rateTunerArtist: (artist: Artist, status: ArtistStatus) => void;
   saveNormalizedSeedArtists: (artists: Artist[]) => void;
   toggleEventIntent: (eventId: string, intent: EventIntent) => void;
-  toggleFollowVenue: (venueId: string) => void;
   setOnboardingProfile: (profile: OnboardingProfile) => void;
   toggleDislikedStyleTag: (tag: string) => void;
   setTunerRoundIndex: (roundIndex: number) => void;
@@ -770,7 +738,6 @@ function hydrateOverridesPayload(
     artistStatuses: parsed.artistStatuses ?? base.artistStatuses,
     addedArtists: parsed.addedArtists ?? base.addedArtists,
     eventIntents: migratedIntents,
-    followedVenues: parsed.followedVenues ?? base.followedVenues,
     onboardingCompleted: Boolean(parsed.onboardingCompleted),
     selectedSeeds: Array.isArray(parsed.selectedSeeds)
       ? parsed.selectedSeeds
@@ -1017,12 +984,6 @@ export const AppStateProvider: React.FC<{
     []
   );
 
-  const toggleFollowVenue = useCallback((venueId: string) => {
-    const prevFollowed = stateRef.current.venuesById[venueId]?.followed;
-    triggerInteractionFeedback(prevFollowed ? 'untoggle' : 'follow');
-    dispatch({ type: 'TOGGLE_FOLLOW_VENUE', venueId });
-  }, []);
-
   // Celebrate discreetly when user crosses a Radar calibration level threshold
   const lastKnownRadarLevelRef = useRef<number | null>(null);
   useEffect(() => {
@@ -1030,7 +991,6 @@ export const AppStateProvider: React.FC<{
     const info = computeRadarLevel({
       artistsById: state.artistsById,
       eventsById: state.eventsById,
-      venuesById: state.venuesById,
     });
     if (lastKnownRadarLevelRef.current === null) {
       lastKnownRadarLevelRef.current = info.level;
@@ -1046,7 +1006,6 @@ export const AppStateProvider: React.FC<{
     state.ready,
     state.overrides.artistStatuses,
     state.overrides.eventIntents,
-    state.overrides.followedVenues,
   ]);
 
   const setOnboardingProfile = useCallback((profile: OnboardingProfile) => {
@@ -1156,7 +1115,6 @@ export const AppStateProvider: React.FC<{
       rateTunerArtist,
       saveNormalizedSeedArtists,
       toggleEventIntent,
-      toggleFollowVenue,
       setOnboardingProfile,
       toggleDislikedStyleTag,
       setTunerRoundIndex,
@@ -1175,7 +1133,6 @@ export const AppStateProvider: React.FC<{
       rateTunerArtist,
       saveNormalizedSeedArtists,
       toggleEventIntent,
-      toggleFollowVenue,
       setOnboardingProfile,
       toggleDislikedStyleTag,
       setTunerRoundIndex,

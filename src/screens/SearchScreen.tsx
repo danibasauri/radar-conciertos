@@ -217,11 +217,10 @@ interface VenueResultRowProps {
   item: SearchVenueResult;
   includePast: boolean;
   onPressVenue: (venueId: string) => void;
-  onToggleFollowVenue: (venueId: string) => void;
 }
 
 const VenueResultRow = React.memo<VenueResultRowProps>(
-  ({ item, includePast, onPressVenue, onToggleFollowVenue }) => {
+  ({ item, includePast, onPressVenue }) => {
     const { venue, distanceKm, upcomingCount, pastCount } = item;
 
     const countLabel =
@@ -259,39 +258,11 @@ const VenueResultRow = React.memo<VenueResultRowProps>(
           </Text>
         </View>
 
-        <Pressable
-          onPress={(e) => {
-            e.stopPropagation();
-            onToggleFollowVenue(venue.id);
-          }}
-          hitSlop={4}
-          style={({ pressed }) => [
-            styles.followBtn,
-            venue.followed && styles.followBtnActive,
-            pressed && styles.pressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ selected: venue.followed }}
-          accessibilityLabel={
-            venue.followed
-              ? `Dejar de seguir ${venue.name}`
-              : `Seguir ${venue.name}`
-          }
-        >
-          <Ionicons
-            name={venue.followed ? 'star' : 'star-outline'}
-            size={14}
-            color={venue.followed ? COLORS.wouldGo : COLORS.textMuted}
-          />
-          <Text
-            style={[
-              styles.followText,
-              venue.followed && styles.followTextActive,
-            ]}
-          >
-            {venue.followed ? 'Siguiendo' : 'Seguir'}
-          </Text>
-        </Pressable>
+        <Ionicons
+          name="chevron-forward"
+          size={16}
+          color={COLORS.textSubtle}
+        />
       </Pressable>
     );
   }
@@ -411,7 +382,6 @@ export const SearchScreen: React.FC = () => {
     toggleArtistStatus,
     rateTunerArtist,
     toggleEventIntent,
-    toggleFollowVenue,
   } = useAppState();
   const { showTabBar } = useTabBarVisibility();
 
@@ -613,12 +583,6 @@ export const SearchScreen: React.FC = () => {
     };
   }, [deferredQuery, shouldFetchRemoteArtists, knownArtistNormNames]);
 
-  const followedVenuesCount = useMemo(
-    () =>
-      Object.values(state.venuesById).filter((venue) => venue.followed).length,
-    [state.venuesById]
-  );
-
   const handleSelectScope = useCallback((nextScope: SearchScope) => {
     setScope(nextScope);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -722,8 +686,8 @@ export const SearchScreen: React.FC = () => {
         items.push({
           type: 'section_header',
           id: 'zero-venues-hdr',
-          title: 'Salas locales y seguidas',
-          subtitle: `${followedVenuesCount} seguidas · +${state.scoringWeights.followedVenueBonus} pts en Radar`,
+          title: 'Salas locales',
+          subtitle: 'Ordenadas por cercanía y programación próxima',
           actionLabel: `Ver todas (${totalVenues})`,
           targetScope: 'venues',
         });
@@ -843,7 +807,7 @@ export const SearchScreen: React.FC = () => {
         type: 'section_header',
         id: 'hdr-scope-venues',
         title: hasQuery ? `Salas (${totalVenues})` : `Todas las salas (${totalVenues})`,
-        subtitle: `${followedVenuesCount} seguidas · Seguir suma +${state.scoringWeights.followedVenueBonus} pts en Radar`,
+        subtitle: 'Ordenadas por cercanía y programación próxima',
       });
       if (venues.length === 0) {
         items.push({
@@ -991,8 +955,6 @@ export const SearchScreen: React.FC = () => {
     scope,
     history,
     exploreTags,
-    followedVenuesCount,
-    state.scoringWeights.followedVenueBonus,
     effectiveIncludePast,
     shouldFetchRemoteArtists,
     remoteArtists,
@@ -1149,7 +1111,6 @@ export const SearchScreen: React.FC = () => {
               item={item.item}
               includePast={effectiveIncludePast}
               onPressVenue={handleOpenVenue}
-              onToggleFollowVenue={toggleFollowVenue}
             />
           );
 
@@ -1237,7 +1198,6 @@ export const SearchScreen: React.FC = () => {
       handleOpenArtist,
       toggleArtistStatus,
       handleOpenVenue,
-      toggleFollowVenue,
       state.homeLocation.city,
       handleOpenEvent,
       toggleEventIntent,

@@ -406,9 +406,9 @@ const EventCardInner: React.FC<EventCardProps> = ({
           style={styles.venueLine}
         >
           <Ionicons
-            name={venue.followed ? 'star' : 'location-outline'}
+            name="location-outline"
             size={12}
-            color={venue.followed ? COLORS.wouldGo : COLORS.textSubtle}
+            color={COLORS.textSubtle}
           />
           <Text style={styles.venueText} numberOfLines={1}>
             {locationLabel}
@@ -757,7 +757,6 @@ function areEventCardPropsEqual(
     (a.breakdown?.negativeTagPoints ?? 0) < 0 !==
       ((b.breakdown?.negativeTagPoints ?? 0) < 0) ||
     a.venue.id !== b.venue.id ||
-    a.venue.followed !== b.venue.followed ||
     a.venue.name !== b.venue.name ||
     a.venue.city !== b.venue.city ||
     a.primaryArtist.id !== b.primaryArtist.id ||

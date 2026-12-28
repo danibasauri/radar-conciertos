@@ -306,6 +306,7 @@ export function mapKulturklikItems(
         inferredTags,
         startsAt,
         endsAt,
+        lineupCount: artistInfo.lineup.length,
       });
 
       const event: Event = {

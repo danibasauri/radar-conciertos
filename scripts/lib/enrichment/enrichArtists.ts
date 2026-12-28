@@ -334,7 +334,7 @@ Devuelve ÚNICAMENTE JSON válido con este formato exacto:
 }`;
 
   const response = await generateJsonWithGemini<GeminiBatchTagResponse>(prompt, {
-    timeoutMs: 25_000,
+    timeoutMs: 40_000,
     temperature: 0.1,
   });
 
@@ -628,5 +628,220 @@ export async function enrichFeedArtists(
       cacheTotalEntries: Object.keys(cache.artists).length,
       durationMs: Date.now() - startedAt,
     },
+  };
+}
+
+export interface EnrichArtistNamesOptions {
+  cachePath?: string;
+  /** Optional extra seed tags map (e.g. harvested from public/events.json) */
+  seedTagsByNormName?: Record<string, string[]>;
+  /** Max Gemini batches per run (default 150) */
+  maxGeminiBatches?: number;
+  /** Artists per Gemini batch (default 45) */
+  geminiBatchSize?: number;
+  /** Skip network Gemini lookups and only apply cache + seedTagsByNormName */
+  skipGemini?: boolean;
+  /** Delay between Gemini batches in ms (default 350) */
+  delayBetweenBatchesMs?: number;
+  /** Progress logger */
+  onProgress?: (msg: string) => void;
+}
+
+/**
+ * Enriches an arbitrary list of artist names (e.g. historical festival lineups)
+ * reusing the shared persistent `data/artists-cache.json` and the exact same Gemini
+ * genre vocabulary as `enrichFeedArtists`. Returns a compact `normName -> tags[]` map.
+ */
+export async function enrichArtistNamesIntoCache(
+  artistNames: string[],
+  options?: EnrichArtistNamesOptions
+): Promise<{
+  artistTags: Record<string, string[]>;
+  totalUnique: number;
+  taggedCount: number;
+  cacheHits: number;
+  geminiEnriched: number;
+}> {
+  const cachePath = options?.cachePath ?? DEFAULT_ARTISTS_CACHE_PATH;
+  const maxGeminiBatches = options?.maxGeminiBatches ?? 40;
+  const geminiBatchSize = options?.geminiBatchSize ?? 30;
+  const delayMs = options?.delayBetweenBatchesMs ?? 4_200;
+  const nowIso = new Date().toISOString();
+
+  const cache = readArtistsCache(cachePath);
+  const uniqueByNorm = new Map<string, string>();
+  for (const raw of artistNames) {
+    const clean = raw.replace(/\s+/g, ' ').trim();
+    const key = normalizeText(clean);
+    if (!key || uniqueByNorm.has(key)) continue;
+    uniqueByNorm.set(key, clean);
+  }
+
+  let cacheHits = 0;
+  let geminiEnriched = 0;
+  let cacheDirty = false;
+  const seedMap = options?.seedTagsByNormName ?? {};
+
+  const toQuery: Array<{ key: string; name: string; existingTags: string[] }> = [];
+
+  for (const [key, name] of uniqueByNorm.entries()) {
+    const cached = cache.artists[key];
+    const seedTags = seedMap[key] ?? [];
+    let merged = mergeUniqueTags(cached?.tags ?? [], seedTags, 5);
+
+    if (cached && cached.tags.length > 0) {
+      cacheHits += 1;
+    }
+
+    if (seedTags.length > 0 && (!cached || merged.length > cached.tags.length)) {
+      cache.artists[key] = {
+        name: cached?.name ?? name,
+        tags: merged,
+        sources: mergeSources(cached?.sources ?? [], ['catalog']),
+        deezerId: cached?.deezerId,
+        spotifyId: cached?.spotifyId,
+        updatedAt: nowIso,
+      };
+      cacheDirty = true;
+    }
+
+    const alreadyQueriedGemini = Boolean(cached?.sources.includes('gemini'));
+    if (
+      !options?.skipGemini &&
+      !alreadyQueriedGemini &&
+      needsDeepTagging(merged) &&
+      isLookupEligibleArtist(name)
+    ) {
+      toQuery.push({ key, name, existingTags: merged });
+    }
+  }
+
+  if (cacheDirty) {
+    cache.updatedAt = nowIso;
+    writeArtistsCache(cachePath, cache);
+    cacheDirty = false;
+  }
+
+  if (!options?.skipGemini && getGeminiApiKey() && toQuery.length > 0) {
+    const capped = toQuery.slice(0, maxGeminiBatches * geminiBatchSize);
+    const batches: Array<typeof capped> = [];
+    for (let i = 0; i < capped.length; i += geminiBatchSize) {
+      batches.push(capped.slice(i, i + geminiBatchSize));
+    }
+
+    options?.onProgress?.(
+      `Enriching ${capped.length}/${toQuery.length} untagged historical artists in ${batches.length} Gemini batches...`
+    );
+
+    let consecutiveRateLimits = 0;
+
+    for (let bIdx = 0; bIdx < batches.length; bIdx += 1) {
+      const batch = batches[bIdx];
+      let attempt = 0;
+      let succeeded = false;
+
+      while (attempt < 2 && !succeeded) {
+        attempt += 1;
+        try {
+          const tagMap = await enrichBatchWithGemini(
+            batch.map((item) => ({
+              name: item.name,
+              existingTags: item.existingTags,
+            }))
+          );
+
+          consecutiveRateLimits = 0;
+          succeeded = true;
+
+          let batchHits = 0;
+          for (const item of batch) {
+            const existing = cache.artists[item.key];
+            const geminiTags = tagMap.get(item.key) ?? [];
+            const mergedTags = mergeUniqueTags(
+              existing?.tags ?? item.existingTags,
+              geminiTags,
+              5
+            );
+            cache.artists[item.key] = {
+              name: existing?.name ?? item.name,
+              tags: mergedTags,
+              sources: mergeSources(existing?.sources ?? [], ['gemini']),
+              deezerId: existing?.deezerId,
+              spotifyId: existing?.spotifyId,
+              updatedAt: nowIso,
+            };
+            cacheDirty = true;
+            if (geminiTags.length > 0) {
+              geminiEnriched += 1;
+              batchHits += 1;
+            }
+          }
+
+          if (cacheDirty && ((bIdx + 1) % 5 === 0 || bIdx + 1 === batches.length)) {
+            cache.updatedAt = nowIso;
+            writeArtistsCache(cachePath, cache);
+            cacheDirty = false;
+          }
+
+          if (bIdx === 0 || (bIdx + 1) % 5 === 0 || bIdx + 1 === batches.length) {
+            options?.onProgress?.(
+              `  completed ${bIdx + 1}/${batches.length} batches (+${batchHits} in batch, total gemini=${geminiEnriched})`
+            );
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          const isRateLimit = msg.includes('HTTP 429');
+          if (isRateLimit && attempt === 1) {
+            options?.onProgress?.(
+              `  [rate-limit] batch ${bIdx + 1}/${batches.length} hit 429; waiting 15s before retry...`
+            );
+            await new Promise((resolve) => setTimeout(resolve, 15_000));
+            continue;
+          }
+          options?.onProgress?.(
+            `  [warn] batch ${bIdx + 1}/${batches.length} failed: ${msg.slice(0, 140)}`
+          );
+          if (isRateLimit) {
+            consecutiveRateLimits += 1;
+          }
+          break;
+        }
+      }
+
+      if (consecutiveRateLimits >= 3) {
+        options?.onProgress?.(
+          `  [stop] Stopping early after ${consecutiveRateLimits} consecutive HTTP 429 responses (progress saved).`
+        );
+        break;
+      }
+
+      if (bIdx + 1 < batches.length && delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+
+    if (cacheDirty) {
+      cache.updatedAt = nowIso;
+      writeArtistsCache(cachePath, cache);
+    }
+  }
+
+  const artistTags: Record<string, string[]> = {};
+  const sortedKeys = Array.from(uniqueByNorm.keys()).sort((a, b) =>
+    a.localeCompare(b)
+  );
+  for (const key of sortedKeys) {
+    const tags = cache.artists[key]?.tags;
+    if (tags && tags.length > 0) {
+      artistTags[key] = tags.slice(0, 4);
+    }
+  }
+
+  return {
+    artistTags,
+    totalUnique: uniqueByNorm.size,
+    taggedCount: Object.keys(artistTags).length,
+    cacheHits,
+    geminiEnriched,
   };
 }

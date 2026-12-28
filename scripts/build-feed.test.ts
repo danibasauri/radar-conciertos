@@ -7,7 +7,10 @@ import {
   areArtistLabelsEquivalent,
   deduplicateEventsWithStats,
 } from '../src/adapters/shared/deduplication';
-import { mapKulturklikItems } from '../src/adapters/kulturklik/KulturklikEventsProvider';
+import {
+  mapKulturklikItems,
+  type RawKulturklikEvent,
+} from '../src/adapters/kulturklik/KulturklikEventsProvider';
 import {
   RemoteEventsRepository,
   type KeyValueStorage,
@@ -1392,4 +1395,55 @@ test('RemoteEventsRepository supports instant getCachedFeed and conditional ETag
   assert.equal(revalidated.events[0].id, 'kk-etag-1');
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(writeCount, 1); // 304 did NOT rewrite the 2.4MB cache!
+});
+
+test('multi-day single-artist residencies (e.g. Olaia Inziarte 2 nights) are classified as concert, not festival', () => {
+  const fixedNow = new Date('2026-12-27T10:00:00Z');
+  const rawItems: RawKulturklikEvent[] = [
+    {
+      id: '2026052705064847',
+      type: 1,
+      nameEs: 'Olaia Inziarte',
+      startDate: '2026-12-27T00:00:00Z',
+      endDate: '2026-12-28T00:00:00Z',
+      openingHoursEs: '19:00',
+      municipalityEs: 'Donostia',
+      establishmentEs: 'Teatro Victoria Eugenia',
+    },
+    {
+      id: '2026061016123447',
+      type: 1,
+      nameEs: 'Izaro',
+      startDate: '2027-02-12T00:00:00Z',
+      endDate: '2027-02-13T00:00:00Z',
+      openingHoursEs: '19:30',
+      municipalityEs: 'Bilbao',
+      establishmentEs: 'Teatro Arriaga',
+    },
+    {
+      id: '2026099999999999',
+      type: 1,
+      nameEs: 'Bilbao Indie Festival 2027',
+      startDate: '2027-05-14T00:00:00Z',
+      endDate: '2027-05-15T00:00:00Z',
+      openingHoursEs: '18:00',
+      municipalityEs: 'Bilbao',
+      establishmentEs: 'Kobetamendi',
+    },
+  ];
+
+  const mapped = mapKulturklikItems(rawItems, fixedNow);
+  const olaia = mapped.events.find((e) => e.id === 'kk-2026052705064847');
+  const izaro = mapped.events.find((e) => e.id === 'kk-2026061016123447');
+  const realFest = mapped.events.find((e) => e.id === 'kk-2026099999999999');
+
+  assert.ok(olaia);
+  assert.equal(olaia.kind, 'concert');
+  assert.ok(olaia.endsAt);
+
+  assert.ok(izaro);
+  assert.equal(izaro.kind, 'concert');
+
+  assert.ok(realFest);
+  assert.equal(realFest.kind, 'festival');
 });

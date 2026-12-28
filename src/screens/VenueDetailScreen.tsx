@@ -19,8 +19,7 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 export const VenueDetailScreen: React.FC = () => {
   const route = useRoute<VenueRoute>();
   const navigation = useNavigation<NavProp>();
-  const { state, toggleFollowVenue, toggleArtistStatus, toggleEventIntent } =
-    useAppState();
+  const { state, toggleArtistStatus, toggleEventIntent } = useAppState();
 
   const venue = state.venuesById[route.params.venueId];
   const todayKey = useMemo(() => getTodayDateKey(), []);
@@ -107,40 +106,17 @@ export const VenueDetailScreen: React.FC = () => {
           </Text>
         )}
 
-        <View style={styles.actionsRow}>
-          <Pressable
-            onPress={() => toggleFollowVenue(venue.id)}
-            style={({ pressed }) => [
-              styles.followBtn,
-              venue.followed && styles.followBtnActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Ionicons
-              name={venue.followed ? 'star' : 'star-outline'}
-              size={16}
-              color={venue.followed ? COLORS.wouldGo : COLORS.text}
-            />
-            <Text
-              style={[
-                styles.followBtnText,
-                venue.followed && { color: COLORS.wouldGo },
-              ]}
-            >
-              {venue.followed ? 'Siguiendo sala' : 'Seguir sala'}
-            </Text>
-          </Pressable>
-
-          {venue.sourceUrl && (
+        {venue.sourceUrl && (
+          <View style={styles.actionsRow}>
             <Pressable
               onPress={() => openExternalUrl(venue.sourceUrl!)}
               style={({ pressed }) => [styles.webBtn, pressed && styles.pressed]}
             >
               <Ionicons name="open-outline" size={16} color={COLORS.accent} />
-              <Text style={styles.webBtnText}>Web</Text>
+              <Text style={styles.webBtnText}>Web oficial</Text>
             </Pressable>
-          )}
-        </View>
+          </View>
+        )}
       </View>
 
       <Text style={styles.sectionTitle}>
