@@ -1,6 +1,13 @@
-import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { heatIntensityToColor, normalizeHeatIntensity } from '../scoring';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
@@ -14,13 +21,25 @@ import {
   formatEventDate,
   formatEventTime,
   formatFestivalDates,
+  getTodayDateKey,
   isDirectTicketUrl,
   parseTicketInfo,
 } from '../utils/format';
 import {
+  ArtistPreviewButton,
+  ArtistPreviewInlineBar,
+} from './ArtistPreviewControls';
+import {
   ArtistQuickActions,
   type ToggleableArtistStatus,
 } from './ArtistQuickActions';
+import {
+  CardFoilSheen,
+  MicroSparkBurst,
+  PopScale,
+} from './GamificationEffects';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 const MAX_INLINE_LINEUP_ARTISTS = 3;
 
@@ -71,8 +90,6 @@ const EventCardInner: React.FC<EventCardProps> = ({
   onToggleArtistStatus,
   onToggleIntent,
 }) => {
-  const [imageError, setImageError] = useState(false);
-
   const {
     event,
     venue,
@@ -87,7 +104,6 @@ const EventCardInner: React.FC<EventCardProps> = ({
   const isFestival = event.kind === 'festival';
   const isMultiArtist =
     isFestival || event.lineup.length > 1 || lineupArtists.length > 1;
-  const showImage = Boolean(event.imageUrl && !imageError);
   const isDemoted = (breakdown?.negativeTagPoints ?? 0) < 0;
 
   const heatIntensity = normalizeHeatIntensity(score);
@@ -95,15 +111,105 @@ const EventCardInner: React.FC<EventCardProps> = ({
   const heatColor = hasPositiveScore
     ? heatIntensityToColor(heatIntensity, true)
     : COLORS.border;
+  const isHighAffinity =
+    !isDemoted &&
+    (score >= 85 || (scored.loveArtists.length > 0 && score >= 65));
+
+  // Subtle tactile scale bump & single-shot sheen replay on positive user votes
+  const cardScale = useRef(new Animated.Value(1)).current;
+  const [cuadraBurstKey, setCuadraBurstKey] = useState(0);
+  const [sheenReplayKey, setSheenReplayKey] = useState(0);
+  const prevIntentRef = useRef(event.intent);
+  const prevPrimaryStatusRef = useRef(primaryArtist.status);
+
+  useEffect(() => {
+    const activatedCuadra =
+      event.intent === 'interested' && prevIntentRef.current !== 'interested';
+    const activatedAttended =
+      event.intent === 'attended' && prevIntentRef.current !== 'attended';
+    const activatedLove =
+      primaryArtist.status === 'love' &&
+      prevPrimaryStatusRef.current !== 'love';
+
+    prevIntentRef.current = event.intent;
+    prevPrimaryStatusRef.current = primaryArtist.status;
+
+    if (activatedCuadra || activatedAttended) {
+      setCuadraBurstKey((k) => k + 1);
+    }
+    if (activatedCuadra || activatedLove) {
+      setSheenReplayKey((k) => k + 1);
+      cardScale.stopAnimation();
+      Animated.sequence([
+        Animated.timing(cardScale, {
+          toValue: 1.014,
+          duration: 90,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(cardScale, {
+          toValue: 1,
+          friction: 6,
+          tension: 220,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]).start();
+    }
+  }, [event.intent, primaryArtist.status, cardScale]);
+
   // Subtle tint scaled gently with intensity so red/orange stands out without shouting
   const cardTintBg = isDemoted
     ? COLORS.surface
     : hasPositiveScore
     ? hexToRgba(heatColor, 0.06 + heatIntensity * 0.08)
     : COLORS.surface;
+  const cardBorderColor = isHighAffinity
+    ? hexToRgba(heatColor, 0.42)
+    : COLORS.border;
 
-  const visibleLineup = lineupArtists.slice(0, MAX_INLINE_LINEUP_ARTISTS);
-  const totalUniqueLineupIds = new Set(event.lineup.map((e) => e.artistId)).size;
+  const frozenLineupOrderRef = useRef<{ key: string; ids: string[] } | null>(
+    null
+  );
+  const lineupOrderKey = `${event.id}::${dayItem?.dateKey ?? '__all__'}`;
+  const visibleLineup = useMemo(() => {
+    const initial = lineupArtists.slice(0, MAX_INLINE_LINEUP_ARTISTS);
+    if (
+      !frozenLineupOrderRef.current ||
+      frozenLineupOrderRef.current.key !== lineupOrderKey
+    ) {
+      frozenLineupOrderRef.current = {
+        key: lineupOrderKey,
+        ids: initial.map((a) => a.id),
+      };
+      return initial;
+    }
+
+    const byId = new Map(lineupArtists.map((a) => [a.id, a]));
+    const ordered: Artist[] = [];
+    const seen = new Set<string>();
+    for (const id of frozenLineupOrderRef.current.ids) {
+      const artist = byId.get(id);
+      if (!artist || seen.has(id)) continue;
+      ordered.push(artist);
+      seen.add(id);
+    }
+    for (const artist of lineupArtists) {
+      if (ordered.length >= MAX_INLINE_LINEUP_ARTISTS) break;
+      if (seen.has(artist.id)) continue;
+      ordered.push(artist);
+      seen.add(artist.id);
+      frozenLineupOrderRef.current.ids.push(artist.id);
+    }
+    return ordered;
+  }, [lineupArtists, lineupOrderKey]);
+  const visibleLineupNames = useMemo(
+    () => visibleLineup.map((a) => a.name),
+    [visibleLineup]
+  );
+
+  const totalUniqueLineupIds = useMemo(
+    () => new Set(event.lineup.map((e) => e.artistId)).size,
+    [event.lineup]
+  );
   const remainingActs = Math.max(
     0,
     Math.max(lineupArtists.length, totalUniqueLineupIds) - visibleLineup.length
@@ -117,6 +223,8 @@ const EventCardInner: React.FC<EventCardProps> = ({
   const startDateKey = event.startsAt.slice(0, 10);
   const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
   const isMultiDay = Boolean(event.endsAt && endDateKey > startDateKey);
+  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const isPast = Boolean(!dayItem && endDateKey && endDateKey < todayKey);
 
   const isLocalCity =
     venue.city.trim().toLowerCase() === homeCity.trim().toLowerCase() ||
@@ -126,7 +234,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
     ? venue.name
     : `${venue.name} · ${venue.city}`;
 
-  const timeLabel = (() => {
+  const timeLabel = useMemo(() => {
     if (isMultiDay) {
       const range = formatFestivalDates(startDateKey, endDateKey);
       if (dayItem && dayItem.totalDays > 1) {
@@ -138,7 +246,15 @@ const EventCardInner: React.FC<EventCardProps> = ({
       return formatEventTime(event.startsAt);
     }
     return formatEventDate(event.startsAt);
-  })();
+  }, [
+    isMultiDay,
+    startDateKey,
+    endDateKey,
+    dayItem?.dayIndex,
+    dayItem?.totalDays,
+    Boolean(dayItem),
+    event.startsAt,
+  ]);
 
   const handleOpenEventDetail = () => {
     if (!onPressEvent) {
@@ -151,7 +267,10 @@ const EventCardInner: React.FC<EventCardProps> = ({
     );
   };
 
-  const ticketInfo = parseTicketInfo(event.priceLabel, event.soldOut);
+  const ticketInfo = useMemo(
+    () => parseTicketInfo(event.priceLabel, event.soldOut),
+    [event.priceLabel, event.soldOut]
+  );
   const hasUrl = isDirectTicketUrl(event.url);
   const hasTicketInfo = Boolean(ticketInfo.label || ticketInfo.soldOut || hasUrl);
   const ticketText = ticketInfo.label ?? (hasUrl ? 'Info' : '');
@@ -209,33 +328,41 @@ const EventCardInner: React.FC<EventCardProps> = ({
   };
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.card,
         {
           backgroundColor: cardTintBg,
+          borderColor: cardBorderColor,
           borderLeftColor: isDemoted ? COLORS.passed : heatColor,
+          transform: [{ scale: cardScale }],
         },
         isDemoted && styles.cardDemoted,
       ]}
     >
+      {/* Destello sutil de 1 sola pasada para eventos próximos claramente afines (0% GPU en reposo) */}
+      <CardFoilSheen
+        enabled={(!isPast && isHighAffinity) || sheenReplayKey > 0}
+        replayKey={sheenReplayKey}
+        tintColor={isHighAffinity ? heatColor : COLORS.going}
+      />
+
       {/* Cabecera tocable -> EventDetailScreen */}
       <Pressable
         onPress={handleOpenEventDetail}
         style={({ pressed }) => [styles.mainArea, pressed && styles.pressed]}
       >
         <View style={styles.topRow}>
-          {showImage && event.imageUrl && (
-            <Image
-              source={{ uri: event.imageUrl }}
-              style={styles.thumbnail}
-              resizeMode="cover"
-              onError={() => setImageError(true)}
-            />
-          )}
-
           <View style={styles.titleCol}>
             <View style={styles.titleRow}>
+              {!isPast && isHighAffinity && (
+                <Ionicons
+                  name="flame"
+                  size={13}
+                  color={heatColor}
+                  style={styles.highAffinityFlame}
+                />
+              )}
               {!isMultiArtist && getStatusDotColor(primaryArtist) && (
                 <View
                   style={[
@@ -256,7 +383,12 @@ const EventCardInner: React.FC<EventCardProps> = ({
             )}
           </View>
 
-          {renderTicketControl()}
+          <View style={styles.topRightCol}>
+            {!isMultiArtist && (
+              <ArtistPreviewButton artistName={primaryArtist.name} size="sm" />
+            )}
+            {!isPast && renderTicketControl()}
+          </View>
         </View>
 
         {/* Sala y hora en 1 sola línea limpia (sin caja ni distancia) */}
@@ -288,6 +420,11 @@ const EventCardInner: React.FC<EventCardProps> = ({
         </Pressable>
       </Pressable>
 
+      {/* Barra inline de preview para conciertos de un solo artista */}
+      {!isMultiArtist && (
+        <ArtistPreviewInlineBar artistNames={primaryArtist.name} />
+      )}
+
       {/* Bloque multi-artista compacto */}
       {isMultiArtist && (
         <View style={styles.lineupBox}>
@@ -295,6 +432,8 @@ const EventCardInner: React.FC<EventCardProps> = ({
             const dotColor = getStatusDotColor(artist);
             return (
               <View key={artist.id} style={styles.lineupRow}>
+                <ArtistPreviewButton artistName={artist.name} size="xs" />
+
                 <Pressable
                   onPress={() => onPressArtist(artist.id)}
                   style={({ pressed }) => [
@@ -321,6 +460,11 @@ const EventCardInner: React.FC<EventCardProps> = ({
             );
           })}
 
+          <ArtistPreviewInlineBar
+            artistNames={visibleLineupNames}
+            showArtistPrefix
+          />
+
           {onPressEvent && remainingActs > 0 && (
             <Pressable
               onPress={handleOpenEventDetail}
@@ -339,7 +483,103 @@ const EventCardInner: React.FC<EventCardProps> = ({
       )}
 
       {/* Votación compacta */}
-      {isMultiArtist ? (
+      {isPast ? (
+        isMultiArtist ? (
+          <View style={styles.multiIntentRow}>
+            <Pressable
+              onPress={() => onToggleIntent(event.id, 'attended')}
+              style={({ pressed }) => [
+                styles.intentBtnWide,
+                event.intent === 'attended' && {
+                  backgroundColor: COLORS.wouldGoSoft,
+                  borderColor: COLORS.wouldGo,
+                },
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: event.intent === 'attended' }}
+            >
+              <Ionicons
+                name={
+                  event.intent === 'attended'
+                    ? 'checkmark-circle'
+                    : 'checkmark-circle-outline'
+                }
+                size={15}
+                color={
+                  event.intent === 'attended'
+                    ? COLORS.wouldGo
+                    : COLORS.textMuted
+                }
+              />
+              <Text
+                style={[
+                  styles.intentLabel,
+                  event.intent === 'attended' && {
+                    color: COLORS.wouldGo,
+                    fontWeight: '700',
+                  },
+                ]}
+              >
+                {event.intent === 'attended'
+                  ? 'Fui a este evento'
+                  : 'Marcar que fui'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.compactFeedbackRow}>
+            <ArtistQuickActions
+              status={primaryArtist.status}
+              onToggle={(target) => onToggleArtistStatus(primaryArtist.id, target)}
+              variant="icons"
+            />
+
+            <View style={styles.verticalDivider} />
+
+            <Pressable
+              onPress={() => onToggleIntent(event.id, 'attended')}
+              style={({ pressed }) => [
+                styles.intentBtnCompact,
+                event.intent === 'attended' && {
+                  backgroundColor: COLORS.wouldGoSoft,
+                  borderColor: COLORS.wouldGo,
+                },
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: event.intent === 'attended' }}
+              accessibilityLabel="Fui a este concierto"
+            >
+              <Ionicons
+                name={
+                  event.intent === 'attended'
+                    ? 'checkmark-circle'
+                    : 'checkmark-circle-outline'
+                }
+                size={15}
+                color={
+                  event.intent === 'attended'
+                    ? COLORS.wouldGo
+                    : COLORS.textMuted
+                }
+              />
+              <Text
+                style={[
+                  styles.intentLabel,
+                  event.intent === 'attended' && {
+                    color: COLORS.wouldGo,
+                    fontWeight: '700',
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {event.intent === 'attended' ? 'Fui' : 'Estuve allí'}
+              </Text>
+            </Pressable>
+          </View>
+        )
+      ) : isMultiArtist ? (
         <View style={styles.multiIntentRow}>
           <Pressable
             onPress={() => onToggleIntent(event.id, 'interested')}
@@ -354,13 +594,16 @@ const EventCardInner: React.FC<EventCardProps> = ({
             accessibilityRole="button"
             accessibilityState={{ selected: event.intent === 'interested' }}
           >
-            <Ionicons
-              name="checkmark-circle"
-              size={14}
-              color={
-                event.intent === 'interested' ? COLORS.going : COLORS.textMuted
-              }
-            />
+            <PopScale active={event.intent === 'interested'}>
+              <MaterialCommunityIcons
+                name="horse-variant"
+                size={15}
+                color={
+                  event.intent === 'interested' ? COLORS.going : COLORS.textMuted
+                }
+              />
+            </PopScale>
+            <MicroSparkBurst burstKey={cuadraBurstKey} color={COLORS.going} />
             <Text
               style={[
                 styles.intentLabel,
@@ -370,7 +613,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
                 },
               ]}
             >
-              Me encaja
+              Me cuadra
             </Text>
           </Pressable>
 
@@ -429,15 +672,18 @@ const EventCardInner: React.FC<EventCardProps> = ({
             ]}
             accessibilityRole="button"
             accessibilityState={{ selected: event.intent === 'interested' }}
-            accessibilityLabel="Me encaja"
+            accessibilityLabel="Me cuadra"
           >
-            <Ionicons
-              name="checkmark"
-              size={14}
-              color={
-                event.intent === 'interested' ? COLORS.going : COLORS.textMuted
-              }
-            />
+            <PopScale active={event.intent === 'interested'}>
+              <MaterialCommunityIcons
+                name="horse-variant"
+                size={15}
+                color={
+                  event.intent === 'interested' ? COLORS.going : COLORS.textMuted
+                }
+              />
+            </PopScale>
+            <MicroSparkBurst burstKey={cuadraBurstKey} color={COLORS.going} />
             <Text
               style={[
                 styles.intentLabel,
@@ -448,7 +694,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
               ]}
               numberOfLines={1}
             >
-              Me encaja
+              Me cuadra
             </Text>
           </Pressable>
 
@@ -476,11 +722,84 @@ const EventCardInner: React.FC<EventCardProps> = ({
           </Pressable>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 };
 
-export const EventCard = React.memo(EventCardInner);
+function areEventCardPropsEqual(
+  prev: Readonly<EventCardProps>,
+  next: Readonly<EventCardProps>
+): boolean {
+  if (
+    prev.homeCity !== next.homeCity ||
+    prev.onPressEvent !== next.onPressEvent ||
+    prev.onPressArtist !== next.onPressArtist ||
+    prev.onPressVenue !== next.onPressVenue ||
+    prev.onToggleArtistStatus !== next.onToggleArtistStatus ||
+    prev.onToggleIntent !== next.onToggleIntent
+  ) {
+    return false;
+  }
+
+  const a = prev.scored;
+  const b = next.scored;
+  if (a === b) return true;
+
+  if (
+    a.event.id !== b.event.id ||
+    a.event.intent !== b.event.intent ||
+    a.event.title !== b.event.title ||
+    a.event.priceLabel !== b.event.priceLabel ||
+    a.event.soldOut !== b.event.soldOut ||
+    a.score !== b.score ||
+    a.loveArtists.length !== b.loveArtists.length ||
+    a.distanceKm !== b.distanceKm ||
+    (a.breakdown?.negativeTagPoints ?? 0) < 0 !==
+      ((b.breakdown?.negativeTagPoints ?? 0) < 0) ||
+    a.venue.id !== b.venue.id ||
+    a.venue.followed !== b.venue.followed ||
+    a.venue.name !== b.venue.name ||
+    a.venue.city !== b.venue.city ||
+    a.primaryArtist.id !== b.primaryArtist.id ||
+    a.primaryArtist.status !== b.primaryArtist.status ||
+    a.primaryArtist.source !== b.primaryArtist.source ||
+    a.primaryArtist.name !== b.primaryArtist.name ||
+    a.lineupArtists.length !== b.lineupArtists.length
+  ) {
+    return false;
+  }
+
+  const aDay = isRadarDayItem(a) ? a : null;
+  const bDay = isRadarDayItem(b) ? b : null;
+  if (
+    aDay?.dateKey !== bDay?.dateKey ||
+    aDay?.dayIndex !== bDay?.dayIndex ||
+    aDay?.totalDays !== bDay?.totalDays
+  ) {
+    return false;
+  }
+
+  const checkCount = Math.min(
+    MAX_INLINE_LINEUP_ARTISTS,
+    a.lineupArtists.length
+  );
+  for (let i = 0; i < checkCount; i += 1) {
+    const artA = a.lineupArtists[i];
+    const artB = b.lineupArtists[i];
+    if (
+      artA.id !== artB.id ||
+      artA.status !== artB.status ||
+      artA.source !== artB.source ||
+      artA.name !== artB.name
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export const EventCard = React.memo(EventCardInner, areEventCardPropsEqual);
 
 const styles = StyleSheet.create({
   card: {
@@ -505,17 +824,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  thumbnail: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  highAffinityFlame: {
+    flexShrink: 0,
   },
   titleCol: {
     flex: 1,
     gap: 2,
+  },
+  topRightCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
   },
   titleRow: {
     flexDirection: 'row',

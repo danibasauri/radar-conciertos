@@ -1,0 +1,499 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  BILBAO_HOME_LOCATION,
+  buildMonthlyHeatmap,
+  DEFAULT_SCORING_WEIGHTS,
+  groupEventsByDay,
+  resolveFestivalSeriesId,
+  scoreEvent,
+} from '../scoring';
+import type { Artist, Event, PastFestivalsArchiveFile, Venue } from '../types';
+import { mapPastFestivalsArchiveToBundle } from '../data/pastFestivals';
+import {
+  buildSearchIndex,
+  executeGlobalSearch,
+  isEventPast,
+  normalizeSearchText,
+} from './search';
+import { selectAttendedEvents, type SelectorInput } from './selectors';
+
+const TODAY_KEY = '2026-12-28';
+
+const venues: Record<string, Venue> = {
+  'v-kafe': {
+    id: 'v-kafe',
+    name: 'Kafe Antzokia',
+    city: 'Bilbao',
+    neighborhood: 'Abando',
+    country: 'España',
+    lat: 43.2613,
+    lng: -2.9277,
+    followed: true,
+  },
+  'v-santana': {
+    id: 'v-santana',
+    name: 'Santana 27',
+    city: 'Bilbao',
+    neighborhood: 'Bolueta',
+    country: 'España',
+    lat: 43.2463,
+    lng: -2.9056,
+    followed: false,
+  },
+  'v-dabadaba': {
+    id: 'v-dabadaba',
+    name: 'Dabadaba',
+    city: 'Donostia',
+    neighborhood: 'Egia',
+    country: 'España',
+    lat: 43.3186,
+    lng: -1.9756,
+    followed: false,
+  },
+  'v-kobeta': {
+    id: 'v-kobeta',
+    name: 'Kobetamendi',
+    city: 'Bilbao',
+    country: 'España',
+    lat: 43.2591,
+    lng: -2.9639,
+    followed: false,
+  },
+  'v-mendizabala': {
+    id: 'v-mendizabala',
+    name: 'Mendizabala',
+    city: 'Vitoria-Gasteiz',
+    country: 'España',
+    lat: 42.8384,
+    lng: -2.6852,
+    followed: false,
+  },
+  'v-forum': {
+    id: 'v-forum',
+    name: 'Parc del Fòrum',
+    city: 'Barcelona',
+    country: 'España',
+    lat: 41.4106,
+    lng: 2.2248,
+    followed: false,
+  },
+};
+
+const artists: Record<string, Artist> = {
+  'a-belako': {
+    id: 'a-belako',
+    name: 'Belako',
+    status: 'love',
+    source: 'manual',
+    tags: ['post-punk', 'indie-rock'],
+  },
+  'a-fred': {
+    id: 'a-fred',
+    name: 'Fred again..',
+    status: 'like',
+    source: 'manual',
+    tags: ['electronic', 'uk-garage'],
+  },
+  'a-mulero': {
+    id: 'a-mulero',
+    name: 'Oscar Mulero',
+    status: 'neutral',
+    source: 'manual',
+    tags: ['techno', 'club'],
+  },
+  'a-muted': {
+    id: 'a-muted',
+    name: 'Tributo Mecano',
+    status: 'muted',
+    source: 'manual',
+    tags: ['tributo', 'pop'],
+  },
+  'a-radiohead': {
+    id: 'a-radiohead',
+    name: 'Radiohead',
+    status: 'love',
+    source: 'manual',
+    tags: ['art-rock', 'indie'],
+  },
+};
+
+const events: Record<string, Event> = {
+  'e-belako-kafe': {
+    id: 'e-belako-kafe',
+    title: 'Belako en Kafe Antzokia',
+    kind: 'concert',
+    venueId: 'v-kafe',
+    startsAt: '2027-01-15T21:00:00Z',
+    lineup: [{ artistId: 'a-belako', role: 'headliner' }],
+    source: 'venues_json',
+    inferredTags: ['post-punk'],
+  },
+  'e-mulero-dabadaba': {
+    id: 'e-mulero-dabadaba',
+    title: 'Noche Club Dabadaba',
+    kind: 'club',
+    venueId: 'v-dabadaba',
+    startsAt: '2027-01-22T23:30:00Z',
+    lineup: [{ artistId: 'a-mulero', role: 'headliner' }],
+    source: 'resident_advisor',
+    inferredTags: ['techno', 'club'],
+  },
+  'e-bbk-2027': {
+    id: 'e-bbk-2027',
+    title: 'Bilbao BBK Live',
+    kind: 'festival',
+    venueId: 'v-kobeta',
+    startsAt: '2027-07-08T16:00:00Z',
+    endsAt: '2027-07-10T23:59:00Z',
+    lineup: [
+      { artistId: 'a-fred', role: 'headliner' },
+      { artistId: 'a-belako', role: 'artist' },
+    ],
+    source: 'gemini_search',
+    inferredTags: ['indie', 'electronic'],
+  },
+  'e-sonar-past': {
+    id: 'e-sonar-past',
+    title: 'Sónar Barcelona 2025',
+    kind: 'festival',
+    venueId: 'v-forum',
+    startsAt: '2025-06-12T14:00:00Z',
+    endsAt: '2025-06-14T23:59:00Z',
+    lineup: [{ artistId: 'a-mulero', role: 'headliner' }],
+    source: 'gemini_search',
+    inferredTags: ['electronic', 'techno'],
+  },
+  'e-passed-local': {
+    id: 'e-passed-local',
+    title: 'Oscar Mulero en Santana 27',
+    kind: 'club',
+    venueId: 'v-santana',
+    startsAt: '2027-02-05T23:00:00Z',
+    lineup: [{ artistId: 'a-mulero', role: 'headliner' }],
+    source: 'resident_advisor',
+    intent: 'passed',
+    inferredTags: ['techno'],
+  },
+  'e-muted-only': {
+    id: 'e-muted-only',
+    title: 'Tributo Mecano Sinfónico',
+    kind: 'concert',
+    venueId: 'v-mendizabala',
+    startsAt: '2027-03-10T20:00:00Z',
+    lineup: [{ artistId: 'a-muted', role: 'headliner' }],
+    source: 'kulturklik',
+    inferredTags: ['tributo'],
+  },
+};
+
+function createInput(): SelectorInput {
+  return {
+    artistsById: artists,
+    venuesById: venues,
+    eventsById: events,
+    homeLocation: BILBAO_HOME_LOCATION,
+    scoringWeights: DEFAULT_SCORING_WEIGHTS,
+  };
+}
+
+test('normalizeSearchText removes diacritics and punctuation cleanly', () => {
+  assert.equal(normalizeSearchText('Sónar Barcelona!'), 'sonar barcelona');
+  assert.equal(normalizeSearchText('Fred again..'), 'fred again');
+  assert.equal(normalizeSearchText('Post-Punk / Indie'), 'post punk indie');
+});
+
+test('local city aliases match Donostia/San Sebastián, Bilbo/Bilbao and Gasteiz', () => {
+  const input = createInput();
+  const index = buildSearchIndex(input, TODAY_KEY);
+
+  const sanSeb = executeGlobalSearch(index, input, 'san sebastian');
+  assert.ok(sanSeb.venues.some((v) => v.venue.id === 'v-dabadaba'));
+  assert.ok(sanSeb.events.some((e) => e.scored.event.id === 'e-mulero-dabadaba'));
+
+  const bilboTechno = executeGlobalSearch(index, input, 'techno bilbo');
+  assert.ok(
+    bilboTechno.events.some((e) => e.scored.event.id === 'e-passed-local')
+  );
+
+  const gasteiz = executeGlobalSearch(index, input, 'gasteiz');
+  assert.ok(gasteiz.venues.some((v) => v.venue.id === 'v-mendizabala'));
+});
+
+test('multi-token queries combine genre/kind + month/city', () => {
+  const input = createInput();
+  const index = buildSearchIndex(input, TODAY_KEY);
+
+  const res = executeGlobalSearch(index, input, 'festivales julio');
+  assert.equal(res.events.length, 1);
+  assert.equal(res.events[0].scored.event.id, 'e-bbk-2027');
+
+  const clubEnero = executeGlobalSearch(index, input, 'techno donosti enero');
+  assert.equal(clubEnero.events.length, 1);
+  assert.equal(clubEnero.events[0].scored.event.id, 'e-mulero-dabadaba');
+});
+
+test('searching an artist surfaces both the artist and festivals where they appear', () => {
+  const input = createInput();
+  const index = buildSearchIndex(input, TODAY_KEY);
+
+  const res = executeGlobalSearch(index, input, 'fred again');
+  assert.equal(res.sectionOrder[0], 'artists');
+  assert.equal(res.artists[0].artist.id, 'a-fred');
+  assert.ok(res.events.some((e) => e.scored.event.id === 'e-bbk-2027'));
+});
+
+test('dynamic section ordering puts venues first on exact venue search', () => {
+  const input = createInput();
+  const index = buildSearchIndex(input, TODAY_KEY);
+
+  const res = executeGlobalSearch(index, input, 'Kafe Antzokia');
+  assert.equal(res.sectionOrder[0], 'venues');
+  assert.equal(res.venues[0].venue.id, 'v-kafe');
+  assert.ok(res.events.some((e) => e.scored.event.id === 'e-belako-kafe'));
+});
+
+test('typo tolerance fallback finds close matches when strict matches are scarce', () => {
+  const input = createInput();
+  const index = buildSearchIndex(input, TODAY_KEY);
+
+  const artistTypo = executeGlobalSearch(index, input, 'rediohead');
+  assert.ok(artistTypo.artists.some((a) => a.artist.id === 'a-radiohead'));
+
+  const venueTypo = executeGlobalSearch(index, input, 'santna');
+  assert.ok(venueTypo.venues.some((v) => v.venue.id === 'v-santana'));
+});
+
+test('past events stay hidden by default, report hiddenPastEventCount, and show when includePast=true', () => {
+  const input = createInput();
+  const index = buildSearchIndex(input, TODAY_KEY);
+
+  assert.equal(isEventPast(events['e-sonar-past'], TODAY_KEY), true);
+  assert.equal(isEventPast(events['e-bbk-2027'], TODAY_KEY), false);
+
+  const withoutPast = executeGlobalSearch(index, input, 'sonar 2025', {
+    includePast: false,
+  });
+  assert.equal(withoutPast.events.length, 0);
+  assert.equal(withoutPast.hiddenPastEventCount, 1);
+  assert.equal(withoutPast.hiddenPastFestivalCount, 1);
+  assert.equal(withoutPast.mentionsYear, true);
+
+  const withPast = executeGlobalSearch(index, input, 'sonar 2025', {
+    includePast: true,
+  });
+  assert.equal(withPast.events.length, 1);
+  assert.equal(withPast.events[0].scored.event.id, 'e-sonar-past');
+  assert.equal(withPast.events[0].isPast, true);
+});
+
+test('explicitly passed events and muted-artist events remain searchable so user can recover them', () => {
+  const input = createInput();
+  const index = buildSearchIndex(input, TODAY_KEY);
+
+  const passedRes = executeGlobalSearch(index, input, 'Santana 27');
+  const passedEvent = passedRes.events.find(
+    (e) => e.scored.event.id === 'e-passed-local'
+  );
+  assert.ok(passedEvent);
+  assert.equal(passedEvent.scored.event.intent, 'passed');
+
+  const mutedRes = executeGlobalSearch(index, input, 'Tributo Mecano');
+  assert.ok(mutedRes.artists.some((a) => a.artist.id === 'a-muted'));
+  const mutedEvent = mutedRes.events.find(
+    (e) => e.scored.event.id === 'e-muted-only'
+  );
+  assert.ok(mutedEvent);
+  assert.equal(mutedEvent.allMuted, true);
+});
+
+test('Radar calendar with fromDateKey excludes past days from monthly heatmap', () => {
+  const pastDecEvent: Event = {
+    id: 'e-past-dec',
+    title: 'Concierto pasado de diciembre',
+    kind: 'concert',
+    venueId: 'v-kafe',
+    startsAt: '2026-12-20T21:00:00Z',
+    lineup: [{ artistId: 'a-belako', role: 'headliner' }],
+    source: 'venues_json',
+  };
+  const futureDecEvent: Event = {
+    id: 'e-future-dec',
+    title: 'Concierto futuro de diciembre',
+    kind: 'concert',
+    venueId: 'v-kafe',
+    startsAt: '2026-12-30T21:00:00Z',
+    lineup: [{ artistId: 'a-belako', role: 'headliner' }],
+    source: 'venues_json',
+  };
+
+  const sections = groupEventsByDay(
+    [pastDecEvent, futureDecEvent],
+    {
+      artistsById: artists,
+      venuesById: venues,
+      allEvents: [pastDecEvent, futureDecEvent],
+      homeLocation: BILBAO_HOME_LOCATION,
+    },
+    DEFAULT_SCORING_WEIGHTS,
+    { fromDateKey: TODAY_KEY, includeDistantNoise: true }
+  );
+
+  assert.equal(sections.length, 1);
+  assert.equal(sections[0].dateKey, '2026-12-30');
+
+  const heatmap = buildMonthlyHeatmap(sections, 2026, 12, DEFAULT_SCORING_WEIGHTS);
+  const dec20 = heatmap.days.find((d) => d.dateKey === '2026-12-20');
+  const dec30 = heatmap.days.find((d) => d.dateKey === '2026-12-30');
+  assert.equal(dec20?.eventCount, 0);
+  assert.equal(dec30?.eventCount, 1);
+});
+
+test('attended past festival boosts future edition of same series without inflating neutral acts on the poster', () => {
+  const neutralOtherAct: Artist = {
+    id: 'a-neutral-other',
+    name: 'Random Festival Act',
+    status: 'neutral',
+    source: 'manual',
+    tags: ['reggae'],
+  };
+  const neutralSoloRemote: Event = {
+    id: 'e-neutral-remote',
+    title: 'Random Festival Act en Madrid',
+    kind: 'concert',
+    venueId: 'v-forum',
+    startsAt: '2027-09-10T21:00:00Z',
+    lineup: [{ artistId: 'a-neutral-other', role: 'headliner' }],
+    source: 'manual',
+  };
+  const pastPrimavera2022: Event = {
+    id: 'past-fest-primavera-sound-bcn-2022',
+    title: 'Primavera Sound Barcelona 2022',
+    kind: 'festival',
+    venueId: 'v-forum',
+    startsAt: '2022-06-02T14:00:00Z',
+    endsAt: '2022-06-04T23:59:00Z',
+    lineup: [
+      { artistId: 'a-radiohead', role: 'headliner' },
+      { artistId: 'a-belako', role: 'artist' },
+      { artistId: 'a-mulero', role: 'artist' },
+      { artistId: 'a-fred', role: 'artist' },
+      { artistId: 'a-neutral-other', role: 'artist' },
+    ],
+    source: 'past_archive',
+    festivalSeriesId: 'fest-primavera-sound-bcn',
+    editionYear: 2022,
+    intent: 'attended',
+    inferredTags: ['indie', 'post-punk', 'electronic'],
+  };
+  const pastPrimavera2024: Event = {
+    ...pastPrimavera2022,
+    id: 'past-fest-primavera-sound-bcn-2024',
+    title: 'Primavera Sound Barcelona 2024',
+    startsAt: '2024-05-30T14:00:00Z',
+    endsAt: '2024-06-01T23:59:00Z',
+    editionYear: 2024,
+  };
+  const futurePrimavera2027: Event = {
+    id: 'wl-fest-primavera-sound-bcn-2027',
+    title: 'Primavera Sound Barcelona',
+    kind: 'festival',
+    venueId: 'v-forum',
+    startsAt: '2027-06-03T14:00:00Z',
+    endsAt: '2027-06-05T23:59:00Z',
+    lineup: [{ artistId: 'a-mulero', role: 'headliner' }],
+    source: 'gemini_search',
+    inferredTags: ['indie', 'electronic'],
+  };
+
+  assert.equal(
+    resolveFestivalSeriesId(futurePrimavera2027),
+    'fest-primavera-sound-bcn'
+  );
+
+  const testArtists = { ...artists, 'a-neutral-other': neutralOtherAct };
+  const allEvents = [
+    pastPrimavera2022,
+    pastPrimavera2024,
+    futurePrimavera2027,
+    neutralSoloRemote,
+  ];
+  const ctx = {
+    artistsById: testArtists,
+    venuesById: venues,
+    allEvents,
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const scoredFuture = scoreEvent(
+    futurePrimavera2027,
+    ctx,
+    DEFAULT_SCORING_WEIGHTS,
+    { includeDistantNoise: true }
+  );
+  assert.ok(scoredFuture);
+  assert.equal(scoredFuture.breakdown.attendedFestivalPoints, 36);
+  assert.deepEqual(scoredFuture.breakdown.attendedFestivalYears, [2024, 2022]);
+
+  // Neutral artist who merely shared a giant festival poster should NOT get travel artist intent bonus
+  const scoredNeutral = scoreEvent(
+    neutralSoloRemote,
+    ctx,
+    DEFAULT_SCORING_WEIGHTS,
+    { includeDistantNoise: true }
+  );
+  assert.ok(scoredNeutral);
+  assert.equal(scoredNeutral.breakdown.intentBonusPoints, 0);
+
+  // Attended selector returns newest-first attended events
+  const attendedList = selectAttendedEvents({
+    artistsById: testArtists,
+    venuesById: venues,
+    eventsById: Object.fromEntries(allEvents.map((e) => [e.id, e])),
+    homeLocation: BILBAO_HOME_LOCATION,
+    scoringWeights: DEFAULT_SCORING_WEIGHTS,
+  });
+  assert.deepEqual(
+    attendedList.map((e) => e.event.id),
+    [pastPrimavera2024.id, pastPrimavera2022.id]
+  );
+});
+
+test('mapPastFestivalsArchiveToBundle converts compact archive JSON into normalized entities', () => {
+  const sample: PastFestivalsArchiveFile = {
+    schemaVersion: 1,
+    generatedAt: '2026-12-28T00:00:00Z',
+    festivals: [
+      {
+        id: 'fest-bilbao-bbk-live',
+        name: 'Bilbao BBK Live',
+        city: 'Bilbao',
+        country: 'España',
+        venueId: 'v-kobetamendi',
+        venueName: 'Kobetamendi',
+        lat: 43.2591,
+        lng: -2.9639,
+        officialUrl: 'https://bilbaobbklive.com',
+        defaultTags: ['indie', 'electronic'],
+        editions: [
+          {
+            year: 2018,
+            startDate: '2018-07-12',
+            endDate: '2018-07-14',
+            lineup: ['Gorillaz', 'The xx', 'Florence + The Machine', 'Gorillaz'],
+          },
+        ],
+      },
+    ],
+  };
+
+  const bundle = mapPastFestivalsArchiveToBundle(sample);
+  assert.equal(bundle.venues.length, 1);
+  assert.equal(bundle.venues[0].id, 'v-kobetamendi');
+  assert.equal(bundle.events.length, 1);
+  assert.equal(bundle.events[0].id, 'past-fest-bilbao-bbk-live-2018');
+  assert.equal(bundle.events[0].festivalSeriesId, 'fest-bilbao-bbk-live');
+  assert.equal(bundle.events[0].editionYear, 2018);
+  assert.equal(bundle.events[0].lineup.length, 3);
+  assert.equal(bundle.artists.length, 3);
+});

@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -20,13 +20,20 @@ import {
 } from '../navigation/TabBarVisibilityContext';
 import { useAppState } from '../state/AppStateContext';
 import {
+  selectAttendedEvents,
   selectInterestedEvents,
   selectLearnedTagsProfile,
   selectPassedEvents,
 } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import { confirmAction } from '../utils/confirm';
-import { formatEventDate } from '../utils/format';
+import {
+  setFeedbackPreferences,
+  triggerInteractionFeedback,
+  useFeedbackPreferences,
+} from '../utils/feedback';
+import { formatEventDate, getTodayDateKey } from '../utils/format';
+import { computeRadarLevel } from '../utils/radarLevel';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 type ArtistTab = 'love' | 'like' | 'muted';
@@ -46,7 +53,10 @@ export const ProfileScreen: React.FC = () => {
 
   const [artistTab, setArtistTab] = useState<ArtistTab>('love');
   const [showPassedEvents, setShowPassedEvents] = useState(false);
+  const [showAllAttended, setShowAllAttended] = useState(false);
   const { onScrollForTabBar, showTabBar } = useTabBarVisibility();
+  const feedbackPrefs = useFeedbackPreferences();
+  const todayKey = useMemo(() => getTodayDateKey(), []);
 
   useFocusEffect(
     useCallback(() => {
@@ -56,9 +66,45 @@ export const ProfileScreen: React.FC = () => {
 
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
 
-  const interestedEvents = useMemo(() => selectInterestedEvents(state), [state]);
-  const passedEvents = useMemo(() => selectPassedEvents(state), [state]);
-  const learnedTags = useMemo(() => selectLearnedTagsProfile(state), [state]);
+  const selectorInput = useMemo(
+    () => ({
+      artistsById: state.artistsById,
+      venuesById: state.venuesById,
+      eventsById: state.eventsById,
+      homeLocation: state.homeLocation,
+      scoringWeights: state.scoringWeights,
+      dislikedStyles: state.onboardingProfile.dislikedStyles,
+    }),
+    [
+      state.artistsById,
+      state.venuesById,
+      state.eventsById,
+      state.homeLocation,
+      state.scoringWeights,
+      state.onboardingProfile.dislikedStyles,
+    ]
+  );
+
+  const interestedEvents = useMemo(
+    () => selectInterestedEvents(selectorInput, todayKey),
+    [selectorInput, todayKey]
+  );
+  const attendedEvents = useMemo(
+    () => selectAttendedEvents(selectorInput),
+    [selectorInput]
+  );
+  const passedEvents = useMemo(
+    () => selectPassedEvents(selectorInput),
+    [selectorInput]
+  );
+  const learnedTags = useMemo(
+    () => selectLearnedTagsProfile(selectorInput),
+    [
+      state.artistsById,
+      state.eventsById,
+      state.onboardingProfile.dislikedStyles,
+    ]
+  );
 
   const artistBuckets = useMemo(() => {
     const all = Object.values(state.artistsById);
@@ -74,7 +120,38 @@ export const ProfileScreen: React.FC = () => {
     return { love, like, muted };
   }, [state.artistsById]);
 
+  const radarLevel = useMemo(
+    () =>
+      computeRadarLevel({
+        artistsById: state.artistsById,
+        eventsById: state.eventsById,
+        venuesById: state.venuesById,
+      }),
+    [state.artistsById, state.eventsById, state.venuesById]
+  );
+
   const visibleArtists = artistBuckets[artistTab];
+
+  const handleOpenEvent = useCallback(
+    (eventId: string, forDay?: string) => {
+      navigation.navigate('EventDetail', { eventId, forDay });
+    },
+    [navigation]
+  );
+
+  const handleOpenArtist = useCallback(
+    (artistId: string) => {
+      navigation.navigate('ArtistDetail', { artistId });
+    },
+    [navigation]
+  );
+
+  const handleOpenVenue = useCallback(
+    (venueId: string) => {
+      navigation.navigate('VenueDetail', { venueId });
+    },
+    [navigation]
+  );
 
   const handleConfirmReset = () => {
     confirmAction(
@@ -98,7 +175,7 @@ export const ProfileScreen: React.FC = () => {
           },
         ]}
         onScroll={onScrollForTabBar}
-        scrollEventThrottle={16}
+        scrollEventThrottle={64}
       >
         {/* Cabecera */}
         <View style={styles.header}>
@@ -107,7 +184,12 @@ export const ProfileScreen: React.FC = () => {
             <Text style={styles.subtitle}>
               {artistBuckets.love.length} love · {artistBuckets.like.length} like ·{' '}
               {interestedEvents.length}{' '}
-              {interestedEvents.length === 1 ? 'plan marcado' : 'planes marcados'}
+              {interestedEvents.length === 1 ? 'plan' : 'planes'}
+              {attendedEvents.length > 0
+                ? ` · ${attendedEvents.length} ${
+                    attendedEvents.length === 1 ? 'fui' : 'asistidos'
+                  }`
+                : ''}
             </Text>
           </View>
 
@@ -160,6 +242,107 @@ export const ProfileScreen: React.FC = () => {
           </Pressable>
         </View>
 
+        {/* 0.5 Nivel de calibración + preferencias discretas de tacto/sonido */}
+        <View style={styles.radarLevelCard}>
+          <View style={styles.radarLevelTop}>
+            <View style={styles.radarLevelBadgeRow}>
+              <View style={styles.radarLevelPill}>
+                <Ionicons name="radio" size={11} color="#D8CEFF" />
+                <Text style={styles.radarLevelPillText}>
+                  Nv. {radarLevel.level}
+                </Text>
+              </View>
+              <Text style={styles.radarLevelTitle}>{radarLevel.title}</Text>
+            </View>
+            <Text style={styles.radarLevelXp}>
+              {radarLevel.nextLevelXp !== null
+                ? `${radarLevel.xp}/${radarLevel.nextLevelXp} pts`
+                : `${radarLevel.xp} pts · Máx`}
+            </Text>
+          </View>
+
+          <View style={styles.radarLevelTrack}>
+            <View
+              style={[
+                styles.radarLevelFill,
+                { width: `${Math.round(radarLevel.progress * 100)}%` },
+              ]}
+            />
+          </View>
+
+          <View style={styles.feedbackPrefsRow}>
+            <Pressable
+              onPress={() => {
+                const next = !feedbackPrefs.hapticsEnabled;
+                setFeedbackPreferences({ hapticsEnabled: next });
+                if (next) {
+                  triggerInteractionFeedback('like');
+                }
+              }}
+              style={({ pressed }) => [
+                styles.prefChip,
+                feedbackPrefs.hapticsEnabled && styles.prefChipActive,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: feedbackPrefs.hapticsEnabled }}
+            >
+              <Ionicons
+                name="phone-portrait-outline"
+                size={13}
+                color={
+                  feedbackPrefs.hapticsEnabled ? '#D8CEFF' : COLORS.textSubtle
+                }
+              />
+              <Text
+                style={[
+                  styles.prefChipText,
+                  feedbackPrefs.hapticsEnabled && styles.prefChipTextActive,
+                ]}
+              >
+                Vibración
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                const next = !feedbackPrefs.soundEnabled;
+                setFeedbackPreferences({ soundEnabled: next });
+                if (next) {
+                  triggerInteractionFeedback('like');
+                }
+              }}
+              style={({ pressed }) => [
+                styles.prefChip,
+                feedbackPrefs.soundEnabled && styles.prefChipActive,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: feedbackPrefs.soundEnabled }}
+            >
+              <Ionicons
+                name={
+                  feedbackPrefs.soundEnabled
+                    ? 'volume-medium-outline'
+                    : 'volume-mute-outline'
+                }
+                size={13}
+                color={
+                  feedbackPrefs.soundEnabled ? '#D8CEFF' : COLORS.textSubtle
+                }
+              />
+              <Text
+                style={[
+                  styles.prefChipText,
+                  feedbackPrefs.soundEnabled && styles.prefChipTextActive,
+                ]}
+              >
+                Sonidos UI
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
         {/* 1. Afinador IA */}
         <View style={styles.tunerCard}>
           <View style={styles.tunerTop}>
@@ -178,20 +361,20 @@ export const ProfileScreen: React.FC = () => {
 
           <Text style={styles.tunerTitle}>Calibra tu radar musical</Text>
           <Text style={styles.tunerDesc}>
-            Descubre artistas afines por rondas o actualiza tus semillas para
-            afinar recomendaciones locales, viajes y festivales.
+            Descubre artistas afines, resuelve dudas con señales mixtas o limpia
+            ruido de tu agenda en un toque.
           </Text>
 
           <View style={styles.tunerActions}>
             <Pressable
-              onPress={openTuner}
+              onPress={() => openTuner('affinity')}
               style={({ pressed }) => [
                 styles.tunerPrimaryBtn,
                 pressed && styles.pressed,
               ]}
             >
               <Ionicons name="sparkles" size={15} color="#FFFFFF" />
-              <Text style={styles.tunerPrimaryText}>Afinar perfil con IA</Text>
+              <Text style={styles.tunerPrimaryText}>Afinidad</Text>
             </Pressable>
 
             <Pressable
@@ -204,15 +387,49 @@ export const ProfileScreen: React.FC = () => {
               <Text style={styles.tunerSecondaryText}>Reiniciar</Text>
             </Pressable>
           </View>
+
+          <View style={styles.tunerQuickModesRow}>
+            <Pressable
+              onPress={() => openTuner('mixed')}
+              style={({ pressed }) => [
+                styles.tunerModeShortcut,
+                styles.tunerModeShortcutMixed,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons
+                name="git-compare-outline"
+                size={14}
+                color={COLORS.wouldGo}
+              />
+              <Text style={styles.tunerModeShortcutMixedText}>
+                Resolver dudas
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => openTuner('noise')}
+              style={({ pressed }) => [
+                styles.tunerModeShortcut,
+                styles.tunerModeShortcutNoise,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons name="ban-outline" size={14} color={COLORS.muted} />
+              <Text style={styles.tunerModeShortcutNoiseText}>
+                Limpiar ruido
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* 2. Planes marcados (Me encaja) */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
-              <Ionicons
-                name="checkmark-circle"
-                size={17}
+              <MaterialCommunityIcons
+                name="horse-variant"
+                size={18}
                 color={COLORS.going}
               />
               <Text style={styles.sectionTitle}>
@@ -225,7 +442,7 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.emptyCard}>
               <Text style={styles.emptyCardText}>
                 Todavía no has marcado ningún concierto o festival. Pulsa "Me
-                encaja" en el Radar para guardar tus planes aquí y calibrar tu
+                cuadra" en el Radar para guardar tus planes aquí y calibrar tu
                 disposición a viajar.
               </Text>
             </View>
@@ -235,15 +452,9 @@ export const ProfileScreen: React.FC = () => {
                 key={item.event.id}
                 scored={item}
                 homeCity={state.homeLocation.city}
-                onPressEvent={(eventId, forDay) =>
-                  navigation.navigate('EventDetail', { eventId, forDay })
-                }
-                onPressArtist={(artistId) =>
-                  navigation.navigate('ArtistDetail', { artistId })
-                }
-                onPressVenue={(venueId) =>
-                  navigation.navigate('VenueDetail', { venueId })
-                }
+                onPressEvent={handleOpenEvent}
+                onPressArtist={handleOpenArtist}
+                onPressVenue={handleOpenVenue}
                 onToggleArtistStatus={toggleArtistStatus}
                 onToggleIntent={toggleEventIntent}
               />
@@ -302,6 +513,62 @@ export const ProfileScreen: React.FC = () => {
             </View>
           )}
         </View>
+
+        {/* 2b. Historial · Eventos a los que he ido */}
+        {attendedEvents.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleRow}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={17}
+                  color={COLORS.wouldGo}
+                />
+                <Text style={styles.sectionTitle}>
+                  Eventos a los que he ido ({attendedEvents.length})
+                </Text>
+              </View>
+            </View>
+
+            {(showAllAttended
+              ? attendedEvents
+              : attendedEvents.slice(0, 4)
+            ).map((item) => (
+              <EventCard
+                key={item.event.id}
+                scored={item}
+                homeCity={state.homeLocation.city}
+                onPressEvent={handleOpenEvent}
+                onPressArtist={handleOpenArtist}
+                onPressVenue={handleOpenVenue}
+                onToggleArtistStatus={toggleArtistStatus}
+                onToggleIntent={toggleEventIntent}
+              />
+            ))}
+
+            {attendedEvents.length > 4 && (
+              <Pressable
+                onPress={() => setShowAllAttended((prev) => !prev)}
+                style={({ pressed }) => [
+                  styles.passedToggle,
+                  styles.passedBox,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.passedToggleText}>
+                  {showAllAttended
+                    ? 'Mostrar menos'
+                    : `Ver los ${attendedEvents.length} eventos asistidos`}
+                </Text>
+                <Ionicons
+                  name={showAllAttended ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={COLORS.textMuted}
+                />
+              </Pressable>
+            )}
+          </View>
+        )}
 
         {/* 3. Tags aprendidos */}
         <View style={styles.section}>
@@ -661,6 +928,39 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.textMuted,
   },
+  tunerQuickModesRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  tunerModeShortcut: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  tunerModeShortcutMixed: {
+    backgroundColor: COLORS.wouldGoSoft,
+    borderColor: 'rgba(245, 185, 66, 0.45)',
+  },
+  tunerModeShortcutMixedText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.wouldGo,
+  },
+  tunerModeShortcutNoise: {
+    backgroundColor: COLORS.mutedSoft,
+    borderColor: 'rgba(224, 108, 117, 0.45)',
+  },
+  tunerModeShortcutNoiseText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
   section: {
     gap: SPACING.sm,
   },
@@ -862,6 +1162,92 @@ const styles = StyleSheet.create({
   artistRowTags: {
     fontSize: 11,
     color: COLORS.textSubtle,
+  },
+  radarLevelCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  radarLevelTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  radarLevelBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flexShrink: 1,
+  },
+  radarLevelPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+  },
+  radarLevelPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#D8CEFF',
+  },
+  radarLevelTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  radarLevelXp: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textSubtle,
+    fontVariant: ['tabular-nums'],
+  },
+  radarLevelTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.surfaceElevated,
+    overflow: 'hidden',
+  },
+  radarLevelFill: {
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: COLORS.accent,
+  },
+  feedbackPrefsRow: {
+    flexDirection: 'row',
+    gap: SPACING.xs,
+  },
+  prefChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  prefChipActive: {
+    backgroundColor: COLORS.accentSoft,
+    borderColor: 'rgba(124, 92, 255, 0.45)',
+  },
+  prefChipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.textSubtle,
+  },
+  prefChipTextActive: {
+    color: '#D8CEFF',
+    fontWeight: '700',
   },
   pressed: {
     opacity: 0.78,

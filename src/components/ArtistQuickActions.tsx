@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type { ArtistStatus } from '../types';
+import { MicroSparkBurst, PopScale } from './GamificationEffects';
 
 export type ToggleableArtistStatus = Exclude<ArtistStatus, 'neutral'>;
 
@@ -58,11 +59,21 @@ export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
   variant = 'icons',
 }) => {
   const isLabeled = variant === 'labeled';
+  const [loveBurstKey, setLoveBurstKey] = useState(0);
+  const prevStatusRef = useRef<ArtistStatus>(status);
+
+  useEffect(() => {
+    if (status === 'love' && prevStatusRef.current !== 'love') {
+      setLoveBurstKey((k) => k + 1);
+    }
+    prevStatusRef.current = status;
+  }, [status]);
 
   return (
     <View style={[styles.row, isLabeled && styles.rowLabeled]}>
       {ACTIONS.map((action) => {
         const active = status === action.value;
+        const shouldPop = active && action.value !== 'muted';
         return (
           <Pressable
             key={action.value}
@@ -87,11 +98,16 @@ export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
                 : action.accessibilityLabel
             }
           >
-            <Ionicons
-              name={action.icon}
-              size={isLabeled ? 14 : 13}
-              color={active ? action.color : COLORS.textMuted}
-            />
+            <PopScale active={shouldPop}>
+              <Ionicons
+                name={action.icon}
+                size={isLabeled ? 14 : 13}
+                color={active ? action.color : COLORS.textMuted}
+              />
+            </PopScale>
+            {action.value === 'love' && (
+              <MicroSparkBurst burstKey={loveBurstKey} color={COLORS.love} />
+            )}
             {isLabeled && (
               <Text
                 style={[

@@ -2,14 +2,33 @@
   "expo": {
     "name": "Radar de Conciertos",
     "slug": "radar-conciertos",
-    "version": "0.1.0",
+    "scheme": "radarconciertos",
+    "version": "0.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0D0F14"
+    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.danibasauri.radarconciertos"
     },
     "android": {
-      "edgeToEdgeEnabled": true
+      "package": "com.danibasauri.radarconciertos",
+      "versionCode": 3,
+      "edgeToEdgeEnabled": true,
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0D0F14"
+      },
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "bundler": "metro"
@@ -17,11 +36,33 @@
     "plugins": [
       "expo-status-bar",
       [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Usamos tu ubicación para calcular distancias reales a conciertos, salas y festivales."
         }
-      ]
-    ]
+      ],
+      "expo-image"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "974758b5-0631-4941-8ff1-59cd8d045551"
+      }
+    },
+    "owner": "danibasauri",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/974758b5-0631-4941-8ff1-59cd8d045551"
+    }
   }
 }

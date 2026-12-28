@@ -30,7 +30,12 @@ import {
 } from './lib/quality';
 import {
   mapLumiereCacheEvents,
+  parseDabadabaEventsHtml,
   parseDantzAgendaHtml,
+  parseKafeAntzokiaFeedXml,
+  parseLastTourAgendaHtml,
+  parsePrimaveraToursHtml,
+  parseSantana27Html,
   parseStereorocksHtml,
 } from './lib/sources/basqueVenues';
 import { mapWatchlistFestivalsToEvents } from './lib/sources/festivalsWatchlist';
@@ -796,6 +801,123 @@ test('Stereorocks, Dantz Agenda, and Lumiere extractors parse real HTML fixtures
   assert.equal(lumiere.events[0].kind, 'club');
 });
 
+test('Kafe Antzokia RSS, Santana 27 HTML, and Last Tour agenda parsers extract clean concerts and filter non-music noise', () => {
+  const now = new Date('2026-12-28T10:00:00Z');
+
+  // 1. Kafe Antzokia full RSS feed
+  const kaRss = `<?xml version="1.0" encoding="UTF-8" ?>
+  <rss version="2.0"><channel>
+    <item>
+      <title>Peiremans + (Bigarren data - abenduak 28) (Sarrerak agortuta)</title>
+      <link>https://www.kafeantzokia.eus/es/agenda/peiremans-28/</link>
+      <description><![CDATA[2026/12/28 - 8:30 pm <br/>]]></description>
+    </item>
+    <item>
+      <title>Belako + Ezpalak (En la sala Kutxa Beltza)</title>
+      <link>https://www.kafeantzokia.eus/es/agenda/belako-ezpalak/</link>
+      <description><![CDATA[2027/02/14 - 9:30 pm]]></description>
+    </item>
+    <item>
+      <title>STEREOROCKS: Extre + Erlo</title>
+      <link>https://www.kafeantzokia.eus/es/agenda/stereorocks/</link>
+      <description><![CDATA[2027/01/02 - 11:59 pm]]></description>
+    </item>
+  </channel></rss>`;
+
+  const kaRes = parseKafeAntzokiaFeedXml(kaRss, undefined, now);
+  assert.equal(kaRes.events.length, 2); // Stereorocks excluded here (handled separately)
+  assert.equal(kaRes.events[0].venueId, 'v-kafe-antzokia');
+  assert.equal(kaRes.events[0].soldOut, true);
+  assert.equal(kaRes.events[0].startsAt.slice(0, 16), '2026-12-28T20:30');
+  assert.equal(kaRes.events[1].lineup.length, 2);
+  assert.equal(kaRes.events[1].startsAt.slice(0, 16), '2027-02-14T21:30');
+
+  // 2. Santana 27 HTML (keeps concerts, skips Pro Wrestling)
+  const s27Html = `<ul>
+    <li class="s27-evento">
+      <a class="s27-evento__cartel" href="https://santana27.com/evento/bengo-etxepe/"><img src="https://santana27.com/bengo.jpg" /></a>
+      <h4 class="s27-evento__titulo"><a href="https://santana27.com/evento/bengo-etxepe/">BENGO + ETXEPE</a></h4>
+      <p class="s27-evento__fecha-texto">Sábado 2 de enero de 2027</p>
+      <p class="s27-evento__datos">Sala Gold · Apertura: 20:00 h · Concierto: 20:30 h · Anticipada: 15€ (+ gastos)</p>
+    </li>
+    <li class="s27-evento">
+      <h4 class="s27-evento__titulo"><a href="https://santana27.com/evento/pwe/">PWE: Urtemuga 3 – Pro Wrestling Euskadi</a></h4>
+      <p class="s27-evento__fecha-texto">Domingo 3 de enero de 2027</p>
+      <p class="s27-evento__datos">Sala Gold · 18:00 h · 12€</p>
+    </li>
+  </ul>`;
+
+  const s27Res = parseSantana27Html(s27Html, now);
+  assert.equal(s27Res.events.length, 1);
+  assert.equal(s27Res.events[0].venueId, 'v-santana-27');
+  assert.equal(s27Res.events[0].startsAt.slice(0, 16), '2027-01-02T20:30');
+  assert.equal(s27Res.events[0].priceLabel, '15 €');
+  assert.equal(s27Res.events[0].lineup.length, 2);
+
+  // 3. Last Tour HTML (keeps Bilbao/Madrid music, drops Bogotá and comedy)
+  const ltHtml = `
+    <article class="list-item-event" data-city="bilbao" data-city-text="Bilbao">
+      <img src="https://lasttour.org/barry.jpg" />
+      <header><h2 class="name"><a href="https://lasttour.org/es/agenda/barry-b/">BARRY B</a></h2></header>
+      <div class="event-info"><span class="date">jueves 28 de enero 2027</span><span class="city">Bilbao</span><span class="venue">Santana 27</span></div>
+      <div class="event-actions"><a class="button" href="https://feverup.com/m/796802" class="purchase_url">Tickets</a></div>
+    </article>
+    <article class="list-item-event" data-city="madrid" data-city-text="Madrid">
+      <header><h2 class="name">CAROLINA</h2><h2 class="name">DURANTE</h2></header>
+      <div class="event-info"><span class="date">viernes 8 de enero 2027</span><span class="city">Madrid</span><span class="venue">Movistar Arena</span></div>
+    </article>
+    <article class="list-item-event" data-city="bogota" data-city-text="Bogotá">
+      <header><h2 class="name">OTRA BANDA</h2></header>
+      <div class="event-info"><span class="date">viernes 15 de enero 2027</span><span class="city">Bogotá</span><span class="venue">Teatro</span></div>
+    </article>
+    <article class="list-item-event" data-city="bilbao" data-city-text="Bilbao">
+      <header><h2 class="name">PABLO IBARBURU &amp; SERGIO BEZOS</h2></header>
+      <div class="event-info"><span class="date">viernes 22 de enero 2027</span><span class="city">Bilbao</span><span class="venue">Sala BBK</span></div>
+    </article>
+  `;
+
+  const ltRes = parseLastTourAgendaHtml(ltHtml, now);
+  assert.equal(ltRes.events.length, 2);
+  assert.equal(ltRes.events[0].venueId, 'v-santana-27');
+  assert.equal(ltRes.events[0].url, 'https://feverup.com/m/796802');
+  assert.equal(ltRes.events[1].title, 'Carolina Durante');
+  assert.equal(ltRes.events[1].municipality, 'Madrid');
+
+  // 4. Dabadaba Donostia JSON-LD ItemList
+  const dabHtml = `<script type="application/ld+json" data-dabadaba-event-schema="1">
+    {"@context":"https://schema.org","@type":"ItemList","itemListElement":[
+      {"@type":"ListItem","position":1,"item":{
+        "@type":"Event",
+        "name":"Grezian + Mikel Antero",
+        "url":"https://dabadabass.com/event/grezian-5385",
+        "startDate":"2027-01-18T20:30:00+01:00",
+        "description":"Precio: 12€ anticipada",
+        "performer":[{"name":"Grezian"},{"name":"Mikel Antero"}],
+        "image":"https://dabadabass.com/img.jpg"
+      }}
+    ]}
+  </script>`;
+  const dabRes = parseDabadabaEventsHtml(dabHtml, now);
+  assert.equal(dabRes.events.length, 1);
+  assert.equal(dabRes.events[0].venueId, 'v-dabadaba');
+  assert.equal(dabRes.events[0].lineup.length, 2);
+  assert.equal(dabRes.events[0].priceLabel, '12 €');
+
+  // 5. Primavera Tours embedded JSON
+  const ptHtml = `window.__STATE__={"toursFeed":{"tours":[
+    {"eventPageSlug":"balthvs-2027","artist":{"en":"BALTHVS","es":""},"image":{"en":"https://assets.primaverasound.com/b.jpg"},"genres":["indie","electronic"],"dates":[
+      {"date":"2027-01-20","city":"Madrid","venue":"Sala Villanos","state":"onSale","price":24,"currency":"EUR","posLink":"https://notikumi.com/balthvs"},
+      {"date":"2027-01-22","city":"Barcelona","venue":"La (2) de Apolo","state":"soldOut","price":24,"currency":"EUR","posLink":null}
+    ]}
+  ]}}`;
+  const ptRes = parsePrimaveraToursHtml(ptHtml, now);
+  assert.equal(ptRes.events.length, 2);
+  assert.equal(ptRes.events[0].priceLabel, '24 €');
+  assert.equal(ptRes.events[0].url, 'https://notikumi.com/balthvs');
+  assert.equal(ptRes.events[1].soldOut, true);
+  assert.deepEqual(ptRes.events[0].inferredTags, ['indie', 'electronic']);
+});
+
 test('Festivals watchlist mapper & dedupe drop placeholder festival title when real lineup exists, and extractJsonFromText handles fenced JSON', () => {
   assert.deepEqual(
     extractJsonFromText('Here is the result:\n```json\n{"confirmed": true, "lineup": ["Four Tet"]}\n```'),
@@ -1182,4 +1304,92 @@ test('RemoteEventsRepository uses real remote feed, caches offline in storage, s
   const feed4 = await repoEmergency.getFeed();
   assert.equal(repoEmergency.getLastOrigin(), 'emergency_mock');
   assert.ok(feed4.events.length > 0);
+});
+
+test('RemoteEventsRepository supports instant getCachedFeed and conditional ETag 304 without rewriting storage', async () => {
+  const store = new Map<string, string>();
+  let writeCount = 0;
+  const storage: KeyValueStorage = {
+    async getItem(key) {
+      return store.get(key) ?? null;
+    },
+    async setItem(key, value) {
+      writeCount += 1;
+      store.set(key, value);
+    },
+  };
+
+  const realFeed: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2027-01-15T05:23:00Z',
+    sources: ['kulturklik'],
+    venues: [
+      {
+        id: 'v-kafe-antzokia',
+        name: 'Kafe Antzokia',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.2646,
+        lng: -2.9277,
+        followed: true,
+      },
+    ],
+    artists: [
+      {
+        id: 'a-live-belako',
+        name: 'Belako',
+        status: 'neutral',
+        source: 'manual',
+        tags: ['post-punk'],
+      },
+    ],
+    events: [
+      {
+        id: 'kk-etag-1',
+        title: 'Belako',
+        kind: 'concert',
+        venueId: 'v-kafe-antzokia',
+        startsAt: '2027-02-20T21:30:00+01:00',
+        lineup: [{ artistId: 'a-live-belako', artistName: 'Belako' }],
+        source: 'kulturklik',
+      },
+    ],
+  };
+
+  // First boot stores payload + ETag in single key
+  const repo1 = new RemoteEventsRepository({
+    feedUrl: 'https://example.test/events.json',
+    storage,
+    fetcher: async () =>
+      new Response(JSON.stringify(realFeed), {
+        status: 200,
+        headers: { etag: '"feed-v1"' },
+      }),
+  });
+  await repo1.getFeed();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(writeCount, 1);
+
+  // Second boot hydrates instantly via getCachedFeed (0 network) and validates via If-None-Match -> 304
+  let capturedIfNoneMatch: string | undefined;
+  const repo2 = new RemoteEventsRepository({
+    feedUrl: 'https://example.test/events.json',
+    storage,
+    memoryCacheTtlMs: 0,
+    fetcher: async (_url, opts) => {
+      capturedIfNoneMatch = opts?.headers?.['If-None-Match'];
+      return new Response(null, { status: 304 });
+    },
+  });
+
+  const cached = await repo2.getCachedFeed();
+  assert.ok(cached);
+  assert.equal(cached.events[0].id, 'kk-etag-1');
+
+  const revalidated = await repo2.getFeed();
+  assert.equal(capturedIfNoneMatch, '"feed-v1"');
+  assert.equal(repo2.getLastOrigin(), 'remote');
+  assert.equal(revalidated.events[0].id, 'kk-etag-1');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(writeCount, 1); // 304 did NOT rewrite the 2.4MB cache!
 });

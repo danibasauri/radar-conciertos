@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,8 +13,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { haversineDistanceKm } from '../scoring';
+import {
+  findCalibrationCandidates,
+  haversineDistanceKm,
+  normalizeTag,
+  parseExplicitDislikedTags,
+} from '../scoring';
 import { useAppState } from '../state/AppStateContext';
+import { buildScoringContext } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
   Artist,
@@ -22,7 +28,9 @@ import type {
   OnboardingProfile,
   TunerBatch,
   TunerLiveIntentSignal,
+  TunerMode,
   TunerRoundSummary,
+  TunerSuggestion,
 } from '../types';
 import {
   getLocalArtistSuggestions,
@@ -32,9 +40,50 @@ import {
   searchRemoteArtists,
 } from '../utils/autocomplete';
 import { confirmAction } from '../utils/confirm';
+import { getTodayDateKey } from '../utils/format';
+import { useAudioPreviewActions } from '../state/AudioPreviewContext';
+import {
+  ArtistPreviewButton,
+  ArtistPreviewInlineBar,
+} from './ArtistPreviewControls';
 import { ArtistStatusBar } from './ArtistStatusBar';
 
 type TunerPhase = 'seeds' | 'rounds';
+
+interface TunerModeOption {
+  id: TunerMode;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  softBg: string;
+}
+
+const TUNER_MODE_OPTIONS: TunerModeOption[] = [
+  {
+    id: 'affinity',
+    label: 'Afinidad',
+    icon: 'sparkles',
+    color: COLORS.accent,
+    softBg: COLORS.accentSoft,
+  },
+  {
+    id: 'mixed',
+    label: 'En duda',
+    icon: 'git-compare-outline',
+    color: COLORS.wouldGo,
+    softBg: COLORS.wouldGoSoft,
+  },
+  {
+    id: 'noise',
+    label: 'Limpiar',
+    icon: 'ban-outline',
+    color: COLORS.muted,
+    softBg: COLORS.mutedSoft,
+  },
+];
+
+const TARGET_BATCH_SIZE = 6;
+const MIN_INSTANT_CATALOG_BATCH = 3;
 type SeedFieldKey =
   | 'favoriteArtists'
   | 'favoriteFestivals'
@@ -166,16 +215,14 @@ function normalizeName(name: string): string {
 
 function resolveLiveArtist(
   artistsById: Record<string, Artist>,
+  artistsByNormName: Map<string, Artist>,
   fallback: Artist
 ): Artist {
   if (artistsById[fallback.id]) {
     return artistsById[fallback.id];
   }
   const target = normalizeName(fallback.name);
-  const byName = Object.values(artistsById).find(
-    (a) => normalizeName(a.name) === target
-  );
-  return byName ?? fallback;
+  return (target ? artistsByNormName.get(target) : undefined) ?? fallback;
 }
 
 function hasPositiveSeedInput(profile: OnboardingProfile): boolean {
@@ -187,20 +234,41 @@ function hasPositiveSeedInput(profile: OnboardingProfile): boolean {
   );
 }
 
+/**
+ * Lightweight visibility gate so TunerModal mounts ZERO hooks, subscriptions,
+ * or Modal trees while closed.
+ */
 export const TunerModal: React.FC = () => {
+  const { state } = useAppState();
+  if (!state.tunerModalVisible) return null;
+  return <TunerModalContent />;
+};
+
+const TunerModalContent: React.FC = () => {
   const {
     state,
     adapters,
     rateTunerArtist,
     saveNormalizedSeedArtists,
     setOnboardingProfile,
+    toggleDislikedStyleTag,
     setTunerRoundIndex,
     closeTuner,
     completeOnboarding,
     resetUserOverrides,
   } = useAppState();
+  const { stop: stopAudioPreview } = useAudioPreviewActions();
 
-  const [phase, setPhase] = useState<TunerPhase>('seeds');
+  const [phase, setPhase] = useState<TunerPhase>(() =>
+    state.onboardingCompleted ? 'rounds' : 'seeds'
+  );
+  const [mode, setMode] = useState<TunerMode>(
+    () => state.tunerInitialMode ?? 'affinity'
+  );
+  const [modeRoundIndex, setModeRoundIndex] = useState<Record<'mixed' | 'noise', number>>({
+    mixed: 0,
+    noise: 0,
+  });
   const [stepIndex, setStepIndex] = useState(0);
   const [slotsByField, setSlotsByField] = useState<SeedSlotsState>(() =>
     profileToSlots(state.onboardingProfile)
@@ -214,49 +282,79 @@ export const TunerModal: React.FC = () => {
   const [retryNonce, setRetryNonce] = useState(0);
   const [normalizedToastCount, setNormalizedToastCount] = useState(0);
 
-  const sessionSuggestedNamesRef = useRef<Set<string>>(new Set());
-  const lastRoundSummaryRef = useRef<TunerRoundSummary | undefined>(undefined);
+  const sessionSuggestedNamesByModeRef = useRef<Record<TunerMode, Set<string>>>({
+    affinity: new Set(),
+    mixed: new Set(),
+    noise: new Set(),
+  });
+  const lastRoundSummaryByModeRef = useRef<
+    Partial<Record<TunerMode, TunerRoundSummary>>
+  >({});
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const inputRefs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>([]);
+  const pendingProfileRef = useRef<OnboardingProfile | null>(null);
+  const profileSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const totalRounds = adapters.tunerProvider.getTotalRounds();
   const isUnlimited = totalRounds === null;
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
+  const activeRoundIndex =
+    mode === 'affinity' ? state.tunerRoundIndex : modeRoundIndex[mode];
   const currentStep = SEED_STEPS[stepIndex];
   const currentSlots =
     currentStep.kind === 'inputs' ? slotsByField[currentStep.field] : [];
 
-  const catalogArtistNames = useMemo(
-    () => Object.values(state.artistsById).map((a) => a.name),
-    [state.artistsById]
+  const explicitDislikedTagSet = useMemo(
+    () => parseExplicitDislikedTags(state.onboardingProfile.dislikedStyles),
+    [state.onboardingProfile.dislikedStyles]
   );
 
-  const profileCounts = useMemo(() => {
+  // Keep a ref to latest catalog/state so the batch-loader effect reads fresh data
+  // without re-triggering mid-round when the user taps Love/Like/Muted on a card.
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
+
+  const { artistsByNormName, catalogArtistNames, profileCounts } = useMemo(() => {
+    const byNorm = new Map<string, Artist>();
+    const names: string[] = [];
     let love = 0;
     let like = 0;
     let muted = 0;
     for (const artist of Object.values(state.artistsById)) {
+      names.push(artist.name);
+      const norm = normalizeName(artist.name);
+      if (norm && !byNorm.has(norm)) {
+        byNorm.set(norm, artist);
+      }
       if (artist.status === 'love') love += 1;
       else if (artist.status === 'like') like += 1;
       else if (artist.status === 'muted') muted += 1;
     }
-    return { love, like, muted };
+    return {
+      artistsByNormName: byNorm,
+      catalogArtistNames: names,
+      profileCounts: { love, like, muted },
+    };
   }, [state.artistsById]);
 
-  // Reset modal transient state when opened
-  useEffect(() => {
-    if (state.tunerModalVisible) {
-      setPhase(state.onboardingCompleted ? 'rounds' : 'seeds');
-      setStepIndex(0);
-      setSlotsByField(profileToSlots(state.onboardingProfile));
-      setFocusedSlotIndex(null);
-      setAutocompleteItems([]);
-      setErrorMessage(null);
-      setNormalizedToastCount(0);
-      sessionSuggestedNamesRef.current.clear();
-      lastRoundSummaryRef.current = undefined;
+  const flushPendingProfile = useCallback(() => {
+    if (profileSyncTimerRef.current !== null) {
+      clearTimeout(profileSyncTimerRef.current);
+      profileSyncTimerRef.current = null;
     }
-  }, [state.tunerModalVisible, state.onboardingCompleted]);
+    const pending = pendingProfileRef.current;
+    if (!pending) return;
+    pendingProfileRef.current = null;
+    setOnboardingProfile(pending);
+  }, [setOnboardingProfile]);
+
+  // Stop audio preview and flush any pending text edits if modal unmounts
+  useEffect(() => {
+    return () => {
+      flushPendingProfile();
+      stopAudioPreview();
+    };
+  }, [flushPendingProfile, stopAudioPreview]);
 
   // Lightweight live autocomplete for the currently focused slot
   const activeQuery =
@@ -313,15 +411,71 @@ export const TunerModal: React.FC = () => {
     catalogArtistNames,
   ]);
 
-  // Load current round batch from TunerProvider
+  // Load current round batch (real catalog first for `mixed` / `noise`, then TunerProvider)
   useEffect(() => {
     if (!state.tunerModalVisible || phase !== 'rounds') return;
     let active = true;
-    setLoadingBatch(true);
+    const snapshot = latestStateRef.current;
+    const seenInMode = sessionSuggestedNamesByModeRef.current[mode];
+
     setErrorMessage(null);
     setNormalizedToastCount(0);
 
-    const allArtists = Object.values(state.artistsById);
+    // 1. For `mixed` and `noise`, mine real upcoming catalog candidates on-device first
+    let catalogCandidates: TunerSuggestion[] = [];
+    if (mode === 'mixed' || mode === 'noise') {
+      const excludedNames = new Set<string>();
+      for (const name of seenInMode) {
+        excludedNames.add(normalizeName(name));
+      }
+
+      const scoringCtx = buildScoringContext({
+        artistsById: snapshot.artistsById,
+        venuesById: snapshot.venuesById,
+        eventsById: snapshot.eventsById,
+        homeLocation: snapshot.homeLocation,
+        scoringWeights: snapshot.scoringWeights,
+        dislikedStyles: snapshot.onboardingProfile.dislikedStyles,
+      });
+
+      catalogCandidates = findCalibrationCandidates(scoringCtx, {
+        mode,
+        fromDateKey: getTodayDateKey(),
+        excludedNames,
+        limit: TARGET_BATCH_SIZE,
+        weights: snapshot.scoringWeights,
+      });
+
+      // If we have enough real agenda candidates, serve them instantly (0 latency, offline-safe)
+      if (catalogCandidates.length >= MIN_INSTANT_CATALOG_BATCH) {
+        for (const item of catalogCandidates) {
+          seenInMode.add(item.artist.name);
+        }
+        setBatch({
+          roundIndex: activeRoundIndex,
+          mode,
+          totalRounds: null,
+          title:
+            mode === 'mixed'
+              ? `En duda · ${catalogCandidates.length} casos en tu agenda`
+              : `Limpiar ruido · ${catalogCandidates.length} detectados en tu agenda`,
+          subtitle:
+            mode === 'mixed'
+              ? 'Artistas reales con conciertos próximos que mezclan señales a favor y en contra. Un voto aquí calibra el radar al instante.'
+              : 'Artistas reales que salen cerca pero parecen ruido para tu perfil. Siléncialos o bloquea su subgénero (o rescata si alguno te encaja).',
+          suggestions: catalogCandidates,
+          hasMore: true,
+          provider: adapters.tunerProvider.providerId,
+        });
+        setLoadingBatch(false);
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+        return;
+      }
+    }
+
+    setLoadingBatch(true);
+
+    const allArtists = Object.values(snapshot.artistsById);
     const ratedArtists = allArtists
       .filter((a) => a.status !== 'neutral')
       .map((a) => ({
@@ -332,14 +486,14 @@ export const TunerModal: React.FC = () => {
       }));
 
     const liveIntentSignals: TunerLiveIntentSignal[] = [];
-    for (const event of Object.values(state.eventsById)) {
+    for (const event of Object.values(snapshot.eventsById)) {
       if (event.intent !== 'interested') continue;
-      const venue = state.venuesById[event.venueId];
+      const venue = snapshot.venuesById[event.venueId];
       const distanceKm = venue
-        ? haversineDistanceKm(state.homeLocation, venue)
+        ? haversineDistanceKm(snapshot.homeLocation, venue)
         : undefined;
       for (const entry of event.lineup.slice(0, 3)) {
-        const artist = state.artistsById[entry.artistId];
+        const artist = snapshot.artistsById[entry.artistId];
         if (!artist || artist.status === 'muted') continue;
         liveIntentSignals.push({
           artistName: artist.name,
@@ -355,36 +509,85 @@ export const TunerModal: React.FC = () => {
     const knownArtistNames = Array.from(
       new Set([
         ...ratedArtists.map((a) => a.name),
-        ...sessionSuggestedNamesRef.current,
+        ...seenInMode,
+        ...catalogCandidates.map((c) => c.artist.name),
       ])
     );
 
     adapters.tunerProvider
       .getBatch({
-        roundIndex: state.tunerRoundIndex,
-        selectedSeeds: state.selectedSeeds,
-        onboardingProfile: state.onboardingProfile,
+        roundIndex: activeRoundIndex,
+        mode,
+        selectedSeeds: snapshot.selectedSeeds,
+        onboardingProfile: snapshot.onboardingProfile,
         ratedArtists,
-        excludedArtistIds: [],
+        excludedArtistIds: catalogCandidates.map((c) => c.artist.id),
         liveIntentSignals,
         knownArtistNames,
-        recentRoundSummary: lastRoundSummaryRef.current,
+        recentRoundSummary: lastRoundSummaryByModeRef.current[mode],
       })
       .then((result) => {
         if (!active) return;
-        for (const suggestion of result.suggestions) {
-          sessionSuggestedNamesRef.current.add(suggestion.artist.name);
+
+        // Prepend any 1-2 real catalog candidates ahead of AI suggestions
+        const combinedSuggestions: TunerSuggestion[] = [...catalogCandidates];
+        const seenMerged = new Set(
+          combinedSuggestions.map((item) => normalizeName(item.artist.name))
+        );
+        for (const item of result.suggestions) {
+          const norm = normalizeName(item.artist.name);
+          if (seenMerged.has(norm)) continue;
+          seenMerged.add(norm);
+          combinedSuggestions.push(item);
+          if (combinedSuggestions.length >= TARGET_BATCH_SIZE) break;
         }
-        if (result.normalizedSeedArtists && result.normalizedSeedArtists.length > 0) {
+
+        for (const suggestion of combinedSuggestions) {
+          seenInMode.add(suggestion.artist.name);
+        }
+        if (
+          mode === 'affinity' &&
+          result.normalizedSeedArtists &&
+          result.normalizedSeedArtists.length > 0
+        ) {
           saveNormalizedSeedArtists(result.normalizedSeedArtists);
           setNormalizedToastCount(result.normalizedSeedArtists.length);
         }
-        setBatch(result);
+
+        setBatch({
+          ...result,
+          mode,
+          suggestions: combinedSuggestions,
+        });
         setLoadingBatch(false);
         scrollRef.current?.scrollTo({ y: 0, animated: false });
       })
       .catch((error: unknown) => {
         if (!active) return;
+        // Graceful fallback: if we had 1-2 real catalog candidates, show them instead of failing
+        if (catalogCandidates.length > 0) {
+          for (const item of catalogCandidates) {
+            seenInMode.add(item.artist.name);
+          }
+          setBatch({
+            roundIndex: activeRoundIndex,
+            mode,
+            totalRounds: null,
+            title:
+              mode === 'mixed'
+                ? `En duda · ${catalogCandidates.length} en tu agenda`
+                : `Limpiar ruido · ${catalogCandidates.length} en tu agenda`,
+            subtitle:
+              mode === 'mixed'
+                ? 'Casos con señales mixtas detectados directamente en tu catálogo local.'
+                : 'Posibles descartes detectados directamente en tu catálogo local.',
+            suggestions: catalogCandidates,
+            hasMore: true,
+            provider: adapters.tunerProvider.providerId,
+          });
+          setLoadingBatch(false);
+          return;
+        }
         setBatch(null);
         setErrorMessage(
           error instanceof Error && error.message
@@ -400,7 +603,8 @@ export const TunerModal: React.FC = () => {
   }, [
     state.tunerModalVisible,
     phase,
-    state.tunerRoundIndex,
+    mode,
+    activeRoundIndex,
     adapters.tunerProvider,
     retryNonce,
     saveNormalizedSeedArtists,
@@ -414,10 +618,16 @@ export const TunerModal: React.FC = () => {
     const nextSlots = [...slotsByField[field]];
     nextSlots[index] = value;
     setSlotsByField((prev) => ({ ...prev, [field]: nextSlots }));
-    setOnboardingProfile({
-      ...state.onboardingProfile,
+
+    const baseProfile = pendingProfileRef.current ?? state.onboardingProfile;
+    pendingProfileRef.current = {
+      ...baseProfile,
       [field]: slotsToString(nextSlots),
-    });
+    };
+    if (profileSyncTimerRef.current !== null) {
+      clearTimeout(profileSyncTimerRef.current);
+    }
+    profileSyncTimerRef.current = setTimeout(flushPendingProfile, 350);
   };
 
   const handleSelectAutocomplete = (suggestion: string) => {
@@ -433,19 +643,55 @@ export const TunerModal: React.FC = () => {
   };
 
   const toggleVibe = (label: string) => {
-    const current = state.onboardingProfile.selectedVibes;
+    if (profileSyncTimerRef.current !== null) {
+      clearTimeout(profileSyncTimerRef.current);
+      profileSyncTimerRef.current = null;
+    }
+    const baseProfile = pendingProfileRef.current ?? state.onboardingProfile;
+    pendingProfileRef.current = null;
+    const current = baseProfile.selectedVibes;
     const exists = current.includes(label);
     const nextVibes = exists
       ? current.filter((item) => item !== label)
       : [...current, label];
     setOnboardingProfile({
-      ...state.onboardingProfile,
+      ...baseProfile,
       selectedVibes: nextVibes,
     });
   };
 
+  const recordBatchSummaryForMode = (targetMode: TunerMode) => {
+    if (!batch || (batch.mode && batch.mode !== targetMode)) return;
+    const summary: TunerRoundSummary = {
+      loveNames: [],
+      likeNames: [],
+      mutedNames: [],
+      neutralNames: [],
+    };
+    for (const suggestion of batch.suggestions) {
+      const live = resolveLiveArtist(
+        state.artistsById,
+        artistsByNormName,
+        suggestion.artist
+      );
+      if (live.status === 'love') summary.loveNames.push(live.name);
+      else if (live.status === 'like') summary.likeNames.push(live.name);
+      else if (live.status === 'muted') summary.mutedNames.push(live.name);
+      else summary.neutralNames.push(live.name);
+    }
+    lastRoundSummaryByModeRef.current[targetMode] = summary;
+  };
+
+  const handleSelectMode = (nextMode: TunerMode) => {
+    if (nextMode === mode) return;
+    stopAudioPreview();
+    recordBatchSummaryForMode(mode);
+    setMode(nextMode);
+  };
+
   const handleStartRounds = () => {
-    lastRoundSummaryRef.current = undefined;
+    flushPendingProfile();
+    lastRoundSummaryByModeRef.current = {};
     setFocusedSlotIndex(null);
     setAutocompleteItems([]);
     if (state.tunerRoundIndex !== 0 && !state.onboardingCompleted) {
@@ -455,6 +701,7 @@ export const TunerModal: React.FC = () => {
   };
 
   const handleNextSeedStep = () => {
+    flushPendingProfile();
     setFocusedSlotIndex(null);
     setAutocompleteItems([]);
     if (stepIndex + 1 < SEED_STEPS.length) {
@@ -465,6 +712,7 @@ export const TunerModal: React.FC = () => {
   };
 
   const handlePrevSeedStep = () => {
+    flushPendingProfile();
     setFocusedSlotIndex(null);
     setAutocompleteItems([]);
     if (stepIndex > 0) {
@@ -475,33 +723,28 @@ export const TunerModal: React.FC = () => {
   };
 
   const handleAnotherRound = () => {
-    if (batch) {
-      const summary: TunerRoundSummary = {
-        loveNames: [],
-        likeNames: [],
-        mutedNames: [],
-        neutralNames: [],
-      };
-      for (const suggestion of batch.suggestions) {
-        const live = resolveLiveArtist(state.artistsById, suggestion.artist);
-        if (live.status === 'love') summary.loveNames.push(live.name);
-        else if (live.status === 'like') summary.likeNames.push(live.name);
-        else if (live.status === 'muted') summary.mutedNames.push(live.name);
-        else summary.neutralNames.push(live.name);
-      }
-      lastRoundSummaryRef.current = summary;
-    }
+    stopAudioPreview();
+    recordBatchSummaryForMode(mode);
 
-    if (totalRounds !== null && state.tunerRoundIndex + 1 >= totalRounds) {
-      setTunerRoundIndex(0);
-      completeOnboarding();
+    if (mode === 'affinity') {
+      if (totalRounds !== null && state.tunerRoundIndex + 1 >= totalRounds) {
+        setTunerRoundIndex(0);
+        completeOnboarding();
+        return;
+      }
+      setTunerRoundIndex(state.tunerRoundIndex + 1);
       return;
     }
 
-    setTunerRoundIndex(state.tunerRoundIndex + 1);
+    setModeRoundIndex((prev) => ({
+      ...prev,
+      [mode]: prev[mode] + 1,
+    }));
   };
 
   const handleFinish = () => {
+    flushPendingProfile();
+    stopAudioPreview();
     if (!state.onboardingCompleted) {
       completeOnboarding();
     } else {
@@ -515,8 +758,19 @@ export const TunerModal: React.FC = () => {
       'Se borrarán todos tus artistas guardados (love, like, muted), semillas e intenciones de conciertos para empezar desde cero.',
       'Reiniciar todo',
       () => {
-        sessionSuggestedNamesRef.current.clear();
-        lastRoundSummaryRef.current = undefined;
+        if (profileSyncTimerRef.current !== null) {
+          clearTimeout(profileSyncTimerRef.current);
+          profileSyncTimerRef.current = null;
+        }
+        pendingProfileRef.current = null;
+        sessionSuggestedNamesByModeRef.current = {
+          affinity: new Set(),
+          mixed: new Set(),
+          noise: new Set(),
+        };
+        lastRoundSummaryByModeRef.current = {};
+        setMode('affinity');
+        setModeRoundIndex({ mixed: 0, noise: 0 });
         setBatch(null);
         setErrorMessage(null);
         setNormalizedToastCount(0);
@@ -535,16 +789,25 @@ export const TunerModal: React.FC = () => {
     );
   };
 
-  const canStartRounds = hasPositiveSeedInput(state.onboardingProfile);
+  const canStartRounds =
+    hasPositiveSeedInput(state.onboardingProfile) ||
+    slotsByField.favoriteArtists.some((s) => s.trim()) ||
+    slotsByField.favoriteFestivals.some((s) => s.trim()) ||
+    slotsByField.dreamConcert.some((s) => s.trim());
   const currentFilledCount =
     currentStep.kind === 'inputs'
       ? currentSlots.filter((v) => v.trim()).length
       : state.onboardingProfile.selectedVibes.length;
   const isLastSeedStep = stepIndex === SEED_STEPS.length - 1;
   const isLastMockRound =
-    totalRounds !== null && state.tunerRoundIndex + 1 >= totalRounds;
+    mode === 'affinity' &&
+    totalRounds !== null &&
+    state.tunerRoundIndex + 1 >= totalRounds;
   const activeRowIndex =
     focusedSlotIndex !== null ? Math.floor(focusedSlotIndex / 2) : -1;
+  const hasAnyCalibrationSeed =
+    canStartRounds ||
+    profileCounts.love + profileCounts.like + profileCounts.muted > 0;
 
   return (
     <Modal
@@ -611,19 +874,14 @@ export const TunerModal: React.FC = () => {
             </Pressable>
             <Pressable
               onPress={() => {
-                if (
-                  canStartRounds ||
-                  profileCounts.love + profileCounts.like > 0
-                ) {
+                if (hasAnyCalibrationSeed) {
                   handleStartRounds();
                 }
               }}
               style={[
                 styles.stepPill,
                 phase === 'rounds' && styles.stepPillActive,
-                !canStartRounds &&
-                  profileCounts.love + profileCounts.like === 0 &&
-                  styles.stepPillMuted,
+                !hasAnyCalibrationSeed && styles.stepPillMuted,
               ]}
             >
               <Text
@@ -632,8 +890,8 @@ export const TunerModal: React.FC = () => {
                   phase === 'rounds' && styles.stepPillTextActive,
                 ]}
               >
-                {isUnlimited
-                  ? `2. Ronda ${state.tunerRoundIndex + 1}`
+                {isUnlimited || mode !== 'affinity'
+                  ? `2. Calibrar (R${activeRoundIndex + 1})`
                   : `2. Ronda ${state.tunerRoundIndex + 1}/${totalRounds}`}
               </Text>
             </Pressable>
@@ -850,6 +1108,44 @@ export const TunerModal: React.FC = () => {
             </>
           ) : (
             <>
+              {/* Selector de los 3 modos de calibración */}
+              <View style={styles.modeBar}>
+                {TUNER_MODE_OPTIONS.map((opt) => {
+                  const active = mode === opt.id;
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      onPress={() => handleSelectMode(opt.id)}
+                      style={({ pressed }) => [
+                        styles.modeBtn,
+                        active && {
+                          backgroundColor: opt.softBg,
+                          borderColor: opt.color,
+                        },
+                        pressed && styles.pressed,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Ionicons
+                        name={opt.icon}
+                        size={14}
+                        color={active ? opt.color : COLORS.textMuted}
+                      />
+                      <Text
+                        style={[
+                          styles.modeBtnText,
+                          active && { color: opt.color, fontWeight: '700' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
               {/* Resumen acumulado de votos */}
               <View style={styles.statsStrip}>
                 <View
@@ -884,7 +1180,11 @@ export const TunerModal: React.FC = () => {
                     <ActivityIndicator color={COLORS.accent} size="large" />
                     <Text style={styles.loadingText}>
                       {isGeminiProvider
-                        ? state.tunerRoundIndex === 0
+                        ? mode === 'mixed'
+                          ? 'Buscando artistas con señales mixtas y fronteras...'
+                          : mode === 'noise'
+                          ? 'Detectando posibles descartes para limpiar tu radar...'
+                          : state.tunerRoundIndex === 0
                           ? 'Analizando tus respuestas y preparando 6 ramas...'
                           : 'Ajustando la siguiente tanda con tus votos...'
                         : 'Cargando tanda...'}
@@ -914,10 +1214,18 @@ export const TunerModal: React.FC = () => {
                       <Text style={styles.retryBtnText}>Reintentar</Text>
                     </Pressable>
                   </View>
-                ) : !batch ? (
+                ) : !batch || batch.suggestions.length === 0 ? (
                   <View style={styles.loadingBox}>
+                    <Ionicons
+                      name="checkmark-done-circle-outline"
+                      size={34}
+                      color={COLORS.like}
+                    />
                     <Text style={styles.loadingText}>
-                      Sin datos en esta tanda.
+                      No quedan más candidatos nuevos en este modo por ahora.
+                    </Text>
+                    <Text style={styles.loadingSubtext}>
+                      Puedes cambiar a otro modo de calibración o pulsar Otra tanda.
                     </Text>
                   </View>
                 ) : (
@@ -942,23 +1250,173 @@ export const TunerModal: React.FC = () => {
                     {batch.suggestions.map((item) => {
                       const liveArtist = resolveLiveArtist(
                         state.artistsById,
+                        artistsByNormName,
                         item.artist
                       );
                       const currentStatus: ArtistStatus = liveArtist.status;
+                      const blockTagKey = item.suggestedBlockTag
+                        ? normalizeTag(item.suggestedBlockTag)
+                        : '';
+                      const isTagBlocked =
+                        Boolean(blockTagKey) &&
+                        explicitDislikedTagSet.has(blockTagKey);
 
                       return (
-                        <View key={item.artist.id} style={styles.suggestionCard}>
+                        <View
+                          key={item.artist.id}
+                          style={[
+                            styles.suggestionCard,
+                            mode === 'mixed' && styles.suggestionCardMixed,
+                            mode === 'noise' && styles.suggestionCardNoise,
+                          ]}
+                        >
                           <View style={styles.suggestionTop}>
-                            <Text style={styles.suggestionName}>
-                              {item.artist.name}
-                            </Text>
-                            <Text style={styles.suggestionTags}>
-                              {item.artist.tags.slice(0, 4).join(' · ')}
-                            </Text>
+                            <View style={styles.suggestionTitleRow}>
+                              <Text
+                                style={styles.suggestionName}
+                                numberOfLines={1}
+                              >
+                                {item.artist.name}
+                              </Text>
+                              {item.contextBadge && (
+                                <View
+                                  style={[
+                                    styles.contextBadge,
+                                    item.origin === 'catalog' &&
+                                      styles.contextBadgeCatalog,
+                                  ]}
+                                >
+                                  <Ionicons
+                                    name={
+                                      item.origin === 'catalog'
+                                        ? 'location-outline'
+                                        : 'sparkles-outline'
+                                    }
+                                    size={11}
+                                    color={
+                                      item.origin === 'catalog'
+                                        ? COLORS.going
+                                        : '#D8CEFF'
+                                    }
+                                  />
+                                    <Text
+                                      style={[
+                                        styles.contextBadgeText,
+                                        item.origin === 'catalog' &&
+                                          styles.contextBadgeTextCatalog,
+                                      ]}
+                                      numberOfLines={1}
+                                    >
+                                      {item.contextBadge}
+                                    </Text>
+                                  </View>
+                                )}
+                              <ArtistPreviewButton
+                                artistName={item.artist.name}
+                                size="sm"
+                              />
+                            </View>
+                            {item.artist.tags.length > 0 && (
+                              <Text style={styles.suggestionTags}>
+                                {item.artist.tags.slice(0, 4).join(' · ')}
+                              </Text>
+                            )}
                           </View>
-                          <Text style={styles.suggestionReason}>
-                            {item.reason}
-                          </Text>
+
+                          {item.positiveSignal || item.negativeSignal ? (
+                            <View style={styles.signalsBox}>
+                              {item.positiveSignal && (
+                                <View style={styles.signalRow}>
+                                  <Ionicons
+                                    name="add-circle"
+                                    size={14}
+                                    color={COLORS.like}
+                                  />
+                                  <Text style={styles.signalPositiveText}>
+                                    {item.positiveSignal}
+                                  </Text>
+                                </View>
+                              )}
+                              {item.negativeSignal && (
+                                <View style={styles.signalRow}>
+                                  <Ionicons
+                                    name={
+                                      mode === 'mixed'
+                                        ? 'help-circle'
+                                        : 'remove-circle'
+                                    }
+                                    size={14}
+                                    color={
+                                      mode === 'mixed'
+                                        ? COLORS.wouldGo
+                                        : COLORS.muted
+                                    }
+                                  />
+                                  <Text
+                                    style={
+                                      mode === 'mixed'
+                                        ? styles.signalDoubtText
+                                        : styles.signalNegativeText
+                                    }
+                                  >
+                                    {item.negativeSignal}
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+                          ) : (
+                            <Text style={styles.suggestionReason}>
+                              {item.reason}
+                            </Text>
+                          )}
+
+                          {item.suggestedBlockTag &&
+                            (mode === 'noise' || mode === 'mixed') && (
+                              <Pressable
+                                onPress={() =>
+                                  toggleDislikedStyleTag(
+                                    item.suggestedBlockTag!
+                                  )
+                                }
+                                style={({ pressed }) => [
+                                  styles.blockTagChip,
+                                  isTagBlocked && styles.blockTagChipActive,
+                                  pressed && styles.pressed,
+                                ]}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: isTagBlocked }}
+                              >
+                                <Ionicons
+                                  name={
+                                    isTagBlocked
+                                      ? 'checkmark-circle'
+                                      : 'ban-outline'
+                                  }
+                                  size={13}
+                                  color={
+                                    isTagBlocked
+                                      ? COLORS.muted
+                                      : COLORS.textMuted
+                                  }
+                                />
+                                <Text
+                                  style={[
+                                    styles.blockTagChipText,
+                                    isTagBlocked &&
+                                      styles.blockTagChipTextActive,
+                                  ]}
+                                >
+                                  {isTagBlocked
+                                    ? `#${blockTagKey} bloqueado en tu radar`
+                                    : `Bloquear subgénero #${blockTagKey}`}
+                                </Text>
+                              </Pressable>
+                            )}
+
+                          <ArtistPreviewInlineBar
+                            artistNames={item.artist.name}
+                          />
+
                           <ArtistStatusBar
                             compact
                             status={currentStatus}
@@ -988,6 +1446,10 @@ export const TunerModal: React.FC = () => {
                   <Text style={styles.primaryBtnText}>
                     {isLastMockRound
                       ? 'Finalizar y ver radar'
+                      : mode === 'mixed'
+                      ? 'Más dudas (+6)'
+                      : mode === 'noise'
+                      ? 'Limpiar más (+6)'
                       : isUnlimited
                       ? 'Otra tanda (+6)'
                       : `Siguiente (${state.tunerRoundIndex + 2}/${totalRounds})`}
@@ -1105,6 +1567,30 @@ const styles = StyleSheet.create({
   },
   progressSegmentActive: {
     backgroundColor: COLORS.accent,
+  },
+  modeBar: {
+    flexDirection: 'row',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.sm,
+  },
+  modeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  modeBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
   },
   statsStrip: {
     flexDirection: 'row',
@@ -1316,13 +1802,47 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
     gap: SPACING.sm,
   },
+  suggestionCardMixed: {
+    borderColor: 'rgba(245, 185, 66, 0.35)',
+  },
+  suggestionCardNoise: {
+    borderColor: 'rgba(224, 108, 117, 0.35)',
+  },
   suggestionTop: {
-    gap: 2,
+    gap: 3,
+  },
+  suggestionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
   },
   suggestionName: {
+    flex: 1,
     fontSize: 16,
     fontWeight: '700',
     color: COLORS.text,
+  },
+  contextBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accentSoft,
+    maxWidth: '48%',
+  },
+  contextBadgeCatalog: {
+    backgroundColor: COLORS.goingSoft,
+  },
+  contextBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#D8CEFF',
+  },
+  contextBadgeTextCatalog: {
+    color: COLORS.going,
   },
   suggestionTags: {
     fontSize: 12,
@@ -1332,6 +1852,64 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textMuted,
     lineHeight: 18,
+  },
+  signalsBox: {
+    gap: 5,
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 8,
+  },
+  signalRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
+  signalPositiveText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: COLORS.like,
+    fontWeight: '600',
+  },
+  signalDoubtText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: COLORS.wouldGo,
+    fontWeight: '600',
+  },
+  signalNegativeText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: COLORS.muted,
+    fontWeight: '600',
+  },
+  blockTagChip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  blockTagChipActive: {
+    backgroundColor: COLORS.mutedSoft,
+    borderColor: COLORS.muted,
+  },
+  blockTagChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  blockTagChipTextActive: {
+    color: COLORS.muted,
+    fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',

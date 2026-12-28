@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
+import { haversineDistanceKm } from '../scoring';
 import type { UserLocation } from '../types';
 
 export const BASAURI_HOME_LOCATION: UserLocation = {
@@ -65,10 +66,13 @@ async function resolveCityName(
 }
 
 /**
- * Detects the device's foreground location with a safe fallback to Basauri.
+ * Detects the device's foreground location with low-power city-level accuracy
+ * and a safe fallback to Basauri. Reuses the previous city name when coordinates
+ * barely moved (< 1 km) to avoid unnecessary reverse-geocoding requests.
  */
 export async function detectUserLocation(
-  fallback: UserLocation = BASAURI_HOME_LOCATION
+  fallback: UserLocation = BASAURI_HOME_LOCATION,
+  previousLocation?: UserLocation
 ): Promise<LocationDetectionResult> {
   try {
     if (Platform.OS === 'web') {
@@ -76,13 +80,15 @@ export async function detectUserLocation(
       if (!coords) {
         return { location: fallback, source: 'fallback' };
       }
-      const city = await resolveCityName(coords.lat, coords.lng, fallback.city);
+      const lat = Math.round(coords.lat * 10000) / 10000;
+      const lng = Math.round(coords.lng * 10000) / 10000;
+      const city =
+        previousLocation &&
+        haversineDistanceKm(previousLocation, { lat, lng }) < 1
+          ? previousLocation.city
+          : await resolveCityName(lat, lng, fallback.city);
       return {
-        location: {
-          city,
-          lat: Math.round(coords.lat * 10000) / 10000,
-          lng: Math.round(coords.lng * 10000) / 10000,
-        },
+        location: { city, lat, lng },
         source: 'gps',
       };
     }
@@ -97,14 +103,14 @@ export async function detectUserLocation(
     }
 
     const lastKnown = await Location.getLastKnownPositionAsync({
-      maxAge: 15 * 60 * 1000,
-      requiredAccuracy: 1500,
+      maxAge: 60 * 60 * 1000,
+      requiredAccuracy: 3000,
     });
 
     const position =
       lastKnown ??
       (await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
+        accuracy: Location.Accuracy.Low,
       }));
 
     if (!position?.coords) {
@@ -113,7 +119,11 @@ export async function detectUserLocation(
 
     const lat = Math.round(position.coords.latitude * 10000) / 10000;
     const lng = Math.round(position.coords.longitude * 10000) / 10000;
-    const city = await resolveCityName(lat, lng, fallback.city);
+    const city =
+      previousLocation &&
+      haversineDistanceKm(previousLocation, { lat, lng }) < 1
+        ? previousLocation.city
+        : await resolveCityName(lat, lng, fallback.city);
 
     return {
       location: { city, lat, lng },

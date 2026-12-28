@@ -5,6 +5,8 @@ import {
   buildMonthlyHeatmap,
   computeDistancePenalty,
   DEFAULT_SCORING_WEIGHTS,
+  filterDaySectionsByDistance,
+  findCalibrationCandidates,
   getEventDateKeys,
   groupEventsByDay,
   haversineDistanceKm,
@@ -332,10 +334,10 @@ test('unified scoring matches key product scenarios: Bilbao idol, Dekmantel, Eat
   assert.ok(bilborockTagMatch.score > ranked[4].score);
 
   const otherTribute = ranked[5];
-  // Matches both muted strong category 'tributo' (-60) and muted genre 'rock' (-18) -> capped at -70
+  // Matches muted strong format category 'tributo' (-60), while broad 'rock' is NOT auto-penalized
   assert.equal(
     otherTribute.breakdown.negativeTagPoints,
-    -DEFAULT_SCORING_WEIGHTS.maxNegativeTagPenalty
+    -DEFAULT_SCORING_WEIGHTS.mutedCategoryPenalty
   );
   assert.equal(otherTribute.breakdown.positiveTagPoints, 0);
   assert.ok(otherTribute.score < 0);
@@ -576,4 +578,475 @@ test('multi-day festivals expand across every day, support day-by-day lineup sco
   assert.ok(day10.heatIntensity > 0 && day10.heatIntensity < 0.3);
   assert.equal(day15.eventCount, 0);
   assert.equal(day15.heatColor, heatIntensityToColor(0, false));
+});
+
+test('filterDaySectionsByDistance matches groupEventsByDay distance filtering identically', () => {
+  const artistsById = makeArtists();
+  const events: Event[] = [
+    {
+      id: 'ev-local',
+      title: 'Floating Points',
+      kind: 'concert',
+      venueId: 'v-bilborock',
+      startsAt: '2027-05-10T21:00:00+02:00',
+      source: 'mock',
+      lineup: [{ artistId: 'floatingPoints' }],
+    },
+    {
+      id: 'ev-donostia',
+      title: 'Ben UFO',
+      kind: 'club',
+      venueId: 'v-dabadaba',
+      startsAt: '2027-05-10T23:00:00+02:00',
+      source: 'mock',
+      lineup: [{ artistId: 'benUfo' }],
+    },
+    {
+      id: 'ev-dekmantel-day',
+      title: 'Dekmantel',
+      kind: 'festival',
+      venueId: 'v-amsterdamse-bos',
+      startsAt: '2027-05-10T14:00:00+02:00',
+      endsAt: '2027-05-12T23:00:00+02:00',
+      source: 'mock',
+      lineup: [
+        { artistId: 'floatingPoints' },
+        { artistId: 'fourTet' },
+        { artistId: 'bicep' },
+      ],
+    },
+  ];
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: events,
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const unfiltered = groupEventsByDay(events, ctx, DEFAULT_SCORING_WEIGHTS);
+
+  for (const maxKm of [20, 60, 120, null] as const) {
+    const viaFastFilter = filterDaySectionsByDistance(
+      unfiltered,
+      maxKm,
+      DEFAULT_SCORING_WEIGHTS
+    );
+    const viaFullGroup = groupEventsByDay(events, ctx, DEFAULT_SCORING_WEIGHTS, {
+      filterItem:
+        maxKm === null ? undefined : (item) => item.distanceKm <= maxKm,
+    });
+    assert.deepEqual(viaFastFilter, viaFullGroup);
+  }
+});
+
+test('huge distant festival with 0 love/like artists cannot inflate via neutral tag stacking', () => {
+  const artistsById = makeArtists();
+  const festivalLineup: Event['lineup'] = [];
+  for (let i = 0; i < 80; i += 1) {
+    const id = `neutral-elec-${i}`;
+    artistsById[id] = {
+      id,
+      name: `DJ Desconocido ${i}`,
+      status: 'neutral',
+      source: 'manual',
+      tags: ['electronic', 'house', 'club', 'uk-electronic'],
+    };
+    festivalLineup.push({ artistId: id });
+  }
+
+  const distantUnknownFestival: Event = {
+    id: 'fest-london-unknown-80',
+    title: 'Mega Festival Genérico Londres',
+    kind: 'festival',
+    venueId: 'v-roundhouse',
+    startsAt: '2027-06-15T14:00:00Z',
+    source: 'mock',
+    lineup: festivalLineup,
+  };
+
+  const localUnknownFestival: Event = {
+    id: 'fest-bilbao-unknown-80',
+    title: 'Festival Local Escena Afín',
+    kind: 'festival',
+    venueId: 'v-bilborock',
+    startsAt: '2027-06-16T18:00:00+02:00',
+    source: 'mock',
+    lineup: festivalLineup,
+  };
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [distantUnknownFestival, localUnknownFestival],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  // Distant festival with 0 loved/liked acts is capped at maxPositiveTagAffinity (35) - London (-65) < 20 -> filtered out!
+  assert.equal(scoreEvent(distantUnknownFestival, ctx, DEFAULT_SCORING_WEIGHTS), null);
+
+  // Even when forcing includeDistantNoise, positiveTagPoints must be capped at maxPositiveTagAffinity (35)
+  const distantForced = scoreEvent(distantUnknownFestival, ctx, DEFAULT_SCORING_WEIGHTS, {
+    includeDistantNoise: true,
+  })!;
+  assert.equal(
+    distantForced.breakdown.positiveTagPoints,
+    DEFAULT_SCORING_WEIGHTS.maxPositiveTagAffinity
+  );
+  assert.ok(distantForced.score < 0);
+
+  // Local festival gets capped tag affinity (35) + followed venue (25) = 60, well below a Bilbao idol (125)
+  const localScored = scoreEvent(localUnknownFestival, ctx, DEFAULT_SCORING_WEIGHTS)!;
+  assert.equal(
+    localScored.breakdown.positiveTagPoints,
+    DEFAULT_SCORING_WEIGHTS.maxPositiveTagAffinity
+  );
+  assert.equal(localScored.score, 60);
+});
+
+test('muting broad-genre artists (Fito / La Oreja) never penalizes Geese or Magdalena Bay; subgenres require consensus or explicit dislikedStyles', () => {
+  const artistsById: Record<string, Artist> = {
+    fito: {
+      id: 'fito',
+      name: 'Fito & Fitipaldis',
+      status: 'muted',
+      source: 'manual',
+      tags: ['rock', 'blues', 'euskal-scene'],
+    },
+    laOreja: {
+      id: 'laOreja',
+      name: 'La Oreja de Van Gogh',
+      status: 'muted',
+      source: 'manual',
+      tags: ['pop', 'folk'],
+    },
+    geese: {
+      id: 'geese',
+      name: 'Geese',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['rock', 'indie', 'post-punk'],
+    },
+    magdalenaBay: {
+      id: 'magdalenaBay',
+      name: 'Magdalena Bay',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['pop', 'indie-pop', 'electronic'],
+    },
+    hard1: { id: 'hard1', name: 'Hard DJ 1', status: 'muted', source: 'manual', tags: ['hardcore-hardstyle'] },
+    hard2: { id: 'hard2', name: 'Hard DJ 2', status: 'muted', source: 'manual', tags: ['hardcore-hardstyle'] },
+    hard3: { id: 'hard3', name: 'Hard DJ 3', status: 'muted', source: 'manual', tags: ['hardcore-hardstyle'] },
+    hardOther: { id: 'hardOther', name: 'Hard DJ 4', status: 'neutral', source: 'manual', tags: ['hardcore-hardstyle'] },
+    reggaetonAct: { id: 'reggaetonAct', name: 'Reggaeton Star', status: 'neutral', source: 'manual', tags: ['reggaeton'] },
+  };
+
+  const geeseGig: Event = {
+    id: 'ev-geese',
+    title: 'Geese',
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-06-01T21:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'geese' }],
+  };
+  const magBayGig: Event = {
+    id: 'ev-magbay',
+    title: 'Magdalena Bay',
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-06-02T21:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'magdalenaBay' }],
+  };
+  const hardGig: Event = {
+    id: 'ev-hard',
+    title: 'Hard DJ 4',
+    kind: 'club',
+    venueId: 'v-bilborock',
+    startsAt: '2027-06-03T23:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'hardOther' }],
+  };
+  const reggaetonGig: Event = {
+    id: 'ev-reggaeton',
+    title: 'Reggaeton Star',
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-06-04T21:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'reggaetonAct' }],
+  };
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [geeseGig, magBayGig, hardGig, reggaetonGig],
+    homeLocation: BILBAO_HOME_LOCATION,
+    dislikedStyles: 'Reggaeton comercial, Pop comercial',
+  };
+
+  // Geese & Magdalena Bay receive ZERO negative penalty despite muted Fito/La Oreja and "Pop comercial"
+  const geeseScored = scoreEvent(geeseGig, ctx)!;
+  assert.equal(geeseScored.breakdown.negativeTagPoints, 0);
+
+  const magBayScored = scoreEvent(magBayGig, ctx)!;
+  assert.equal(magBayScored.breakdown.negativeTagPoints, 0);
+
+  // Specific subgenre with >= 3 muted artists & 0 positive gets penalized
+  const hardScored = scoreEvent(hardGig, ctx)!;
+  assert.ok(hardScored.breakdown.negativeTagPoints < 0);
+
+  // Explicit dislikedStyles "Reggaeton comercial" penalizes reggaeton
+  const reggaetonScored = scoreEvent(reggaetonGig, ctx)!;
+  assert.ok(reggaetonScored.breakdown.negativeTagPoints < 0);
+});
+
+test('focused co-billing graph boosts neutral scene neighbors of loved artists on other dates while ignoring huge eclectic festivals', () => {
+  const artistsById: Record<string, Artist> = {
+    benUfo: {
+      id: 'benUfo',
+      name: 'Ben UFO',
+      status: 'love',
+      source: 'manual',
+      tags: ['electronic', 'uk-garage'],
+    },
+    skeeMask: {
+      id: 'skeeMask',
+      name: 'Skee Mask',
+      status: 'neutral',
+      source: 'manual',
+      tags: [],
+    },
+    livwutang: {
+      id: 'livwutang',
+      name: 'livwutang',
+      status: 'neutral',
+      source: 'manual',
+      tags: [],
+    },
+    unrelatedPop: {
+      id: 'unrelatedPop',
+      name: 'Random Festival Act',
+      status: 'neutral',
+      source: 'manual',
+      tags: [],
+    },
+  };
+
+  // Add 18 extra artists to make a 20-artist eclectic festival
+  const giantLineup: Event['lineup'] = [
+    { artistId: 'benUfo' },
+    { artistId: 'unrelatedPop' },
+  ];
+  for (let i = 0; i < 18; i += 1) {
+    const id = `fest-extra-${i}`;
+    artistsById[id] = { id, name: `Fest Extra ${i}`, status: 'neutral', source: 'manual', tags: [] };
+    giantLineup.push({ artistId: id });
+  }
+
+  const focusedClubNight: Event = {
+    id: 'ev-club-shared',
+    title: 'Hessle Audio Night',
+    kind: 'club',
+    venueId: 'v-roundhouse',
+    startsAt: '2027-04-01T23:00:00Z',
+    source: 'mock',
+    lineup: [
+      { artistId: 'benUfo' },
+      { artistId: 'skeeMask' },
+      { artistId: 'livwutang' },
+    ],
+  };
+
+  const giantFestival: Event = {
+    id: 'ev-giant-fest',
+    title: 'Giant Eclectic Fest',
+    kind: 'festival',
+    venueId: 'v-amsterdamse-bos',
+    startsAt: '2027-07-01T14:00:00+02:00',
+    source: 'mock',
+    lineup: giantLineup,
+  };
+
+  const skeeMaskBilbao: Event = {
+    id: 'ev-skee-bilbao',
+    title: 'Skee Mask',
+    kind: 'club',
+    venueId: 'v-bilborock',
+    startsAt: '2027-05-12T23:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'skeeMask' }],
+  };
+
+  const unrelatedBilbao: Event = {
+    id: 'ev-unrelated-bilbao',
+    title: 'Random Festival Act',
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-05-13T21:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'unrelatedPop' }],
+  };
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [focusedClubNight, giantFestival, skeeMaskBilbao, unrelatedBilbao],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const skeeScored = scoreEvent(skeeMaskBilbao, ctx)!;
+  const unrelatedScored = scoreEvent(unrelatedBilbao, ctx)!;
+
+  // Skee Mask gets a strong co-billing boost from Ben UFO on their separate Bilbao date
+  assert.ok((skeeScored.breakdown.coBillingPoints ?? 0) >= 20);
+  assert.deepEqual(skeeScored.breakdown.coBillingRelatedArtists, ['Ben UFO']);
+  assert.ok(skeeScored.score > unrelatedScored.score);
+
+  // Unrelated act from the 20-artist giant festival gets 0 co-billing points
+  assert.equal(unrelatedScored.breakdown.coBillingPoints ?? 0, 0);
+
+  // On the shared club night itself, Skee Mask does NOT double-count Ben UFO from the same event
+  const sharedScored = scoreEvent(focusedClubNight, ctx, DEFAULT_SCORING_WEIGHTS, {
+    includeDistantNoise: true,
+  })!;
+  assert.equal(sharedScored.breakdown.coBillingPoints ?? 0, 0);
+});
+
+test('findCalibrationCandidates identifies mixed-signal boundary acts and local noise candidates without suggesting broad umbrella blocks', () => {
+  const artistsById: Record<string, Artist> = {
+    bicep: {
+      id: 'bicep',
+      name: 'Bicep',
+      status: 'love',
+      source: 'manual',
+      tags: ['electronic', 'breakbeat', 'uk-electronic'],
+    },
+    mutedHardTechno: {
+      id: 'mutedHardTechno',
+      name: 'Muted Rave DJ',
+      status: 'muted',
+      source: 'manual',
+      tags: ['electronic', 'hard-techno'],
+    },
+    mixedBoundaryAct: {
+      id: 'mixedBoundaryAct',
+      name: 'Crossover Club Act',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['breakbeat', 'hard-techno'],
+    },
+    coBilledUnfamiliarAct: {
+      id: 'coBilledUnfamiliarAct',
+      name: 'Support Folk Metal',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['folk-metal'],
+    },
+    tributeAct: {
+      id: 'tributeAct',
+      name: 'Queen Tribute Band',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['rock', 'tributo'],
+    },
+    localNoiseAct: {
+      id: 'localNoiseAct',
+      name: 'Orquesta Verbena Bilbao',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['verbena', 'pop'],
+    },
+    pureAffinityAct: {
+      id: 'pureAffinityAct',
+      name: 'Overmono',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['breakbeat', 'uk-electronic'],
+    },
+  };
+
+  const events: Event[] = [
+    {
+      id: 'ev-mixed-1',
+      title: 'Crossover Club Act',
+      kind: 'club',
+      venueId: 'v-bilborock',
+      startsAt: '2027-06-01T23:00:00+02:00',
+      source: 'mock',
+      lineup: [{ artistId: 'mixedBoundaryAct' }],
+    },
+    {
+      id: 'ev-cobill-1',
+      title: 'Bicep + Support Folk Metal',
+      kind: 'club',
+      venueId: 'v-dabadaba',
+      startsAt: '2027-06-02T23:00:00+02:00',
+      source: 'mock',
+      lineup: [{ artistId: 'bicep' }, { artistId: 'coBilledUnfamiliarAct' }],
+    },
+    {
+      id: 'ev-tribute-1',
+      title: 'Queen Tribute Band',
+      kind: 'concert',
+      venueId: 'v-dabadaba',
+      startsAt: '2027-06-03T21:00:00+02:00',
+      source: 'mock',
+      lineup: [{ artistId: 'tributeAct' }],
+    },
+    {
+      id: 'ev-verbena-1',
+      title: 'Orquesta Verbena Bilbao',
+      kind: 'concert',
+      venueId: 'v-dabadaba',
+      startsAt: '2027-06-04T21:00:00+02:00',
+      source: 'mock',
+      lineup: [{ artistId: 'localNoiseAct' }],
+    },
+    {
+      id: 'ev-pure-1',
+      title: 'Overmono',
+      kind: 'club',
+      venueId: 'v-bilborock',
+      startsAt: '2027-06-05T23:00:00+02:00',
+      source: 'mock',
+      lineup: [{ artistId: 'pureAffinityAct' }],
+    },
+  ];
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: events,
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const mixed = findCalibrationCandidates(ctx, { mode: 'mixed', limit: 6 });
+  const mixedIds = mixed.map((item) => item.artist.id);
+  assert.ok(mixedIds.includes('mixedBoundaryAct'));
+  assert.ok(mixedIds.includes('coBilledUnfamiliarAct'));
+  assert.ok(!mixedIds.includes('pureAffinityAct'));
+  assert.ok(!mixedIds.includes('bicep'));
+
+  const crossoverItem = mixed.find((item) => item.artist.id === 'mixedBoundaryAct')!;
+  assert.ok(crossoverItem.positiveSignal && crossoverItem.positiveSignal.length > 0);
+  assert.ok(crossoverItem.negativeSignal && crossoverItem.negativeSignal.length > 0);
+  assert.equal(crossoverItem.suggestedBlockTag, 'hard-techno');
+  assert.equal(crossoverItem.origin, 'catalog');
+
+  const noise = findCalibrationCandidates(ctx, { mode: 'noise', limit: 6 });
+  const noiseIds = noise.map((item) => item.artist.id);
+  assert.ok(noiseIds.includes('tributeAct'));
+  assert.ok(noiseIds.includes('localNoiseAct'));
+  assert.ok(!noiseIds.includes('pureAffinityAct'));
+
+  // Broad umbrella tags like `rock` or `pop` must NEVER be suggested for 1-tap blocking
+  for (const item of noise) {
+    assert.notEqual(item.suggestedBlockTag, 'rock');
+    assert.notEqual(item.suggestedBlockTag, 'pop');
+    assert.notEqual(item.suggestedBlockTag, 'electronic');
+  }
+  const tributeItem = noise.find((item) => item.artist.id === 'tributeAct')!;
+  assert.equal(tributeItem.suggestedBlockTag, 'tributo');
 });

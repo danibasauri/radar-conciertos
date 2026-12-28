@@ -139,9 +139,12 @@ export function formatEventDate(isoString: string): string {
   const weekday = WEEKDAYS_ES[date.getDay()];
   const day = date.getDate();
   const month = MONTHS_SHORT_ES[date.getMonth()];
+  const year = date.getFullYear();
+  const currentYear = new Date().getFullYear();
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${weekday} ${day} ${month} · ${hours}:${minutes}`;
+  const yearSuffix = year !== currentYear ? ` ${year}` : '';
+  return `${weekday} ${day} ${month}${yearSuffix} · ${hours}:${minutes}`;
 }
 
 export function formatFestivalDates(startDate: string, endDate: string): string {

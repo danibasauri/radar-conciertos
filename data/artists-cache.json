@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-27T12:31:48.257Z",
+  "updatedAt": "2026-12-28T08:42:59.510Z",
   "artists": {
     "1111": {
       "name": "1111",
@@ -9,13 +9,14 @@
         "rock",
         "pop",
         "rap",
-        "electrónica"
+        "electrónica",
+        "urban"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "0CnZz6rvqYBualwWKuMiOE",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "999999999": {
       "name": "999999999",
@@ -55,6 +56,18 @@
       ],
       "spotifyId": "3bXszy3HMRqUhnON4Bpojw",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "2026 uzta: p3z & gazta": {
+      "name": "2026 Üzta: P3Z & Gazta",
+      "tags": [
+        "euskal-scene",
+        "rock",
+        "experimental"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "3 from hell": {
       "name": "3 From Hell",
@@ -107,6 +120,30 @@
       ],
       "spotifyId": "5Rl15oVamLq7FbSb0NNBNy",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "54 ultra": {
+      "name": "54 Ultra",
+      "tags": [
+        "pop",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "a day to remember uk": {
+      "name": "A Day To Remember UK",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "a little sound": {
       "name": "A Little Sound",
@@ -197,6 +234,17 @@
         "itunes"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "adam cohen": {
+      "name": "Adam Cohen",
+      "tags": [
+        "cantautor",
+        "folk"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "adela": {
       "name": "Adela",
@@ -339,6 +387,16 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "agara": {
+      "name": "Agara",
+      "tags": [
+        "dangdut"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "agnelli & nelson": {
       "name": "Agnelli & Nelson",
       "tags": [
@@ -407,6 +465,18 @@
       ],
       "spotifyId": "0z4gvV4rjIZ9wHck67ucSV",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "al cielo con: carolina durante": {
+      "name": "Al cielo con: Carolina Durante",
+      "tags": [
+        "spanish-indie",
+        "indie-rock",
+        "punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "al mckay's all stars - earth wind & fire": {
       "name": "Al McKay's All Stars - Earth Wind & Fire",
@@ -478,6 +548,18 @@
       "deezerId": "16207",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "alcala norte": {
+      "name": "Alcalá Norte",
+      "tags": [
+        "rock",
+        "spanish-indie",
+        "post-punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "alcest": {
       "name": "Alcest",
       "tags": [
@@ -517,6 +599,16 @@
       "spotifyId": "3OpqU68JpZlzvjAJj3B2Da",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "alex fernandez": {
+      "name": "Álex Fernández",
+      "tags": [
+        "j-pop"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "alex p": {
       "name": "Alex P",
       "tags": [
@@ -553,6 +645,19 @@
       ],
       "spotifyId": "0fTSzq9jAh4c36UVb4V7CB",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "alias": {
+      "name": "Alias",
+      "tags": [
+        "rock",
+        "indie"
+      ],
+      "sources": [
+        "itunes",
+        "deezer"
+      ],
+      "deezerId": "126873392",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "alice wonder": {
       "name": "Alice Wonder",
@@ -712,6 +817,18 @@
       ],
       "spotifyId": "7nSYcucRT6IGiMepEmiZgT",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "american rock punk tribute fest 2027": {
+      "name": "American Rock Punk Tribute Fest 2027",
+      "tags": [
+        "tributo",
+        "punk",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "amon amarth": {
       "name": "Amon Amarth",
@@ -915,6 +1032,19 @@
       "spotifyId": "6Ja4lS5NicOn4D0cUFwdbl",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "anna vis": {
+      "name": "Anna Vis",
+      "tags": [
+        "pop",
+        "world"
+      ],
+      "sources": [
+        "itunes",
+        "deezer"
+      ],
+      "deezerId": "87340122",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "annie errez": {
       "name": "Annie Errez",
       "tags": [
@@ -991,6 +1121,18 @@
       "spotifyId": "1odn2oz1bEsGWugQ8W3zhn",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "anuxx": {
+      "name": "Anuxx",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "club"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "apollonia": {
       "name": "Apollonia",
       "tags": [
@@ -1005,6 +1147,20 @@
       ],
       "spotifyId": "1EH5e0qIfvYQMVmG76oW1K",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "apotheke 90": {
+      "name": "Apotheke 90",
+      "tags": [
+        "indie",
+        "electronic",
+        "synthpop"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "423424111",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "apotheke90": {
       "name": "Apotheke90",
@@ -1146,6 +1302,19 @@
       "spotifyId": "0SfsnGyD8FpIN4U4WCkBZ5",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "arnau vallve": {
+      "name": "Arnau Vallvé",
+      "tags": [
+        "pop",
+        "rap"
+      ],
+      "sources": [
+        "itunes",
+        "deezer"
+      ],
+      "deezerId": "11009562",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "arpaviejas": {
       "name": "Arpaviejas",
       "tags": [
@@ -1221,6 +1390,18 @@
       "spotifyId": "371jpyGdoChzUASOIG2ECV",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "ashleys+grumpys": {
+      "name": "Ashleys+Grumpys",
+      "tags": [
+        "euskal-scene",
+        "indie",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "aslø": {
       "name": "ASLØ",
       "tags": [
@@ -1257,6 +1438,20 @@
       ],
       "spotifyId": "55LyOQNIa9J8wX6y6eJfc0",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "atlantic starr": {
+      "name": "Atlantic Starr",
+      "tags": [
+        "soul",
+        "old-skool",
+        "club-classics",
+        "1980s"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "2YdVmtVBpIrv0N6WiBzSqm",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "atlas sound": {
       "name": "Atlas Sound",
@@ -1424,13 +1619,16 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "uk-garage",
+        "dubstep",
+        "bassline"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "5w8CwLahrRAQxsLfFparQs",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "baby d": {
       "name": "Baby D",
@@ -1481,6 +1679,22 @@
       ],
       "spotifyId": "4mnrcwjD8rgFeOzvXmkcw3",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "balago": {
+      "name": "Balago",
+      "tags": [
+        "electronic",
+        "euskal-scene",
+        "ambient",
+        "experimental"
+      ],
+      "sources": [
+        "itunes",
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "93723",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "balu brigada": {
       "name": "Balu Brigada",
@@ -1565,6 +1779,18 @@
       "deezerId": "395941631",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "barricada \"accion directa\"": {
+      "name": "BARRICADA \"Acción Directa\"",
+      "tags": [
+        "euskal-scene",
+        "rock",
+        "punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "barrrk": {
       "name": "Barrrk",
       "tags": [
@@ -1577,6 +1803,18 @@
       ],
       "deezerId": "322531081",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "barrrk - \"madarikatu\" ep berriaren aurkezpena": {
+      "name": "Barrrk - \"Madarikatu\" EP berriaren aurkezpena",
+      "tags": [
+        "euskal-scene",
+        "rock",
+        "metal"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "basement jaxx": {
       "name": "Basement Jaxx",
@@ -1602,6 +1840,17 @@
       ],
       "spotifyId": "2GfCl3NQaSKmMFlvIneEMs",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "basht": {
+      "name": "Basht",
+      "tags": [
+        "rock",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "bassjackers": {
       "name": "Bassjackers",
@@ -1629,18 +1878,29 @@
       "spotifyId": "3jBkpEV3zrHLO6r2iKZeew",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "bateu matou": {
+      "name": "Bateu Matou",
+      "tags": [
+        "dance"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "batu": {
       "name": "Batu",
       "tags": [
         "electronic",
         "techno",
         "club",
-        "experimental"
+        "experimental",
+        "bass"
       ],
       "sources": [
         "skiddle"
       ],
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "bbk on stage 2027: mercedes canas": {
       "name": "Bbk On Stage 2027: Mercedes Cañas",
@@ -1653,6 +1913,16 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "be for you": {
+      "name": "Be For You",
+      "tags": [
+        "hard-rock"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "beabadoobee": {
       "name": "beabadoobee",
@@ -1869,6 +2139,16 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "ben yart": {
+      "name": "Ben Yart",
+      "tags": [
+        "alternative-rap"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "benisoul benidorm 2027": {
       "name": "Benisoul Benidorm 2027",
       "tags": [
@@ -2048,6 +2328,32 @@
       "spotifyId": "16bJAXH14R42AnpN0FtaQo",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "biharko": {
+      "name": "Biharko",
+      "tags": [
+        "euskal-scene",
+        "folk",
+        "indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "bihotza": {
+      "name": "Bihotza",
+      "tags": [
+        "rock",
+        "euskal-scene"
+      ],
+      "sources": [
+        "itunes",
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "259190412",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "biia": {
       "name": "BIIA",
       "tags": [
@@ -2061,6 +2367,17 @@
       ],
       "spotifyId": "6aLjZidc4PrcXCrCnLzR6W",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "bilboko aratusteetako kopla txikien txapelketa 2027": {
+      "name": "Bilboko Aratusteetako Kopla Txikien Txapelketa 2027",
+      "tags": [
+        "euskal-scene",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "bilbotxeros": {
       "name": "Bilbotxeros",
@@ -2634,6 +2951,19 @@
       "spotifyId": "3P1VtkpIYbw6YoTo0KYlxy",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "broken sneakers": {
+      "name": "Broken Sneakers",
+      "tags": [
+        "rock",
+        "soul"
+      ],
+      "sources": [
+        "itunes",
+        "deezer"
+      ],
+      "deezerId": "7430682",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "brrrk": {
       "name": "Brrrk",
       "tags": [
@@ -2702,6 +3032,16 @@
       "spotifyId": "5fBbVsFxoa0jDCqocaEdBx",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "bufonne": {
+      "name": "Bufonne",
+      "tags": [
+        "indie-rock"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "bulego": {
       "name": "Bulego",
       "tags": [
@@ -2743,6 +3083,16 @@
       ],
       "spotifyId": "4KWIkeAdOJfvUgXSq0bEWC",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "bulo": {
+      "name": "Bulo",
+      "tags": [
+        "dance"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "bunt": {
       "name": "Bunt",
@@ -2843,6 +3193,17 @@
         "itunes"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "cabezabajo": {
+      "name": "Cabezabajo",
+      "tags": [
+        "rock",
+        "metal"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "cadzow": {
       "name": "CADZOW",
@@ -3018,6 +3379,18 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "capitao fausto": {
+      "name": "Capitão Fausto",
+      "tags": [
+        "indie",
+        "pop",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "captain bass": {
       "name": "Captain Bass",
       "tags": [
@@ -3084,6 +3457,18 @@
       "spotifyId": "51tCJiHaRSXbIPvDr8T5Mx",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "carino": {
+      "name": "Cariño",
+      "tags": [
+        "pop",
+        "spanish-indie",
+        "indie-pop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "carl cox": {
       "name": "Carl Cox",
       "tags": [
@@ -3107,6 +3492,27 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "carmela live show – carmen aviles": {
+      "name": "Carmela Live Show – Carmen Avilés",
+      "tags": [
+        "pop",
+        "cantautor"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "carolina durante": {
+      "name": "Carolina Durante",
+      "tags": [
+        "pop-latino"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "caroline polachek": {
       "name": "Caroline Polachek",
@@ -3289,6 +3695,31 @@
       "spotifyId": "3XoDjY6V07YGHB3bw8ux1k",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "cero": {
+      "name": "Céro",
+      "tags": [
+        "j-pop"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "cervatana": {
+      "name": "Cervatana",
+      "tags": [
+        "electronic",
+        "ambient",
+        "experimental"
+      ],
+      "sources": [
+        "itunes",
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "354696902",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "cesc": {
       "name": "Cesc",
       "tags": [
@@ -3364,6 +3795,18 @@
         "skiddle"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "chat pile": {
+      "name": "Chat Pile",
+      "tags": [
+        "rock",
+        "metal",
+        "experimental"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "chez damier": {
       "name": "Chez Damier",
@@ -3540,6 +3983,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "chupame el dedo": {
+      "name": "Chúpame el Dedo",
+      "tags": [
+        "rock",
+        "electronic"
+      ],
+      "sources": [
+        "itunes",
+        "deezer"
+      ],
+      "deezerId": "10538905",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "churreria": {
       "name": "Churrería",
       "tags": [
@@ -3669,6 +4125,16 @@
       "spotifyId": "161AC1AVRkIGIMxyj5djFQ",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "cobra the impaler": {
+      "name": "Cobra The Impaler",
+      "tags": [
+        "metal"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "cockney rejects": {
       "name": "Cockney Rejects",
       "tags": [
@@ -3680,6 +4146,29 @@
       ],
       "spotifyId": "4EfSXeVFbCEYIde3E9k4wr",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "coel (suziri)": {
+      "name": "Coel (Suziri)",
+      "tags": [
+        "euskal-scene",
+        "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "coilguns": {
+      "name": "Coilguns",
+      "tags": [
+        "rock",
+        "metal",
+        "experimental"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "coki": {
       "name": "Coki",
@@ -3709,6 +4198,22 @@
       "spotifyId": "1ssulsHf3JrWakLxa8yFad",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "colectivo da silva": {
+      "name": "Colectivo Da Silva",
+      "tags": [
+        "indie",
+        "spanish-indie",
+        "indie-pop",
+        "pop"
+      ],
+      "sources": [
+        "itunes",
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "15131827",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "colin lynch": {
       "name": "Colin Lynch",
       "tags": [
@@ -3734,6 +4239,19 @@
       ],
       "spotifyId": "5UzFfn3lNMWSm4PHCzBDi8",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "conchita": {
+      "name": "Conchita",
+      "tags": [
+        "pop",
+        "infantil"
+      ],
+      "sources": [
+        "itunes",
+        "deezer"
+      ],
+      "deezerId": "424307811",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "concierto del alumnado de piano de euskal herria": {
       "name": "Concierto del alumnado de piano de Euskal Herria",
@@ -3846,6 +4364,17 @@
       "spotifyId": "09LxneoTmRpuN3Jp8Ut4EX",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "costa sur: flamenco – rumba": {
+      "name": "COSTA SUR: Flamenco – Rumba",
+      "tags": [
+        "flamenco",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "country club - indoor country music festival - amsterdam": {
       "name": "Country Club - Indoor Country Music Festival - Amsterdam",
       "tags": [
@@ -3876,6 +4405,19 @@
         "skiddle"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "courtnay reddy - avril lavigne tribute": {
+      "name": "Courtnay Reddy - Avril Lavigne Tribute",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "cover radio": {
       "name": "Cover Radio",
@@ -4050,6 +4592,18 @@
       "spotifyId": "6UOk7DmvqlzWmo6gjhZvn6",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "dagz": {
+      "name": "DAGZ",
+      "tags": [
+        "electronic",
+        "house",
+        "tech-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "dale kaligula": {
       "name": "Dale Kaligula",
       "tags": [
@@ -4059,6 +4613,17 @@
         "itunes"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "damien rice": {
+      "name": "Damien Rice",
+      "tags": [
+        "cantautor",
+        "folk"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "dan scanlon": {
       "name": "Dan Scanlon",
@@ -4214,6 +4779,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "darius syrossian": {
+      "name": "Darius Syrossian",
+      "tags": [
+        "electronic",
+        "house",
+        "uk-garage"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "6PDUdAoMV9dMy0wOt09Rsf",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "darren jay": {
       "name": "Darren Jay",
       "tags": [
@@ -4263,6 +4841,29 @@
       ],
       "spotifyId": "5P5FTygHyx2G57oszR3Wot",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "dave law": {
+      "name": "Dave Law",
+      "tags": [
+        "electronic",
+        "house",
+        "disco-house",
+        "soulful-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "david bisbal": {
+      "name": "David Bisbal",
+      "tags": [
+        "pop-latino"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "david guetta": {
       "name": "David Guetta",
@@ -4333,6 +4934,19 @@
       ],
       "spotifyId": "6P4o2FYfdS5rI309RFzm9m",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "dawn of victory": {
+      "name": "Dawn of Victory",
+      "tags": [
+        "rock",
+        "metal"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "424624691",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "dayseeker": {
       "name": "Dayseeker",
@@ -4482,6 +5096,28 @@
       "spotifyId": "38Z9P9syEIsPB70vvJ1otB",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "deniz tek band": {
+      "name": "Deniz Tek Band",
+      "tags": [
+        "euskal-scene",
+        "rock",
+        "garage-rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "dennis brown 70th anniversary tribute tour": {
+      "name": "Dennis Brown 70th Anniversary Tribute Tour",
+      "tags": [
+        "reggae"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "dennis cruz": {
       "name": "Dennis Cruz",
       "tags": [
@@ -4532,6 +5168,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "depresion sonora": {
+      "name": "Depresión Sonora",
+      "tags": [
+        "indie",
+        "spanish-indie",
+        "post-punk",
+        "synthpop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "dermot kennedy": {
       "name": "Dermot Kennedy",
       "tags": [
@@ -4556,6 +5205,19 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "dick and dom": {
+      "name": "Dick and Dom",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "die toten hosen": {
       "name": "Die Toten Hosen",
@@ -4628,6 +5290,16 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "dirty honey": {
+      "name": "Dirty Honey",
+      "tags": [
+        "hard-rock"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "dirua": {
       "name": "Dirua",
       "tags": [
@@ -4638,6 +5310,16 @@
       ],
       "deezerId": "10137750",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "diskonformes": {
+      "name": "Diskonformes",
+      "tags": [
+        "punk"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "disrupta": {
       "name": "Disrupta",
@@ -4655,6 +5337,16 @@
       "spotifyId": "6VJ0MDdr6OO6ih2TKP5g2G",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "divorce from new york": {
+      "name": "Divorce From New York",
+      "tags": [
+        "house"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "dixon": {
       "name": "Dixon",
       "tags": [
@@ -4670,6 +5362,32 @@
       ],
       "spotifyId": "3wc57nV2fGEoM8x4xPK1O9",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "dizzee rascal": {
+      "name": "Dizzee Rascal",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "0gusqTJKxtU1UTmNRMHZcv",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "dj beroki": {
+      "name": "Dj Beroki",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "club"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "dj boring": {
       "name": "DJ BORING",
@@ -4691,13 +5409,14 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "old-skool"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "7BSQlRwokSuRQUeBtS4b59",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "dj dean lambert": {
       "name": "DJ Dean Lambert",
@@ -4835,13 +5554,14 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "old-skool"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "5AmOYWGXk8Ggd1ArzMT77t",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "dj krucial": {
       "name": "DJ KRUCIAL",
@@ -5000,6 +5720,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "doctor deseo": {
+      "name": "Doctor Deseo",
+      "tags": [
+        "rock",
+        "pop"
+      ],
+      "sources": [
+        "itunes",
+        "deezer"
+      ],
+      "deezerId": "99925",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "doechii": {
       "name": "Doechii",
       "tags": [
@@ -5027,6 +5760,16 @@
       ],
       "spotifyId": "1l2ekx5skC4gJH8djERwh1",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "don omar": {
+      "name": "Don Omar",
+      "tags": [
+        "urbano-latino"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "donato dozzy": {
       "name": "Donato Dozzy",
@@ -5097,13 +5840,14 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "rock"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "0hBSt9EaV3JxjI2mjF0Nd2",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "drew baldridge": {
       "name": "Drew Baldridge",
@@ -5278,6 +6022,21 @@
       "spotifyId": "3AGFqPP3gt5rMSvhR87Xxu",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "editors": {
+      "name": "Editors",
+      "tags": [
+        "indie",
+        "indie-rock",
+        "post-punk"
+      ],
+      "sources": [
+        "itunes",
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "1181",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "edu basterra & korta brothers": {
       "name": "Edu Basterra & Korta Brothers",
       "tags": [
@@ -5395,6 +6154,31 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "el selu": {
+      "name": "El Selu",
+      "tags": [
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "el ultimo de la fila": {
+      "name": "El Último De La Fila",
+      "tags": [
+        "pop",
+        "spanish-indie",
+        "rock"
+      ],
+      "sources": [
+        "itunes",
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "8260",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "elefantes": {
       "name": "Elefantes",
@@ -5588,6 +6372,18 @@
       ],
       "spotifyId": "2k180xyVia1kQlgNbmQuwK",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "en vivo festival": {
+      "name": "EN VIVO Festival",
+      "tags": [
+        "euskal-scene",
+        "rock",
+        "rap"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "en:vy": {
       "name": "En:vy",
@@ -5793,6 +6589,19 @@
       "spotifyId": "2UoOdQyBGyzrEfxcY77ce0",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "errorr": {
+      "name": "Errorr",
+      "tags": [
+        "rock",
+        "indie"
+      ],
+      "sources": [
+        "itunes",
+        "deezer"
+      ],
+      "deezerId": "63591702",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "esanezin": {
       "name": "Esanezin",
       "tags": [
@@ -5845,6 +6654,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "esse pi enne": {
+      "name": "Esse Pi Enne",
+      "tags": [
+        "euskal-scene",
+        "rock"
+      ],
+      "sources": [
+        "catalog",
+        "gemini"
+      ],
+      "deezerId": "429933631",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "essti": {
       "name": "ESSTI",
       "tags": [
@@ -5880,6 +6702,18 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "esto no es rock radical vasco 2": {
+      "name": "Esto No Es Rock Radical Vasco 2",
+      "tags": [
+        "euskal-scene",
+        "rock",
+        "punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "ets": {
       "name": "ETS",
       "tags": [
@@ -5891,6 +6725,29 @@
       ],
       "deezerId": "7922692",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "ets etxean": {
+      "name": "ETS Etxean",
+      "tags": [
+        "euskal-scene",
+        "indie-pop",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "euskowboy": {
+      "name": "Euskowboy",
+      "tags": [
+        "euskal-scene",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "evanescence": {
       "name": "Evanescence",
@@ -5985,6 +6842,16 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "fabio lione’s": {
+      "name": "Fabio Lione’s",
+      "tags": [
+        "metal"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "faith no more": {
       "name": "Faith No More",
@@ -6123,6 +6990,17 @@
       "spotifyId": "1BdtWszUR1z5SeU5qXNU31",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "felipe baldomir": {
+      "name": "Felipe Baldomir",
+      "tags": [
+        "cantautor",
+        "folk"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "fever 333": {
       "name": "Fever 333",
       "tags": [
@@ -6228,6 +7106,31 @@
       "deezerId": "447070",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "fleur shore": {
+      "name": "Fleur Shore",
+      "tags": [
+        "electronic",
+        "house",
+        "tech-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "7GyRA9n7JVslQGcbo72Dil",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "flora tha explora": {
+      "name": "FLORA THA EXPLORA",
+      "tags": [
+        "electronic",
+        "house",
+        "tech-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "florence road": {
       "name": "Florence Road",
       "tags": [
@@ -6241,6 +7144,19 @@
       ],
       "spotifyId": "0zzKEeF2bAVKrWeKc9CyJV",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "florentia": {
+      "name": "FLORENTIA",
+      "tags": [
+        "electronic",
+        "house",
+        "tech-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "34FR7Jh5TlMsmEVUlHVzmD",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "florentino": {
       "name": "Florentino",
@@ -6356,6 +7272,16 @@
       "spotifyId": "7Eu1txygG6nJttLHbZdQOh",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "fragile": {
+      "name": "Fragile",
+      "tags": [
+        "rap"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "franck roger": {
       "name": "Franck Roger",
       "tags": [
@@ -6438,6 +7364,20 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "french 79": {
+      "name": "French 79",
+      "tags": [
+        "electronic",
+        "synthpop"
+      ],
+      "sources": [
+        "itunes",
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "6927617",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "frost children": {
       "name": "Frost Children",
       "tags": [
@@ -6494,6 +7434,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "funk cartel": {
+      "name": "Funk Cartel",
+      "tags": [
+        "electronic",
+        "house",
+        "tech-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "5CTZ9x42i9fZmlzm3AEyX0",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "funk tribu": {
       "name": "Funk Tribu",
       "tags": [
@@ -6534,6 +7487,14 @@
       ],
       "deezerId": "120640202",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "gabon zaharra 2026 - ongi etorri 2027": {
+      "name": "Gabon Zaharra 2026 - Ongi Etorri 2027",
+      "tags": [],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "galactixx": {
       "name": "GALACTIXX",
@@ -6677,6 +7638,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "gaz james flippant rhythm": {
+      "name": "Gaz James Flippant Rhythm",
+      "tags": [
+        "electronic",
+        "house",
+        "disco-house",
+        "soulful-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "gee lee": {
       "name": "GEE LEE",
       "tags": [
@@ -6730,6 +7704,18 @@
       ],
       "spotifyId": "3iSq7kYQOAjugsv9RjCFue",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "georgie barr": {
+      "name": "Georgie Barr",
+      "tags": [
+        "electronic",
+        "house",
+        "tech-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "gerd janson": {
       "name": "Gerd Janson",
@@ -6994,6 +7980,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "gotthard": {
+      "name": "Gotthard",
+      "tags": [
+        "rock",
+        "pop"
+      ],
+      "sources": [
+        "itunes",
+        "deezer"
+      ],
+      "deezerId": "8814",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "grace sands": {
       "name": "Grace Sands",
       "tags": [
@@ -7095,19 +8094,41 @@
       "spotifyId": "0obiwW8UEpyliJ4xhXqrra",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "grezian": {
+      "name": "Grezian",
+      "tags": [
+        "euskal-scene",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "grima x azza": {
       "name": "Grima X Azza",
       "tags": [
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "rock"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "0B7mOOI1XegN3bz45dbD0R",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "grison": {
+      "name": "Grison",
+      "tags": [
+        "clásica"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "groove armada": {
       "name": "Groove Armada",
@@ -7132,6 +8153,19 @@
       ],
       "spotifyId": "65g8RO3JqCUTigI7YR3dAw",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "guillem gisbert": {
+      "name": "Guillem Gisbert",
+      "tags": [
+        "indie",
+        "spanish-indie",
+        "pop",
+        "cantautor"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "guilt trip": {
       "name": "Guilt Trip",
@@ -7195,6 +8229,18 @@
       ],
       "spotifyId": "5CmgfDQq0YVKMP6zpjYhPR",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "guxo": {
+      "name": "Guxo",
+      "tags": [
+        "pop",
+        "euskal-scene",
+        "indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "guy j": {
       "name": "Guy J",
@@ -7304,6 +8350,19 @@
       ],
       "spotifyId": "6QnlU1E8RuDkq4wU4cUnJu",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "harry collett": {
+      "name": "Harry Collett",
+      "tags": [
+        "electronic",
+        "house",
+        "uk-garage"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "1AdfIfCkBs03nAj2Muz7sG",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "harry shotta": {
       "name": "Harry Shotta",
@@ -7425,6 +8484,16 @@
       "spotifyId": "5w4hQ68s8m7mLTlpnub62B",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "hazlett": {
+      "name": "Hazlett",
+      "tags": [
+        "folk"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "hedex": {
       "name": "Hedex",
       "tags": [
@@ -7493,6 +8562,52 @@
       "spotifyId": "4pQN0GB0fNEEOfQCaWotsY",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "heroes del silencio": {
+      "name": "Héroes Del Silencio",
+      "tags": [
+        "rock-y-alternativo"
+      ],
+      "sources": [
+        "itunes"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "heroina": {
+      "name": "Heroina",
+      "tags": [
+        "indie",
+        "rock"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "1440659",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "hertzainak \"pakean utzi arte\"": {
+      "name": "HERTZAINAK \"Pakean Utzi Arte\"",
+      "tags": [
+        "euskal-scene",
+        "rock",
+        "punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "hesse kassel": {
+      "name": "Hesse Kassel",
+      "tags": [
+        "indie",
+        "rock"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "176911417",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "hidde van wee": {
       "name": "Hidde Van Wee",
       "tags": [
@@ -7521,6 +8636,29 @@
       ],
       "spotifyId": "2pqd3HsfsvcBGtHvPOg6eg",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "higiene": {
+      "name": "Higiene",
+      "tags": [
+        "euskal-scene",
+        "post-punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "hippotraktor": {
+      "name": "Hippotraktor",
+      "tags": [
+        "metal",
+        "indie"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "12834215",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "hitty": {
       "name": "Hitty",
@@ -7601,6 +8739,19 @@
         "skiddle"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "hooverphonic": {
+      "name": "Hooverphonic",
+      "tags": [
+        "electronic",
+        "indie",
+        "trip-hop",
+        "pop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "horse meat disco": {
       "name": "Horse Meat Disco",
@@ -7765,6 +8916,17 @@
       "spotifyId": "3Uobr6LgQpBbk6k4QGAb3V",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "i.i.i.": {
+      "name": "I.I.I.",
+      "tags": [
+        "euskal-scene",
+        "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "ibil bedi": {
       "name": "Ibil Bedi",
       "tags": [
@@ -7834,6 +8996,30 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "igor elortza matxalen ertzilla etxegibel, rafa rueda": {
+      "name": "Igor Elortza Matxalen Ertzilla Etxegibel, Rafa Rueda",
+      "tags": [
+        "euskal-scene",
+        "folk",
+        "cantautor"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "igor elorza & rafa rueda": {
+      "name": "Igor Elorza & Rafa Rueda",
+      "tags": [
+        "euskal-scene",
+        "folk",
+        "cantautor"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "igorrr": {
       "name": "Igorrr",
       "tags": [
@@ -7858,6 +9044,19 @@
         "skiddle"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "iker munduate": {
+      "name": "Iker Munduate",
+      "tags": [
+        "electronic",
+        "euskal-scene"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "75156702",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "ikkimel": {
       "name": "Ikkimel",
@@ -8036,13 +9235,14 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "old-skool"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "0uCVS3xASCReyzSBDBS76Z",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "intergalactic fm festival": {
       "name": "Intergalactic FM Festival",
@@ -8237,6 +9437,18 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "jao": {
+      "name": "JÃO",
+      "tags": [
+        "pop"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "5297266",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "jarabe de palo": {
       "name": "Jarabe De Palo",
       "tags": [
@@ -8275,6 +9487,31 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "javi sancho": {
+      "name": "Javi Sancho",
+      "tags": [
+        "pop"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "1708821",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "javier ganuza": {
+      "name": "Javier Ganuza",
+      "tags": [
+        "electronic",
+        "euskal-scene"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "6759011",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "jawjee": {
       "name": "Jawjee",
       "tags": [
@@ -8286,6 +9523,20 @@
       ],
       "spotifyId": "0ommDo6NxFcMxcKJmbAvcx",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "jay-jay johanson - arsenic tour": {
+      "name": "Jay-Jay Johanson - Arsenic Tour",
+      "tags": [
+        "indie",
+        "electronic",
+        "trip-hop"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "4275",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "jaz imsky": {
       "name": "JAZ IMSKY",
@@ -8556,6 +9807,18 @@
       "spotifyId": "5X3u1LutYUOLTFDpAun1px",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "joga": {
+      "name": "Joga",
+      "tags": [
+        "rap",
+        "indie"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "1052151",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "johannes schuster": {
       "name": "Johannes Schuster",
       "tags": [
@@ -8639,6 +9902,19 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "jon collin": {
+      "name": "Jon Collin",
+      "tags": [
+        "electronic",
+        "euskal-scene"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "107053752",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "jon fitz": {
       "name": "Jon Fitz",
@@ -8729,6 +10005,18 @@
       ],
       "spotifyId": "4jGpKAmwvU263l0tUh4xKU",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "joseba b. lenoir": {
+      "name": "Joseba B. Lenoir",
+      "tags": [
+        "indie",
+        "rock"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "4594274",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "joseba b. lenoir gang": {
       "name": "Joseba B. Lenoir Gang",
@@ -8833,6 +10121,30 @@
         "skiddle"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "jp harris": {
+      "name": "JP Harris",
+      "tags": [
+        "americana",
+        "folk"
+      ],
+      "sources": [
+        "catalog",
+        "gemini"
+      ],
+      "deezerId": "875814",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "juanjo bona": {
+      "name": "Juanjo Bona",
+      "tags": [
+        "pop",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "judge jules": {
       "name": "Judge Jules",
@@ -8967,6 +10279,20 @@
       "spotifyId": "59oA5WbbQvomJz2BuRG071",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "junior giscombe": {
+      "name": "Junior Giscombe",
+      "tags": [
+        "soul",
+        "old-skool",
+        "club-classics",
+        "1980s"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "6jSfqZKOUhBaskl0prelt3",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "just the brave red hot tour - london": {
       "name": "Just The Brave Red Hot Tour - London",
       "tags": [
@@ -9007,6 +10333,19 @@
       "spotifyId": "4O1s9iVG46lSn1mD9ek1ES",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "kabrones": {
+      "name": "Kabrones",
+      "tags": [
+        "rock",
+        "metal"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "333573271",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "kabrones!!!": {
       "name": "Kabrönes!!!",
       "tags": [
@@ -9017,6 +10356,18 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "kaene": {
+      "name": "Kaene",
+      "tags": [
+        "indie",
+        "rap"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "68388302",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "kaiser chiefs": {
       "name": "Kaiser Chiefs",
@@ -9064,6 +10415,19 @@
         "skiddle"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "kalerizo": {
+      "name": "Kalerizo",
+      "tags": [
+        "indie",
+        "euskal-scene"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "188336747",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "kalmah": {
       "name": "Kalmah",
@@ -9164,6 +10528,32 @@
       "spotifyId": "3W1ubrHvNSMltB1l7zo6xt",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "ke lepo": {
+      "name": "Ke Lepo",
+      "tags": [
+        "electronic",
+        "euskal-scene",
+        "experimental"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "233071581",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "ke lepo - \"amua\" disko berria aurkezten": {
+      "name": "Ke Lepo - \"Amua\" disko berria aurkezten",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "experimental"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "kehlani": {
       "name": "Kehlani",
       "tags": [
@@ -9239,6 +10629,18 @@
       ],
       "spotifyId": "4VlxI0WKDh7HFgHjXcfj6v",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "kemada": {
+      "name": "KEMADA",
+      "tags": [
+        "electronic",
+        "house",
+        "tech-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "kenny ken": {
       "name": "Kenny Ken",
@@ -9511,6 +10913,17 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "klipp: lean & wavs": {
+      "name": "Klipp: Lean & Wavs",
+      "tags": [
+        "euskal-scene",
+        "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "klofama": {
       "name": "KLOFAMA",
       "tags": [
@@ -9716,6 +11129,17 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "kulata": {
+      "name": "Kulata",
+      "tags": [
+        "euskal-scene",
+        "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "kuraia 2026-2027": {
       "name": "Kuraia 2026-2027",
       "tags": [
@@ -9727,6 +11151,18 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "kuraia 2026-2027: don paul kahl y ensemble kuraia": {
+      "name": "Kuraia 2026-2027: Don Paul Kahl y Ensemble Kuraia",
+      "tags": [
+        "euskal-scene",
+        "clasica",
+        "contemporanea"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "kyle starkey": {
       "name": "Kyle Starkey",
@@ -9768,6 +11204,31 @@
       "spotifyId": "3K5qBiy5EHwb270817Cy6e",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "l1nkn p4rk": {
+      "name": "L1nkn P4rk",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "la 126": {
+      "name": "La 126",
+      "tags": [
+        "pop",
+        "indie"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "188306107",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "la azotea": {
       "name": "La Azotea",
       "tags": [
@@ -9779,6 +11240,40 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "la casa azul": {
+      "name": "La Casa Azul",
+      "tags": [
+        "pop",
+        "indie"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "356613",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "la fuga": {
+      "name": "La Fuga",
+      "tags": [
+        "rock",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "la gran fiesta de los 80s y 90s": {
+      "name": "LA GRAN FIESTA DE LOS 80s y 90s",
+      "tags": [
+        "verbena",
+        "pop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "la la": {
       "name": "La La",
@@ -9812,6 +11307,32 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "la oreja de van gogh": {
+      "name": "La Oreja de Van Gogh",
+      "tags": [
+        "euskal-scene",
+        "spanish-indie",
+        "pop"
+      ],
+      "sources": [
+        "catalog",
+        "gemini"
+      ],
+      "deezerId": "1434",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "laaza": {
+      "name": "Laaza",
+      "tags": [
+        "pop"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "132483582",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "labyrinth presents: ember by dlala thukzin added date": {
       "name": "Labyrinth presents: Ember by Dlala Thukzin Added Date",
@@ -9957,6 +11478,18 @@
       "spotifyId": "63RlEaEuJxvoGSoO7nBQK3",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "latzen - kontzientziaren denbora tour - sabado": {
+      "name": "LATZEN - Kontzientziaren denbora tour - sábado",
+      "tags": [
+        "euskal-scene",
+        "metal",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "laura gallego": {
       "name": "Laura Gallego",
       "tags": [
@@ -9990,6 +11523,17 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "lawless records": {
+      "name": "Lawless Records",
+      "tags": [
+        "rap"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "190302597",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "lee b3 edwards": {
       "name": "Lee B3 Edwards",
@@ -10161,6 +11705,20 @@
       "spotifyId": "5R2GATpm4U3ef8PGROt67B",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "lizzy mcalpine": {
+      "name": "Lizzy Mcalpine",
+      "tags": [
+        "indie",
+        "folk",
+        "cantautor"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "14157839",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "local": {
       "name": "Local",
       "tags": [
@@ -10263,13 +11821,16 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "uk-garage",
+        "dubstep",
+        "bassline"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "1p2Bj8h0k83W4M7RY8rUvA",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "lola cerise": {
       "name": "Lola Cerise",
@@ -10365,6 +11926,20 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "los delinquentes": {
+      "name": "Los Delinqüentes",
+      "tags": [
+        "pop",
+        "flamenco",
+        "rock"
+      ],
+      "sources": [
+        "deezer",
+        "gemini"
+      ],
+      "deezerId": "12068",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "los devizio": {
       "name": "Los Devizio",
@@ -10495,6 +12070,19 @@
       ],
       "spotifyId": "0LLilNa5TUAaUwJwLyOf2b",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "louis cato": {
+      "name": "Louis Cato",
+      "tags": [
+        "soul",
+        "rock",
+        "pop"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "419203",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "love/hate": {
       "name": "Love/Hate",
@@ -10809,6 +12397,18 @@
       "spotifyId": "4ndHOxgaVPMt9xqdNzldgp",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "magic!": {
+      "name": "Magic!",
+      "tags": [
+        "indie",
+        "pop"
+      ],
+      "sources": [
+        "deezer"
+      ],
+      "deezerId": "615238",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "majistrate": {
       "name": "Majistrate",
       "tags": [
@@ -10895,6 +12495,18 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "man/woman/chainsaw, las petunias": {
+      "name": "Man/Woman/Chainsaw, Las Petunias",
+      "tags": [
+        "indie",
+        "spanish-indie",
+        "post-punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "manda moor": {
       "name": "Manda Moor",
       "tags": [
@@ -10934,6 +12546,14 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "manolo morera": {
+      "name": "Manolo Morera",
+      "tags": [],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "mantar": {
       "name": "Mantar",
       "tags": [
@@ -10972,6 +12592,28 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "marc anthony": {
+      "name": "Marc Anthony",
+      "tags": [
+        "pop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "marc scibilia": {
+      "name": "Marc Scibilia",
+      "tags": [
+        "folk",
+        "americana",
+        "pop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "marcel dettmann": {
       "name": "Marcel Dettmann",
@@ -11153,6 +12795,17 @@
       "spotifyId": "5zjaF8JUdylMWrA7AVo3hJ",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "mark duti": {
+      "name": "Mark Duti",
+      "tags": [
+        "euskal-scene",
+        "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "mark knight": {
       "name": "Mark Knight",
       "tags": [
@@ -11209,6 +12862,18 @@
       "spotifyId": "1YT3XWcKydfp7jQi2faTkL",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "marlena": {
+      "name": "Marlena",
+      "tags": [
+        "spanish-indie",
+        "indie-pop",
+        "pop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "marmitako trap banda": {
       "name": "Marmitako Trap Banda",
       "tags": [
@@ -11257,6 +12922,18 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "martha high": {
+      "name": "Martha High",
+      "tags": [
+        "soul",
+        "funk",
+        "blues"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "mason collective": {
       "name": "Mason Collective",
@@ -11310,6 +12987,29 @@
       "spotifyId": "0uvj27qUxnS7Z9QJYifhV1",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "master peace": {
+      "name": "Master Peace",
+      "tags": [
+        "pop",
+        "indie",
+        "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "mastodon": {
+      "name": "Mastodon",
+      "tags": [
+        "metal",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "matt elliott": {
       "name": "Matt Elliott",
       "tags": [
@@ -11321,6 +13021,19 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "matt jam lamont": {
+      "name": "Matt Jam Lamont",
+      "tags": [
+        "electronic",
+        "house",
+        "uk-garage"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "0mOPTUtlsS9pGUjErFHcWh",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "mau p": {
       "name": "Mau P",
@@ -11533,13 +13246,16 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "uk-garage",
+        "dubstep",
+        "bassline"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "44EUUuE9N5X8by32h57Gma",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "mc shabba d": {
       "name": "MC Shabba D",
@@ -11547,13 +13263,16 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "uk-garage",
+        "dubstep",
+        "bassline"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "3mNLI3NXEFH2CoYFDRN2vr",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "mc spidey g": {
       "name": "MC Spidey G",
@@ -11618,6 +13337,14 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "medio y medio": {
+      "name": "Medio Y Medio",
+      "tags": [],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "medusa festival": {
       "name": "Medusa Festival",
       "tags": [
@@ -11669,6 +13396,20 @@
       ],
       "spotifyId": "60vX3zLcdKRXvKLITVh5Df",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "melanie williams": {
+      "name": "Melanie Williams",
+      "tags": [
+        "electronic",
+        "house",
+        "disco-house",
+        "soulful-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "3jmMMoxWDbP6gIpslNl2MP",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "mella dee": {
       "name": "Mella Dee",
@@ -11760,6 +13501,29 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "mescalina": {
+      "name": "Mescalina",
+      "tags": [
+        "euskal-scene",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "mescalina #80’s: radio futura": {
+      "name": "MESCALINA #80’s: RADIO FUTURA",
+      "tags": [
+        "tributo",
+        "spanish-indie",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "mescalina: #raiz latina: mana": {
       "name": "MESCALINA: #Raíz Latina: MANÁ",
       "tags": [
@@ -11798,6 +13562,18 @@
       "spotifyId": "54QMjE4toDfiCryzYWCpXX",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "meute": {
+      "name": "Meute",
+      "tags": [
+        "electronic",
+        "techno",
+        "experimental"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "mgk": {
       "name": "MGK",
       "tags": [
@@ -11810,6 +13586,20 @@
       ],
       "spotifyId": "6TIYQ3jFPwQSRmorSezPxX",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "mica paris": {
+      "name": "Mica Paris",
+      "tags": [
+        "soul",
+        "old-skool",
+        "club-classics",
+        "1980s"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "7ooehj86xYi05XJoVNxJGO",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "michael foster": {
       "name": "Michael Foster",
@@ -11888,6 +13678,18 @@
       "spotifyId": "05TQmeCxjfNBf1ZRDOMHq8",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "mikel antero": {
+      "name": "Mikel Antero",
+      "tags": [
+        "euskal-scene",
+        "cantautor",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "mikel urdangarin": {
       "name": "Mikel Urdangarin",
       "tags": [
@@ -11933,13 +13735,14 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "old-skool"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "38MXodcNzoUg4W1Iz5wQeF",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "millz (dj)": {
       "name": "Millz (DJ)",
@@ -12085,6 +13888,17 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "mockers day: micky&the buzz": {
+      "name": "MOCKERS DAY: Micky&The Buzz",
+      "tags": [
+        "garage-rock",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "mogambo punk brigade": {
       "name": "Mogambo Punk Brigade",
       "tags": [
@@ -12180,6 +13994,20 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "moodymanc": {
+      "name": "Moodymanc",
+      "tags": [
+        "electronic",
+        "house",
+        "disco-house",
+        "soulful-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "4aUxzq0r7O2RhqrHMc56BW",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "morgan seatree": {
       "name": "Morgan Seatree",
@@ -12301,6 +14129,18 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "mr. cutts": {
+      "name": "Mr. Cutts",
+      "tags": [
+        "euskal-scene",
+        "rock",
+        "blues"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "mr. luken": {
       "name": "Mr. Luken",
       "tags": [
@@ -12325,6 +14165,29 @@
       ],
       "spotifyId": "01GlXWZ8D6Ql80ERLMn7V7",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "muchachaderdiablo": {
+      "name": "Muchachaderdiablo",
+      "tags": [
+        "euskal-scene",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "muchachito bombo infierno": {
+      "name": "Muchachito Bombo Infierno",
+      "tags": [
+        "folk",
+        "pop",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "muireann bradley": {
       "name": "Muireann Bradley",
@@ -12505,6 +14368,28 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "nahko and medicine for the people": {
+      "name": "Nahko And Medicine For The People",
+      "tags": [
+        "folk",
+        "reggae"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "napa": {
+      "name": "Napa",
+      "tags": [
+        "indie",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "napes": {
       "name": "Napes",
@@ -12712,13 +14597,14 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "rock"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "2qffW795q2r1MuUmeduoaN",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "nerve agent": {
       "name": "Nerve Agent",
@@ -12766,6 +14652,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "new year's eve - back chat brass": {
+      "name": "New Year's Eve - Back Chat Brass",
+      "tags": [
+        "soul",
+        "pop",
+        "funk",
+        "disco"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "new year's eve at the nia centre (impressa & mighty oak)": {
       "name": "New Year's Eve at the Nia Centre (Impressa & Mighty Oak)",
       "tags": [
@@ -12806,6 +14705,18 @@
         "skiddle"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "nezz b2b nea": {
+      "name": "NEZZ b2b NEA",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "club"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "nghtmre": {
       "name": "NGHTMRE",
@@ -12923,6 +14834,29 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "nil moliner ¡¡ sold out !!": {
+      "name": "Nil Moliner ¡¡ Sold Out !!",
+      "tags": [
+        "pop",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "nimino": {
+      "name": "nimino",
+      "tags": [
+        "electronic",
+        "ambient",
+        "club"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "ninajirachi": {
       "name": "NINAJIRACHI",
       "tags": [
@@ -12963,6 +14897,18 @@
       "spotifyId": "5VwCIS8jdx9ZHjApLFNrTZ",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "nøgen (bigarren eguna - igandea)": {
+      "name": "NØGEN (Bigarren eguna - igandea)",
+      "tags": [
+        "euskal-scene",
+        "indie-pop",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "norman jay": {
       "name": "Norman Jay",
       "tags": [
@@ -12988,6 +14934,17 @@
       ],
       "spotifyId": "1gePUaBQKfWlVmbyCBtbzx",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "not enough samples": {
+      "name": "Not enough samples",
+      "tags": [
+        "euskal-scene",
+        "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "nothing but thieves": {
       "name": "Nothing But Thieves",
@@ -13049,13 +15006,14 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "rock"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "1byzCRSdDJzbi0RnRB4xgP",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "nu-castle - nu metal tribute show": {
       "name": "Nu-castle - Nu Metal Tribute Show",
@@ -13254,6 +15212,18 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "øier": {
+      "name": "Øier",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "ambient"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "ok williams": {
       "name": "OK Williams",
       "tags": [
@@ -13426,6 +15396,18 @@
       "spotifyId": "37tpydsl5wICltyf0U7iHM",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "ora cogan": {
+      "name": "Ora Cogan",
+      "tags": [
+        "folk",
+        "americana",
+        "indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "orbit culture": {
       "name": "Orbit Culture",
       "tags": [
@@ -13457,13 +15439,16 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "uk-garage",
+        "dubstep",
+        "grime"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "3D71zH4KfjyILeWehJheDV",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "orion child": {
       "name": "Orion Child",
@@ -13617,6 +15602,19 @@
       ],
       "spotifyId": "6WjX4pepHwXa85B9KMk0PY",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "pablopablo": {
+      "name": "pablopablo",
+      "tags": [
+        "pop",
+        "electronic",
+        "indie",
+        "experimental"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "palms trax": {
       "name": "Palms Trax",
@@ -13899,6 +15897,18 @@
       "spotifyId": "3inCNiUr4R6XQ3W43s9Aqi",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "pavvla": {
+      "name": "Pavvla",
+      "tags": [
+        "indie",
+        "indie-pop",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "peacey": {
       "name": "Peacey",
       "tags": [
@@ -13910,6 +15920,16 @@
       ],
       "spotifyId": "1fFZyKjSlcFb6JhhVwLZGo",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "pecos": {
+      "name": "Pecos",
+      "tags": [
+        "pop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "pegassi": {
       "name": "PEGASSI",
@@ -13950,6 +15970,14 @@
       ],
       "spotifyId": "7MqnCTCAX6SsIYYdJCQj9B",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "perceval": {
+      "name": "Perceval",
+      "tags": [],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "perlata": {
       "name": "Perlata",
@@ -14039,6 +16067,20 @@
       "spotifyId": "5HqEoVgJXlzTA6TmB0jiNF",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "phil fearon": {
+      "name": "Phil Fearon",
+      "tags": [
+        "soul",
+        "old-skool",
+        "club-classics",
+        "1980s"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "1UXbr4S5dk24DLPoEMxSJF",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "philippa pacho": {
       "name": "Philippa Pacho",
       "tags": [
@@ -14090,6 +16132,28 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "pibes chorros": {
+      "name": "Pibes Chorros",
+      "tags": [
+        "reggae"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "pier paul berzaitz": {
+      "name": "Pier Paul Berzaitz",
+      "tags": [
+        "euskal-scene",
+        "folk",
+        "cantautor"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "pierce the veil": {
       "name": "Pierce The Veil",
@@ -14168,6 +16232,18 @@
       "spotifyId": "6RZUqkomCmb8zCRqc9eznB",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "plattenbau": {
+      "name": "Plattenbau",
+      "tags": [
+        "euskal-scene",
+        "post-punk",
+        "indie-rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "pleasure james & the unsatisfied minds": {
       "name": "Pleasure James & The Unsatisfied Minds",
       "tags": [
@@ -14179,6 +16255,18 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "pleasure james&the unsatisfied minds": {
+      "name": "Pleasure James&The Unsatisfied Minds",
+      "tags": [
+        "euskal-scene",
+        "blues",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "plebeian grandstand": {
       "name": "Plebeian Grandstand",
@@ -14193,6 +16281,18 @@
       ],
       "spotifyId": "6RrRiyKO8S9lN8uOfTUZKJ",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "pomme": {
+      "name": "Pomme",
+      "tags": [
+        "indie-pop",
+        "folk",
+        "cantautor"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "pond": {
       "name": "Pond",
@@ -14391,6 +16491,19 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "quique gonzalez": {
+      "name": "Quique González",
+      "tags": [
+        "rock",
+        "americana",
+        "cantautor",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "qzb": {
       "name": "QZB",
       "tags": [
@@ -14496,13 +16609,26 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "old-skool"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "41vebFiEyxaRwT7rNmRLpq",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "rain parade": {
+      "name": "Rain Parade",
+      "tags": [
+        "euskal-scene",
+        "indie-rock",
+        "psychedelic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "ramona's first evil boyfriend": {
       "name": "Ramona's First Evil Boyfriend",
@@ -14514,6 +16640,28 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "ramoncin - \"tour celebracion 50/70” (sabado)": {
+      "name": "Ramoncín - \"tour CELEBRACIÓN 50/70” (Sábado)",
+      "tags": [
+        "rock",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "ramoncin - \"tour celebracion 50/70” (viernes)": {
+      "name": "Ramoncín - \"tour CELEBRACIÓN 50/70” (Viernes)",
+      "tags": [
+        "rock",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "ran-d": {
       "name": "RAN-D",
@@ -14630,6 +16778,29 @@
       "spotifyId": "5JcSyYpBdqCmjJyVlKh7Yg",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "rebujitos": {
+      "name": "Rebujitos",
+      "tags": [
+        "pop",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "reconstruction": {
+      "name": "Reconstruction",
+      "tags": [
+        "euskal-scene",
+        "metal",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "reef": {
       "name": "Reef",
       "tags": [
@@ -14696,6 +16867,16 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "reload": {
+      "name": "Reload",
+      "tags": [
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "restricted": {
       "name": "Restricted",
       "tags": [
@@ -14709,6 +16890,19 @@
       ],
       "spotifyId": "7mx6iGwPF157vXwYcl1DQ3",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "revolution above disorder": {
+      "name": "Revolution Above Disorder",
+      "tags": [
+        "euskal-scene",
+        "shoegaze",
+        "psychedelic",
+        "ambient"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "rewinders rock band": {
       "name": "Rewinders Rock Band",
@@ -14735,6 +16929,31 @@
       ],
       "spotifyId": "7w06C58Y8rJF6mJNLFrGaS",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "rhythm of the 90s": {
+      "name": "Rhythm of the 90s",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "rian mahandru": {
+      "name": "Rian Mahandru",
+      "tags": [
+        "electronic",
+        "house",
+        "tech-house"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "rich nxt": {
       "name": "Rich NxT",
@@ -14845,6 +17064,20 @@
       "spotifyId": "6j7zk3WAFNJ71WG5SewUbM",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "riot!": {
+      "name": "Riot!",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "4I9mkLzFaR7M7I3LEhnOHG",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "rival sons": {
       "name": "Rival Sons",
       "tags": [
@@ -14893,6 +17126,28 @@
       "spotifyId": "2WuXRwEjXIjW5uVZOSxqYS",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "robert finley": {
+      "name": "Robert Finley",
+      "tags": [
+        "blues",
+        "soul"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "robert jon & the wreck": {
+      "name": "Robert Jon & The Wreck",
+      "tags": [
+        "rock",
+        "blues"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "robyn": {
       "name": "Robyn",
       "tags": [
@@ -14906,6 +17161,17 @@
       ],
       "spotifyId": "6UE7nl9mha6s8z0wFQFIZ2",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "rock-out": {
+      "name": "Rock-Out",
+      "tags": [
+        "euskal-scene",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "rødhad": {
       "name": "Rødhåd",
@@ -14985,13 +17251,14 @@
         "house",
         "tech-house",
         "uk-garage",
-        "techno"
+        "techno",
+        "acid"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "7itMGcVGRKS43LcTQvJitf",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "royal blood": {
       "name": "Royal Blood",
@@ -15004,6 +17271,18 @@
       ],
       "spotifyId": "2S5hlvw4CMtMGswFtfdK15",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "rpg-7": {
+      "name": "RPG-7",
+      "tags": [
+        "euskal-scene",
+        "punk",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "rtk tarantino": {
       "name": "RTK Tarantino",
@@ -15056,6 +17335,18 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "rubia&the bandits": {
+      "name": "Rubia&The Bandits",
+      "tags": [
+        "euskal-scene",
+        "indie-pop",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "rudiger": {
       "name": "Rüdiger",
       "tags": [
@@ -15105,6 +17396,17 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "rulo y la contrabanda": {
+      "name": "Rulo Y La Contrabanda",
+      "tags": [
+        "rock",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "runaway lovers": {
       "name": "Runaway Lovers",
       "tags": [
@@ -15116,6 +17418,30 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "ruthie foster": {
+      "name": "Ruthie Foster",
+      "tags": [
+        "blues",
+        "soul",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "ry x": {
+      "name": "RY X",
+      "tags": [
+        "electronic",
+        "ambient",
+        "indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "ryan croft": {
       "name": "Ryan Croft",
@@ -15174,6 +17500,18 @@
       "spotifyId": "6aJAd8zM1s3Slw64KfsmaF",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "sabio sport, dj set jon labanda": {
+      "name": "Sabio Sport, Dj Set Jon Labanda",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "club"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "saidah": {
       "name": "SAIDAH",
       "tags": [
@@ -15186,6 +17524,18 @@
       ],
       "spotifyId": "18ddrVSTx9Y6FZIiXFG7IU",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "saint etienne": {
+      "name": "Saint Etienne",
+      "tags": [
+        "indie",
+        "indie-pop",
+        "electronic"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "saint levant": {
       "name": "Saint Levant",
@@ -15331,6 +17681,18 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "samiam": {
+      "name": "Samiam",
+      "tags": [
+        "euskal-scene",
+        "indie-rock",
+        "punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "sammy porter": {
       "name": "Sammy Porter",
       "tags": [
@@ -15341,6 +17703,18 @@
       ],
       "spotifyId": "2D51qkOmTNsNQj3C4LIvH7",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "samurai": {
+      "name": "Samuraï",
+      "tags": [
+        "pop",
+        "indie-pop",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "samurai breaks": {
       "name": "Samurai Breaks",
@@ -15366,6 +17740,18 @@
         "skiddle"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "sangre de muerdago": {
+      "name": "Sangre de Muerdago",
+      "tags": [
+        "euskal-scene",
+        "folk",
+        "experimental"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "santi delgado y los runaway lovers": {
       "name": "Santi Delgado y los Runaway Lovers",
@@ -15502,6 +17888,18 @@
       "spotifyId": "3qyt5jlkaV1B1ISCqG1Lfd",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "sean frutos": {
+      "name": "Sean Frutos",
+      "tags": [
+        "indie",
+        "indie-pop",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "seb fontaine": {
       "name": "Seb Fontaine",
       "tags": [
@@ -15598,6 +17996,18 @@
       ],
       "spotifyId": "01AynfThIqLCNevTuPSoYk",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "seun kuti & egypt 80": {
+      "name": "Seun Kuti & Egypt 80",
+      "tags": [
+        "funk",
+        "jazz",
+        "soul"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "seven blood": {
       "name": "Seven Blood",
@@ -15735,6 +18145,18 @@
       "spotifyId": "5oDtp2FC8VqBjTx1aT4P5j",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "siano": {
+      "name": "Siano",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "ambient"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "sickmode": {
       "name": "Sickmode",
       "tags": [
@@ -15786,6 +18208,18 @@
       ],
       "spotifyId": "01pKrlgPJhm5dB4lneYAqS",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "signal - alternative new year": {
+      "name": "Signal - Alternative New Year",
+      "tags": [
+        "house",
+        "techno",
+        "electronic"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "sikoti": {
       "name": "Sikoti",
@@ -15844,6 +18278,19 @@
       "spotifyId": "1Tsag5J854qxeOo2apszug",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "silvia perez cruz": {
+      "name": "Sílvia Pérez Cruz",
+      "tags": [
+        "folk",
+        "jazz",
+        "cantautor",
+        "spanish-indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "simian mobile disco": {
       "name": "Simian Mobile Disco",
       "tags": [
@@ -15901,6 +18348,18 @@
       ],
       "spotifyId": "620OB54yrIruI9dcHX41zT",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "sirimiri": {
+      "name": "Sirimiri",
+      "tags": [
+        "euskal-scene",
+        "folk",
+        "indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "sirimiri 2027: albert pla": {
       "name": "Sirimiri 2027: Albert Pla",
@@ -16506,6 +18965,19 @@
       "spotifyId": "37pVxtkN0BLmY6QOliGkJK",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "stiff bizkit": {
+      "name": "Stiff Bizkit",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "still drifting ft ray lewis": {
       "name": "Still Drifting ft Ray Lewis",
       "tags": [
@@ -16541,6 +19013,17 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "stratovarius": {
+      "name": "Stratovarius",
+      "tags": [
+        "metal",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "streetwise": {
       "name": "Streetwise",
       "tags": [
@@ -16571,13 +19054,16 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "uk-garage",
+        "dubstep",
+        "grime"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "3kMQ0Gx56mVysMT3fqyneR",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "sub zero project": {
       "name": "Sub Zero Project",
@@ -16641,6 +19127,18 @@
       ],
       "spotifyId": "6ryGFEDvM7703b889hPUFZ",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "sunny wright iv": {
+      "name": "Sunny Wright IV",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "ambient"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "suotana": {
       "name": "Suotana",
@@ -16707,6 +19205,18 @@
       "spotifyId": "3YhjvCb0A3lUJF0q03eP0w",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "svetlana": {
+      "name": "Svetlana",
+      "tags": [
+        "euskal-scene",
+        "post-punk",
+        "punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "svinkels family & friends": {
       "name": "Svinkels Family & Friends",
       "tags": [
@@ -16717,6 +19227,29 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "svsto": {
+      "name": "Svsto",
+      "tags": [
+        "indie",
+        "experimental"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "syml": {
+      "name": "Syml",
+      "tags": [
+        "indie",
+        "folk",
+        "ambient"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "t-cuts": {
       "name": "T-Cuts",
@@ -16811,6 +19344,18 @@
       ],
       "spotifyId": "25y1jPKw7hHkUoD2Huk609",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "tash sultana": {
+      "name": "Tash Sultana",
+      "tags": [
+        "indie",
+        "folk",
+        "experimental"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "tatta": {
       "name": "Tatta",
@@ -16910,6 +19455,17 @@
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "the adicts": {
+      "name": "The Adicts",
+      "tags": [
+        "punk",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "the amity affliction": {
       "name": "The Amity Affliction",
       "tags": [
@@ -17003,6 +19559,30 @@
       ],
       "spotifyId": "3DEveX6KVzhPDqq2VRuN14",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "the brian jonestown massacre": {
+      "name": "The Brian Jonestown Massacre",
+      "tags": [
+        "psychedelic",
+        "rock",
+        "indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "the chats": {
+      "name": "The Chats",
+      "tags": [
+        "rock",
+        "punk",
+        "garage-rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "the chemical brothers": {
       "name": "The Chemical Brothers",
@@ -17098,6 +19678,19 @@
       "spotifyId": "3xWO6nOrnGGL9hfB2vWxLI",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "the dome: northern soul and motown alldayer": {
+      "name": "The Dome: Northern Soul and Motown Alldayer",
+      "tags": [
+        "soul",
+        "1960s",
+        "1970s",
+        "northern-soul"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "the drones": {
       "name": "The Drones",
       "tags": [
@@ -17133,6 +19726,29 @@
       ],
       "spotifyId": "4AksvCnkZaQoTu1nJr62Db",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "the flaming lips": {
+      "name": "The Flaming Lips",
+      "tags": [
+        "indie",
+        "psychedelic",
+        "indie-rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "the flying rebollos": {
+      "name": "The Flying Rebollos",
+      "tags": [
+        "euskal-scene",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "the funkademia dj team....": {
       "name": "The Funkademia DJ team....",
@@ -17171,6 +19787,31 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "the hanging stars": {
+      "name": "The Hanging Stars",
+      "tags": [
+        "americana",
+        "folk",
+        "indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "the harbours": {
+      "name": "The Harbours",
+      "tags": [
+        "indie",
+        "nu-indie",
+        "indie-pop"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "2zYJxwDw4kcqid7H1uXwhl",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "the honkies": {
       "name": "The Honkies",
@@ -17261,6 +19902,17 @@
       "spotifyId": "75U40yZLLPglFgXbDVnmVs",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "the milk carton kids": {
+      "name": "The Milk Carton Kids",
+      "tags": [
+        "folk",
+        "americana"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "the modcast presents fast eddie": {
       "name": "The Modcast Presents FAST EDDIE",
       "tags": [
@@ -17348,13 +20000,14 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "old-skool"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "143WEcOXmW9Ar2ULZMALQK",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "the ramona flowers": {
       "name": "The Ramona Flowers",
@@ -17379,6 +20032,18 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "the rapants - negufest 2027": {
+      "name": "The Rapants - Negufest 2027",
+      "tags": [
+        "indie",
+        "pop",
+        "garage-rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "the real thing": {
       "name": "The Real Thing",
@@ -17459,6 +20124,17 @@
       "spotifyId": "6BCpGC485tSshwjemmeAmd",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "the sewergrooves (al mediodia)": {
+      "name": "The Sewergrooves (Al mediodía)",
+      "tags": [
+        "rock",
+        "garage-rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "the shapeshifters": {
       "name": "The Shapeshifters",
       "tags": [
@@ -17537,6 +20213,20 @@
       "spotifyId": "77giZvm3lPMYiI79FmmS31",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "the stickmen project": {
+      "name": "The Stickmen Project",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "13wroZC00C9ix8fUR0JvaY",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "the straikerz": {
       "name": "The Straikerz",
       "tags": [
@@ -17592,6 +20282,18 @@
       ],
       "spotifyId": "0wy1aZ1F0C9LYA49ol6QQW",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "the tubs": {
+      "name": "The Tubs",
+      "tags": [
+        "indie",
+        "post-punk",
+        "indie-pop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "the upbeats": {
       "name": "The Upbeats",
@@ -17727,6 +20429,18 @@
       "spotifyId": "5EfxH7IbMythnXm9REuSyr",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "thomas totton": {
+      "name": "Thomas Totton",
+      "tags": [
+        "euskal-scene",
+        "cantautor",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "thron": {
       "name": "Thron",
       "tags": [
@@ -17765,6 +20479,20 @@
       ],
       "spotifyId": "03KZUWKQujlCcgEdcrkvWd",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "tinchy stryder": {
+      "name": "Tinchy Stryder",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "spotifyId": "7h2Y48bG543JDzEed383cx",
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "tindersticks": {
       "name": "Tindersticks",
@@ -17868,6 +20596,17 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "toc - \"beste adabu bat\" lan berriaren aurkezpena": {
+      "name": "TOC - \"Beste adabu bat\" lan berriaren aurkezpena",
+      "tags": [
+        "euskal-scene",
+        "rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "todd terry": {
       "name": "Todd Terry",
@@ -17998,6 +20737,18 @@
       "spotifyId": "5WxRbGZ5RbPIvlmDudz0up",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "tramhaus": {
+      "name": "Tramhaus",
+      "tags": [
+        "rock",
+        "post-punk",
+        "punk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "trancemaster krause": {
       "name": "Trancemaster Krause",
       "tags": [
@@ -18046,6 +20797,20 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "triangulo de amor bizarro": {
+      "name": "Triángulo De Amor Bizarro",
+      "tags": [
+        "rock",
+        "spanish-indie",
+        "noise-pop",
+        "indie-rock",
+        "shoegaze"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "triptykh": {
       "name": "Triptykh",
@@ -18127,6 +20892,17 @@
       "spotifyId": "0uea1sBqx37JwQznLWxqeE",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "tube alloys": {
+      "name": "Tube Alloys",
+      "tags": [
+        "post-punk",
+        "indie"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "tuesday night whites": {
       "name": "Tuesday Night Whites",
       "tags": [
@@ -18194,6 +20970,18 @@
       "spotifyId": "2qnpHrOzdmOo1S4ox3j17x",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "twisted teens": {
+      "name": "Twisted Teens",
+      "tags": [
+        "euskal-scene",
+        "punk",
+        "garage-rock"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "two door cinema club": {
       "name": "Two Door Cinema Club",
       "tags": [
@@ -18231,6 +21019,18 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "tzesne": {
+      "name": "Tzesne",
+      "tags": [
+        "euskal-scene",
+        "electronic",
+        "ambient"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "ub40 feat ali campbell": {
       "name": "UB40 feat Ali Campbell",
@@ -18410,6 +21210,28 @@
       "spotifyId": "1j95lMtVC9QwnVbifoVy60",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "urban 13: breaking & allstyle battle": {
+      "name": "URBAN 13: Breaking & Allstyle Battle",
+      "tags": [
+        "electronic",
+        "club"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
+    "urbeltzen dantza ganbara": {
+      "name": "Urbeltzen Dantza Ganbara",
+      "tags": [
+        "euskal-scene",
+        "folk"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "us two": {
       "name": "Us Two",
       "tags": [
@@ -18448,6 +21270,18 @@
         "gemini"
       ],
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "uvenueve": {
+      "name": "Uvënueve",
+      "tags": [
+        "euskal-scene",
+        "indie",
+        "pop"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "vanaheim": {
       "name": "Vanaheim",
@@ -18537,6 +21371,19 @@
       ],
       "spotifyId": "2CREMC4YATn7Bx9ZQku6IH",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "vicky jackson as pink": {
+      "name": "Vicky Jackson As Pink",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "vieze asbak": {
       "name": "Vieze Asbak",
@@ -18637,13 +21484,16 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "uk-garage",
+        "dubstep",
+        "bassline"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "5Pexua3J92rqhQvEqTcRKP",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "voy sin ver": {
       "name": "Voy sin ver",
@@ -18732,13 +21582,16 @@
         "electronic",
         "drum-and-bass",
         "bass",
-        "jungle"
+        "jungle",
+        "uk-garage",
+        "dubstep",
+        "bassline"
       ],
       "sources": [
         "skiddle"
       ],
       "spotifyId": "3r7dVbYdh4DmFosGapMZaw",
-      "updatedAt": "2026-12-27T12:31:48.257Z"
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "wes p": {
       "name": "Wes P",
@@ -18878,6 +21731,19 @@
       "spotifyId": "4Ad0ieOmXbPzBc6zgtZPGp",
       "updatedAt": "2026-12-27T12:31:48.257Z"
     },
+    "will smith experience": {
+      "name": "Will Smith Experience",
+      "tags": [
+        "rock",
+        "old-skool",
+        "pop",
+        "metal"
+      ],
+      "sources": [
+        "skiddle"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
+    },
     "william plays & tales": {
       "name": "William Plays & Tales",
       "tags": [
@@ -18983,6 +21849,18 @@
       ],
       "spotifyId": "6zRdaJArenH7DjolPTm6hY",
       "updatedAt": "2026-12-27T12:31:48.257Z"
+    },
+    "yonaka": {
+      "name": "Yonaka",
+      "tags": [
+        "rock",
+        "indie-rock",
+        "metal"
+      ],
+      "sources": [
+        "gemini"
+      ],
+      "updatedAt": "2026-12-28T08:42:59.510Z"
     },
     "yoshiko": {
       "name": "Yoshiko",

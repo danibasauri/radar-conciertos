@@ -37,6 +37,8 @@ export interface RemoteEventsRepositoryOptions {
 
 interface PersistedRemoteFeedEnvelope {
   fetchedAt: number;
+  etag?: string;
+  lastModified?: string;
   payload: EventsFeedPayload;
 }
 
@@ -44,6 +46,8 @@ interface MemoryFeedSnapshot {
   payload: EventsFeedPayload;
   origin: RemoteFeedOrigin;
   loadedAt: number;
+  etag?: string;
+  lastModified?: string;
 }
 
 function isValidFeedPayload(raw: unknown): raw is EventsFeedPayload {
@@ -99,14 +103,39 @@ export class RemoteEventsRepository implements EventsRepository {
     return this.memoryCache?.origin ?? null;
   }
 
-  private async fetchRemotePayload(): Promise<EventsFeedPayload> {
+  private async fetchRemotePayload(cached?: {
+    payload: EventsFeedPayload;
+    etag?: string;
+    lastModified?: string;
+  } | null): Promise<{
+    payload: EventsFeedPayload;
+    etag?: string;
+    lastModified?: string;
+    notModified: boolean;
+  }> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    };
+    if (cached?.etag) {
+      headers['If-None-Match'] = cached.etag;
+    } else if (cached?.lastModified) {
+      headers['If-Modified-Since'] = cached.lastModified;
+    }
+
     const response = await this.fetcher(this.feedUrl, {
       timeoutMs: this.timeoutMs,
-      headers: {
-        Accept: 'application/json',
-        'Cache-Control': 'no-cache',
-      },
+      headers,
     });
+
+    if (response.status === 304 && cached) {
+      return {
+        payload: cached.payload,
+        etag: response.headers?.get('etag') ?? cached.etag,
+        lastModified:
+          response.headers?.get('last-modified') ?? cached.lastModified,
+        notModified: true,
+      };
+    }
 
     if (!response.ok) {
       throw new Error(`Remote feed HTTP ${response.status}`);
@@ -117,17 +146,30 @@ export class RemoteEventsRepository implements EventsRepository {
       throw new Error('Remote feed payload failed schema validation');
     }
 
-    return parsed;
+    return {
+      payload: parsed,
+      etag: response.headers?.get('etag') ?? undefined,
+      lastModified: response.headers?.get('last-modified') ?? undefined,
+      notModified: false,
+    };
   }
 
-  private async readOfflineCache(): Promise<EventsFeedPayload | null> {
+  private async readOfflineCacheEnvelope(): Promise<PersistedRemoteFeedEnvelope | null> {
     if (!this.storage) return null;
     try {
       const raw = await this.storage.getItem(REMOTE_FEED_CACHE_STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<PersistedRemoteFeedEnvelope>;
       if (parsed && isValidFeedPayload(parsed.payload)) {
-        return parsed.payload;
+        return {
+          fetchedAt: typeof parsed.fetchedAt === 'number' ? parsed.fetchedAt : 0,
+          etag: typeof parsed.etag === 'string' ? parsed.etag : undefined,
+          lastModified:
+            typeof parsed.lastModified === 'string'
+              ? parsed.lastModified
+              : undefined,
+          payload: parsed.payload,
+        };
       }
       return null;
     } catch {
@@ -135,11 +177,16 @@ export class RemoteEventsRepository implements EventsRepository {
     }
   }
 
-  private async writeOfflineCache(payload: EventsFeedPayload): Promise<void> {
+  private async writeOfflineCache(
+    payload: EventsFeedPayload,
+    meta?: { etag?: string; lastModified?: string }
+  ): Promise<void> {
     if (!this.storage) return;
     try {
       const envelope: PersistedRemoteFeedEnvelope = {
         fetchedAt: Date.now(),
+        ...(meta?.etag ? { etag: meta.etag } : {}),
+        ...(meta?.lastModified ? { lastModified: meta.lastModified } : {}),
         payload,
       };
       await this.storage.setItem(
@@ -151,25 +198,70 @@ export class RemoteEventsRepository implements EventsRepository {
     }
   }
 
+  /**
+   * Instant local cache lookup (0 network) so the app can hydrate immediately
+   * on cold start and validate freshness in the background via ETag.
+   */
+  async getCachedFeed(): Promise<EventsFeedPayload | null> {
+    if (this.memoryCache && this.memoryCache.origin !== 'emergency_mock') {
+      return this.memoryCache.payload;
+    }
+    const cachedEnvelope = await this.readOfflineCacheEnvelope();
+    if (!cachedEnvelope) return null;
+
+    this.memoryCache = {
+      payload: cachedEnvelope.payload,
+      origin: 'offline_cache',
+      loadedAt: cachedEnvelope.fetchedAt,
+      etag: cachedEnvelope.etag,
+      lastModified: cachedEnvelope.lastModified,
+    };
+    return cachedEnvelope.payload;
+  }
+
   private async resolveSnapshot(): Promise<MemoryFeedSnapshot> {
+    const existingCache =
+      this.memoryCache && this.memoryCache.origin !== 'emergency_mock'
+        ? {
+            payload: this.memoryCache.payload,
+            etag: this.memoryCache.etag,
+            lastModified: this.memoryCache.lastModified,
+          }
+        : await this.readOfflineCacheEnvelope();
+
     try {
-      const remotePayload = await this.fetchRemotePayload();
-      void this.writeOfflineCache(remotePayload);
+      const remoteRes = await this.fetchRemotePayload(existingCache);
+      const changed =
+        !remoteRes.notModified &&
+        (!existingCache ||
+          existingCache.payload.generatedAt !== remoteRes.payload.generatedAt ||
+          existingCache.etag !== remoteRes.etag);
+
+      if (changed) {
+        void this.writeOfflineCache(remoteRes.payload, {
+          etag: remoteRes.etag,
+          lastModified: remoteRes.lastModified,
+        });
+      }
+
       const snapshot: MemoryFeedSnapshot = {
-        payload: remotePayload,
+        payload: remoteRes.payload,
         origin: 'remote',
         loadedAt: Date.now(),
+        etag: remoteRes.etag,
+        lastModified: remoteRes.lastModified,
       };
       this.memoryCache = snapshot;
       return snapshot;
     } catch {
       // Network failed: serve last known real feed from AsyncStorage offline cache
-      const cachedPayload = await this.readOfflineCache();
-      if (cachedPayload) {
+      if (existingCache) {
         const snapshot: MemoryFeedSnapshot = {
-          payload: cachedPayload,
+          payload: existingCache.payload,
           origin: 'offline_cache',
           loadedAt: Date.now(),
+          etag: existingCache.etag,
+          lastModified: existingCache.lastModified,
         };
         this.memoryCache = snapshot;
         return snapshot;
@@ -213,11 +305,14 @@ export class RemoteEventsRepository implements EventsRepository {
 
   async getFeed(query?: EventsQuery): Promise<EventsFeedPayload> {
     const snapshot = await this.loadSnapshot(false);
+    if (!query) {
+      return snapshot.payload;
+    }
+
     const venuesById = new Map(snapshot.payload.venues.map((v) => [v.id, v]));
     let events = filterEventsByQuery(snapshot.payload.events, venuesById, query);
 
     if (
-      query &&
       typeof query.lat === 'number' &&
       typeof query.lng === 'number' &&
       typeof query.radiusKm === 'number'
@@ -233,16 +328,7 @@ export class RemoteEventsRepository implements EventsRepository {
 
     return {
       ...snapshot.payload,
-      venues: snapshot.payload.venues.map((v) => ({ ...v })),
-      artists: snapshot.payload.artists.map((a) => ({
-        ...a,
-        tags: [...a.tags],
-        externalIds: a.externalIds ? { ...a.externalIds } : undefined,
-      })),
-      events: events.map((e) => ({
-        ...e,
-        lineup: e.lineup.map((entry) => ({ ...entry })),
-      })),
+      events,
     };
   }
 

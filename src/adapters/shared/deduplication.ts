@@ -80,6 +80,7 @@ const SOURCE_PRIORITY: Record<EventSource, number> = {
   jambase: 55,
   ticketmaster: 55,
   gemini_search: 45,
+  past_archive: 42,
   feed_json: 40,
   manual: 30,
   mock: 10,

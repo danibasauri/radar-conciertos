@@ -1,7 +1,9 @@
+import { BROAD_UMBRELLA_TAGS, normalizeTag } from '../../scoring';
 import type {
   Artist,
   OnboardingProfile,
   TunerBatch,
+  TunerMode,
   TunerRequest,
   TunerSuggestion,
 } from '../../types';
@@ -41,6 +43,9 @@ const TUNER_RESPONSE_SCHEMA = {
         properties: {
           name: { type: 'STRING' },
           reason: { type: 'STRING' },
+          positiveSignal: { type: 'STRING' },
+          negativeSignal: { type: 'STRING' },
+          suggestedBlockTag: { type: 'STRING' },
           tags: {
             type: 'ARRAY',
             items: { type: 'STRING' },
@@ -61,6 +66,9 @@ interface RawGeminiNormalizedSeed {
 interface RawGeminiSuggestion {
   name?: unknown;
   reason?: unknown;
+  positiveSignal?: unknown;
+  negativeSignal?: unknown;
+  suggestedBlockTag?: unknown;
   tags?: unknown;
 }
 
@@ -168,6 +176,30 @@ function formatProfileContext(profile?: OnboardingProfile): string[] {
 
 function buildAdaptiveRoundStrategy(request: TunerRequest): string {
   const { roundIndex, recentRoundSummary } = request;
+  const mode: TunerMode = request.mode ?? 'affinity';
+
+  if (mode === 'mixed') {
+    return [
+      `ESTRATEGIA MODO "EN DUDA / SEÑALES MIXTAS" (Ronda ${roundIndex + 1} — Active Learning):`,
+      '- Propón 6 artistas reales y activos en directo que generen DUDA GENUINA para este usuario porque combinan señales positivas y negativas o viven en la frontera entre lo que le encanta y lo que rechaza.',
+      '- Ejemplos de tensión real: comparte raíz/festival/escena con sus LOVE o LIKE, pero cruza hacia un sonido más comercial, más duro/extremo, más mainstream, más nostálgico o cercano a sus MUTED / estilos evitados.',
+      '- Cubre 6 fronteras distintas (no repitas el mismo tipo de duda).',
+      '- Para CADA artista, rellena obligatoriamente `positiveSignal` (máx. 7 palabras: qué le puede encajar) y `negativeSignal` (máx. 7 palabras: qué puede chocarle).',
+      '- Rellena `suggestedBlockTag` solo si hay un subgénero muy específico y concreto (en minúsculas con guiones, ej. "hard-techno", "pop-rock-estatal"; NUNCA macro-géneros como "rock", "pop", "indie" o "electronic").',
+      '- Devuelve `normalizedSeedArtists` como array vacío [].',
+    ].join('\n');
+  }
+
+  if (mode === 'noise') {
+    return [
+      `ESTRATEGIA MODO "LIMPIAR RUIDO / PROBABLES DESCARTES" (Ronda ${roundIndex + 1} — Calibración negativa):`,
+      '- Propón 6 artistas reales y activos en giras/festivales/salas de España y Europa que INTUYAS QUE PROBABLEMENTE NO LE GUSTAN al usuario, para que pueda confirmar descartes (`muted`) y afinar sus fronteras negativas.',
+      '- IMPORTANTE: evita repetir literalmente lo más obvio si ya lo bloqueó por completo; prioriza 6 estilos/subescenas adyacentes o habituales en agendas locales que suelen colarse como ruido (ej. pop-rock comercial estatal, bandas tributo famosas, hard-techno, indie-pop genérico de radiofórmula, metal mainstream, reggaeton/urbano comercial, verbena/mestizaje) adaptados al contraste con su perfil.',
+      '- Incluye 1 artista "wildcard" ligeramente menos obvio por si le sorprendiera y quisiera rescatarlo.',
+      '- Para CADA artista, rellena obligatoriamente `negativeSignal` (máx. 8 palabras: por qué intuyes que no le encajará) y `suggestedBlockTag` (1 subgénero específico en minúsculas con guiones, ej. "hard-techno", "pop-comercial", "tributo", "heavy-metal"; NUNCA macro-géneros amplios como "rock", "pop", "indie" o "electronic").',
+      '- Devuelve `normalizedSeedArtists` como array vacío [].',
+    ].join('\n');
+  }
 
   if (roundIndex === 0) {
     return [
@@ -253,9 +285,17 @@ function buildTunerPrompt(request: TunerRequest): string {
     if (s.mutedNames.length > 0) recentLines.push(`- MUTED última tanda: ${s.mutedNames.join(', ')}`);
   }
 
+  const mode: TunerMode = request.mode ?? 'affinity';
+  const mutedLine =
+    mode === 'noise'
+      ? `Artistas MUTED acumulados (ya silenciados — NO repetir estos nombres exactos, pero úsalos como pista de qué tipo de cosas rechaza): ${formatList(mutedArtists)}`
+      : mode === 'mixed'
+      ? `Artistas MUTED acumulados (NO repetir estos nombres exactos; úsalos para detectar fronteras donde mezclar afinidad y rechazo): ${formatList(mutedArtists)}`
+      : `Artistas MUTED (LISTA NEGRA ESTRICTA — prohibido repetirlos o sugerir proyectos casi idénticos): ${formatList(mutedArtists)}`;
+
   return [
     'Eres un curador musical experto en conciertos en directo, salas europeas y festivales.',
-    `Estamos en la ronda ${request.roundIndex + 1} de calibración dinámica del perfil del usuario.`,
+    `Estamos en la ronda ${request.roundIndex + 1} de calibración dinámica del perfil del usuario (modo: ${mode}).`,
     '',
     buildAdaptiveRoundStrategy(request),
     '',
@@ -266,7 +306,7 @@ function buildTunerPrompt(request: TunerRequest): string {
     '',
     `Artistas LOVE acumulados (ancla principal): ${formatList(loveArtists)}`,
     `Artistas LIKE acumulados (contexto secundario): ${formatList(likeArtists)}`,
-    `Artistas MUTED (LISTA NEGRA ESTRICTA — prohibido repetirlos o sugerir proyectos casi idénticos): ${formatList(mutedArtists)}`,
+    mutedLine,
     ...(recentLines.length > 0 ? ['', 'Feedback inmediato de la ronda anterior:', ...recentLines] : []),
     '',
     'Señales reales de conciertos en directo (going / would_go):',
@@ -353,8 +393,11 @@ export class GeminiTunerProvider implements TunerProvider {
       );
     }
 
+    const mode: TunerMode = request.mode ?? 'affinity';
     const normalizedSeedArtists =
-      request.roundIndex === 0 ? this.mapNormalizedSeeds(parsed) : [];
+      mode === 'affinity' && request.roundIndex === 0
+        ? this.mapNormalizedSeeds(parsed)
+        : [];
 
     const suggestions = this.mapSuggestions(parsed, request, normalizedSeedArtists);
     if (suggestions.length === 0) {
@@ -363,21 +406,37 @@ export class GeminiTunerProvider implements TunerProvider {
       );
     }
 
-    const roundFocus =
-      typeof parsed.roundFocus === 'string' && parsed.roundFocus.trim().length > 0
-        ? parsed.roundFocus.trim()
-        : request.roundIndex === 0
-        ? 'Exploración amplia en 6 ramas distintas'
-        : 'Afinando según tus últimas respuestas';
+    const defaultFocusByMode: Record<TunerMode, string> = {
+      affinity:
+        request.roundIndex === 0
+          ? 'Exploración amplia en 6 ramas distintas'
+          : 'Afinando según tus últimas respuestas',
+      mixed: 'Fronteras y señales mixtas de tu perfil',
+      noise: 'Probables descartes para limpiar tu radar',
+    };
 
-    return {
-      roundIndex: request.roundIndex,
-      totalRounds: null,
-      title: `Ronda ${request.roundIndex + 1} · ${roundFocus}`,
-      subtitle:
+    const subtitleByMode: Record<TunerMode, string> = {
+      affinity:
         request.roundIndex === 0
           ? 'Valora lo que conozcas o te llame; en la siguiente ronda ajustamos el tiro.'
           : 'Puedes pedir tantas tandas como quieras o pulsar Terminar en cualquier momento.',
+      mixed:
+        'Artistas en la frontera entre lo que te encaja y lo que descartas: un voto aquí afina el algoritmo más rápido.',
+      noise:
+        'Sospechamos que esto es ruido para ti. Confirma con Alehese (o rescata con Like/Love si nos equivocamos).',
+    };
+
+    const roundFocus =
+      typeof parsed.roundFocus === 'string' && parsed.roundFocus.trim().length > 0
+        ? parsed.roundFocus.trim()
+        : defaultFocusByMode[mode];
+
+    return {
+      roundIndex: request.roundIndex,
+      mode,
+      totalRounds: null,
+      title: `Ronda ${request.roundIndex + 1} · ${roundFocus}`,
+      subtitle: subtitleByMode[mode],
       suggestions,
       normalizedSeedArtists,
       hasMore: true,
@@ -541,17 +600,41 @@ export class GeminiTunerProvider implements TunerProvider {
       }
 
       const tags = normalizeTags(item.tags);
+      const mode: TunerMode = request.mode ?? 'affinity';
 
       const reason =
         typeof item.reason === 'string' && item.reason.trim().length > 0
           ? item.reason.trim()
+          : mode === 'mixed'
+          ? 'En la frontera entre varias escenas de tu perfil'
+          : mode === 'noise'
+          ? 'Posible ruido fuera de tu perfil musical'
           : 'Afín a tus artistas ancla en directo';
+
+      const positiveSignal =
+        typeof item.positiveSignal === 'string' && item.positiveSignal.trim().length > 0
+          ? item.positiveSignal.trim()
+          : undefined;
+      const negativeSignal =
+        typeof item.negativeSignal === 'string' && item.negativeSignal.trim().length > 0
+          ? item.negativeSignal.trim()
+          : undefined;
+
+      let suggestedBlockTag: string | undefined;
+      if (typeof item.suggestedBlockTag === 'string') {
+        const cleanTag = normalizeTag(item.suggestedBlockTag)
+          .replace(/\s+/g, '-')
+          .replace(/[^a-z0-9-]/g, '');
+        if (cleanTag && !BROAD_UMBRELLA_TAGS.has(cleanTag)) {
+          suggestedBlockTag = cleanTag;
+        }
+      }
 
       const artist: Artist = {
         id,
         name: cleanName,
         status: 'neutral',
-        source: 'suggested',
+        source: mode === 'affinity' ? 'suggested' : 'manual',
         tags,
       };
 
@@ -560,6 +643,16 @@ export class GeminiTunerProvider implements TunerProvider {
         artist,
         reason,
         matchedSeeds: request.selectedSeeds.slice(0, 3),
+        positiveSignal,
+        negativeSignal,
+        suggestedBlockTag,
+        contextBadge:
+          mode === 'mixed'
+            ? 'Frontera IA'
+            : mode === 'noise'
+            ? 'Descarte IA'
+            : undefined,
+        origin: 'ai',
       });
 
       if (results.length >= TARGET_SUGGESTIONS_COUNT) {

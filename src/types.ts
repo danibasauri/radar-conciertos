@@ -3,12 +3,14 @@ export type ArtistStatus = 'love' | 'like' | 'neutral' | 'muted';
 export type ArtistSource = 'manual' | 'suggested' | 'spotify';
 
 /**
- * Simplified 2-state event feedback:
- * - `interested`: Me encaja (voy o iría; calibra afinidad + disposición a desplazarse)
- * - `passed`: Paso de esta fecha (oculta solo este evento; no castiga al artista,
+ * 3-state event feedback:
+ * - `interested`: Me encaja (voy o iría a un evento futuro; calibra afinidad + disposición a desplazarse)
+ * - `passed`: Paso de esta fecha (oculta solo este evento futuro; no castiga al artista,
  *   y si está lejos enseña el límite de viaje para ese artista)
+ * - `attended`: Fui a este evento pasado (hemeroteca personal + calibra afinidad por festival
+ *   recurrente y disposición real a viajar por esa escena sin inflar artistas que no viste)
  */
-export type EventIntent = 'interested' | 'passed';
+export type EventIntent = 'interested' | 'passed' | 'attended';
 
 export type EventKind = 'concert' | 'club' | 'festival';
 
@@ -23,6 +25,7 @@ export type EventSource =
   | 'ticketmaster'
   | 'gemini_search'
   | 'venues_json'
+  | 'past_archive'
   | 'manual';
 
 export interface ArtistExternalIds {
@@ -90,6 +93,10 @@ export interface Event {
   imageUrl?: string;
   /** Auto-detected or enriched genre/category tags for this event */
   inferredTags?: string[];
+  /** Optional canonical festival series ID linking past & future editions (e.g. `fest-bilbao-bbk-live`) */
+  festivalSeriesId?: string;
+  /** Optional edition year for recurring festivals */
+  editionYear?: number;
   /** Optional venue fallback metadata for dynamically discovered events */
   venueName?: string;
   municipality?: string;
@@ -129,6 +136,10 @@ export interface ScoringWeights {
   mutedGenrePenalty: number;
   maxNegativeTagPenalty: number;
 
+  // Artist-to-artist co-billing proximity on focused lineups
+  maxCoBillingAffinity: number;
+  maxCombinedAmbientAffinity: number;
+
   // Diminishing-returns weights for multi-artist events
   lineupWeights: number[];
   lineupTailWeight: number;
@@ -136,6 +147,10 @@ export interface ScoringWeights {
   // Local followed-venue context
   followedVenueBonus: number;
   followedVenueMaxDistanceKm: number;
+
+  // Recurring festival loyalty from past `attended` ("Fui") editions
+  attendedRecurringFestivalBonus: number;
+  attendedRecurringFestivalCap: number;
 
   // Continuous piecewise-linear distance penalty curve (no hard cutoff)
   distanceFreeRadiusKm: number;
@@ -174,6 +189,8 @@ export interface ArtistScoreContribution {
   explicitPoints: number;
   positiveTagPoints: number;
   negativeTagPoints: number;
+  coBillingPoints?: number;
+  coBillingRelatedArtists?: string[];
   intentPoints: number;
   travelPassPenaltyPoints: number;
   matchedTags: string[];
@@ -187,9 +204,13 @@ export interface ScoreBreakdown {
   explicitArtistPoints: number;
   positiveTagPoints: number;
   negativeTagPoints: number;
+  coBillingPoints?: number;
+  coBillingRelatedArtists?: string[];
   intentBonusPoints: number;
   travelPassPenaltyPoints: number;
   followedVenuePoints: number;
+  attendedFestivalPoints?: number;
+  attendedFestivalYears?: number[];
   distancePenaltyPoints: number;
   distanceKm: number;
   matchedTags?: string[];
@@ -281,6 +302,8 @@ export interface OnboardingProfile {
   selectedVibes: string[];
 }
 
+export type TunerMode = 'affinity' | 'mixed' | 'noise';
+
 export interface TunerRoundSummary {
   loveNames: string[];
   likeNames: string[];
@@ -290,6 +313,7 @@ export interface TunerRoundSummary {
 
 export interface TunerRequest {
   roundIndex: number;
+  mode?: TunerMode;
   selectedSeeds: string[];
   onboardingProfile?: OnboardingProfile;
   ratedArtists: TunerRatedArtist[];
@@ -303,12 +327,23 @@ export interface TunerSuggestion {
   artist: Artist;
   reason: string;
   matchedSeeds?: string[];
+  /** Positive signal explaining why this artist might fit (used in `mixed` mode) */
+  positiveSignal?: string;
+  /** Negative or tension signal explaining why this artist might not fit (`mixed` / `noise`) */
+  negativeSignal?: string;
+  /** Short context chip (e.g. "Bilbao · 2 fechas" or "Frontera IA") */
+  contextBadge?: string;
+  /** Optional specific non-umbrella tag that can be blocked in one tap */
+  suggestedBlockTag?: string;
+  /** Whether the suggestion came from the real local/remote catalog or AI */
+  origin?: 'catalog' | 'ai';
 }
 
 export type TunerProviderId = 'mock' | 'gemini';
 
 export interface TunerBatch {
   roundIndex: number;
+  mode?: TunerMode;
   totalRounds: number | null;
   title: string;
   subtitle: string;
@@ -316,6 +351,34 @@ export interface TunerBatch {
   normalizedSeedArtists?: Artist[];
   hasMore: boolean;
   provider: TunerProviderId;
+}
+
+export interface PastFestivalEdition {
+  year: number;
+  startDate: string; // YYYY-MM-DD
+  endDate?: string; // YYYY-MM-DD
+  lineup: string[];
+  sourceUrl?: string;
+}
+
+export interface PastFestivalSeries {
+  id: string;
+  name: string;
+  city: string;
+  country: string;
+  venueId?: string;
+  venueName: string;
+  lat: number;
+  lng: number;
+  officialUrl: string;
+  defaultTags: string[];
+  editions: PastFestivalEdition[];
+}
+
+export interface PastFestivalsArchiveFile {
+  schemaVersion: 1;
+  generatedAt: string;
+  festivals: PastFestivalSeries[];
 }
 
 /**

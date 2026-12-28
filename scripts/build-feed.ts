@@ -92,8 +92,8 @@ function createConfiguredProviders(options: CliOptions): EventsProvider[] {
     new KulturklikEventsProvider({
       timeoutMs: 15_000,
       elementsPerPage: 50,
-      bizkaiaPages: 6,
-      gipuzkoaPages: 5,
+      bizkaiaPages: 10,
+      gipuzkoaPages: 6,
       arabaPages: 4,
       euskadiPages: 4,
       includeRestOfEuskadi: true,

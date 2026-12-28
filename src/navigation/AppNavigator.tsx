@@ -23,8 +23,8 @@ import { ArtistDetailScreen } from '../screens/ArtistDetailScreen';
 import { EventDetailScreen } from '../screens/EventDetailScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { RadarScreen } from '../screens/RadarScreen';
+import { SearchScreen } from '../screens/SearchScreen';
 import { VenueDetailScreen } from '../screens/VenueDetailScreen';
-import { VenuesScreen } from '../screens/VenuesScreen';
 import { useAppState } from '../state/AppStateContext';
 import { COLORS, SPACING } from '../theme';
 import {
@@ -35,7 +35,7 @@ import {
 
 export type MainTabsParamList = {
   Radar: undefined;
-  Venues: undefined;
+  Search: undefined;
   Profile: undefined;
 };
 
@@ -67,7 +67,7 @@ const TAB_ICONS: Record<
   [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]
 > = {
   Radar: ['radio', 'radio-outline'],
-  Venues: ['business', 'business-outline'],
+  Search: ['search', 'search-outline'],
   Profile: ['person', 'person-outline'],
 };
 
@@ -170,6 +170,7 @@ function MainTabsNavigator() {
         tabBar={(props) => <AnimatedTopTabBar {...props} />}
         screenOptions={{
           headerShown: false,
+          freezeOnBlur: true,
         }}
       >
         <Tab.Screen
@@ -178,9 +179,9 @@ function MainTabsNavigator() {
           options={{ title: 'Radar' }}
         />
         <Tab.Screen
-          name="Venues"
-          component={VenuesScreen}
-          options={{ title: 'Salas' }}
+          name="Search"
+          component={SearchScreen}
+          options={{ title: 'Buscar' }}
         />
         <Tab.Screen
           name="Profile"
@@ -211,6 +212,7 @@ export const AppNavigator: React.FC = () => {
           headerTintColor: COLORS.text,
           headerTitleStyle: { fontWeight: '700' },
           contentStyle: { backgroundColor: COLORS.bg },
+          freezeOnBlur: true,
         }}
       >
         <Stack.Screen

@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ArtistPreviewTrackList } from '../components/ArtistPreviewControls';
 import { ArtistStatusBar } from '../components/ArtistStatusBar';
 import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { useAppState } from '../state/AppStateContext';
+import { isEventPast } from '../state/search';
 import { selectEventsForArtist } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import {
@@ -14,6 +16,7 @@ import {
   buildYouTubeLiveSearchUrl,
   openExternalUrl,
 } from '../utils/deepLinks';
+import { getTodayDateKey } from '../utils/format';
 
 type DetailRoute = RouteProp<RootStackParamList, 'ArtistDetail'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -25,9 +28,68 @@ export const ArtistDetailScreen: React.FC = () => {
     useAppState();
 
   const artist = state.artistsById[route.params.artistId];
-  const upcomingEvents = useMemo(
-    () => selectEventsForArtist(state, route.params.artistId),
-    [state, route.params.artistId]
+  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const [showAllPast, setShowAllPast] = useState(false);
+
+  const allArtistEvents = useMemo(
+    () =>
+      selectEventsForArtist(
+        {
+          artistsById: state.artistsById,
+          venuesById: state.venuesById,
+          eventsById: state.eventsById,
+          homeLocation: state.homeLocation,
+          scoringWeights: state.scoringWeights,
+          dislikedStyles: state.onboardingProfile.dislikedStyles,
+        },
+        route.params.artistId
+      ),
+    [
+      state.artistsById,
+      state.venuesById,
+      state.eventsById,
+      state.homeLocation,
+      state.scoringWeights,
+      state.onboardingProfile.dislikedStyles,
+      route.params.artistId,
+    ]
+  );
+
+  const { upcomingEvents, pastEvents } = useMemo(() => {
+    const upcoming: typeof allArtistEvents = [];
+    const past: typeof allArtistEvents = [];
+    for (const item of allArtistEvents) {
+      if (isEventPast(item.event, todayKey)) {
+        past.push(item);
+      } else {
+        upcoming.push(item);
+      }
+    }
+    past.sort((a, b) => b.event.startsAt.localeCompare(a.event.startsAt));
+    return { upcomingEvents: upcoming, pastEvents: past };
+  }, [allArtistEvents, todayKey]);
+
+  const handleOpenEvent = useCallback(
+    (eventId: string, forDay?: string) => {
+      navigation.navigate('EventDetail', { eventId, forDay });
+    },
+    [navigation]
+  );
+
+  const handleOpenArtist = useCallback(
+    (artistId: string) => {
+      if (artistId !== route.params.artistId) {
+        navigation.navigate('ArtistDetail', { artistId });
+      }
+    },
+    [navigation, route.params.artistId]
+  );
+
+  const handleOpenVenue = useCallback(
+    (venueId: string) => {
+      navigation.navigate('VenueDetail', { venueId });
+    },
+    [navigation]
   );
 
   if (!artist) {
@@ -65,6 +127,9 @@ export const ArtistDetailScreen: React.FC = () => {
             onChange={(nextStatus) => setArtistStatus(artist.id, nextStatus)}
           />
         </View>
+
+        {/* Escucha rápida de previews (30s) */}
+        <ArtistPreviewTrackList artistName={artist.name} />
 
         {/* Deep links a Spotify y YouTube Live */}
         <View style={styles.linksRow}>
@@ -110,21 +175,48 @@ export const ArtistDetailScreen: React.FC = () => {
             key={item.event.id}
             scored={item}
             homeCity={state.homeLocation.city}
-            onPressEvent={(eventId, forDay) =>
-              navigation.navigate('EventDetail', { eventId, forDay })
-            }
-            onPressArtist={(artistId) => {
-              if (artistId !== artist.id) {
-                navigation.navigate('ArtistDetail', { artistId });
-              }
-            }}
-            onPressVenue={(venueId) =>
-              navigation.navigate('VenueDetail', { venueId })
-            }
+            onPressEvent={handleOpenEvent}
+            onPressArtist={handleOpenArtist}
+            onPressVenue={handleOpenVenue}
             onToggleArtistStatus={toggleArtistStatus}
             onToggleIntent={toggleEventIntent}
           />
         ))
+      )}
+
+      {pastEvents.length > 0 && (
+        <View style={styles.pastSection}>
+          <Text style={styles.eventsTitle}>
+            Historial pasado ({pastEvents.length})
+          </Text>
+          {(showAllPast ? pastEvents : pastEvents.slice(0, 5)).map((item) => (
+            <EventCard
+              key={item.event.id}
+              scored={item}
+              homeCity={state.homeLocation.city}
+              onPressEvent={handleOpenEvent}
+              onPressArtist={handleOpenArtist}
+              onPressVenue={handleOpenVenue}
+              onToggleArtistStatus={toggleArtistStatus}
+              onToggleIntent={toggleEventIntent}
+            />
+          ))}
+          {pastEvents.length > 5 && (
+            <Pressable
+              onPress={() => setShowAllPast((prev) => !prev)}
+              style={({ pressed }) => [
+                styles.showMorePastBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.showMorePastText}>
+                {showAllPast
+                  ? 'Mostrar menos'
+                  : `Ver las ${pastEvents.length} fechas pasadas`}
+              </Text>
+            </Pressable>
+          )}
+        </View>
       )}
     </ScrollView>
   );
@@ -243,6 +335,24 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 13,
     color: COLORS.textMuted,
+  },
+  pastSection: {
+    marginTop: SPACING.lg,
+  },
+  showMorePastBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    marginTop: SPACING.xs,
+  },
+  showMorePastText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.accent,
   },
   pressed: {
     opacity: 0.8,

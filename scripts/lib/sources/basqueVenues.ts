@@ -26,6 +26,11 @@ import { normalizeGenreTags } from './shared';
 
 export const STEREOROCKS_URL = 'https://www.stereorocks.eus/';
 export const KAFE_ANTZOKIA_AGENDA_URL = 'https://www.kafeantzokia.eus/es/agenda/';
+export const KAFE_ANTZOKIA_FEED_URL = 'https://www.kafeantzokia.eus/es/agenda/feed/';
+export const SANTANA27_CONCIERTOS_URL = 'https://www.santana27.com/conciertos/';
+export const LAST_TOUR_AGENDA_URL = 'https://lasttour.org/es/agenda/';
+export const DABADABA_EVENTS_URL = 'https://dabadabass.com/events';
+export const PRIMAVERA_TOURS_URL = 'https://www.primaverasound.com/es/tours';
 export const DANTZ_AGENDA_URL = 'https://dantz.eu/agenda';
 export const DEFAULT_LUMIERE_CACHE_PATH = path.resolve(
   process.cwd(),
@@ -720,6 +725,930 @@ export interface BasqueKeyVenuesProviderOptions {
  * 2. Dantz Point & Dantz Festival via `dantz.eu/agenda`
  * 3. Bar Lumière (Bilbao, Calle Ripa 3) via cached Gemini Google Search grounding (`data/lumiere-cache.json`)
  */
+const NON_MUSIC_VENUE_EVENT_REGEX =
+  /\b(?:pro\s*wrestling|wrestling|lucha\s+libre|mon[oó]logo|stand[\s-]?up|comedy|comedia|humorista|podcast|charla|hitzaldia|bertso(?:lari|ak|saio)?|antzerki|teatro|zine(?:ma)?|pelikula|cine|cineforum|ene\s+kantak|pablo\s+ibarburu|sergio\s+bezos|magia|circo|exposicion|exposici[oó]n)\b/i;
+
+const LAST_TOUR_ALLOWED_CITIES: Record<
+  string,
+  { city: string; country: string; lat: number; lng: number }
+> = {
+  bilbao: { city: 'Bilbao', country: 'España', lat: 43.263, lng: -2.935 },
+  barakaldo: { city: 'Barakaldo', country: 'España', lat: 43.2973, lng: -2.9896 },
+  donostia: { city: 'Donostia', country: 'España', lat: 43.3183, lng: -1.9812 },
+  'san sebastian': { city: 'Donostia', country: 'España', lat: 43.3183, lng: -1.9812 },
+  'vitoria-gasteiz': { city: 'Vitoria-Gasteiz', country: 'España', lat: 42.8467, lng: -2.6716 },
+  vitoria: { city: 'Vitoria-Gasteiz', country: 'España', lat: 42.8467, lng: -2.6716 },
+  gasteiz: { city: 'Vitoria-Gasteiz', country: 'España', lat: 42.8467, lng: -2.6716 },
+  pamplona: { city: 'Pamplona', country: 'España', lat: 42.8125, lng: -1.6458 },
+  'pamplona-iruna': { city: 'Pamplona', country: 'España', lat: 42.8125, lng: -1.6458 },
+  'iruna-pamplona': { city: 'Pamplona', country: 'España', lat: 42.8125, lng: -1.6458 },
+  iruna: { city: 'Pamplona', country: 'España', lat: 42.8125, lng: -1.6458 },
+  errenteria: { city: 'Errenteria', country: 'España', lat: 43.3125, lng: -1.9022 },
+  bergara: { city: 'Bergara', country: 'España', lat: 43.118, lng: -2.4133 },
+  villabona: { city: 'Villabona', country: 'España', lat: 43.1897, lng: -2.0528 },
+  getxo: { city: 'Getxo', country: 'España', lat: 43.3569, lng: -3.0115 },
+  durango: { city: 'Durango', country: 'España', lat: 43.1715, lng: -2.6331 },
+  santander: { city: 'Santander', country: 'España', lat: 43.4623, lng: -3.8099 },
+  madrid: { city: 'Madrid', country: 'España', lat: 40.4168, lng: -3.7038 },
+  barcelona: { city: 'Barcelona', country: 'España', lat: 41.3874, lng: 2.1686 },
+  valencia: { city: 'Valencia', country: 'España', lat: 39.4699, lng: -0.3763 },
+  sevilla: { city: 'Sevilla', country: 'España', lat: 37.3891, lng: -5.9845 },
+  malaga: { city: 'Málaga', country: 'España', lat: 36.7213, lng: -4.4214 },
+  zaragoza: { city: 'Zaragoza', country: 'España', lat: 41.6488, lng: -0.8891 },
+  lisboa: { city: 'Lisboa', country: 'Portugal', lat: 38.7223, lng: -9.1393 },
+  oporto: { city: 'Oporto', country: 'Portugal', lat: 41.1579, lng: -8.6291 },
+  porto: { city: 'Oporto', country: 'Portugal', lat: 41.1579, lng: -8.6291 },
+  londres: { city: 'Londres', country: 'Reino Unido', lat: 51.5074, lng: -0.1278 },
+  london: { city: 'Londres', country: 'Reino Unido', lat: 51.5074, lng: -0.1278 },
+};
+
+function parseKafeAntzokiaAgendaImagesByUrl(html: string): Map<string, string> {
+  const imagesByUrl = new Map<string, string>();
+  const trRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = trRegex.exec(html)) !== null) {
+    const tr = match[1];
+    const linkMatch = tr.match(
+      /class=["'][^"']*zerrenda_izenburua[^"']*["'][^>]*>[\s\S]*?<a[^>]+href=["'](https?:\/\/[^"']+)["']/i
+    );
+    const imgMatch = tr.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+    if (linkMatch?.[1] && imgMatch?.[1]) {
+      imagesByUrl.set(linkMatch[1].trim(), imgMatch[1].trim());
+    }
+  }
+  return imagesByUrl;
+}
+
+/**
+ * Pure parser for Kafe Antzokia's full RSS agenda (`https://www.kafeantzokia.eus/es/agenda/feed/`),
+ * emitting all upcoming concerts & club nights at Kafe Antzokia / Kutxa Beltza (excluding
+ * Stereorocks rows, which are handled with richer DJ lineups by `parseStereorocksHtml`).
+ */
+export function parseKafeAntzokiaFeedXml(
+  rssXml: string,
+  agendaHtml?: string,
+  now: Date = new Date()
+): EventsProviderResult {
+  const venue = resolveVenue({
+    rawVenueName: 'Kafe Antzokia',
+    municipality: 'Bilbao',
+  });
+  const imagesByUrl = agendaHtml
+    ? parseKafeAntzokiaAgendaImagesByUrl(agendaHtml)
+    : new Map<string, string>();
+
+  const events: Event[] = [];
+  const artistsById = new Map<string, Artist>();
+  const seenKeys = new Set<string>();
+
+  const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = itemRegex.exec(rssXml)) !== null) {
+    const block = match[1];
+    const rawTitleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
+    const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
+    const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
+    const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+
+    const rawTitle = decodeHtmlEntities(
+      (rawTitleMatch?.[1] ?? '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!rawTitle) continue;
+
+    // Stereorocks nights are emitted separately under `v-stereorocks`
+    if (/stereorocks/i.test(rawTitle)) continue;
+    if (NON_MUSIC_VENUE_EVENT_REGEX.test(rawTitle)) continue;
+
+    const descText = decodeHtmlEntities(
+      (descMatch?.[1] ?? '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    );
+
+    let year = 0;
+    let month = 0;
+    let day = 0;
+    let hour = 21;
+    let minute = 0;
+
+    // Description format: `2026/12/28 - 8:30 pm` or `2027/01/15 - 21:30`
+    const descDateMatch = descText.match(
+      /(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\s*[-–]\s*(\d{1,2}):(\d{2})\s*(am|pm)?)?/i
+    );
+    if (descDateMatch) {
+      year = Number.parseInt(descDateMatch[1], 10);
+      month = Number.parseInt(descDateMatch[2], 10);
+      day = Number.parseInt(descDateMatch[3], 10);
+      if (descDateMatch[4] && descDateMatch[5]) {
+        hour = Number.parseInt(descDateMatch[4], 10);
+        minute = Number.parseInt(descDateMatch[5], 10);
+        const meridiem = descDateMatch[6]?.toLowerCase();
+        if (meridiem === 'pm' && hour < 12) hour += 12;
+        if (meridiem === 'am' && hour === 12) hour = 0;
+      }
+    } else if (pubDateMatch?.[1]) {
+      const dt = new Date(pubDateMatch[1].trim());
+      if (!Number.isNaN(dt.getTime())) {
+        year = dt.getUTCFullYear();
+        month = dt.getUTCMonth() + 1;
+        day = dt.getUTCDate();
+        hour = (dt.getUTCHours() + 1) % 24;
+        minute = dt.getUTCMinutes();
+      }
+    }
+
+    if (!year || !month || !day) continue;
+
+    const startsAt = buildLocalIsoDateTime(year, month, day, hour, minute);
+    if (!isUpcomingOrToday(startsAt, now)) continue;
+
+    const soldOut = /agotad[oa]s?|sold\s*out|agortuta/i.test(rawTitle);
+    const cleanTitle = rawTitle
+      .replace(/\s*\(\s*en\s+la\s+sala\s+[^)]+\)/gi, '')
+      .replace(/\s*\(\s*goiko\s+aretoan[^)]*\)/gi, '')
+      .replace(/\s*\(\s*kutxa\s+beltza[^)]*\)/gi, '')
+      .replace(/\s*\(\s*(?:entradas?\s+agotadas?|sarrerak\s+agortuta|sold\s*out)\s*\)/gi, '')
+      .replace(/\s*\(\s*(?:bigarren|hirugarren|segunda|tercera)\s+(?:data|fecha)[^)]*\)/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const displayTitle = smartCaseAllCaps(cleanTitle || rawTitle);
+    const extracted = extractArtistAndSupports(displayTitle, {
+      venueName: venue.name,
+      municipality: venue.city,
+    });
+    if (extracted.lineup.length === 0) continue;
+
+    const dateKey = `${String(year).padStart(4, '0')}-${String(month).padStart(
+      2,
+      '0'
+    )}-${String(day).padStart(2, '0')}`;
+    const dedupKey = `${dateKey}::${slugify(extracted.title || displayTitle)}`;
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+
+    for (const entry of extracted.lineup) {
+      const artistName = entry.artistName ?? extracted.artistName;
+      if (!artistsById.has(entry.artistId)) {
+        artistsById.set(entry.artistId, {
+          id: entry.artistId,
+          name: artistName,
+          status: 'neutral',
+          source: 'manual',
+          tags: [],
+        });
+      }
+    }
+
+    const url = linkMatch?.[1]?.trim() || KAFE_ANTZOKIA_AGENDA_URL;
+    const isClub =
+      hour >= 23 ||
+      hour <= 4 ||
+      /\b(?:club|dj\s+set|party|fiesta|jaia|gabonzaharra|session)\b/i.test(
+        rawTitle
+      );
+
+    events.push({
+      id: `vn-kafe-antzokia-${dateKey}-${slugify(extracted.title || displayTitle).slice(0, 36)}`,
+      title: extracted.title || displayTitle,
+      kind: isClub ? 'club' : extracted.inferredKind,
+      venueId: venue.id,
+      startsAt,
+      lineup: extracted.lineup,
+      url,
+      source: 'venues_json',
+      soldOut: soldOut || undefined,
+      imageUrl: imagesByUrl.get(url),
+      venueName: venue.name,
+      municipality: venue.city,
+      venueLat: venue.lat,
+      venueLng: venue.lng,
+    });
+  }
+
+  return {
+    events,
+    venues: events.length > 0 ? [venue] : [],
+    artists: Array.from(artistsById.values()),
+  };
+}
+
+/**
+ * Pure parser for Santana 27 (`https://www.santana27.com/conciertos/`).
+ * Extracts concert title, exact date & showtime, price, poster image, and ticket page URL.
+ */
+export function parseSantana27Html(
+  html: string,
+  now: Date = new Date()
+): EventsProviderResult {
+  const venue = resolveVenue({
+    rawVenueName: 'Santana 27',
+    municipality: 'Bilbao',
+  });
+
+  const events: Event[] = [];
+  const artistsById = new Map<string, Artist>();
+  const seenKeys = new Set<string>();
+
+  const liRegex = /<li[^>]*class=["'][^"']*\bs27-evento\b[^"']*["'][^>]*>([\s\S]*?)<\/li>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = liRegex.exec(html)) !== null) {
+    const block = match[1];
+    const titleLinkMatch = block.match(
+      /<h4[^>]*class=["'][^"']*s27-evento__titulo[^"']*["'][^>]*>\s*<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i
+    );
+    if (!titleLinkMatch) continue;
+
+    const url = titleLinkMatch[1].trim();
+    const rawTitle = decodeHtmlEntities(
+      titleLinkMatch[2].replace(/<[^>]+>/g, ' ')
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!rawTitle || NON_MUSIC_VENUE_EVENT_REGEX.test(rawTitle)) continue;
+
+    const dateTextMatch = block.match(
+      /class=["'][^"']*s27-evento__fecha-texto[^"']*["'][^>]*>([\s\S]*?)<\/p>/i
+    );
+    const dateText = decodeHtmlEntities(
+      (dateTextMatch?.[1] ?? '').replace(/<[^>]+>/g, ' ')
+    );
+    const parsedDate = dateText.match(
+      /(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+(\d{4})/i
+    );
+    if (!parsedDate) continue;
+
+    const day = Number.parseInt(parsedDate[1], 10);
+    const month = SPANISH_MONTHS_BY_NAME[parsedDate[2].toLowerCase()];
+    const year = Number.parseInt(parsedDate[3], 10);
+    if (!month || !day || !year) continue;
+
+    const datosMatch = block.match(
+      /class=["'][^"']*s27-evento__datos[^"']*["'][^>]*>([\s\S]*?)<\/p>/i
+    );
+    const datosText = decodeHtmlEntities(
+      (datosMatch?.[1] ?? '').replace(/<[^>]+>/g, ' ')
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const showTimeMatch =
+      datosText.match(/concierto\s*:\s*(\d{1,2}):(\d{2})/i) ??
+      datosText.match(/apertura\s*:\s*(\d{1,2}):(\d{2})/i) ??
+      datosText.match(/(\d{1,2}):(\d{2})\s*h/i);
+    const hour = showTimeMatch ? Number.parseInt(showTimeMatch[1], 10) : 21;
+    const minute = showTimeMatch ? Number.parseInt(showTimeMatch[2], 10) : 0;
+
+    const startsAt = buildLocalIsoDateTime(year, month, day, hour, minute);
+    if (!isUpcomingOrToday(startsAt, now)) continue;
+
+    const soldOut = /agotad[oa]s?|sold\s*out|agortuta/i.test(
+      `${rawTitle} ${datosText}`
+    );
+    const priceMatch = datosText.match(/(\d+(?:[.,]\d{1,2})?)\s*€/);
+    const priceLabel = priceMatch
+      ? `${priceMatch[1].replace('.', ',')} €`
+      : /\bgratis|gratuita|libre\b/i.test(datosText)
+      ? 'Gratis'
+      : undefined;
+
+    const imgMatch = block.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+    const cleanTitle = smartCaseAllCaps(
+      rawTitle
+        .replace(/\s*\(\s*(?:entradas?\s+agotadas?|sold\s*out)\s*\)/gi, '')
+        .trim()
+    );
+    const extracted = extractArtistAndSupports(cleanTitle, {
+      venueName: venue.name,
+      municipality: venue.city,
+    });
+    if (extracted.lineup.length === 0) continue;
+
+    const dateKey = `${String(year).padStart(4, '0')}-${String(month).padStart(
+      2,
+      '0'
+    )}-${String(day).padStart(2, '0')}`;
+    const dedupKey = `${dateKey}::${slugify(extracted.title || cleanTitle)}`;
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+
+    for (const entry of extracted.lineup) {
+      const artistName = entry.artistName ?? extracted.artistName;
+      if (!artistsById.has(entry.artistId)) {
+        artistsById.set(entry.artistId, {
+          id: entry.artistId,
+          name: artistName,
+          status: 'neutral',
+          source: 'manual',
+          tags: [],
+        });
+      }
+    }
+
+    const isClub =
+      hour >= 23 ||
+      hour <= 4 ||
+      /\b(?:fever|club|dj|techno|reggaeton\s+party|fiesta)\b/i.test(rawTitle);
+
+    events.push({
+      id: `vn-santana27-${dateKey}-${slugify(extracted.title || cleanTitle).slice(0, 36)}`,
+      title: extracted.title || cleanTitle,
+      kind: isClub ? 'club' : extracted.inferredKind,
+      venueId: venue.id,
+      startsAt,
+      lineup: extracted.lineup,
+      url,
+      source: 'venues_json',
+      priceLabel,
+      soldOut: soldOut || undefined,
+      imageUrl: imgMatch?.[1]?.trim(),
+      venueName: venue.name,
+      municipality: venue.city,
+      venueLat: venue.lat,
+      venueLng: venue.lng,
+    });
+  }
+
+  return {
+    events,
+    venues: events.length > 0 ? [venue] : [],
+    artists: Array.from(artistsById.values()),
+  };
+}
+
+/**
+ * Pure parser for Last Tour's agenda (`https://lasttour.org/es/agenda/`), covering
+ * major tours & arena/club shows across Euskadi, Navarra, Madrid, Barcelona, Lisbon,
+ * Porto, and London.
+ */
+export function parseLastTourAgendaHtml(
+  html: string,
+  now: Date = new Date()
+): EventsProviderResult {
+  const events: Event[] = [];
+  const venuesById = new Map<string, Venue>();
+  const artistsById = new Map<string, Artist>();
+  const seenKeys = new Set<string>();
+
+  const articleRegex =
+    /<article[^>]*class=["'][^"']*\blist-item-event\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = articleRegex.exec(html)) !== null) {
+    const fullTag = match[0];
+    const block = match[1];
+
+    const cityAttrMatch =
+      fullTag.match(/data-city-text=["']([^"']+)["']/i) ??
+      block.match(/<span[^>]*class=["'][^"']*\bcity\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
+    const rawCity = decodeHtmlEntities(
+      (cityAttrMatch?.[1] ?? '').replace(/<[^>]+>/g, ' ')
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!rawCity) continue;
+
+    const cityInfo = LAST_TOUR_ALLOWED_CITIES[normalizeText(rawCity)];
+    if (!cityInfo) continue;
+
+    const nameMatches = [
+      ...block.matchAll(/<h2[^>]*class=["'][^"']*\bname\b[^"']*["'][^>]*>([\s\S]*?)<\/h2>/gi),
+    ];
+    const rawTitle = decodeHtmlEntities(
+      nameMatches
+        .map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .join(' ')
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!rawTitle || NON_MUSIC_VENUE_EVENT_REGEX.test(rawTitle)) continue;
+
+    const dateSpanMatch = block.match(
+      /<span[^>]*class=["'][^"']*\bdate\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i
+    );
+    const dateSpanText = decodeHtmlEntities(
+      (dateSpanMatch?.[1] ?? '').replace(/<[^>]+>/g, ' ')
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    let year = 0;
+    let month = 0;
+    let day = 0;
+    const textDateMatch = dateSpanText.match(
+      /(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(?:\s+de)?\s+(\d{4})/i
+    );
+    if (textDateMatch) {
+      day = Number.parseInt(textDateMatch[1], 10);
+      month = SPANISH_MONTHS_BY_NAME[textDateMatch[2].toLowerCase()];
+      year = Number.parseInt(textDateMatch[3], 10);
+    } else {
+      const qsDateMatch = block.match(/[?&]date=(\d{2})-(\d{2})-(\d{4})/);
+      if (qsDateMatch) {
+        day = Number.parseInt(qsDateMatch[1], 10);
+        month = Number.parseInt(qsDateMatch[2], 10);
+        year = Number.parseInt(qsDateMatch[3], 10);
+      }
+    }
+    if (!year || !month || !day) continue;
+
+    const startsAt = buildLocalIsoDateTime(year, month, day, 21, 0);
+    if (!isUpcomingOrToday(startsAt, now)) continue;
+
+    const venueSpanMatch = block.match(
+      /<span[^>]*class=["'][^"']*\bvenue\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i
+    );
+    const rawVenueName = decodeHtmlEntities(
+      (venueSpanMatch?.[1] ?? '').replace(/<[^>]+>/g, ' ')
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const venue = resolveVenue({
+      rawVenueName: rawVenueName || `${cityInfo.city} (Last Tour)`,
+      municipality: cityInfo.city,
+      lat: cityInfo.lat,
+      lng: cityInfo.lng,
+    });
+    if (!venue.country || venue.country === 'España') {
+      venue.country = cityInfo.country;
+    }
+    venuesById.set(venue.id, venue);
+
+    const ticketLinkMatch =
+      block.match(
+        /<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]*class=["'][^"']*purchase_url[^"']*["']/i
+      ) ??
+      block.match(
+        /<a[^>]+class=["'][^"']*button[^"']*["'][^>]+href=["'](https?:\/\/[^"']+)["']/i
+      );
+    const infoLinkMatch = block.match(
+      /<a[^>]+class=["'][^"']*link-outer[^"']*["'][^>]+href=["'](https?:\/\/[^"']+)["']/i
+    );
+    const url =
+      (ticketLinkMatch?.[1] && ticketLinkMatch[1] !== '#'
+        ? ticketLinkMatch[1].trim()
+        : undefined) ??
+      infoLinkMatch?.[1]?.trim() ??
+      LAST_TOUR_AGENDA_URL;
+
+    const imgMatch = block.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+    const soldOut = /agotad[oa]s?|sold\s*out/i.test(block);
+
+    const displayTitle = smartCaseAllCaps(rawTitle);
+    const extracted = extractArtistAndSupports(displayTitle, {
+      venueName: venue.name,
+      municipality: venue.city,
+    });
+    if (extracted.lineup.length === 0) continue;
+
+    const dateKey = `${String(year).padStart(4, '0')}-${String(month).padStart(
+      2,
+      '0'
+    )}-${String(day).padStart(2, '0')}`;
+    const dedupKey = `${dateKey}::${venue.id}::${slugify(
+      extracted.title || displayTitle
+    )}`;
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+
+    for (const entry of extracted.lineup) {
+      const artistName = entry.artistName ?? extracted.artistName;
+      if (!artistsById.has(entry.artistId)) {
+        artistsById.set(entry.artistId, {
+          id: entry.artistId,
+          name: artistName,
+          status: 'neutral',
+          source: 'manual',
+          tags: [],
+        });
+      }
+    }
+
+    events.push({
+      id: `vn-lasttour-${dateKey}-${slugify(venue.city)}-${slugify(
+        extracted.title || displayTitle
+      ).slice(0, 32)}`,
+      title: extracted.title || displayTitle,
+      kind: extracted.inferredKind,
+      venueId: venue.id,
+      startsAt,
+      lineup: extracted.lineup,
+      url,
+      source: 'venues_json',
+      soldOut: soldOut || undefined,
+      imageUrl: imgMatch?.[1]?.trim(),
+      venueName: venue.name,
+      municipality: venue.city,
+      venueLat: venue.lat,
+      venueLng: venue.lng,
+    });
+  }
+
+  return {
+    events,
+    venues: Array.from(venuesById.values()),
+    artists: Array.from(artistsById.values()),
+  };
+}
+
+interface DabadabaSchemaEventItem {
+  name?: string;
+  url?: string;
+  startDate?: string;
+  endDate?: string;
+  description?: string;
+  image?: string | string[];
+  eventStatus?: string;
+  performer?: Array<{ name?: string }> | { name?: string };
+}
+
+interface DabadabaSchemaItemList {
+  itemListElement?: Array<{
+    item?: DabadabaSchemaEventItem;
+  }>;
+}
+
+/**
+ * Pure parser for Dabadaba Donostia (`https://dabadabass.com/events/page/N`),
+ * reading its official `schema.org` JSON-LD `ItemList` with performers, exact
+ * start times, prices, and posters.
+ */
+export function parseDabadabaEventsHtml(
+  html: string,
+  now: Date = new Date()
+): EventsProviderResult {
+  const venue = resolveVenue({
+    rawVenueName: 'Dabadaba',
+    municipality: 'Donostia',
+  });
+
+  const scriptMatch =
+    html.match(
+      /<script[^>]*data-dabadaba-event-schema=["']1["'][^>]*>([\s\S]*?)<\/script>/i
+    ) ??
+    html.match(
+      /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?"@type"\s*:\s*"ItemList"[\s\S]*?)<\/script>/i
+    );
+  if (!scriptMatch?.[1]) {
+    return { events: [], venues: [], artists: [] };
+  }
+
+  let parsed: DabadabaSchemaItemList;
+  try {
+    parsed = JSON.parse(scriptMatch[1]) as DabadabaSchemaItemList;
+  } catch {
+    return { events: [], venues: [], artists: [] };
+  }
+
+  const events: Event[] = [];
+  const artistsById = new Map<string, Artist>();
+  const seenKeys = new Set<string>();
+
+  for (const wrapper of parsed.itemListElement ?? []) {
+    const item = wrapper?.item;
+    if (!item?.name || !item?.startDate) continue;
+    if (
+      item.eventStatus &&
+      /EventCancelled/i.test(item.eventStatus)
+    ) {
+      continue;
+    }
+
+    const rawTitle = decodeHtmlEntities(item.name).replace(/\s+/g, ' ').trim();
+    if (!rawTitle || NON_MUSIC_VENUE_EVENT_REGEX.test(rawTitle)) continue;
+
+    const startsAt = item.startDate.trim();
+    if (!isUpcomingOrToday(startsAt, now)) continue;
+
+    const rawPerformers = Array.isArray(item.performer)
+      ? item.performer
+      : item.performer
+      ? [item.performer]
+      : [];
+
+    const performerNames: string[] = [];
+    const seenPerformer = new Set<string>();
+    for (const p of rawPerformers) {
+      const name = decodeHtmlEntities(p?.name ?? '').replace(/\s+/g, ' ').trim();
+      const key = normalizeText(name);
+      if (!name || !key || seenPerformer.has(key)) continue;
+      seenPerformer.add(key);
+      performerNames.push(smartCaseAllCaps(name));
+    }
+
+    let lineup: EventLineupEntry[];
+    let inferredKind: EventKind = 'concert';
+    if (performerNames.length > 0) {
+      lineup = performerNames.map((name, idx) => {
+        const artistId = `a-live-${slugify(name) || 'dabadaba'}`;
+        if (!artistsById.has(artistId)) {
+          artistsById.set(artistId, {
+            id: artistId,
+            name,
+            status: 'neutral',
+            source: 'manual',
+            tags: [],
+          });
+        }
+        return {
+          artistId,
+          artistName: name,
+          role: idx === 0 ? 'headliner' : 'artist',
+        };
+      });
+    } else {
+      const extracted = extractArtistAndSupports(smartCaseAllCaps(rawTitle), {
+        venueName: venue.name,
+        municipality: venue.city,
+      });
+      if (extracted.lineup.length === 0) continue;
+      lineup = extracted.lineup;
+      inferredKind = extracted.inferredKind;
+      for (const entry of lineup) {
+        const name = entry.artistName ?? extracted.artistName;
+        if (!artistsById.has(entry.artistId)) {
+          artistsById.set(entry.artistId, {
+            id: entry.artistId,
+            name,
+            status: 'neutral',
+            source: 'manual',
+            tags: [],
+          });
+        }
+      }
+    }
+
+    const dateKey = startsAt.slice(0, 10);
+    const dedupKey = `${dateKey}::${slugify(rawTitle)}`;
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+
+    const hourMatch = startsAt.match(/T(\d{2}):/);
+    const hour = hourMatch ? Number.parseInt(hourMatch[1], 10) : 21;
+    const isClub =
+      hour >= 23 ||
+      hour <= 4 ||
+      /\b(?:club|dj|techno|house|rave|electro|noche|gauean|party|fiesta)\b/i.test(
+        rawTitle
+      );
+
+    const desc = decodeHtmlEntities(item.description ?? '');
+    const priceMatch = desc.match(/(\d+(?:[.,]\d{1,2})?)\s*€/);
+    const priceLabel = priceMatch
+      ? `${priceMatch[1].replace('.', ',')} €`
+      : /\bgratis|free|doan|libre\b/i.test(desc)
+      ? 'Gratis'
+      : undefined;
+    const soldOut = /agotad[oa]s?|sold\s*out|agortuta/i.test(
+      `${rawTitle} ${desc}`
+    );
+
+    const imageUrl =
+      typeof item.image === 'string'
+        ? item.image.trim()
+        : Array.isArray(item.image) && typeof item.image[0] === 'string'
+        ? item.image[0].trim()
+        : undefined;
+
+    events.push({
+      id: `vn-dabadaba-${dateKey}-${slugify(rawTitle).slice(0, 36)}`,
+      title: smartCaseAllCaps(rawTitle),
+      kind: isClub ? 'club' : inferredKind,
+      venueId: venue.id,
+      startsAt,
+      lineup,
+      url: item.url?.trim() || DABADABA_EVENTS_URL,
+      source: 'venues_json',
+      priceLabel,
+      soldOut: soldOut || undefined,
+      imageUrl,
+      venueName: venue.name,
+      municipality: venue.city,
+      venueLat: venue.lat,
+      venueLng: venue.lng,
+    });
+  }
+
+  return {
+    events,
+    venues: events.length > 0 ? [venue] : [],
+    artists: Array.from(artistsById.values()),
+  };
+}
+
+interface RawPrimaveraTourDate {
+  date?: string;
+  city?: string;
+  venue?: string;
+  state?: string;
+  price?: number | null;
+  currency?: string;
+  posLink?: string | null;
+}
+
+interface RawPrimaveraTour {
+  eventPageSlug?: string;
+  artist?: { en?: string; es?: string; ca?: string; pt?: string } | string;
+  image?: { en?: string; es?: string; ca?: string; pt?: string } | string;
+  genres?: string[];
+  dates?: RawPrimaveraTourDate[];
+  priceFrom?: number | null;
+  currency?: string;
+}
+
+function extractBalancedJsonObject(
+  source: string,
+  openBraceIdx: number
+): string | null {
+  if (openBraceIdx < 0 || source[openBraceIdx] !== '{') return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = openBraceIdx; i < source.length; i += 1) {
+    const ch = source[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return source.slice(openBraceIdx, i + 1);
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Pure parser for Primavera Tours (`https://www.primaverasound.com/es/tours`),
+ * extracting its embedded `"toursFeed"` JSON payload with artist names, genres,
+ * venues, prices, sold-out flags, posters, and direct ticket URLs.
+ */
+export function parsePrimaveraToursHtml(
+  html: string,
+  now: Date = new Date()
+): EventsProviderResult {
+  const markerIdx = html.indexOf('"toursFeed"');
+  if (markerIdx < 0) return { events: [], venues: [], artists: [] };
+
+  const openBraceIdx = html.indexOf('{', markerIdx + '"toursFeed"'.length);
+  const rawJson = extractBalancedJsonObject(html, openBraceIdx);
+  if (!rawJson) return { events: [], venues: [], artists: [] };
+
+  let parsed: { tours?: RawPrimaveraTour[] };
+  try {
+    parsed = JSON.parse(rawJson) as { tours?: RawPrimaveraTour[] };
+  } catch {
+    return { events: [], venues: [], artists: [] };
+  }
+
+  const events: Event[] = [];
+  const venuesById = new Map<string, Venue>();
+  const artistsById = new Map<string, Artist>();
+  const seenKeys = new Set<string>();
+
+  for (const tour of parsed.tours ?? []) {
+    const artistName =
+      typeof tour.artist === 'string'
+        ? tour.artist.trim()
+        : (tour.artist?.es || tour.artist?.en || tour.artist?.ca || '').trim();
+    if (!artistName) continue;
+
+    const rawImage =
+      typeof tour.image === 'string'
+        ? tour.image.trim()
+        : (tour.image?.es || tour.image?.en || tour.image?.ca || '').trim();
+    const imageUrl =
+      rawImage && /^https?:\/\//i.test(rawImage) ? rawImage : undefined;
+
+    const tags = normalizeGenreTags(tour.genres ?? [], { maxTags: 5 });
+    const displayArtist = smartCaseAllCaps(artistName);
+
+    for (const d of tour.dates ?? []) {
+      if (!d?.date || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) continue;
+      const [y, m, day] = d.date.split('-').map((n) => Number.parseInt(n, 10));
+      const startsAt = buildLocalIsoDateTime(y, m, day, 21, 0);
+      if (!isUpcomingOrToday(startsAt, now)) continue;
+
+      const rawCity = (d.city ?? '').trim();
+      const cityInfo = LAST_TOUR_ALLOWED_CITIES[normalizeText(rawCity)];
+      if (!cityInfo) continue;
+
+      const rawVenue = (d.venue ?? '').trim();
+      const venue = resolveVenue({
+        rawVenueName: rawVenue || `${cityInfo.city} (Primavera Tours)`,
+        municipality: cityInfo.city,
+        lat: cityInfo.lat,
+        lng: cityInfo.lng,
+      });
+      if (!venue.country || venue.country === 'España') {
+        venue.country = cityInfo.country;
+      }
+      venuesById.set(venue.id, venue);
+
+      const extracted = extractArtistAndSupports(displayArtist, {
+        venueName: venue.name,
+        municipality: venue.city,
+      });
+      if (extracted.lineup.length === 0) continue;
+
+      const dedupKey = `${d.date}::${venue.id}::${slugify(displayArtist)}`;
+      if (seenKeys.has(dedupKey)) continue;
+      seenKeys.add(dedupKey);
+
+      for (const entry of extracted.lineup) {
+        const name = entry.artistName ?? extracted.artistName;
+        if (!artistsById.has(entry.artistId)) {
+          artistsById.set(entry.artistId, {
+            id: entry.artistId,
+            name,
+            status: 'neutral',
+            source: 'manual',
+            tags: tags.slice(0, 4),
+          });
+        }
+      }
+
+      const soldOut = Boolean(d.state && /sold\s*out/i.test(d.state));
+      const priceNum =
+        typeof d.price === 'number' && d.price > 0
+          ? d.price
+          : typeof tour.priceFrom === 'number' && tour.priceFrom > 0
+          ? tour.priceFrom
+          : null;
+      const currencySymbol =
+        (d.currency ?? tour.currency ?? 'EUR').toUpperCase() === 'GBP'
+          ? '£'
+          : '€';
+      const priceLabel = priceNum
+        ? `${String(priceNum).replace('.', ',')} ${currencySymbol}`
+        : undefined;
+
+      const url =
+        d.posLink && /^https?:\/\//i.test(d.posLink.trim())
+          ? d.posLink.trim()
+          : tour.eventPageSlug
+          ? `https://www.primaverasound.com/es/tours/${tour.eventPageSlug}`
+          : PRIMAVERA_TOURS_URL;
+
+      events.push({
+        id: `vn-primaveratours-${d.date}-${slugify(venue.city)}-${slugify(
+          displayArtist
+        ).slice(0, 32)}`,
+        title: displayArtist,
+        kind: extracted.inferredKind,
+        venueId: venue.id,
+        startsAt,
+        lineup: extracted.lineup,
+        url,
+        source: 'venues_json',
+        priceLabel,
+        soldOut: soldOut || undefined,
+        imageUrl,
+        inferredTags: tags.length > 0 ? tags : undefined,
+        venueName: venue.name,
+        municipality: venue.city,
+        venueLat: venue.lat,
+        venueLng: venue.lng,
+      });
+    }
+  }
+
+  return {
+    events,
+    venues: Array.from(venuesById.values()),
+    artists: Array.from(artistsById.values()),
+  };
+}
+
+/**
+ * Provider aggregating high-value Basque & Spanish live music venues/promoters:
+ * 1. Stereorocks (`stereorocks.eus` + `kafeantzokia.eus/es/agenda/`)
+ * 2. Kafe Antzokia full agenda (`kafeantzokia.eus/es/agenda/feed/`)
+ * 3. Santana 27 (`santana27.com/conciertos/`)
+ * 4. Dabadaba Donostia (`dabadabass.com/events/page/1..5`)
+ * 5. Last Tour (`lasttour.org/es/agenda/`)
+ * 6. Primavera Tours (`primaverasound.com/es/tours`)
+ * 7. Dantz Point & Dantz Festival (`dantz.eu/agenda`)
+ * 8. Bar Lumière Bilbao (`data/lumiere-cache.json`)
+ */
 export class BasqueKeyVenuesProvider implements EventsProvider {
   readonly sourceId = 'venues_json' as const;
   private readonly timeoutMs: number;
@@ -809,22 +1738,62 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
       allEvents.push(...res.events);
     };
 
-    // 1. Stereorocks (stereorocks.eus + Kafe Antzokia agenda cross-check)
+    // 1. Stereorocks + Kafe Antzokia full agenda (RSS feed + page 1 thumbnails)
     const srHtml = await this.fetchHtml(STEREOROCKS_URL);
     await sleep(250);
     const kaHtml = await this.fetchHtml(KAFE_ANTZOKIA_AGENDA_URL);
     if (srHtml || kaHtml) {
       mergeResult(parseStereorocksHtml(srHtml ?? '', kaHtml ?? undefined, now));
     }
+    await sleep(250);
+    const kaFeedXml = await this.fetchHtml(KAFE_ANTZOKIA_FEED_URL);
+    if (kaFeedXml) {
+      mergeResult(parseKafeAntzokiaFeedXml(kaFeedXml, kaHtml ?? undefined, now));
+    }
 
-    // 2. Dantz Agenda (Dantz Point + Dantz Festival)
+    // 2. Santana 27 full concert agenda (Bilbao)
+    await sleep(250);
+    const santanaHtml = await this.fetchHtml(SANTANA27_CONCIERTOS_URL);
+    if (santanaHtml) {
+      mergeResult(parseSantana27Html(santanaHtml, now));
+    }
+
+    // 3. Dabadaba Donostia (paginated schema.org JSON-LD agenda, up to 5 pages)
+    for (let page = 1; page <= 5; page += 1) {
+      await sleep(200);
+      const url =
+        page === 1
+          ? DABADABA_EVENTS_URL
+          : `${DABADABA_EVENTS_URL}/page/${page}`;
+      const dabadabaHtml = await this.fetchHtml(url);
+      if (!dabadabaHtml) break;
+      const parsedPage = parseDabadabaEventsHtml(dabadabaHtml, now);
+      if (parsedPage.events.length === 0) break;
+      mergeResult(parsedPage);
+    }
+
+    // 4. Last Tour agenda (Euskadi + Madrid/BCN/Lisbon/Porto/London tours)
+    await sleep(250);
+    const lastTourHtml = await this.fetchHtml(LAST_TOUR_AGENDA_URL);
+    if (lastTourHtml) {
+      mergeResult(parseLastTourAgendaHtml(lastTourHtml, now));
+    }
+
+    // 5. Primavera Tours (Spain / Bilbao / Madrid / Barcelona tours)
+    await sleep(250);
+    const primaveraToursHtml = await this.fetchHtml(PRIMAVERA_TOURS_URL);
+    if (primaveraToursHtml) {
+      mergeResult(parsePrimaveraToursHtml(primaveraToursHtml, now));
+    }
+
+    // 6. Dantz Agenda (Dantz Point + Dantz Festival)
     await sleep(250);
     const dantzHtml = await this.fetchHtml(DANTZ_AGENDA_URL);
     if (dantzHtml) {
       mergeResult(parseDantzAgendaHtml(dantzHtml, now));
     }
 
-    // 3. Bar Lumière Bilbao (cached Gemini grounding)
+    // 7. Bar Lumière Bilbao (cached Gemini grounding)
     mergeResult(await this.loadLumiereEvents(now));
 
     const filteredEvents = filterEventsByQuery(allEvents, venuesById, query);

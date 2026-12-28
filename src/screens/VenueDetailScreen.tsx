@@ -1,16 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { haversineDistanceKm } from '../scoring';
 import { useAppState } from '../state/AppStateContext';
+import { isEventPast } from '../state/search';
 import { selectEventsForVenue } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import { openExternalUrl } from '../utils/deepLinks';
-import { formatDistanceKm } from '../utils/format';
+import { formatDistanceKm, getTodayDateKey } from '../utils/format';
 
 type VenueRoute = RouteProp<RootStackParamList, 'VenueDetail'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -22,10 +23,62 @@ export const VenueDetailScreen: React.FC = () => {
     useAppState();
 
   const venue = state.venuesById[route.params.venueId];
-  const venueEvents = useMemo(
-    () => selectEventsForVenue(state, route.params.venueId),
-    [state, route.params.venueId]
+  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const [showAllPast, setShowAllPast] = useState(false);
+
+  const allVenueEvents = useMemo(
+    () =>
+      selectEventsForVenue(
+        {
+          artistsById: state.artistsById,
+          venuesById: state.venuesById,
+          eventsById: state.eventsById,
+          homeLocation: state.homeLocation,
+          scoringWeights: state.scoringWeights,
+          dislikedStyles: state.onboardingProfile.dislikedStyles,
+        },
+        route.params.venueId
+      ),
+    [
+      state.artistsById,
+      state.venuesById,
+      state.eventsById,
+      state.homeLocation,
+      state.scoringWeights,
+      state.onboardingProfile.dislikedStyles,
+      route.params.venueId,
+    ]
   );
+
+  const { upcomingEvents, pastEvents } = useMemo(() => {
+    const upcoming: typeof allVenueEvents = [];
+    const past: typeof allVenueEvents = [];
+    for (const item of allVenueEvents) {
+      if (isEventPast(item.event, todayKey)) {
+        past.push(item);
+      } else {
+        upcoming.push(item);
+      }
+    }
+    past.sort((a, b) => b.event.startsAt.localeCompare(a.event.startsAt));
+    return { upcomingEvents: upcoming, pastEvents: past };
+  }, [allVenueEvents, todayKey]);
+
+  const handleOpenEvent = useCallback(
+    (eventId: string, forDay?: string) => {
+      navigation.navigate('EventDetail', { eventId, forDay });
+    },
+    [navigation]
+  );
+
+  const handleOpenArtist = useCallback(
+    (artistId: string) => {
+      navigation.navigate('ArtistDetail', { artistId });
+    },
+    [navigation]
+  );
+
+  const noopPressVenue = useCallback(() => {}, []);
 
   if (!venue) {
     return (
@@ -91,32 +144,63 @@ export const VenueDetailScreen: React.FC = () => {
       </View>
 
       <Text style={styles.sectionTitle}>
-        Próxima programación ({venueEvents.length})
+        Próxima programación ({upcomingEvents.length})
       </Text>
 
-      {venueEvents.length === 0 ? (
+      {upcomingEvents.length === 0 ? (
         <View style={styles.emptyBox}>
           <Text style={styles.emptyText}>
             No hay conciertos próximos activos en {venue.name}.
           </Text>
         </View>
       ) : (
-        venueEvents.map((item) => (
+        upcomingEvents.map((item) => (
           <EventCard
             key={item.event.id}
             scored={item}
             homeCity={state.homeLocation.city}
-            onPressEvent={(eventId, forDay) =>
-              navigation.navigate('EventDetail', { eventId, forDay })
-            }
-            onPressArtist={(artistId) =>
-              navigation.navigate('ArtistDetail', { artistId })
-            }
-            onPressVenue={() => {}}
+            onPressEvent={handleOpenEvent}
+            onPressArtist={handleOpenArtist}
+            onPressVenue={noopPressVenue}
             onToggleArtistStatus={toggleArtistStatus}
             onToggleIntent={toggleEventIntent}
           />
         ))
+      )}
+
+      {pastEvents.length > 0 && (
+        <View style={styles.pastSection}>
+          <Text style={styles.sectionTitle}>
+            Ediciones / eventos pasados ({pastEvents.length})
+          </Text>
+          {(showAllPast ? pastEvents : pastEvents.slice(0, 5)).map((item) => (
+            <EventCard
+              key={item.event.id}
+              scored={item}
+              homeCity={state.homeLocation.city}
+              onPressEvent={handleOpenEvent}
+              onPressArtist={handleOpenArtist}
+              onPressVenue={noopPressVenue}
+              onToggleArtistStatus={toggleArtistStatus}
+              onToggleIntent={toggleEventIntent}
+            />
+          ))}
+          {pastEvents.length > 5 && (
+            <Pressable
+              onPress={() => setShowAllPast((prev) => !prev)}
+              style={({ pressed }) => [
+                styles.showMorePastBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.showMorePastText}>
+                {showAllPast
+                  ? 'Mostrar menos'
+                  : `Ver los ${pastEvents.length} eventos pasados`}
+              </Text>
+            </Pressable>
+          )}
+        </View>
       )}
     </ScrollView>
   );
@@ -223,6 +307,24 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 13,
     color: COLORS.textMuted,
+  },
+  pastSection: {
+    marginTop: SPACING.lg,
+  },
+  showMorePastBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    marginTop: SPACING.xs,
+  },
+  showMorePastText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.accent,
   },
   pressed: {
     opacity: 0.78,

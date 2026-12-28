@@ -1,14 +1,23 @@
 import {
+  BROAD_UMBRELLA_TAGS,
   buildMonthlyHeatmap,
   DEFAULT_SCORING_WEIGHTS,
+  filterDaySectionsByDistance,
   groupEventsByDay,
   haversineDistanceKm,
+  MIN_SUBGENRE_MUTE_CONSENSUS,
   normalizeTag,
+  parseExplicitDislikedTags,
+  prepareScoringData,
   rankEvents,
   scoreEvent,
+  STRONG_NEGATIVE_CATEGORY_TAGS,
   type GroupByDayOptions,
+  type PreparedScoringData,
   type ScoringContext,
 } from '../scoring';
+
+export { filterDaySectionsByDistance };
 import type {
   Artist,
   Event,
@@ -28,15 +37,77 @@ export interface SelectorInput {
   eventsById: Record<string, Event>;
   homeLocation: UserLocation;
   scoringWeights: ScoringWeights;
+  dislikedStyles?: string;
+  onboardingProfile?: { dislikedStyles?: string };
 }
 
+function resolveDislikedStyles(input: SelectorInput): string | undefined {
+  return input.dislikedStyles ?? input.onboardingProfile?.dislikedStyles;
+}
+
+function compareIso(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+interface CachedPreparedEntry {
+  artistsById: Record<string, Artist>;
+  venuesById: Record<string, Venue>;
+  eventsById: Record<string, Event>;
+  homeLocation: UserLocation;
+  dislikedStyles: string | undefined;
+  allEvents: Event[];
+  prepared: PreparedScoringData;
+}
+
+let cachedPreparedEntry: CachedPreparedEntry | null = null;
+
 export function buildScoringContext(input: SelectorInput): ScoringContext {
-  return {
+  const dislikedStyles = resolveDislikedStyles(input);
+
+  if (
+    cachedPreparedEntry &&
+    cachedPreparedEntry.artistsById === input.artistsById &&
+    cachedPreparedEntry.venuesById === input.venuesById &&
+    cachedPreparedEntry.eventsById === input.eventsById &&
+    cachedPreparedEntry.homeLocation === input.homeLocation &&
+    cachedPreparedEntry.dislikedStyles === dislikedStyles
+  ) {
+    return {
+      artistsById: input.artistsById,
+      venuesById: input.venuesById,
+      allEvents: cachedPreparedEntry.allEvents,
+      homeLocation: input.homeLocation,
+      dislikedStyles,
+      prepared: cachedPreparedEntry.prepared,
+    };
+  }
+
+  const allEvents =
+    cachedPreparedEntry && cachedPreparedEntry.eventsById === input.eventsById
+      ? cachedPreparedEntry.allEvents
+      : Object.values(input.eventsById);
+
+  const ctx: ScoringContext = {
     artistsById: input.artistsById,
     venuesById: input.venuesById,
-    allEvents: Object.values(input.eventsById),
+    allEvents,
     homeLocation: input.homeLocation,
+    dislikedStyles,
   };
+  const prepared = prepareScoringData(ctx);
+  ctx.prepared = prepared;
+
+  cachedPreparedEntry = {
+    artistsById: input.artistsById,
+    venuesById: input.venuesById,
+    eventsById: input.eventsById,
+    homeLocation: input.homeLocation,
+    dislikedStyles,
+    allEvents,
+    prepared,
+  };
+
+  return ctx;
 }
 
 /**
@@ -140,12 +211,24 @@ export function selectScoredEventById(
 /**
  * Events explicitly marked as `interested` ("Me encaja"), ordered chronologically.
  */
-export function selectInterestedEvents(input: SelectorInput): ScoredEvent[] {
+export function selectInterestedEvents(
+  input: SelectorInput,
+  todayKey?: string
+): ScoredEvent[] {
   const ctx = buildScoringContext(input);
+  const matching = ctx.allEvents.filter((event) => {
+    if (event.hidden || event.intent !== 'interested') return false;
+    if (todayKey) {
+      const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
+      if (endDateKey && endDateKey < todayKey) return false;
+    }
+    return true;
+  });
+  if (matching.length === 0) return [];
+
   const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
 
-  return ctx.allEvents
-    .filter((event) => !event.hidden && event.intent === 'interested')
+  return matching
     .map((event) =>
       scoreEvent(event, ctx, weights, {
         includeDistantNoise: true,
@@ -153,7 +236,30 @@ export function selectInterestedEvents(input: SelectorInput): ScoredEvent[] {
       })
     )
     .filter((item): item is ScoredEvent => Boolean(item))
-    .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt));
+    .sort((a, b) => compareIso(a.event.startsAt, b.event.startsAt));
+}
+
+/**
+ * Past events explicitly marked as `attended` ("Fui"), ordered newest-first.
+ */
+export function selectAttendedEvents(input: SelectorInput): ScoredEvent[] {
+  const ctx = buildScoringContext(input);
+  const matching = ctx.allEvents.filter(
+    (event) => !event.hidden && event.intent === 'attended'
+  );
+  if (matching.length === 0) return [];
+
+  const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
+
+  return matching
+    .map((event) =>
+      scoreEvent(event, ctx, weights, {
+        includeDistantNoise: true,
+        includePassed: true,
+      })
+    )
+    .filter((item): item is ScoredEvent => Boolean(item))
+    .sort((a, b) => compareIso(b.event.startsAt, a.event.startsAt));
 }
 
 /**
@@ -162,10 +268,14 @@ export function selectInterestedEvents(input: SelectorInput): ScoredEvent[] {
  */
 export function selectPassedEvents(input: SelectorInput): ScoredEvent[] {
   const ctx = buildScoringContext(input);
+  const matching = ctx.allEvents.filter(
+    (event) => !event.hidden && event.intent === 'passed'
+  );
+  if (matching.length === 0) return [];
+
   const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
 
-  return ctx.allEvents
-    .filter((event) => !event.hidden && event.intent === 'passed')
+  return matching
     .map((event) =>
       scoreEvent(event, ctx, weights, {
         includeDistantNoise: true,
@@ -173,7 +283,7 @@ export function selectPassedEvents(input: SelectorInput): ScoredEvent[] {
       })
     )
     .filter((item): item is ScoredEvent => Boolean(item))
-    .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt));
+    .sort((a, b) => compareIso(a.event.startsAt, b.event.startsAt));
 }
 
 export interface LearnedTagItem {
@@ -228,15 +338,17 @@ export function selectLearnedTagsProfile(
     }
   }
 
-  for (const event of Object.values(input.eventsById)) {
-    if (!event.inferredTags || event.inferredTags.length === 0) continue;
-    if (event.lineup.length !== 1) continue;
-    const soleId = event.lineup[0]?.artistId;
-    const tagMap = soleId ? mutedArtistTags.get(soleId) : undefined;
-    if (!tagMap) continue;
-    for (const rawTag of event.inferredTags) {
-      const key = normalizeTag(rawTag);
-      if (key && !tagMap.has(key)) tagMap.set(key, rawTag.trim());
+  if (mutedArtistTags.size > 0) {
+    for (const event of Object.values(input.eventsById)) {
+      if (!event.inferredTags || event.inferredTags.length === 0) continue;
+      if (event.lineup.length !== 1) continue;
+      const soleId = event.lineup[0]?.artistId;
+      const tagMap = soleId ? mutedArtistTags.get(soleId) : undefined;
+      if (!tagMap) continue;
+      for (const rawTag of event.inferredTags) {
+        const key = normalizeTag(rawTag);
+        if (key && !tagMap.has(key)) tagMap.set(key, rawTag.trim());
+      }
     }
   }
 
@@ -255,6 +367,65 @@ export function selectLearnedTagsProfile(
     }
   }
 
+  const explicitDisliked = parseExplicitDislikedTags(
+    resolveDislikedStyles(input)
+  );
+
+  // Only expose tags that are actually penalized by scoring.ts:
+  // - Format categories (tributo, coral, clasica, ...) unless outweighed by positive likes/loves
+  // - Explicit disliked styles from onboarding (when no positive weight overrides them)
+  // - Specific subgenres (never broad umbrella genres) with >= MIN_SUBGENRE_MUTE_CONSENSUS muted & 0 positive
+  const effectiveMutedMap = new Map<string, { label: string; weight: number; artistCount: number }>();
+
+  for (const [key, entry] of mutedMap.entries()) {
+    const positiveWeight = positiveMap.get(key)?.weight ?? 0;
+    const isStrongCat = STRONG_NEGATIVE_CATEGORY_TAGS.has(key);
+    const isExplicit = explicitDisliked.has(key);
+
+    if (isStrongCat) {
+      if (isExplicit || entry.count * 2 > positiveWeight) {
+        effectiveMutedMap.set(key, {
+          label: entry.label,
+          weight: entry.count + (isExplicit ? 2 : 0),
+          artistCount: entry.count,
+        });
+      }
+      continue;
+    }
+
+    if (isExplicit && positiveWeight === 0) {
+      effectiveMutedMap.set(key, {
+        label: entry.label,
+        weight: entry.count + 2,
+        artistCount: entry.count,
+      });
+      continue;
+    }
+
+    if (
+      !BROAD_UMBRELLA_TAGS.has(key) &&
+      entry.count >= MIN_SUBGENRE_MUTE_CONSENSUS &&
+      positiveWeight === 0
+    ) {
+      effectiveMutedMap.set(key, {
+        label: entry.label,
+        weight: entry.count,
+        artistCount: entry.count,
+      });
+    }
+  }
+
+  for (const key of explicitDisliked) {
+    if (effectiveMutedMap.has(key)) continue;
+    const positiveWeight = positiveMap.get(key)?.weight ?? 0;
+    if (!STRONG_NEGATIVE_CATEGORY_TAGS.has(key) && positiveWeight > 0) continue;
+    effectiveMutedMap.set(key, {
+      label: key,
+      weight: 2,
+      artistCount: 0,
+    });
+  }
+
   const positive: LearnedTagItem[] = Array.from(positiveMap.entries())
     .map(([key, entry]) => ({
       key,
@@ -268,12 +439,12 @@ export function selectLearnedTagsProfile(
       return a.label.localeCompare(b.label);
     });
 
-  const muted: LearnedTagItem[] = Array.from(mutedMap.entries())
+  const muted: LearnedTagItem[] = Array.from(effectiveMutedMap.entries())
     .map(([key, entry]) => ({
       key,
       label: entry.label,
-      weight: entry.count,
-      artistCount: entry.count,
+      weight: entry.weight,
+      artistCount: entry.artistCount,
     }))
     .sort((a, b) => {
       if (b.weight !== a.weight) return b.weight - a.weight;
@@ -330,15 +501,17 @@ export function selectEventsForVenue(
   venueId: string
 ): ScoredEvent[] {
   const ctx = buildScoringContext(input);
+  const matching = ctx.allEvents.filter((event) => event.venueId === venueId);
+  if (matching.length === 0) return [];
+
   const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
 
-  return ctx.allEvents
-    .filter((event) => event.venueId === venueId)
+  return matching
     .map((event) =>
       scoreEvent(event, ctx, weights, { includeDistantNoise: true })
     )
     .filter((item): item is ScoredEvent => Boolean(item))
-    .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt));
+    .sort((a, b) => compareIso(a.event.startsAt, b.event.startsAt));
 }
 
 export function selectEventsForArtist(
@@ -346,15 +519,17 @@ export function selectEventsForArtist(
   artistId: string
 ): ScoredEvent[] {
   const ctx = buildScoringContext(input);
+  const matching = ctx.allEvents.filter((event) =>
+    event.lineup.some((entry) => entry.artistId === artistId)
+  );
+  if (matching.length === 0) return [];
+
   const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
 
-  return ctx.allEvents
-    .filter((event) =>
-      event.lineup.some((entry) => entry.artistId === artistId)
-    )
+  return matching
     .map((event) =>
       scoreEvent(event, ctx, weights, { includeDistantNoise: true })
     )
     .filter((item): item is ScoredEvent => Boolean(item))
-    .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt));
+    .sort((a, b) => compareIso(a.event.startsAt, b.event.startsAt));
 }

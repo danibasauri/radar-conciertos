@@ -1,13 +1,26 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import {
   useNavigation,
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  ArtistPreviewButton,
+  ArtistPreviewInlineBar,
+} from '../components/ArtistPreviewControls';
 import { ArtistStatusBar } from '../components/ArtistStatusBar';
+import { MicroSparkBurst, PopScale } from '../components/GamificationEffects';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import {
   getEventDateKeys,
@@ -18,13 +31,19 @@ import {
 import { useAppState } from '../state/AppStateContext';
 import { selectScoredEventById } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
-import type { Artist, EventLineupEntry, EventSource } from '../types';
+import type {
+  Artist,
+  ArtistStatus,
+  EventLineupEntry,
+  EventSource,
+} from '../types';
 import { openExternalUrl } from '../utils/deepLinks';
 import {
   formatDistanceKm,
   formatEventDate,
   formatFestivalDates,
   formatShortDateKey,
+  getTodayDateKey,
   isDirectTicketUrl,
   parseTicketInfo,
 } from '../utils/format';
@@ -46,6 +65,7 @@ function getSourceLabel(source: EventSource): string | null {
   if (source === 'resident_advisor') return 'Resident Advisor';
   if (source === 'skiddle') return 'Skiddle';
   if (source === 'venues_json') return 'Sala oficial';
+  if (source === 'past_archive') return 'Hemeroteca';
   if (source === 'gemini_search') return 'Festivales';
   if (source === 'jambase') return 'JamBase';
   if (source === 'ticketmaster') return 'Ticketmaster';
@@ -60,6 +80,83 @@ function statusSortRank(artist: Artist): number {
   if (artist.status === 'neutral') return 3;
   return 4; // muted last so user can still review & unmute
 }
+
+interface LineupArtistCardProps {
+  row: ResolvedLineupRow;
+  showDays: boolean;
+  onPressArtist: (artistId: string) => void;
+  onChangeStatus: (artistId: string, status: ArtistStatus) => void;
+}
+
+const LineupArtistCard = React.memo<LineupArtistCardProps>(
+  ({ row, showDays, onPressArtist, onChangeStatus }) => {
+    const { artist, role, days, contributionPoints } = row;
+    const isMuted = artist.status === 'muted';
+    return (
+      <View style={[styles.artistCard, isMuted && styles.artistCardMuted]}>
+        <Pressable
+          onPress={() => onPressArtist(artist.id)}
+          style={({ pressed }) => [styles.artistCardTop, pressed && styles.pressed]}
+        >
+          <View style={styles.artistInfo}>
+            <View style={styles.artistNameRow}>
+              <Text style={styles.artistName}>{artist.name}</Text>
+              {role === 'headliner' && (
+                <View style={styles.rolePill}>
+                  <Text style={styles.rolePillText}>Headliner</Text>
+                </View>
+              )}
+              {showDays && days.length > 0 && (
+                <View style={styles.daySmallPill}>
+                  <Text style={styles.daySmallPillText}>
+                    {days.map(formatShortDateKey).join(' · ')}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {artist.tags.length > 0 && (
+              <Text style={styles.artistTags} numberOfLines={1}>
+                {artist.tags.slice(0, 4).join(' · ')}
+              </Text>
+            )}
+          </View>
+
+          <View style={styles.artistRight}>
+            {typeof contributionPoints === 'number' &&
+              contributionPoints !== 0 &&
+              !isMuted && (
+                <Text
+                  style={[
+                    styles.contribText,
+                    contributionPoints < 0 && styles.contribTextNeg,
+                  ]}
+                >
+                  {contributionPoints > 0
+                    ? `+${contributionPoints}`
+                    : contributionPoints}
+                </Text>
+              )}
+            <ArtistPreviewButton artistName={artist.name} size="sm" />
+            <Ionicons
+              name="chevron-forward"
+              size={16}
+              color={COLORS.textSubtle}
+            />
+          </View>
+        </Pressable>
+
+        <ArtistPreviewInlineBar artistNames={artist.name} />
+
+        <ArtistStatusBar
+          compact
+          status={artist.status}
+          onChange={(nextStatus) => onChangeStatus(artist.id, nextStatus)}
+        />
+      </View>
+    );
+  }
+);
 
 export const EventDetailScreen: React.FC = () => {
   const route = useRoute<DetailRoute>();
@@ -99,14 +196,52 @@ export const EventDetailScreen: React.FC = () => {
   const scored = useMemo(
     () =>
       event
-        ? selectScoredEventById(state, event.id, {
-            forDay: activeDayFilter ?? undefined,
-          })
+        ? selectScoredEventById(
+            {
+              artistsById: state.artistsById,
+              venuesById: state.venuesById,
+              eventsById: state.eventsById,
+              homeLocation: state.homeLocation,
+              scoringWeights: state.scoringWeights,
+              dislikedStyles: state.onboardingProfile.dislikedStyles,
+            },
+            event.id,
+            {
+              forDay: activeDayFilter ?? undefined,
+            }
+          )
         : null,
-    [state, event, activeDayFilter]
+    [
+      state.artistsById,
+      state.venuesById,
+      state.eventsById,
+      state.homeLocation,
+      state.scoringWeights,
+      state.onboardingProfile.dislikedStyles,
+      event,
+      activeDayFilter,
+    ]
   );
 
   const [imageError, setImageError] = useState(false);
+  const [cuadraBurstKey, setCuadraBurstKey] = useState(0);
+  const prevIntentRef = useRef(event?.intent);
+
+  useEffect(() => {
+    const intent = event?.intent;
+    if (
+      (intent === 'interested' || intent === 'attended') &&
+      prevIntentRef.current !== intent
+    ) {
+      setCuadraBurstKey((k) => k + 1);
+    }
+    prevIntentRef.current = intent;
+  }, [event?.intent]);
+  const frozenLineupOrderRef = useRef<{ key: string; ids: string[] } | null>(
+    null
+  );
+
+  const lineupOrderKey = `${event?.id ?? ''}::${activeDayFilter ?? '__all__'}`;
 
   const lineupRows = useMemo<ResolvedLineupRow[]>(() => {
     if (!event) return [];
@@ -145,7 +280,7 @@ export const EventDetailScreen: React.FC = () => {
       });
     }
 
-    return Array.from(byArtistId.values()).sort((a, b) => {
+    const sortedRows = Array.from(byArtistId.values()).sort((a, b) => {
       const rankDiff = statusSortRank(a.artist) - statusSortRank(b.artist);
       if (rankDiff !== 0) return rankDiff;
       const scoreA = a.contributionPoints ?? -999;
@@ -156,7 +291,40 @@ export const EventDetailScreen: React.FC = () => {
       if (headA !== headB) return headA - headB;
       return a.artist.name.localeCompare(b.artist.name);
     });
-  }, [event, activeDayFilter, state.artistsById, scored]);
+
+    // Freeze visual order while on this event/day view so voting like/love/muted
+    // updates the row in place instead of jumping it up or down the list.
+    if (
+      !frozenLineupOrderRef.current ||
+      frozenLineupOrderRef.current.key !== lineupOrderKey
+    ) {
+      frozenLineupOrderRef.current = {
+        key: lineupOrderKey,
+        ids: sortedRows.map((row) => row.artist.id),
+      };
+      return sortedRows;
+    }
+
+    const orderIndex = new Map(
+      frozenLineupOrderRef.current.ids.map((id, idx) => [id, idx])
+    );
+    const orderedRows = [...sortedRows].sort((a, b) => {
+      const idxA = orderIndex.get(a.artist.id);
+      const idxB = orderIndex.get(b.artist.id);
+      if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+      if (idxA !== undefined) return -1;
+      if (idxB !== undefined) return 1;
+      return 0;
+    });
+
+    for (const row of orderedRows) {
+      if (!orderIndex.has(row.artist.id)) {
+        frozenLineupOrderRef.current.ids.push(row.artist.id);
+      }
+    }
+
+    return orderedRows;
+  }, [event, activeDayFilter, lineupOrderKey, state.artistsById, scored]);
 
   const counts = useMemo(() => {
     let love = 0;
@@ -171,6 +339,31 @@ export const EventDetailScreen: React.FC = () => {
     }
     return { love, like, neutral, muted };
   }, [lineupRows]);
+
+  const handleOpenArtist = useCallback(
+    (artistId: string) => {
+      navigation.navigate('ArtistDetail', { artistId });
+    },
+    [navigation]
+  );
+
+  const keyExtractor = useCallback(
+    (row: ResolvedLineupRow) => row.artist.id,
+    []
+  );
+
+  const showRowDays = !activeDayFilter;
+  const renderLineupRow = useCallback(
+    ({ item }: { item: ResolvedLineupRow }) => (
+      <LineupArtistCard
+        row={item}
+        showDays={showRowDays}
+        onPressArtist={handleOpenArtist}
+        onChangeStatus={setArtistStatus}
+      />
+    ),
+    [showRowDays, handleOpenArtist, setArtistStatus]
+  );
 
   if (!event || !venue) {
     return (
@@ -191,25 +384,29 @@ export const EventDetailScreen: React.FC = () => {
   const sourceLabel = getSourceLabel(event.source);
   const startDateKey = event.startsAt.slice(0, 10);
   const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
+  const todayKey = getTodayDateKey();
+  const isPast = Boolean(endDateKey && endDateKey < todayKey);
+  const eventYear = event.editionYear ?? Number.parseInt(startDateKey.slice(0, 4), 10);
   const isMultiDay = Boolean(event.endsAt && endDateKey > startDateKey);
   const dateLabel = isMultiDay
     ? formatFestivalDates(startDateKey, endDateKey)
+    : isPast
+    ? formatFestivalDates(startDateKey, startDateKey)
     : formatEventDate(event.startsAt);
   const showImage = Boolean(event.imageUrl && !imageError);
   const ticketInfo = parseTicketInfo(event.priceLabel, event.soldOut);
 
-  return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-    >
+  const listHeader = (
+    <View style={styles.headerStack}>
       {/* Hero Card del evento */}
       <View style={styles.heroCard}>
         {showImage && event.imageUrl && (
           <Image
             source={{ uri: event.imageUrl }}
             style={styles.heroImage}
-            resizeMode="cover"
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            transition={120}
             onError={() => setImageError(true)}
           />
         )}
@@ -226,6 +423,13 @@ export const EventDetailScreen: React.FC = () => {
                     : 'CONCIERTO'}
                 </Text>
               </View>
+              {isPast && (
+                <View style={styles.pastYearPill}>
+                  <Text style={styles.pastYearPillText}>
+                    PASADO · {Number.isNaN(eventYear) ? '' : eventYear}
+                  </Text>
+                </View>
+              )}
               {sourceLabel && (
                 <View style={styles.sourcePill}>
                   <Text style={styles.sourcePillText}>{sourceLabel}</Text>
@@ -310,6 +514,18 @@ export const EventDetailScreen: React.FC = () => {
                 </Text>
               </View>
             )}
+            {(breakdown.attendedFestivalPoints ?? 0) > 0 && (
+              <View style={[styles.breakdownChip, styles.breakdownChipGold]}>
+                <Text style={styles.breakdownTextGold}>
+                  {breakdown.attendedFestivalYears &&
+                  breakdown.attendedFestivalYears.length > 0
+                    ? `Fuiste en ${breakdown.attendedFestivalYears
+                        .slice(0, 3)
+                        .join(', ')} +${breakdown.attendedFestivalPoints}`
+                    : `Festival asistido +${breakdown.attendedFestivalPoints}`}
+                </Text>
+              </View>
+            )}
             {breakdown.distancePenaltyPoints < 0 && (
               <View style={styles.breakdownChip}>
                 <Text style={styles.breakdownText}>
@@ -324,6 +540,16 @@ export const EventDetailScreen: React.FC = () => {
                 </Text>
               </View>
             )}
+            {(breakdown.coBillingPoints ?? 0) > 0 && (
+              <View style={[styles.breakdownChip, styles.breakdownChipAccent]}>
+                <Text style={styles.breakdownTextAccent}>
+                  {breakdown.coBillingRelatedArtists &&
+                  breakdown.coBillingRelatedArtists.length > 0
+                    ? `Afín a ${breakdown.coBillingRelatedArtists[0]} +${breakdown.coBillingPoints}`
+                    : `Escena cercana +${breakdown.coBillingPoints}`}
+                </Text>
+              </View>
+            )}
             {breakdown.intentBonusPoints > 0 && (
               <View style={[styles.breakdownChip, styles.breakdownChipAccent]}>
                 <Text style={styles.breakdownTextAccent}>
@@ -334,102 +560,156 @@ export const EventDetailScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Feedback del evento (Me encaja / Paso) + web oficial */}
+        {/* Feedback del evento (Fui para pasados; Me cuadra / Paso para próximos) + web oficial */}
         <View style={styles.eventActionsBlock}>
-          <Text style={styles.blockLabel}>Tu plan para este evento</Text>
-          <View style={styles.intentRow}>
-            <Pressable
-              onPress={() => toggleEventIntent(event.id, 'interested')}
-              style={({ pressed }) => [
-                styles.intentBtn,
-                event.intent === 'interested' && {
-                  backgroundColor: COLORS.goingSoft,
-                  borderColor: COLORS.going,
-                },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="checkmark-circle"
-                size={16}
-                color={
-                  event.intent === 'interested'
-                    ? COLORS.going
-                    : COLORS.textMuted
-                }
-              />
-              <Text
-                style={[
-                  styles.intentText,
-                  event.intent === 'interested' && {
-                    color: COLORS.going,
-                    fontWeight: '700',
-                  },
-                ]}
-              >
-                Me encaja
-              </Text>
-            </Pressable>
+          {isPast ? (
+            <>
+              <Text style={styles.blockLabel}>Tu historial</Text>
+              <View style={styles.intentRow}>
+                <Pressable
+                  onPress={() => toggleEventIntent(event.id, 'attended')}
+                  style={({ pressed }) => [
+                    styles.intentBtn,
+                    event.intent === 'attended' && {
+                      backgroundColor: COLORS.wouldGoSoft,
+                      borderColor: COLORS.wouldGo,
+                    },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      event.intent === 'attended'
+                        ? 'checkmark-circle'
+                        : 'checkmark-circle-outline'
+                    }
+                    size={17}
+                    color={
+                      event.intent === 'attended'
+                        ? COLORS.wouldGo
+                        : COLORS.textMuted
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.intentText,
+                      event.intent === 'attended' && {
+                        color: COLORS.wouldGo,
+                        fontWeight: '700',
+                      },
+                    ]}
+                  >
+                    {event.intent === 'attended'
+                      ? 'Fui a este evento'
+                      : 'Marcar que fui'}
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.blockLabel}>Tu plan para este evento</Text>
+              <View style={styles.intentRow}>
+                <Pressable
+                  onPress={() => toggleEventIntent(event.id, 'interested')}
+                  style={({ pressed }) => [
+                    styles.intentBtn,
+                    event.intent === 'interested' && {
+                      backgroundColor: COLORS.goingSoft,
+                      borderColor: COLORS.going,
+                    },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <PopScale active={event.intent === 'interested'}>
+                    <MaterialCommunityIcons
+                      name="horse-variant"
+                      size={17}
+                      color={
+                        event.intent === 'interested'
+                          ? COLORS.going
+                          : COLORS.textMuted
+                      }
+                    />
+                  </PopScale>
+                  <MicroSparkBurst
+                    burstKey={cuadraBurstKey}
+                    color={COLORS.going}
+                  />
+                  <Text
+                    style={[
+                      styles.intentText,
+                      event.intent === 'interested' && {
+                        color: COLORS.going,
+                        fontWeight: '700',
+                      },
+                    ]}
+                  >
+                    Me cuadra
+                  </Text>
+                </Pressable>
 
-            <Pressable
-              onPress={() => toggleEventIntent(event.id, 'passed')}
-              style={({ pressed }) => [
-                styles.intentBtn,
-                event.intent === 'passed' && {
-                  backgroundColor: COLORS.passedSoft,
-                  borderColor: COLORS.passed,
-                },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="close-circle-outline"
-                size={16}
-                color={
-                  event.intent === 'passed' ? COLORS.passed : COLORS.textMuted
-                }
-              />
-              <Text
-                style={[
-                  styles.intentText,
-                  event.intent === 'passed' && {
-                    color: COLORS.passed,
-                    fontWeight: '700',
-                  },
-                ]}
-              >
-                Paso
-              </Text>
-            </Pressable>
-          </View>
+                <Pressable
+                  onPress={() => toggleEventIntent(event.id, 'passed')}
+                  style={({ pressed }) => [
+                    styles.intentBtn,
+                    event.intent === 'passed' && {
+                      backgroundColor: COLORS.passedSoft,
+                      borderColor: COLORS.passed,
+                    },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name="close-circle-outline"
+                    size={16}
+                    color={
+                      event.intent === 'passed' ? COLORS.passed : COLORS.textMuted
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.intentText,
+                      event.intent === 'passed' && {
+                        color: COLORS.passed,
+                        fontWeight: '700',
+                      },
+                    ]}
+                  >
+                    Paso
+                  </Text>
+                </Pressable>
+              </View>
 
-          {isDirectTicketUrl(event.url) && event.url && (
-            <Pressable
-              onPress={() => {
-                void openExternalUrl(event.url!);
-              }}
-              style={({ pressed }) => [
-                styles.webBtn,
-                ticketInfo.soldOut && styles.webBtnSoldOut,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="open-outline"
-                size={15}
-                color={ticketInfo.soldOut ? COLORS.muted : '#D8CEFF'}
-              />
-              <Text
-                style={[
-                  styles.webBtnText,
-                  ticketInfo.soldOut && styles.webBtnTextSoldOut,
-                ]}
-              >
-                {ticketInfo.soldOut
-                  ? 'Agotadas · Ver enlace / lista'
-                  : 'Entradas / Web oficial'}
-              </Text>
-            </Pressable>
+              {isDirectTicketUrl(event.url) && event.url && (
+                <Pressable
+                  onPress={() => {
+                    void openExternalUrl(event.url!);
+                  }}
+                  style={({ pressed }) => [
+                    styles.webBtn,
+                    ticketInfo.soldOut && styles.webBtnSoldOut,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name="open-outline"
+                    size={15}
+                    color={ticketInfo.soldOut ? COLORS.muted : '#D8CEFF'}
+                  />
+                  <Text
+                    style={[
+                      styles.webBtnText,
+                      ticketInfo.soldOut && styles.webBtnTextSoldOut,
+                    ]}
+                  >
+                    {ticketInfo.soldOut
+                      ? 'Agotadas · Ver enlace / lista'
+                      : 'Entradas / Web oficial'}
+                  </Text>
+                </Pressable>
+              )}
+            </>
           )}
         </View>
       </View>
@@ -513,84 +793,26 @@ export const EventDetailScreen: React.FC = () => {
       </View>
 
       <Text style={styles.sectionHint}>
-        Vota cada artista para recalibrar al instante este cartel y tu radar.
-        Pulsa de nuevo una opción marcada para dejarla neutral.
+        {isPast
+          ? 'Marca ❤️ 👍 🚫 en los artistas que viste o descubriste aquí para afinar tu Radar y recordar el cartel.'
+          : 'Vota cada artista para recalibrar al instante este cartel y tu radar. Pulsa de nuevo una opción marcada para dejarla neutral.'}
       </Text>
+    </View>
+  );
 
-      {/* Lista completa de artistas votables */}
-      {lineupRows.map((row) => {
-        const { artist, role, days, contributionPoints } = row;
-        const isMuted = artist.status === 'muted';
-        return (
-          <View
-            key={artist.id}
-            style={[styles.artistCard, isMuted && styles.artistCardMuted]}
-          >
-            <Pressable
-              onPress={() =>
-                navigation.navigate('ArtistDetail', { artistId: artist.id })
-              }
-              style={({ pressed }) => [
-                styles.artistCardTop,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.artistInfo}>
-                <View style={styles.artistNameRow}>
-                  <Text style={styles.artistName}>{artist.name}</Text>
-                  {role === 'headliner' && (
-                    <View style={styles.rolePill}>
-                      <Text style={styles.rolePillText}>Headliner</Text>
-                    </View>
-                  )}
-                  {!activeDayFilter && days.length > 0 && (
-                    <View style={styles.daySmallPill}>
-                      <Text style={styles.daySmallPillText}>
-                        {days.map(formatShortDateKey).join(' · ')}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                {artist.tags.length > 0 && (
-                  <Text style={styles.artistTags} numberOfLines={1}>
-                    {artist.tags.slice(0, 4).join(' · ')}
-                  </Text>
-                )}
-              </View>
-
-              <View style={styles.artistRight}>
-                {typeof contributionPoints === 'number' &&
-                  contributionPoints !== 0 &&
-                  !isMuted && (
-                    <Text
-                      style={[
-                        styles.contribText,
-                        contributionPoints < 0 && styles.contribTextNeg,
-                      ]}
-                    >
-                      {contributionPoints > 0
-                        ? `+${contributionPoints}`
-                        : contributionPoints}
-                    </Text>
-                  )}
-                <Ionicons
-                  name="chevron-forward"
-                  size={16}
-                  color={COLORS.textSubtle}
-                />
-              </View>
-            </Pressable>
-
-            <ArtistStatusBar
-              compact
-              status={artist.status}
-              onChange={(nextStatus) => setArtistStatus(artist.id, nextStatus)}
-            />
-          </View>
-        );
-      })}
-    </ScrollView>
+  return (
+    <FlatList
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      data={lineupRows}
+      keyExtractor={keyExtractor}
+      renderItem={renderLineupRow}
+      ListHeaderComponent={listHeader}
+      initialNumToRender={10}
+      maxToRenderPerBatch={8}
+      windowSize={7}
+      removeClippedSubviews
+    />
   );
 };
 
@@ -602,7 +824,10 @@ const styles = StyleSheet.create({
   content: {
     padding: SPACING.lg,
     paddingBottom: SPACING.xl * 2,
+  },
+  headerStack: {
     gap: SPACING.md,
+    marginBottom: SPACING.md,
   },
   missing: {
     flex: 1,
@@ -654,6 +879,20 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#D8CEFF',
     letterSpacing: 0.5,
+  },
+  pastYearPill: {
+    backgroundColor: COLORS.wouldGoSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 185, 66, 0.45)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+  },
+  pastYearPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.wouldGo,
+    letterSpacing: 0.4,
   },
   sourcePill: {
     backgroundColor: COLORS.surfaceElevated,
@@ -771,6 +1010,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accentSoft,
     borderColor: COLORS.accent,
   },
+  breakdownChipGold: {
+    backgroundColor: COLORS.wouldGoSoft,
+    borderColor: 'rgba(245, 185, 66, 0.55)',
+  },
   breakdownText: {
     fontSize: 11,
     fontWeight: '600',
@@ -780,6 +1023,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#D8CEFF',
+  },
+  breakdownTextGold: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.wouldGo,
   },
   eventActionsBlock: {
     gap: 8,
@@ -902,6 +1150,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     padding: SPACING.md,
     gap: SPACING.sm,
+    marginBottom: SPACING.md,
   },
   artistCardMuted: {
     opacity: 0.65,

@@ -50,6 +50,7 @@ export interface EventsProvider {
 export interface EventsRepository {
   readonly sourceId: string;
   getFeed(query?: EventsQuery): Promise<EventsFeedPayload>;
+  getCachedFeed?(): Promise<EventsFeedPayload | null>;
   getEvents(query?: EventsQuery): Promise<Event[]>;
   getVenues(): Promise<Venue[]>;
 }

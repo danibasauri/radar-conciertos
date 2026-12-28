@@ -97,10 +97,26 @@ const MonthBlockRow = React.memo<MonthBlockRowProps>(
                 );
               }
 
-              const hasEvents = day.eventCount > 0;
-              const isSelected = selectedDateKey === day.dateKey;
+              const isPast = day.dateKey < todayKey;
+              const hasEvents = !isPast && day.eventCount > 0;
+              const isSelected = !isPast && selectedDateKey === day.dateKey;
               const isToday = day.dateKey === todayKey;
-              const hasInterested = interestedDateKeys.has(day.dateKey);
+              const hasInterested = !isPast && interestedDateKeys.has(day.dateKey);
+
+              if (isPast) {
+                return (
+                  <View
+                    key={day.dateKey}
+                    style={[styles.dayCell, styles.dayCellPast]}
+                    accessibilityLabel={`${day.dayOfMonth} ${item.label}, día pasado`}
+                  >
+                    <Text style={[styles.dayNumber, styles.dayNumberPast]}>
+                      {day.dayOfMonth}
+                    </Text>
+                    <View style={styles.cellIndicators} />
+                  </View>
+                );
+              }
 
               return (
                 <Pressable
@@ -156,25 +172,17 @@ export const MonthHeatmapCalendar: React.FC<MonthHeatmapCalendarProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
 
-  const { months, offsets, initialScrollIndex } = useMemo(() => {
+  const { months, offsets } = useMemo(() => {
     const todayYm = parseYearMonth(todayKey) ?? {
       year: new Date().getFullYear(),
       month: new Date().getMonth() + 1,
     };
-    const firstEventYm = daySections[0]
-      ? parseYearMonth(daySections[0].dateKey)
-      : null;
     const lastEventYm =
       daySections.length > 0
         ? parseYearMonth(daySections[daySections.length - 1].dateKey)
         : null;
 
-    const startSerial = Math.min(
-      monthToSerial(todayYm.year, todayYm.month),
-      firstEventYm
-        ? monthToSerial(firstEventYm.year, firstEventYm.month)
-        : monthToSerial(todayYm.year, todayYm.month)
-    );
+    const startSerial = monthToSerial(todayYm.year, todayYm.month);
 
     const minEndSerial = startSerial + 11;
     const eventEndSerial = lastEventYm
@@ -185,6 +193,11 @@ export const MonthHeatmapCalendar: React.FC<MonthHeatmapCalendarProps> = ({
       Math.max(minEndSerial, eventEndSerial)
     );
 
+    const sectionByDate = new Map(
+      daySections
+        .filter((s) => s.dateKey >= todayKey)
+        .map((s) => [s.dateKey, s])
+    );
     const built: MonthBlock[] = [];
     const builtOffsets: number[] = [];
     let runningOffset = 0;
@@ -195,7 +208,8 @@ export const MonthHeatmapCalendar: React.FC<MonthHeatmapCalendarProps> = ({
         daySections,
         year,
         month,
-        scoringWeights
+        scoringWeights,
+        sectionByDate
       );
 
       const cells: Array<MonthHeatmapDay | null> = [];
@@ -234,18 +248,22 @@ export const MonthHeatmapCalendar: React.FC<MonthHeatmapCalendarProps> = ({
       });
     }
 
-    const targetYm = selectedDateKey ? parseYearMonth(selectedDateKey) : todayYm;
-    const targetKey = targetYm
-      ? `${targetYm.year}-${String(targetYm.month).padStart(2, '0')}`
-      : null;
-    const idx = targetKey ? built.findIndex((m) => m.key === targetKey) : 0;
-
     return {
       months: built,
       offsets: builtOffsets,
-      initialScrollIndex: idx >= 0 ? idx : 0,
     };
-  }, [daySections, todayKey, selectedDateKey, scoringWeights]);
+  }, [daySections, todayKey, scoringWeights]);
+
+  const initialScrollIndex = useMemo(() => {
+    const targetYm = selectedDateKey
+      ? parseYearMonth(selectedDateKey)
+      : parseYearMonth(todayKey);
+    const targetKey = targetYm
+      ? `${targetYm.year}-${String(targetYm.month).padStart(2, '0')}`
+      : null;
+    const idx = targetKey ? months.findIndex((m) => m.key === targetKey) : 0;
+    return idx >= 0 ? idx : 0;
+  }, [months, selectedDateKey, todayKey]);
 
   const initialLabel = months[initialScrollIndex]?.label ?? '';
   const [stickyMonthLabel, setStickyMonthLabel] = useState(initialLabel);
@@ -435,6 +453,11 @@ const styles = StyleSheet.create({
   dayCellEmpty: {
     borderColor: COLORS.border,
   },
+  dayCellPast: {
+    backgroundColor: 'transparent',
+    borderColor: 'rgba(255, 255, 255, 0.04)',
+    opacity: 0.42,
+  },
   dayCellToday: {
     borderColor: COLORS.accent,
     borderWidth: 1.5,
@@ -451,6 +474,10 @@ const styles = StyleSheet.create({
   dayNumberMuted: {
     color: COLORS.textSubtle,
     fontWeight: '600',
+  },
+  dayNumberPast: {
+    color: COLORS.textSubtle,
+    fontWeight: '500',
   },
   cellIndicators: {
     flexDirection: 'row',

@@ -164,6 +164,9 @@ export function mapWatchlistFestivalsToEvents(
       lineup,
       url,
       source: 'gemini_search',
+      festivalSeriesId: item.id,
+      editionYear:
+        item.editionYear ?? Number.parseInt(item.startDate.slice(0, 4), 10),
       priceLabel: item.priceLabel?.trim() || undefined,
       soldOut: item.soldOut || undefined,
       inferredTags: tags.length > 0 ? tags : undefined,

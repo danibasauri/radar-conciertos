@@ -8,12 +8,20 @@ import React, {
   useReducer,
   useRef,
 } from 'react';
+import { AppState as RNAppState } from 'react-native';
 import { createDefaultAdapters, type AppAdapters } from '../adapters';
-import { DEFAULT_SCORING_WEIGHTS } from '../scoring';
+import { getBundledPastFestivalsArchive } from '../data/pastFestivals';
+import { DEFAULT_SCORING_WEIGHTS, normalizeTag } from '../scoring';
 import {
   BASAURI_HOME_LOCATION,
   detectUserLocation,
 } from '../utils/location';
+import {
+  hydrateFeedbackPreferences,
+  triggerInteractionFeedback,
+  triggerLevelUpCelebration,
+} from '../utils/feedback';
+import { computeRadarLevel } from '../utils/radarLevel';
 import type {
   Artist,
   ArtistStatus,
@@ -24,6 +32,7 @@ import type {
   OnboardingProfile,
   PersistedUserOverrides,
   ScoringWeights,
+  TunerMode,
   TunerSeedOption,
   UserLocation,
   Venue,
@@ -113,6 +122,7 @@ export interface AppState {
   selectedSeeds: string[];
   onboardingProfile: OnboardingProfile;
   tunerRoundIndex: number;
+  tunerInitialMode: TunerMode;
   tunerModalVisible: boolean;
   overrides: PersistedUserOverrides;
 }
@@ -121,13 +131,32 @@ function mergeSeedWithOverrides(
   bundle: RawSeedBundle,
   overrides: PersistedUserOverrides
 ): Pick<AppState, 'artistsById' | 'venuesById' | 'eventsById'> {
+  const archiveBundle = getBundledPastFestivalsArchive();
   const artistsById: Record<string, Artist> = {};
+  const artistsByNormName = new Map<string, Artist>();
 
-  for (const artist of [...bundle.seedArtists, ...bundle.feed.artists]) {
-    const existing = artistsById[artist.id];
-    const statusOverride = overrides.artistStatuses[artist.id];
+  const registerArtist = (artist: Artist) => {
+    artistsById[artist.id] = artist;
+    const norm = normalizeArtistName(artist.name);
+    if (norm && !artistsByNormName.has(norm)) {
+      artistsByNormName.set(norm, artist);
+    }
+  };
+
+  for (const artist of [
+    ...bundle.seedArtists,
+    ...bundle.feed.artists,
+    ...archiveBundle.artists,
+  ]) {
+    const normIncoming = normalizeArtistName(artist.name);
+    const existing =
+      artistsById[artist.id] ??
+      (normIncoming ? artistsByNormName.get(normIncoming) : undefined);
+    const statusOverride =
+      overrides.artistStatuses[existing?.id ?? artist.id] ??
+      overrides.artistStatuses[artist.id];
     if (existing) {
-      artistsById[artist.id] = {
+      const merged: Artist = {
         ...existing,
         tags: mergeArtistTags(existing.tags, artist.tags),
         bio: existing.bio ?? artist.bio,
@@ -137,29 +166,36 @@ function mergeSeedWithOverrides(
             : undefined,
         status: statusOverride ?? existing.status,
       };
+      artistsById[existing.id] = merged;
+      const norm = normalizeArtistName(merged.name);
+      if (norm) artistsByNormName.set(norm, merged);
       continue;
     }
-    artistsById[artist.id] = {
+    registerArtist({
       ...artist,
       tags: [...artist.tags],
       status: statusOverride ?? artist.status,
-    };
+    });
   }
 
   for (const [id, addedArtist] of Object.entries(overrides.addedArtists)) {
-    const existing = findArtistByIdOrName(artistsById, addedArtist);
+    const norm = normalizeArtistName(addedArtist.name);
+    const existing =
+      artistsById[addedArtist.id] ??
+      (norm ? artistsByNormName.get(norm) : undefined);
     if (!existing) {
       const statusOverride = overrides.artistStatuses[id];
-      artistsById[id] = {
+      registerArtist({
         ...addedArtist,
         tags: [...addedArtist.tags],
         status: statusOverride ?? addedArtist.status,
-      };
+      });
     }
   }
 
   const venuesById: Record<string, Venue> = {};
-  for (const venue of bundle.feed.venues) {
+  for (const venue of [...bundle.feed.venues, ...archiveBundle.venues]) {
+    if (venuesById[venue.id]) continue;
     const followedOverride = overrides.followedVenues[venue.id];
     venuesById[venue.id] = {
       ...venue,
@@ -169,7 +205,8 @@ function mergeSeedWithOverrides(
   }
 
   const eventsById: Record<string, Event> = {};
-  for (const event of bundle.feed.events) {
+  for (const event of [...bundle.feed.events, ...archiveBundle.events]) {
+    if (eventsById[event.id]) continue;
     // Ensure dynamically discovered live venues exist in venuesById
     if (!venuesById[event.venueId] && event.venueName) {
       const followedOverride = overrides.followedVenues[event.venueId];
@@ -190,16 +227,17 @@ function mergeSeedWithOverrides(
 
     for (const entry of event.lineup) {
       let resolvedArtistId = entry.artistId;
-      const existing = findArtistByIdOrName(artistsById, {
-        id: entry.artistId,
-        name: entry.artistName,
-      });
+      let existing = entry.artistId ? artistsById[entry.artistId] : undefined;
+      if (!existing && entry.artistName) {
+        const norm = normalizeArtistName(entry.artistName);
+        if (norm) existing = artistsByNormName.get(norm);
+      }
 
       if (existing) {
         resolvedArtistId = existing.id;
       } else if (entry.artistName) {
         const statusOverride = overrides.artistStatuses[resolvedArtistId];
-        artistsById[resolvedArtistId] = {
+        registerArtist({
           id: resolvedArtistId,
           name: entry.artistName,
           status: statusOverride ?? 'neutral',
@@ -208,7 +246,7 @@ function mergeSeedWithOverrides(
             event.lineup.length <= 2 && event.inferredTags
               ? [...event.inferredTags]
               : [],
-        };
+        });
       }
 
       // Enrich solo/duo event artists with inferred event tags without overwriting existing ones
@@ -221,10 +259,13 @@ function mergeSeedWithOverrides(
         const currentArtist = artistsById[resolvedArtistId];
         const enrichedTags = mergeArtistTags(currentArtist.tags, event.inferredTags);
         if (enrichedTags.length !== currentArtist.tags.length) {
-          artistsById[resolvedArtistId] = {
+          const updated = {
             ...currentArtist,
             tags: enrichedTags,
           };
+          artistsById[resolvedArtistId] = updated;
+          const norm = normalizeArtistName(updated.name);
+          if (norm) artistsByNormName.set(norm, updated);
         }
       }
 
@@ -264,13 +305,21 @@ type Action =
       overrides: PersistedUserOverrides;
     }
   | { type: 'SET_ARTIST_STATUS'; artistId: string; status: ArtistStatus }
+  | {
+      type: 'TOGGLE_ARTIST_STATUS';
+      artistId: string;
+      targetStatus: Exclude<ArtistStatus, 'neutral'>;
+    }
   | { type: 'UPSERT_ARTIST'; artist: Artist }
   | { type: 'UPSERT_NORMALIZED_SEEDS'; artists: Artist[] }
   | { type: 'SET_EVENT_INTENT'; eventId: string; intent: EventIntent | undefined }
+  | { type: 'TOGGLE_EVENT_INTENT'; eventId: string; intent: EventIntent }
   | { type: 'TOGGLE_FOLLOW_VENUE'; venueId: string }
   | { type: 'SET_ONBOARDING_PROFILE'; profile: OnboardingProfile }
+  | { type: 'TOGGLE_DISLIKED_STYLE_TAG'; tag: string }
   | { type: 'SET_TUNER_ROUND'; roundIndex: number }
-  | { type: 'SET_TUNER_VISIBLE'; visible: boolean }
+  | { type: 'SET_TUNER_VISIBLE'; visible: boolean; mode?: TunerMode }
+  | { type: 'REFRESH_FEED'; bundle: RawSeedBundle }
   | { type: 'COMPLETE_ONBOARDING' }
   | {
       type: 'SET_LOCATION_LOADING';
@@ -304,6 +353,7 @@ function createInitialState(): AppState {
     selectedSeeds: overrides.selectedSeeds,
     onboardingProfile: overrides.onboardingProfile,
     tunerRoundIndex: 0,
+    tunerInitialMode: 'affinity',
     tunerModalVisible: false,
     overrides,
   };
@@ -330,11 +380,21 @@ function appReducer(state: AppState, action: Action): AppState {
       };
     }
 
-    case 'SET_ARTIST_STATUS': {
+    case 'SET_ARTIST_STATUS':
+    case 'TOGGLE_ARTIST_STATUS': {
       const existing = state.artistsById[action.artistId];
       if (!existing) return state;
 
-      const updatedArtist: Artist = { ...existing, status: action.status };
+      const nextStatus: ArtistStatus =
+        action.type === 'TOGGLE_ARTIST_STATUS'
+          ? existing.status === action.targetStatus
+            ? 'neutral'
+            : action.targetStatus
+          : action.status;
+
+      if (existing.status === nextStatus) return state;
+
+      const updatedArtist: Artist = { ...existing, status: nextStatus };
       const shouldPersistSnapshot =
         action.artistId.startsWith('a-live-') ||
         Boolean(state.overrides.addedArtists[action.artistId]);
@@ -343,7 +403,7 @@ function appReducer(state: AppState, action: Action): AppState {
         ...state.overrides,
         artistStatuses: {
           ...state.overrides.artistStatuses,
-          [action.artistId]: action.status,
+          [action.artistId]: nextStatus,
         },
         addedArtists: shouldPersistSnapshot
           ? {
@@ -436,21 +496,31 @@ function appReducer(state: AppState, action: Action): AppState {
       };
     }
 
-    case 'SET_EVENT_INTENT': {
+    case 'SET_EVENT_INTENT':
+    case 'TOGGLE_EVENT_INTENT': {
       const existing = state.eventsById[action.eventId];
       if (!existing) return state;
+
+      const nextIntent: EventIntent | undefined =
+        action.type === 'TOGGLE_EVENT_INTENT'
+          ? existing.intent === action.intent
+            ? undefined
+            : action.intent
+          : action.intent;
+
+      if (existing.intent === nextIntent) return state;
 
       // Never mutate artistsById here: passing an event must not penalize the artist.
       const updatedEvent: Event = {
         ...existing,
-        intent: action.intent,
+        intent: nextIntent,
       };
 
       const overrides: PersistedUserOverrides = {
         ...state.overrides,
         eventIntents: {
           ...state.overrides.eventIntents,
-          [action.eventId]: action.intent ?? null,
+          [action.eventId]: nextIntent ?? null,
         },
       };
 
@@ -511,6 +581,39 @@ function appReducer(state: AppState, action: Action): AppState {
       };
     }
 
+    case 'TOGGLE_DISLIKED_STYLE_TAG': {
+      const normalizedTarget = normalizeTag(action.tag);
+      if (!normalizedTarget) return state;
+
+      const currentParts = state.onboardingProfile.dislikedStyles
+        .split(/[,;\n]+/)
+        .map((part) => part.trim())
+        .filter(Boolean);
+
+      const exists = currentParts.some(
+        (part) => normalizeTag(part) === normalizedTarget
+      );
+      const nextParts = exists
+        ? currentParts.filter((part) => normalizeTag(part) !== normalizedTarget)
+        : [...currentParts, normalizedTarget];
+
+      const nextProfile: OnboardingProfile = {
+        ...state.onboardingProfile,
+        dislikedStyles: nextParts.join(', '),
+      };
+
+      const overrides: PersistedUserOverrides = {
+        ...state.overrides,
+        onboardingProfile: nextProfile,
+      };
+
+      return {
+        ...state,
+        onboardingProfile: nextProfile,
+        overrides,
+      };
+    }
+
     case 'SET_TUNER_ROUND': {
       const overrides: PersistedUserOverrides = {
         ...state.overrides,
@@ -527,7 +630,18 @@ function appReducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         tunerModalVisible: action.visible,
+        tunerInitialMode: action.mode ?? state.tunerInitialMode,
       };
+
+    case 'REFRESH_FEED': {
+      const merged = mergeSeedWithOverrides(action.bundle, state.overrides);
+      return {
+        ...state,
+        ...merged,
+        feedGeneratedAt: action.bundle.feed.generatedAt,
+        onboardingSeedOptions: action.bundle.seedOptions,
+      };
+    }
 
     case 'COMPLETE_ONBOARDING': {
       const overrides: PersistedUserOverrides = {
@@ -543,12 +657,25 @@ function appReducer(state: AppState, action: Action): AppState {
     }
 
     case 'SET_LOCATION_LOADING':
+      if (state.locationLoading === action.loading) return state;
       return {
         ...state,
         locationLoading: action.loading,
       };
 
     case 'SET_HOME_LOCATION': {
+      const isSameLocation =
+        state.locationSource === action.source &&
+        state.homeLocation.city === action.location.city &&
+        Math.abs(state.homeLocation.lat - action.location.lat) < 0.005 &&
+        Math.abs(state.homeLocation.lng - action.location.lng) < 0.005;
+
+      if (isSameLocation) {
+        return state.locationLoading
+          ? { ...state, locationLoading: false }
+          : state;
+      }
+
       const overrides: PersistedUserOverrides =
         action.source === 'gps'
           ? {
@@ -600,11 +727,13 @@ export interface AppContextValue {
   toggleEventIntent: (eventId: string, intent: EventIntent) => void;
   toggleFollowVenue: (venueId: string) => void;
   setOnboardingProfile: (profile: OnboardingProfile) => void;
+  toggleDislikedStyleTag: (tag: string) => void;
   setTunerRoundIndex: (roundIndex: number) => void;
-  openTuner: () => void;
+  openTuner: (mode?: TunerMode) => void;
   closeTuner: () => void;
   completeOnboarding: () => void;
   refreshLocation: () => Promise<void>;
+  refreshFeed: () => Promise<void>;
   resetUserOverrides: (options?: { reopenOnboarding?: boolean }) => Promise<void>;
 }
 
@@ -616,6 +745,9 @@ function normalizePersistedIntent(raw: unknown): EventIntent | null {
   }
   if (raw === 'passed') {
     return 'passed';
+  }
+  if (raw === 'attended') {
+    return 'attended';
   }
   return null;
 }
@@ -694,18 +826,71 @@ export const AppStateProvider: React.FC<{
   );
   const [state, dispatch] = useReducer(appReducer, undefined, createInitialState);
   const lastBundleRef = useRef<RawSeedBundle | null>(null);
+  const lastFeedRefreshAtRef = useRef<number>(Date.now());
+  const stateRef = useRef<AppState>(state);
+  stateRef.current = state;
+  const homeLocationRef = useRef<UserLocation>(state.homeLocation);
+  const locationSourceRef = useRef<'gps' | 'fallback'>(state.locationSource);
+  homeLocationRef.current = state.homeLocation;
+  locationSourceRef.current = state.locationSource;
+
+  useEffect(() => {
+    hydrateFeedbackPreferences();
+  }, []);
+
+  const refreshFeed = useCallback(async () => {
+    try {
+      const feed = await adapters.eventsRepository.getFeed();
+      lastFeedRefreshAtRef.current = Date.now();
+      if (!lastBundleRef.current) return;
+      if (
+        lastBundleRef.current.feed.generatedAt === feed.generatedAt &&
+        lastBundleRef.current.feed.events.length === feed.events.length
+      ) {
+        return;
+      }
+      const nextBundle: RawSeedBundle = {
+        ...lastBundleRef.current,
+        feed,
+      };
+      lastBundleRef.current = nextBundle;
+      dispatch({ type: 'REFRESH_FEED', bundle: nextBundle });
+    } catch {
+      // Non-fatal: keep current cached feed
+    }
+  }, [adapters.eventsRepository]);
 
   useEffect(() => {
     let active = true;
     async function hydrate() {
-      const [seedArtists, seedOptions, feed, overrides] = await Promise.all([
-        adapters.artistSeedProvider.getSeedArtists(),
-        adapters.artistSeedProvider.getOnboardingSeedOptions(),
-        adapters.eventsRepository.getFeed(),
-        loadPersistedOverrides(),
-      ]);
+      const [seedArtists, seedOptions, cachedFeed, overrides] =
+        await Promise.all([
+          adapters.artistSeedProvider.getSeedArtists(),
+          adapters.artistSeedProvider.getOnboardingSeedOptions(),
+          adapters.eventsRepository.getCachedFeed
+            ? adapters.eventsRepository.getCachedFeed().catch(() => null)
+            : Promise.resolve(null),
+          loadPersistedOverrides(),
+        ]);
 
       if (!active) return;
+
+      // Instant startup when offline cache exists; revalidate via ETag in background
+      if (cachedFeed) {
+        const bundle: RawSeedBundle = {
+          seedArtists,
+          seedOptions,
+          feed: cachedFeed,
+        };
+        lastBundleRef.current = bundle;
+        dispatch({ type: 'HYDRATE', bundle, overrides });
+        void refreshFeed();
+        return;
+      }
+
+      const feed = await adapters.eventsRepository.getFeed();
+      if (!active) return;
+      lastFeedRefreshAtRef.current = Date.now();
       const bundle: RawSeedBundle = {
         seedArtists,
         seedOptions,
@@ -718,31 +903,94 @@ export const AppStateProvider: React.FC<{
     return () => {
       active = false;
     };
-  }, [adapters]);
+  }, [adapters, refreshFeed]);
 
-  // Persist ONLY user overrides whenever they change after hydration
-  useEffect(() => {
-    if (!state.ready) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state.overrides)).catch(() => {
+  // Debounced persistence of user overrides (flushed immediately on background/unmount)
+  const pendingOverridesRef = useRef<PersistedUserOverrides | null>(null);
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPersistedOverridesRef = useRef<PersistedUserOverrides | null>(null);
+
+  const flushPersistedOverrides = useCallback(() => {
+    if (persistTimerRef.current !== null) {
+      clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    const pending = pendingOverridesRef.current;
+    if (!pending) return;
+    pendingOverridesRef.current = null;
+    lastPersistedOverridesRef.current = pending;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(pending)).catch(() => {
       // Non-fatal in memory-only / restricted storage environments
     });
-  }, [state.ready, state.overrides]);
+  }, []);
+
+  useEffect(() => {
+    if (!state.ready) return;
+    // Skip redundant write immediately after initial hydration
+    if (lastPersistedOverridesRef.current === null) {
+      lastPersistedOverridesRef.current = state.overrides;
+      return;
+    }
+    if (lastPersistedOverridesRef.current === state.overrides) {
+      return;
+    }
+    pendingOverridesRef.current = state.overrides;
+    if (persistTimerRef.current !== null) {
+      clearTimeout(persistTimerRef.current);
+    }
+    persistTimerRef.current = setTimeout(flushPersistedOverrides, 500);
+  }, [state.ready, state.overrides, flushPersistedOverrides]);
+
+  useEffect(() => {
+    return () => {
+      flushPersistedOverrides();
+    };
+  }, [flushPersistedOverrides]);
 
   const setArtistStatus = useCallback((artistId: string, status: ArtistStatus) => {
+    const prev = stateRef.current.artistsById[artistId]?.status;
+    if (prev !== status) {
+      if (status === 'love') {
+        triggerInteractionFeedback('love', { countTowardsStreak: true });
+      } else if (status === 'like') {
+        triggerInteractionFeedback('like', { countTowardsStreak: true });
+      } else if (status === 'muted') {
+        triggerInteractionFeedback('dismiss', { countTowardsStreak: true });
+      } else {
+        triggerInteractionFeedback('untoggle');
+      }
+    }
     dispatch({ type: 'SET_ARTIST_STATUS', artistId, status });
   }, []);
 
   const toggleArtistStatus = useCallback(
     (artistId: string, targetStatus: Exclude<ArtistStatus, 'neutral'>) => {
-      const current = state.artistsById[artistId]?.status ?? 'neutral';
-      const nextStatus: ArtistStatus =
-        current === targetStatus ? 'neutral' : targetStatus;
-      dispatch({ type: 'SET_ARTIST_STATUS', artistId, status: nextStatus });
+      const prev = stateRef.current.artistsById[artistId]?.status;
+      const next: ArtistStatus = prev === targetStatus ? 'neutral' : targetStatus;
+      if (next === 'love') {
+        triggerInteractionFeedback('love', { countTowardsStreak: true });
+      } else if (next === 'like') {
+        triggerInteractionFeedback('like', { countTowardsStreak: true });
+      } else if (next === 'muted') {
+        triggerInteractionFeedback('dismiss', { countTowardsStreak: true });
+      } else {
+        triggerInteractionFeedback('untoggle');
+      }
+      dispatch({ type: 'TOGGLE_ARTIST_STATUS', artistId, targetStatus });
     },
-    [state.artistsById]
+    []
   );
 
   const rateTunerArtist = useCallback((artist: Artist, status: ArtistStatus) => {
+    if (status === 'love') {
+      triggerInteractionFeedback('love', { countTowardsStreak: true });
+    } else if (status === 'like') {
+      triggerInteractionFeedback('like', { countTowardsStreak: true });
+    } else if (status === 'muted') {
+      triggerInteractionFeedback('dismiss', { countTowardsStreak: true });
+    } else {
+      triggerInteractionFeedback('untoggle');
+    }
     dispatch({
       type: 'UPSERT_ARTIST',
       artist: { ...artist, status },
@@ -755,36 +1003,104 @@ export const AppStateProvider: React.FC<{
 
   const toggleEventIntent = useCallback(
     (eventId: string, intent: EventIntent) => {
-      const current = state.eventsById[eventId]?.intent;
-      const nextIntent = current === intent ? undefined : intent;
-      dispatch({ type: 'SET_EVENT_INTENT', eventId, intent: nextIntent });
+      const prev = stateRef.current.eventsById[eventId]?.intent;
+      const next = prev === intent ? undefined : intent;
+      if (next === 'interested' || next === 'attended') {
+        triggerInteractionFeedback('cuadra', { countTowardsStreak: true });
+      } else if (next === 'passed') {
+        triggerInteractionFeedback('dismiss');
+      } else {
+        triggerInteractionFeedback('untoggle');
+      }
+      dispatch({ type: 'TOGGLE_EVENT_INTENT', eventId, intent });
     },
-    [state.eventsById]
+    []
   );
 
   const toggleFollowVenue = useCallback((venueId: string) => {
+    const prevFollowed = stateRef.current.venuesById[venueId]?.followed;
+    triggerInteractionFeedback(prevFollowed ? 'untoggle' : 'follow');
     dispatch({ type: 'TOGGLE_FOLLOW_VENUE', venueId });
   }, []);
 
+  // Celebrate discreetly when user crosses a Radar calibration level threshold
+  const lastKnownRadarLevelRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!state.ready) return;
+    const info = computeRadarLevel({
+      artistsById: state.artistsById,
+      eventsById: state.eventsById,
+      venuesById: state.venuesById,
+    });
+    if (lastKnownRadarLevelRef.current === null) {
+      lastKnownRadarLevelRef.current = info.level;
+      return;
+    }
+    if (info.level > lastKnownRadarLevelRef.current) {
+      lastKnownRadarLevelRef.current = info.level;
+      triggerLevelUpCelebration(info.level, info.title);
+    } else if (info.level < lastKnownRadarLevelRef.current) {
+      lastKnownRadarLevelRef.current = info.level;
+    }
+  }, [
+    state.ready,
+    state.overrides.artistStatuses,
+    state.overrides.eventIntents,
+    state.overrides.followedVenues,
+  ]);
+
   const setOnboardingProfile = useCallback((profile: OnboardingProfile) => {
     dispatch({ type: 'SET_ONBOARDING_PROFILE', profile });
+  }, []);
+
+  const toggleDislikedStyleTag = useCallback((tag: string) => {
+    dispatch({ type: 'TOGGLE_DISLIKED_STYLE_TAG', tag });
   }, []);
 
   const setTunerRoundIndex = useCallback((roundIndex: number) => {
     dispatch({ type: 'SET_TUNER_ROUND', roundIndex });
   }, []);
 
-  const openTuner = useCallback(() => {
-    dispatch({ type: 'SET_TUNER_VISIBLE', visible: true });
+  const openTuner = useCallback((mode?: TunerMode) => {
+    dispatch({
+      type: 'SET_TUNER_VISIBLE',
+      visible: true,
+      mode: mode ?? 'affinity',
+    });
   }, []);
 
   const closeTuner = useCallback(() => {
     dispatch({ type: 'SET_TUNER_VISIBLE', visible: false });
   }, []);
 
-  const refreshLocation = useCallback(async () => {
-    dispatch({ type: 'SET_LOCATION_LOADING', loading: true });
-    const result = await detectUserLocation(BASAURI_HOME_LOCATION);
+  // Flush pending storage writes on background, and auto-refresh daily feed after > 30 minutes
+  useEffect(() => {
+    if (!state.ready) return;
+    const subscription = RNAppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState !== 'active') {
+        flushPersistedOverrides();
+        return;
+      }
+      const elapsedMs = Date.now() - lastFeedRefreshAtRef.current;
+      if (elapsedMs > 30 * 60_000) {
+        void refreshFeed();
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [state.ready, refreshFeed, flushPersistedOverrides]);
+
+  const refreshLocationInternal = useCallback(async (silent: boolean) => {
+    if (!silent) {
+      dispatch({ type: 'SET_LOCATION_LOADING', loading: true });
+    }
+    const previousLocation =
+      locationSourceRef.current === 'gps' ? homeLocationRef.current : undefined;
+    const result = await detectUserLocation(
+      BASAURI_HOME_LOCATION,
+      previousLocation
+    );
     dispatch({
       type: 'SET_HOME_LOCATION',
       location: result.location,
@@ -792,13 +1108,18 @@ export const AppStateProvider: React.FC<{
     });
   }, []);
 
-  // Refresh device GPS location once after hydration
+  const refreshLocation = useCallback(
+    () => refreshLocationInternal(false),
+    [refreshLocationInternal]
+  );
+
+  // Refresh device location once silently after hydration
   const locationRequestedRef = useRef(false);
   useEffect(() => {
     if (!state.ready || locationRequestedRef.current) return;
     locationRequestedRef.current = true;
-    void refreshLocation();
-  }, [state.ready, refreshLocation]);
+    void refreshLocationInternal(true);
+  }, [state.ready, refreshLocationInternal]);
 
   const completeOnboarding = useCallback(() => {
     dispatch({ type: 'COMPLETE_ONBOARDING' });
@@ -806,6 +1127,11 @@ export const AppStateProvider: React.FC<{
 
   const resetUserOverrides = useCallback(
     async (options?: { reopenOnboarding?: boolean }) => {
+      if (persistTimerRef.current !== null) {
+        clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      pendingOverridesRef.current = null;
       await Promise.all([
         AsyncStorage.removeItem(STORAGE_KEY).catch(() => {}),
         AsyncStorage.removeItem(LEGACY_STORAGE_KEY_V2).catch(() => {}),
@@ -832,11 +1158,13 @@ export const AppStateProvider: React.FC<{
       toggleEventIntent,
       toggleFollowVenue,
       setOnboardingProfile,
+      toggleDislikedStyleTag,
       setTunerRoundIndex,
       openTuner,
       closeTuner,
       completeOnboarding,
       refreshLocation,
+      refreshFeed,
       resetUserOverrides,
     }),
     [
@@ -849,11 +1177,13 @@ export const AppStateProvider: React.FC<{
       toggleEventIntent,
       toggleFollowVenue,
       setOnboardingProfile,
+      toggleDislikedStyleTag,
       setTunerRoundIndex,
       openTuner,
       closeTuner,
       completeOnboarding,
       refreshLocation,
+      refreshFeed,
       resetUserOverrides,
     ]
   );

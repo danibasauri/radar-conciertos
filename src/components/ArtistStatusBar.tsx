@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type { ArtistStatus } from '../types';
+import { MicroSparkBurst, PopScale } from './GamificationEffects';
 
 type ActiveArtistStatus = Exclude<ArtistStatus, 'neutral'>;
 
@@ -34,8 +35,8 @@ const OPTIONS: StatusOption[] = [
   },
   {
     value: 'muted',
-    label: 'Silenciar',
-    shortLabel: 'Silenciar',
+    label: 'Alehese',
+    shortLabel: 'Alehese',
     icon: 'ban',
     color: COLORS.muted,
     softBg: COLORS.mutedSoft,
@@ -57,10 +58,21 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
   onChange,
   compact = false,
 }) => {
+  const [loveBurstKey, setLoveBurstKey] = useState(0);
+  const prevStatusRef = useRef<ArtistStatus>(status);
+
+  useEffect(() => {
+    if (status === 'love' && prevStatusRef.current !== 'love') {
+      setLoveBurstKey((k) => k + 1);
+    }
+    prevStatusRef.current = status;
+  }, [status]);
+
   return (
     <View style={styles.row}>
       {OPTIONS.map((opt) => {
         const active = status === opt.value;
+        const shouldPop = active && opt.value !== 'muted';
         return (
           <Pressable
             key={opt.value}
@@ -80,11 +92,16 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
               active ? `Quitar ${opt.label}` : opt.label
             }
           >
-            <Ionicons
-              name={opt.icon}
-              size={compact ? 14 : 16}
-              color={active ? opt.color : COLORS.textMuted}
-            />
+            <PopScale active={shouldPop}>
+              <Ionicons
+                name={opt.icon}
+                size={compact ? 14 : 16}
+                color={active ? opt.color : COLORS.textMuted}
+              />
+            </PopScale>
+            {opt.value === 'love' && (
+              <MicroSparkBurst burstKey={loveBurstKey} color={COLORS.love} />
+            )}
             <Text
               style={[
                 styles.label,
