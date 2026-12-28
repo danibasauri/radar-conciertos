@@ -31,13 +31,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Restore persistent artist tags cache
+      - name: Restore persistent artist tags & similarity graph cache
         uses: actions/cache@v4
         with:
           path: data/artists-cache.json
-          key: artists-cache-v2-${{ hashFiles('data/artists-cache.json') }}-${{ github.run_id }}
+          key: artists-cache-v3-${{ hashFiles('data/artists-cache.json') }}-${{ github.run_id }}
           restore-keys: |
-            artists-cache-v2-${{ hashFiles('data/artists-cache.json') }}-
+            artists-cache-v3-${{ hashFiles('data/artists-cache.json') }}-
 
       - name: Typecheck and run offline tests
         run: |
@@ -48,7 +48,7 @@ jobs:
         env:
           SKIDDLE_API_KEY: ${{ secrets.SKIDDLE_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: npm run build:feed -- --minify --verbose
+        run: npm run build:feed -- --minify --full-similar --verbose
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

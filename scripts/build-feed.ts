@@ -34,6 +34,8 @@ interface CliOptions {
   allowEmpty: boolean;
   skipGrounding: boolean;
   skipEnrichment: boolean;
+  skipSimilar: boolean;
+  fullSimilar: boolean;
   sourceFilter: Set<string> | null;
   reportPath: string | null;
 }
@@ -47,6 +49,8 @@ function parseCliArgs(argv: string[]): CliOptions {
     allowEmpty: false,
     skipGrounding: false,
     skipEnrichment: false,
+    skipSimilar: false,
+    fullSimilar: false,
     sourceFilter: null,
     reportPath: null,
   };
@@ -65,6 +69,10 @@ function parseCliArgs(argv: string[]): CliOptions {
       options.skipGrounding = true;
     } else if (arg === '--skip-enrichment') {
       options.skipEnrichment = true;
+    } else if (arg === '--skip-similar') {
+      options.skipSimilar = true;
+    } else if (arg === '--full-similar') {
+      options.fullSimilar = true;
     } else if (arg === '--output' && argv[i + 1]) {
       options.outputPath = path.resolve(process.cwd(), argv[i + 1]);
       i += 1;
@@ -252,7 +260,13 @@ async function main(): Promise<void> {
   let finalPayload = assembled.payload;
   let enrichmentStats: ArtistEnrichmentStats | null = null;
   if (!options.skipEnrichment) {
-    const enriched = await enrichFeedArtists(assembled.payload, { now });
+    const enriched = await enrichFeedArtists(assembled.payload, {
+      now,
+      skipSimilar: options.skipSimilar,
+      maxSimilarLookups: options.fullSimilar ? Number.POSITIVE_INFINITY : 250,
+      maxGeminiBatches: options.fullSimilar ? 45 : 15,
+      onProgress: (msg) => console.log(msg),
+    });
     finalPayload = enriched.payload;
     enrichmentStats = enriched.stats;
   }
@@ -280,8 +294,9 @@ async function main(): Promise<void> {
   console.log(formatQualityReport(metrics, { verbose: options.verbose }));
   if (enrichmentStats) {
     console.log(
-      `[enrich-artists] ${enrichmentStats.artistsWithTagsBefore}/${enrichmentStats.totalArtists} -> ${enrichmentStats.artistsWithTagsAfter}/${enrichmentStats.totalArtists} tagged ` +
-        `(cache hits=${enrichmentStats.cacheHits}, skiddle=${enrichmentStats.skiddleHarvested}, itunes=${enrichmentStats.itunesMatches}, deezer=${enrichmentStats.deezerMatches}, gemini=${enrichmentStats.geminiEnriched}, cache size=${enrichmentStats.cacheTotalEntries}, ${enrichmentStats.durationMs}ms)`
+      `[enrich-artists] ${enrichmentStats.artistsWithTagsBefore}/${enrichmentStats.totalArtists} -> ${enrichmentStats.artistsWithTagsAfter}/${enrichmentStats.totalArtists} tagged, ` +
+        `${enrichmentStats.artistsWithSimilarAfter}/${enrichmentStats.totalArtists} with similar graph ` +
+        `(cache hits=${enrichmentStats.cacheHits}, skiddle=${enrichmentStats.skiddleHarvested}, itunes=${enrichmentStats.itunesMatches}, deezer=${enrichmentStats.deezerMatches}, gemini=${enrichmentStats.geminiEnriched}, similarDeezer=${enrichmentStats.similarDeezerEnriched}, similarGemini=${enrichmentStats.similarGeminiEnriched}, cache size=${enrichmentStats.cacheTotalEntries}, ${enrichmentStats.durationMs}ms)`
     );
   }
 

@@ -17,7 +17,16 @@ import {
   type ArtistNameObservation,
 } from '../adapters/shared/artistCanonicalization';
 import { getBundledPastFestivalsArchive } from '../data/pastFestivals';
-import { DEFAULT_SCORING_WEIGHTS, normalizeTag } from '../scoring';
+import {
+  DEFAULT_SCORING_WEIGHTS,
+  normalizeArtistGraphKey,
+  normalizeTag,
+} from '../scoring';
+import {
+  fetchDeezerSimilarForArtist,
+  loadLocalSimilarCache,
+  saveLocalSimilarCache,
+} from '../utils/deezerSimilar';
 import {
   BASAURI_HOME_LOCATION,
   detectUserLocation,
@@ -249,6 +258,10 @@ function mergeSeedWithOverrides(
           existing.externalIds || artist.externalIds
             ? { ...(artist.externalIds ?? {}), ...(existing.externalIds ?? {}) }
             : undefined,
+        similarArtists:
+          existing.similarArtists && existing.similarArtists.length > 0
+            ? existing.similarArtists
+            : artist.similarArtists,
         status: effectiveOverride ?? mergeArtistStatus(existing.status, artist.status),
       };
       artistsById[existing.id] = merged;
@@ -289,6 +302,10 @@ function mergeSeedWithOverrides(
       const updated: Artist = {
         ...existing,
         tags: mergeArtistTags(existing.tags, addedArtist.tags),
+        similarArtists:
+          existing.similarArtists && existing.similarArtists.length > 0
+            ? existing.similarArtists
+            : addedArtist.similarArtists,
         status: nextStatus,
       };
       artistsById[existing.id] = updated;
@@ -425,6 +442,7 @@ type Action =
     }
   | { type: 'UPSERT_ARTIST'; artist: Artist }
   | { type: 'UPSERT_NORMALIZED_SEEDS'; artists: Artist[] }
+  | { type: 'MERGE_SIMILAR_ARTISTS'; byKey: Record<string, string[]> }
   | { type: 'SET_EVENT_INTENT'; eventId: string; intent: EventIntent | undefined }
   | { type: 'TOGGLE_EVENT_INTENT'; eventId: string; intent: EventIntent }
   | { type: 'SET_ONBOARDING_PROFILE'; profile: OnboardingProfile }
@@ -605,6 +623,28 @@ function appReducer(state: AppState, action: Action): AppState {
           artistStatuses: nextStatuses,
           addedArtists: nextAdded,
         },
+      };
+    }
+
+    case 'MERGE_SIMILAR_ARTISTS': {
+      let changed = false;
+      const nextArtistsById = { ...state.artistsById };
+      for (const [id, artist] of Object.entries(state.artistsById)) {
+        if (artist.similarArtists && artist.similarArtists.length > 0) continue;
+        const key = normalizeArtistGraphKey(artist.name);
+        const incoming = key ? action.byKey[key] : undefined;
+        if (incoming && incoming.length > 0) {
+          nextArtistsById[id] = {
+            ...artist,
+            similarArtists: incoming,
+          };
+          changed = true;
+        }
+      }
+      if (!changed) return state;
+      return {
+        ...state,
+        artistsById: nextArtistsById,
       };
     }
 
@@ -1030,6 +1070,152 @@ export const AppStateProvider: React.FC<{
       flushPersistedOverrides();
     };
   }, [flushPersistedOverrides]);
+
+  // Background Deezer /related enrichment for user-rated artists (love/like/muted)
+  // that don't have `similarArtists` from the feed yet. Runs once for existing rated
+  // artists on startup and incrementally whenever the user rates a new artist.
+  const similarInFlightRef = useRef<Set<string>>(new Set());
+  const similarWorkerRunningRef = useRef(false);
+  const similarQueueRef = useRef<Array<{ key: string; name: string }>>([]);
+
+  const ratedMissingSimilarSignature = useMemo(() => {
+    if (!state.ready) return '';
+    const keys: string[] = [];
+    for (const artist of Object.values(state.artistsById)) {
+      if (
+        artist.status !== 'love' &&
+        artist.status !== 'like' &&
+        artist.status !== 'muted'
+      ) {
+        continue;
+      }
+      if (artist.similarArtists && artist.similarArtists.length > 0) continue;
+      const key = normalizeArtistGraphKey(artist.name);
+      if (key) keys.push(key);
+    }
+    keys.sort();
+    return keys.join('|');
+  }, [state.ready, state.artistsById]);
+
+  useEffect(() => {
+    if (!state.ready) return;
+    let cancelled = false;
+
+    async function syncRatedSimilarGraph() {
+      const localCache = await loadLocalSimilarCache();
+      if (cancelled) return;
+
+      // 1. Immediately apply any already-cached local similarArtists to in-memory state
+      const cachedToApply: Record<string, string[]> = {};
+      let applyCount = 0;
+      const missing: Array<{ key: string; name: string }> = [];
+      const seenKeys = new Set<string>();
+
+      for (const artist of Object.values(stateRef.current.artistsById)) {
+        const key = normalizeArtistGraphKey(artist.name);
+        if (!key) continue;
+
+        if (!artist.similarArtists || artist.similarArtists.length === 0) {
+          const hit = localCache[key];
+          if (hit && hit.similar.length > 0) {
+            cachedToApply[key] = hit.similar;
+            applyCount += 1;
+            continue;
+          }
+        } else {
+          continue;
+        }
+
+        if (
+          (artist.status === 'love' ||
+            artist.status === 'like' ||
+            artist.status === 'muted') &&
+          !localCache[key] &&
+          !seenKeys.has(key) &&
+          !similarInFlightRef.current.has(key)
+        ) {
+          seenKeys.add(key);
+          missing.push({ key, name: artist.name });
+        }
+      }
+
+      if (applyCount > 0) {
+        dispatch({ type: 'MERGE_SIMILAR_ARTISTS', byKey: cachedToApply });
+      }
+
+      if (missing.length === 0) return;
+
+      for (const item of missing) {
+        similarInFlightRef.current.add(item.key);
+        similarQueueRef.current.push(item);
+      }
+
+      if (similarWorkerRunningRef.current) return;
+      similarWorkerRunningRef.current = true;
+
+      try {
+        let pendingBatch: Record<string, string[]> = {};
+        let pendingCount = 0;
+        let cacheDirty = false;
+        let consecutiveFailures = 0;
+
+        while (similarQueueRef.current.length > 0 && !cancelled) {
+          const item = similarQueueRef.current.shift()!;
+          const result = await fetchDeezerSimilarForArtist(item.name);
+          if (cancelled) break;
+
+          if (result === null) {
+            // Network/CORS/quota error: allow retry on next app session
+            similarInFlightRef.current.delete(item.key);
+            consecutiveFailures += 1;
+            if (consecutiveFailures >= 4) {
+              similarQueueRef.current = [];
+              break;
+            }
+          } else {
+            consecutiveFailures = 0;
+            localCache[item.key] = {
+              similar: result,
+              checkedAt: new Date().toISOString(),
+            };
+            cacheDirty = true;
+            if (result.length > 0) {
+              pendingBatch[item.key] = result;
+              pendingCount += 1;
+            }
+          }
+
+          if (pendingCount >= 4) {
+            dispatch({ type: 'MERGE_SIMILAR_ARTISTS', byKey: pendingBatch });
+            pendingBatch = {};
+            pendingCount = 0;
+          }
+          if (cacheDirty && similarQueueRef.current.length % 5 === 0) {
+            await saveLocalSimilarCache({ ...localCache });
+            cacheDirty = false;
+          }
+
+          if (similarQueueRef.current.length > 0) {
+            await new Promise((resolve) => setTimeout(resolve, 260));
+          }
+        }
+
+        if (!cancelled && pendingCount > 0) {
+          dispatch({ type: 'MERGE_SIMILAR_ARTISTS', byKey: pendingBatch });
+        }
+        if (cacheDirty) {
+          await saveLocalSimilarCache({ ...localCache });
+        }
+      } finally {
+        similarWorkerRunningRef.current = false;
+      }
+    }
+
+    void syncRatedSimilarGraph();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.ready, state.feedGeneratedAt, ratedMissingSimilarSignature]);
 
   const setArtistStatus = useCallback((artistId: string, status: ArtistStatus) => {
     const prev = stateRef.current.artistsById[artistId]?.status;

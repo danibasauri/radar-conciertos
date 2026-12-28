@@ -48,6 +48,7 @@ import type {
   ScoreBreakdown,
 } from '../types';
 import { openExternalUrl } from '../utils/deepLinks';
+import { shareEvent } from '../utils/shareEvent';
 import {
   formatDistanceKm,
   formatEventDate,
@@ -280,6 +281,49 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
               </Text>
             </View>
 
+            {/* 1.5. Grafo de artistas similares */}
+            {(breakdown.similarPoints ?? 0) > 0 && (
+              <View style={styles.bkRow}>
+                <View style={styles.bkRowLeft}>
+                  <Text style={styles.bkRowTitle}>Artistas similares</Text>
+                  <Text style={styles.bkRowDetail}>
+                    {breakdown.similarMatchedArtists &&
+                    breakdown.similarMatchedArtists.length > 0
+                      ? `${
+                          breakdown.similarDegree === 2
+                            ? 'Escena afín (2º grado) con '
+                            : 'Similar a '
+                        }${breakdown.similarMatchedArtists
+                          .slice(0, 3)
+                          .join(', ')}`
+                      : 'Coincidencia en el grafo de artistas similares'}
+                  </Text>
+                </View>
+                <Text style={[styles.bkRowPts, styles.ptsPositive]}>
+                  {formatSignedPoints(breakdown.similarPoints ?? 0)}
+                </Text>
+              </View>
+            )}
+
+            {(breakdown.similarNegativePoints ?? 0) < 0 && (
+              <View style={styles.bkRow}>
+                <View style={styles.bkRowLeft}>
+                  <Text style={styles.bkRowTitle}>Similitud con descartes</Text>
+                  <Text style={styles.bkRowDetailNeg}>
+                    {breakdown.similarMutedArtists &&
+                    breakdown.similarMutedArtists.length > 0
+                      ? `Muy similar a ${breakdown.similarMutedArtists
+                          .slice(0, 3)
+                          .join(', ')} (👎)`
+                      : 'Coincidencia con varios artistas marcados como 👎'}
+                  </Text>
+                </View>
+                <Text style={[styles.bkRowPts, styles.ptsNegative]}>
+                  {formatSignedPoints(breakdown.similarNegativePoints ?? 0)}
+                </Text>
+              </View>
+            )}
+
             {/* 2. Afinidad por tags */}
             {(breakdown.positiveTagPoints > 0 ||
               (breakdown.matchedTags?.length ?? 0) > 0) && (
@@ -503,12 +547,6 @@ export const EventDetailScreen: React.FC = () => {
   const event = state.eventsById[route.params.eventId];
   const venue = event ? state.venuesById[event.venueId] : undefined;
 
-  useLayoutEffect(() => {
-    if (event?.title) {
-      navigation.setOptions({ title: event.title });
-    }
-  }, [navigation, event?.title]);
-
   const dayTabs = useMemo(() => {
     if (!event) return [];
     const distinctEntryDays = Array.from(
@@ -535,6 +573,47 @@ export const EventDetailScreen: React.FC = () => {
 
   const activeDayFilter =
     selectedDay && dayTabs.includes(selectedDay) ? selectedDay : null;
+
+  const handleShareEvent = useCallback(() => {
+    if (!event || !venue) return;
+    const detailArtists = event.lineup
+      .map((entry) => state.artistsById[entry.artistId])
+      .filter((a): a is Artist => Boolean(a));
+    void shareEvent({
+      event,
+      venue,
+      primaryArtist: detailArtists[0],
+      lineupArtists: detailArtists,
+      forDay: activeDayFilter ?? undefined,
+    });
+  }, [event, venue, state.artistsById, activeDayFilter]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      title: event?.title ?? 'Evento',
+      headerRight:
+        event && venue
+          ? () => (
+              <Pressable
+                onPress={handleShareEvent}
+                hitSlop={10}
+                style={({ pressed }) => [
+                  styles.headerShareBtn,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Compartir evento"
+              >
+                <Ionicons
+                  name="share-outline"
+                  size={20}
+                  color={COLORS.text}
+                />
+              </Pressable>
+            )
+          : undefined,
+    });
+  }, [navigation, event, venue, handleShareEvent]);
 
   const scored = useMemo(
     () =>
@@ -958,39 +1037,6 @@ export const EventDetailScreen: React.FC = () => {
                   numberOfLines={1}
                 >
                   Me cuadra
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => toggleEventIntent(event.id, 'passed')}
-                style={({ pressed }) => [
-                  styles.intentBtn,
-                  styles.intentBtnPass,
-                  event.intent === 'passed' && {
-                    backgroundColor: COLORS.passedSoft,
-                    borderColor: COLORS.passed,
-                  },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Ionicons
-                  name="close-circle-outline"
-                  size={15}
-                  color={
-                    event.intent === 'passed' ? COLORS.passed : COLORS.textMuted
-                  }
-                />
-                <Text
-                  style={[
-                    styles.intentText,
-                    event.intent === 'passed' && {
-                      color: COLORS.passed,
-                      fontWeight: '700',
-                    },
-                  ]}
-                  numberOfLines={1}
-                >
-                  Paso
                 </Text>
               </Pressable>
 
@@ -1669,6 +1715,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.text,
     fontVariant: ['tabular-nums'],
+  },
+  headerShareBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pressed: {
     opacity: 0.78,

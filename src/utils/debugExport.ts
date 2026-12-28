@@ -120,6 +120,9 @@ export interface ScoringDebugExportPayload {
         explicitArtistPoints: number;
         positiveTagPoints: number;
         negativeTagPoints: number;
+        similarPoints?: number;
+        similarNegativePoints?: number;
+        similarMatchedArtists?: string[];
         coBillingPoints?: number;
         coBillingRelatedArtists?: string[];
         intentBonusPoints: number;
@@ -243,6 +246,13 @@ export function buildScoringDebugExport(
           explicitArtistPoints: b.explicitArtistPoints,
           positiveTagPoints: b.positiveTagPoints,
           negativeTagPoints: b.negativeTagPoints,
+          ...(b.similarPoints ? { similarPoints: b.similarPoints } : {}),
+          ...(b.similarNegativePoints
+            ? { similarNegativePoints: b.similarNegativePoints }
+            : {}),
+          ...(b.similarMatchedArtists?.length
+            ? { similarMatchedArtists: b.similarMatchedArtists }
+            : {}),
           ...(b.coBillingPoints ? { coBillingPoints: b.coBillingPoints } : {}),
           ...(b.coBillingRelatedArtists
             ? { coBillingRelatedArtists: b.coBillingRelatedArtists }

@@ -30,6 +30,7 @@ import {
 import {
   enrichFeedArtists,
   extractDeezerArtistMatch,
+  extractDeezerRelatedArtists,
   extractDeezerTagsFromAlbums,
   extractItunesTagsForArtist,
 } from './lib/enrichment/enrichArtists';
@@ -2198,4 +2199,26 @@ test('single-day 1-2 artist tribute/generic "festival" titles are classified as 
   );
   assert.equal(masters?.kind, 'concert');
   assert.equal(brit?.kind, 'concert');
+});
+
+test('Deezer similarity helpers pick highest-fan homonym match and deduplicate related neighbors without self-reference', () => {
+  const matched = extractDeezerArtistMatch('Fontaines D.C.', {
+    data: [
+      { id: 101, name: 'Fontaines D.C.', nb_fan: 12 },
+      { id: 999, name: 'Fontaines D.C.', nb_fan: 280000 },
+      { id: 202, name: 'Fontaines Tribute', nb_fan: 500000 },
+    ],
+  });
+  assert.deepEqual(matched, { deezerId: '999' });
+
+  const related = extractDeezerRelatedArtists('Fontaines D.C.', {
+    data: [
+      { id: 999, name: 'Fontaines D.C.' },
+      { id: 1, name: 'IDLES' },
+      { id: 2, name: 'Shame' },
+      { id: 3, name: 'Idles' },
+      { id: 4, name: 'Yard Act' },
+    ],
+  });
+  assert.deepEqual(related, ['IDLES', 'Shame', 'Yard Act']);
 });

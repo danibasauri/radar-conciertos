@@ -16,6 +16,7 @@
     "test:feed": "node --import ./scripts/lib/ts-loader.mjs --test scripts/build-feed.test.ts",
     "test": "npm run test:scoring && npm run test:search && npm run test:feed",
     "build:feed": "node --import ./scripts/lib/ts-loader.mjs scripts/build-feed.ts",
+    "backfill:similar": "node --import ./scripts/lib/ts-loader.mjs scripts/backfill-similar.ts",
     "build:archive": "node --import ./scripts/lib/ts-loader.mjs scripts/build-past-festivals.ts"
   },
   "dependencies": {

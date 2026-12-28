@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, {
   useCallback,
@@ -32,10 +32,6 @@ import {
 } from '../components/ArtistQuickActions';
 import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
-import {
-  TOP_TAB_BAR_HEIGHT,
-  useTabBarVisibility,
-} from '../navigation/TabBarVisibilityContext';
 import { useAppState } from '../state/AppStateContext';
 import {
   buildSearchIndex,
@@ -382,7 +378,6 @@ export const SearchScreen: React.FC = () => {
     rateTunerArtist,
     toggleEventIntent,
   } = useAppState();
-  const { showTabBar } = useTabBarVisibility();
 
   const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const listRef = useRef<FlatList<SearchListItem> | null>(null);
@@ -411,11 +406,12 @@ export const SearchScreen: React.FC = () => {
   const [remoteArtists, setRemoteArtists] = useState<string[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      showTabBar();
-    }, [showTabBar])
-  );
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 120);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1208,60 +1204,75 @@ export const SearchScreen: React.FC = () => {
 
   return (
     <View style={styles.safeArea}>
-      {/* Cabecera fija con buscador + filtros de ámbito + toggle Pasados */}
+      {/* Cabecera fija con volver + buscador + filtros de ámbito + toggle Pasados */}
       <View
         style={[
           styles.stickyHeader,
-          { paddingTop: insets.top + TOP_TAB_BAR_HEIGHT + SPACING.sm },
+          { paddingTop: insets.top + SPACING.sm },
         ]}
       >
-        <View
-          style={[
-            styles.searchInputWrap,
-            inputFocused && styles.searchInputWrapFocused,
-          ]}
-        >
-          <Ionicons
-            name="search"
-            size={17}
-            color={inputFocused ? COLORS.accent : COLORS.textSubtle}
-          />
-          <TextInput
-            ref={inputRef}
-            value={query}
-            onChangeText={setQuery}
-            onFocus={() => setInputFocused(true)}
-            onBlur={() => setInputFocused(false)}
-            onSubmitEditing={() => {
-              if (query.trim().length >= 2) {
-                recordHistoryTerm(query);
-              }
+        <View style={styles.searchBarRow}>
+          <Pressable
+            onPress={() => {
+              Keyboard.dismiss();
+              navigation.goBack();
             }}
-            placeholder="Artistas, salas, eventos, ciudades, géneros..."
-            placeholderTextColor={COLORS.textSubtle}
-            returnKeyType="search"
-            autoCorrect={false}
-            autoCapitalize="none"
-            style={styles.searchInput}
-            accessibilityLabel="Buscador global"
-          />
-          {query.length > 0 && (
-            <Pressable
-              onPress={() => {
-                setQuery('');
-                inputRef.current?.focus();
+            hitSlop={8}
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Volver al Radar"
+          >
+            <Ionicons name="arrow-back" size={20} color={COLORS.text} />
+          </Pressable>
+
+          <View
+            style={[
+              styles.searchInputWrap,
+              inputFocused && styles.searchInputWrapFocused,
+            ]}
+          >
+            <Ionicons
+              name="search"
+              size={17}
+              color={inputFocused ? COLORS.accent : COLORS.textSubtle}
+            />
+            <TextInput
+              ref={inputRef}
+              value={query}
+              onChangeText={setQuery}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
+              onSubmitEditing={() => {
+                if (query.trim().length >= 2) {
+                  recordHistoryTerm(query);
+                }
               }}
-              hitSlop={8}
-              accessibilityLabel="Limpiar búsqueda"
-              style={({ pressed }) => [pressed && styles.pressed]}
-            >
-              <Ionicons
-                name="close-circle"
-                size={18}
-                color={COLORS.textMuted}
-              />
-            </Pressable>
-          )}
+              placeholder="Artistas, salas, eventos, ciudades, géneros..."
+              placeholderTextColor={COLORS.textSubtle}
+              returnKeyType="search"
+              autoCorrect={false}
+              autoCapitalize="none"
+              style={styles.searchInput}
+              accessibilityLabel="Buscador global"
+            />
+            {query.length > 0 && (
+              <Pressable
+                onPress={() => {
+                  setQuery('');
+                  inputRef.current?.focus();
+                }}
+                hitSlop={8}
+                accessibilityLabel="Limpiar búsqueda"
+                style={({ pressed }) => [pressed && styles.pressed]}
+              >
+                <Ionicons
+                  name="close-circle"
+                  size={18}
+                  color={COLORS.textMuted}
+                />
+              </Pressable>
+            )}
+          </View>
         </View>
 
         <ScrollView
@@ -1365,7 +1376,23 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.sm,
     gap: SPACING.sm,
   },
+  searchBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  backBtn: {
+    width: 40,
+    height: 44,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   searchInputWrap: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,

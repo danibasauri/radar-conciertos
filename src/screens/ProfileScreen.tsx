@@ -1,5 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -16,10 +16,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArtistQuickActions } from '../components/ArtistQuickActions';
 import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
-import {
-  TOP_TAB_BAR_HEIGHT,
-  useTabBarVisibility,
-} from '../navigation/TabBarVisibilityContext';
 import { useAppState } from '../state/AppStateContext';
 import {
   selectAttendedEvents,
@@ -64,15 +60,8 @@ export const ProfileScreen: React.FC = () => {
   );
   const [lastDebugJson, setLastDebugJson] = useState<string | null>(null);
   const [debugModalVisible, setDebugModalVisible] = useState(false);
-  const { onScrollForTabBar, showTabBar } = useTabBarVisibility();
   const feedbackPrefs = useFeedbackPreferences();
   const todayKey = useMemo(() => getTodayDateKey(), []);
-
-  useFocusEffect(
-    useCallback(() => {
-      showTabBar();
-    }, [showTabBar])
-  );
 
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
 
@@ -217,17 +206,14 @@ export const ProfileScreen: React.FC = () => {
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: insets.top + TOP_TAB_BAR_HEIGHT + SPACING.md,
+            paddingTop: SPACING.md,
             paddingBottom: Math.max(insets.bottom, SPACING.xl),
           },
         ]}
-        onScroll={onScrollForTabBar}
-        scrollEventThrottle={64}
       >
-        {/* Cabecera */}
+        {/* Resumen rápido + reset */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Text style={styles.title}>Mi Perfil</Text>
             <Text style={styles.subtitle}>
               {artistBuckets.love.length} love · {artistBuckets.like.length} like ·{' '}
               {interestedEvents.length}{' '}
@@ -673,7 +659,7 @@ export const ProfileScreen: React.FC = () => {
             />
             <ArtistSegmentButton
               label={`No (${artistBuckets.muted.length})`}
-              icon="ban"
+              icon="thumbs-down"
               active={artistTab === 'muted'}
               color={COLORS.muted}
               softBg={COLORS.mutedSoft}

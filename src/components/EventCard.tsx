@@ -17,6 +17,7 @@ import type {
   ScoredEvent,
 } from '../types';
 import { openExternalUrl } from '../utils/deepLinks';
+import { shareEvent } from '../utils/shareEvent';
 import {
   formatEventDate,
   formatEventTime,
@@ -104,7 +105,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
   const isFestival = event.kind === 'festival';
   const isMultiArtist =
     isFestival || event.lineup.length > 1 || lineupArtists.length > 1;
-  const isDemoted = (breakdown?.negativeTagPoints ?? 0) < 0;
+  const isDemoted = (breakdown?.negativeTagPoints ?? 0) < 0 && score <= 0;
 
   const heatIntensity = normalizeHeatIntensity(score);
   const hasPositiveScore = score > 0;
@@ -219,6 +220,14 @@ const EventCardInner: React.FC<EventCardProps> = ({
     primaryArtist.tags.length > 0
       ? primaryArtist.tags
       : (event.inferredTags ?? []);
+  const similarSubtitleArtists =
+    !isMultiArtist &&
+    primaryArtist.status === 'neutral' &&
+    (breakdown?.similarPoints ?? 0) > 0 &&
+    breakdown?.similarMatchedArtists &&
+    breakdown.similarMatchedArtists.length > 0
+      ? breakdown.similarMatchedArtists.slice(0, 3)
+      : null;
 
   const startDateKey = event.startsAt.slice(0, 10);
   const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
@@ -381,11 +390,16 @@ const EventCardInner: React.FC<EventCardProps> = ({
               </Text>
             </View>
 
-            {!isMultiArtist && displayTags.length > 0 && (
-              <Text style={styles.tags} numberOfLines={1}>
-                {displayTags.slice(0, 4).join(' · ')}
-              </Text>
-            )}
+            {!isMultiArtist &&
+              (similarSubtitleArtists ? (
+                <Text style={styles.similarSubtitle} numberOfLines={1}>
+                  ≈ {similarSubtitleArtists.join(' · ')}
+                </Text>
+              ) : displayTags.length > 0 ? (
+                <Text style={styles.tags} numberOfLines={1}>
+                  {displayTags.slice(0, 4).join(' · ')}
+                </Text>
+              ) : null)}
           </View>
 
           <View style={styles.topRightCol}>
@@ -396,20 +410,53 @@ const EventCardInner: React.FC<EventCardProps> = ({
           </View>
         </View>
 
-        {/* Sala y hora en 1 sola línea limpia (unificado: toca toda la card -> evento) */}
+        {/* Sala y hora en 1 sola línea limpia + botón discreto de compartir a la derecha */}
         <View style={styles.venueLine}>
-          <Ionicons
-            name="location-outline"
-            size={12}
-            color={COLORS.textSubtle}
-          />
-          <Text style={styles.venueText} numberOfLines={1}>
-            {locationLabel}
-            {timeLabel ? ` · ${timeLabel}` : ''}
-          </Text>
-          {isFestival && (
-            <Text style={styles.kindInlineTag}>FEST</Text>
-          )}
+          <View style={styles.venueLineLeft}>
+            <Ionicons
+              name="location-outline"
+              size={12}
+              color={COLORS.textSubtle}
+            />
+            <Text style={styles.venueText} numberOfLines={1}>
+              {locationLabel}
+              {timeLabel ? ` · ${timeLabel}` : ''}
+            </Text>
+            {isFestival && (
+              <Text style={styles.kindInlineTag}>FEST</Text>
+            )}
+          </View>
+
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation();
+              void shareEvent({
+                event,
+                venue,
+                primaryArtist,
+                lineupArtists,
+                forDay:
+                  dayItem && dayItem.totalDays > 1
+                    ? dayItem.dateKey
+                    : undefined,
+              });
+            }}
+            hitSlop={10}
+            style={({ pressed }) => [
+              styles.shareInlineBtn,
+              pressed && styles.pressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Compartir ${
+              isMultiArtist ? event.title : primaryArtist.name
+            }`}
+          >
+            <Ionicons
+              name="share-outline"
+              size={14}
+              color={COLORS.textSubtle}
+            />
+          </Pressable>
         </View>
       </Pressable>
 
@@ -522,14 +569,6 @@ const EventCardInner: React.FC<EventCardProps> = ({
           </View>
         ) : (
           <View style={styles.compactFeedbackRow}>
-            <ArtistQuickActions
-              status={primaryArtist.status}
-              onToggle={(target) => onToggleArtistStatus(primaryArtist.id, target)}
-              variant="icons"
-            />
-
-            <View style={styles.verticalDivider} />
-
             <Pressable
               onPress={() => onToggleIntent(event.id, 'attended')}
               style={({ pressed }) => [
@@ -570,6 +609,12 @@ const EventCardInner: React.FC<EventCardProps> = ({
                 {event.intent === 'attended' ? 'Fui' : 'Estuve allí'}
               </Text>
             </Pressable>
+
+            <ArtistQuickActions
+              status={primaryArtist.status}
+              onToggle={(target) => onToggleArtistStatus(primaryArtist.id, target)}
+              variant="icons"
+            />
           </View>
         )
       ) : isMultiArtist ? (
@@ -609,50 +654,9 @@ const EventCardInner: React.FC<EventCardProps> = ({
               Me cuadra
             </Text>
           </Pressable>
-
-          <Pressable
-            onPress={() => onToggleIntent(event.id, 'passed')}
-            style={({ pressed }) => [
-              styles.intentBtnWide,
-              event.intent === 'passed' && {
-                backgroundColor: COLORS.passedSoft,
-                borderColor: COLORS.passed,
-              },
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: event.intent === 'passed' }}
-          >
-            <Ionicons
-              name="close-circle-outline"
-              size={14}
-              color={
-                event.intent === 'passed' ? COLORS.passed : COLORS.textMuted
-              }
-            />
-            <Text
-              style={[
-                styles.intentLabel,
-                event.intent === 'passed' && {
-                  color: COLORS.passed,
-                  fontWeight: '700',
-                },
-              ]}
-            >
-              Paso
-            </Text>
-          </Pressable>
         </View>
       ) : (
         <View style={styles.compactFeedbackRow}>
-          <ArtistQuickActions
-            status={primaryArtist.status}
-            onToggle={(target) => onToggleArtistStatus(primaryArtist.id, target)}
-            variant="icons"
-          />
-
-          <View style={styles.verticalDivider} />
-
           <Pressable
             onPress={() => onToggleIntent(event.id, 'interested')}
             style={({ pressed }) => [
@@ -691,28 +695,11 @@ const EventCardInner: React.FC<EventCardProps> = ({
             </Text>
           </Pressable>
 
-          <Pressable
-            onPress={() => onToggleIntent(event.id, 'passed')}
-            style={({ pressed }) => [
-              styles.passIconBtn,
-              event.intent === 'passed' && {
-                backgroundColor: COLORS.passedSoft,
-                borderColor: COLORS.passed,
-              },
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: event.intent === 'passed' }}
-            accessibilityLabel="Paso de este concierto"
-          >
-            <Ionicons
-              name="close"
-              size={15}
-              color={
-                event.intent === 'passed' ? COLORS.text : COLORS.textMuted
-              }
-            />
-          </Pressable>
+          <ArtistQuickActions
+            status={primaryArtist.status}
+            onToggle={(target) => onToggleArtistStatus(primaryArtist.id, target)}
+            variant="icons"
+          />
         </View>
       )}
     </Animated.View>
@@ -763,6 +750,11 @@ function areEventCardPropsEqual(
     a.distanceKm !== b.distanceKm ||
     (a.breakdown?.negativeTagPoints ?? 0) < 0 !==
       ((b.breakdown?.negativeTagPoints ?? 0) < 0) ||
+    (a.breakdown?.similarPoints ?? 0) !== (b.breakdown?.similarPoints ?? 0) ||
+    !areStringArraysEqual(
+      a.breakdown?.similarMatchedArtists,
+      b.breakdown?.similarMatchedArtists
+    ) ||
     a.venue.id !== b.venue.id ||
     a.venue.name !== b.venue.name ||
     a.venue.city !== b.venue.city ||
@@ -872,6 +864,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
   },
+  similarSubtitle: {
+    fontSize: 11.5,
+    color: '#B8A8FF',
+    fontWeight: '600',
+  },
   ticketPill: {
     width: 78,
     height: 24,
@@ -906,13 +903,28 @@ const styles = StyleSheet.create({
   venueLine: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  venueLineLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 5,
+    minWidth: 0,
   },
   venueText: {
-    flex: 1,
+    flexShrink: 1,
     fontSize: 12,
     color: COLORS.textMuted,
     fontWeight: '500',
+  },
+  shareInlineBtn: {
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   kindInlineTag: {
     fontSize: 9,
@@ -970,50 +982,15 @@ const styles = StyleSheet.create({
   compactFeedbackRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
     paddingTop: 6,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  verticalDivider: {
-    width: 1,
-    height: 18,
-    backgroundColor: COLORS.border,
-    marginHorizontal: 2,
   },
   intentBtnCompact: {
-    flex: 1,
-    height: 28,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: 'rgba(13, 15, 20, 0.6)',
-    paddingHorizontal: 6,
-  },
-  passIconBtn: {
-    width: 32,
-    height: 28,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: 'rgba(13, 15, 20, 0.6)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  multiIntentRow: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  intentBtnWide: {
-    flex: 1,
-    height: 28,
+    width: '48%',
+    height: 30,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1022,6 +999,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: 'rgba(13, 15, 20, 0.6)',
+    paddingHorizontal: 8,
+  },
+  multiIntentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  intentBtnWide: {
+    width: '48%',
+    height: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: 'rgba(13, 15, 20, 0.6)',
+    paddingHorizontal: 8,
   },
   intentLabel: {
     fontSize: 11,

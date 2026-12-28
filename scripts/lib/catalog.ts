@@ -445,6 +445,10 @@ export function assembleEventsFeed(
         status: 'neutral',
         source: artist.source ?? 'manual',
         tags: [...(artist.tags ?? [])],
+        similarArtists:
+          artist.similarArtists && artist.similarArtists.length > 0
+            ? [...artist.similarArtists]
+            : undefined,
         bio: artist.bio,
         externalIds: artist.externalIds,
       });
@@ -523,6 +527,7 @@ export function assembleEventsFeed(
             status: 'neutral',
             source: 'manual',
             tags: mergeTags(baseTags, eventDerivedTags),
+            similarArtists: known?.similarArtists,
             bio: known?.bio,
             externalIds: known?.externalIds,
           })
@@ -534,6 +539,7 @@ export function assembleEventsFeed(
             ...existingArtist,
             name: preferMixedCaseName(existingArtist.name, canonicalName),
             tags: mergeTags(existingArtist.tags, eventDerivedTags),
+            similarArtists: existingArtist.similarArtists ?? known?.similarArtists,
           })
         );
       }

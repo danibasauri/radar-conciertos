@@ -41,6 +41,8 @@ export interface Artist {
   status: ArtistStatus;
   source: ArtistSource;
   tags: string[];
+  /** Ordered list of similar artist names (closest first, from Deezer / Gemini graph) */
+  similarArtists?: string[];
   bio?: string;
   externalIds?: ArtistExternalIds;
 }
@@ -136,6 +138,12 @@ export interface ScoringWeights {
   mutedGenrePenalty: number;
   maxNegativeTagPenalty: number;
 
+  // Artist similarity graph (Deezer / Gemini bidirectional 1st-degree & 2nd-degree)
+  maxSimilarDirectAffinity: number;
+  maxSimilarSecondDegreeAffinity: number;
+  maxSimilarCombinedAffinity: number;
+  similarMutedConsensusPenalty: number;
+
   // Artist-to-artist co-billing proximity on focused lineups
   maxCoBillingAffinity: number;
   maxCombinedAmbientAffinity: number;
@@ -194,6 +202,11 @@ export interface ArtistScoreContribution {
   explicitPoints: number;
   positiveTagPoints: number;
   negativeTagPoints: number;
+  similarPoints?: number;
+  similarNegativePoints?: number;
+  similarMatchedArtists?: string[];
+  similarDegree?: 1 | 2;
+  similarMutedArtists?: string[];
   coBillingPoints?: number;
   coBillingRelatedArtists?: string[];
   intentPoints: number;
@@ -209,6 +222,11 @@ export interface ScoreBreakdown {
   explicitArtistPoints: number;
   positiveTagPoints: number;
   negativeTagPoints: number;
+  similarPoints?: number;
+  similarNegativePoints?: number;
+  similarMatchedArtists?: string[];
+  similarDegree?: 1 | 2;
+  similarMutedArtists?: string[];
   coBillingPoints?: number;
   coBillingRelatedArtists?: string[];
   intentBonusPoints: number;

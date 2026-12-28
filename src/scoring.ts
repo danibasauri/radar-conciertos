@@ -26,12 +26,17 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
   artistLike: 55,
   artistSuggested: 30,
 
-  maxPositiveTagAffinity: 35,
+  maxPositiveTagAffinity: 14,
   mutedGenrePenalty: 18,
   maxNegativeTagPenalty: 70,
 
+  maxSimilarDirectAffinity: 52,
+  maxSimilarSecondDegreeAffinity: 18,
+  maxSimilarCombinedAffinity: 56,
+  similarMutedConsensusPenalty: 18,
+
   maxCoBillingAffinity: 30,
-  maxCombinedAmbientAffinity: 45,
+  maxCombinedAmbientAffinity: 36,
 
   lineupWeights: [1.0, 0.45, 0.25, 0.15],
   lineupTailWeight: 0.08,
@@ -95,9 +100,29 @@ export interface AttendedFestivalEntry {
   year: number;
 }
 
+export interface SimilarRatedEdge {
+  ratedArtist: Artist;
+  status: 'love' | 'like' | 'muted';
+  rankWeight: number;
+}
+
+export interface SimilarBridgeEdge {
+  ratedArtist: Artist;
+  status: 'love' | 'like';
+  rankWeight: number;
+  bridgeName: string;
+}
+
+export interface PreparedSimilarGraph {
+  ratedByKey: Map<string, { artist: Artist; status: 'love' | 'like' | 'muted' }>;
+  reverseFromRated: Map<string, SimilarRatedEdge[]>;
+  secondDegreeBridges: Map<string, SimilarBridgeEdge[]>;
+}
+
 export interface PreparedScoringData {
   tagProfile: TagProfile;
   coBillingLinksByArtist: Map<string, CoBillingLink[]>;
+  similarGraph: PreparedSimilarGraph;
   venueDistanceById: Map<string, number>;
   interestedSignals: PreparedSignalEvent[];
   passedSignals: PreparedSignalEvent[];
@@ -765,9 +790,360 @@ export function resolveFestivalSeriesId(event: Event): string | null {
  * once per scoring pass so batch scoring (`groupEventsByDay`, `rankEvents`, etc.)
  * runs in O(E) instead of O(E * (A + E)).
  */
+export function normalizeArtistGraphKey(name: string): string {
+  const base = normalizeTag(name)
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!base) return '';
+  if (base.startsWith('the ') && base.length > 7) {
+    return base.slice(4);
+  }
+  return base;
+}
+
+function getSimilarRankWeight(rankIndex: number): number {
+  if (rankIndex < 3) return 1.0;
+  if (rankIndex < 7) return 0.78;
+  if (rankIndex < 12) return 0.58;
+  return 0.42;
+}
+
+function buildPreparedSimilarGraph(
+  artistsById: Record<string, Artist>
+): PreparedSimilarGraph {
+  const ratedByKey = new Map<
+    string,
+    { artist: Artist; status: 'love' | 'like' | 'muted' }
+  >();
+  const reverseFromRated = new Map<string, SimilarRatedEdge[]>();
+  const secondDegreeBridges = new Map<string, SimilarBridgeEdge[]>();
+
+  const statusPriority: Record<'love' | 'like' | 'muted', number> = {
+    love: 3,
+    like: 2,
+    muted: 1,
+  };
+
+  for (const artist of Object.values(artistsById)) {
+    if (
+      artist.status !== 'love' &&
+      artist.status !== 'like' &&
+      artist.status !== 'muted'
+    ) {
+      continue;
+    }
+    const key = normalizeArtistGraphKey(artist.name);
+    if (!key) continue;
+
+    const prev = ratedByKey.get(key);
+    if (!prev || statusPriority[artist.status] > statusPriority[prev.status]) {
+      ratedByKey.set(key, { artist, status: artist.status });
+    }
+  }
+
+  for (const { artist: ratedArtist, status } of ratedByKey.values()) {
+    const neighbors = ratedArtist.similarArtists;
+    if (!neighbors || neighbors.length === 0) continue;
+
+    for (let i = 0; i < neighbors.length; i += 1) {
+      const neighborName = neighbors[i];
+      const neighborKey = normalizeArtistGraphKey(neighborName);
+      if (!neighborKey) continue;
+      const rankWeight = getSimilarRankWeight(i);
+
+      const revList = reverseFromRated.get(neighborKey);
+      const revEdge: SimilarRatedEdge = { ratedArtist, status, rankWeight };
+      if (revList) revList.push(revEdge);
+      else reverseFromRated.set(neighborKey, [revEdge]);
+
+      if (status === 'love' || status === 'like') {
+        const bridgeList = secondDegreeBridges.get(neighborKey);
+        const bridgeEdge: SimilarBridgeEdge = {
+          ratedArtist,
+          status,
+          rankWeight,
+          bridgeName: neighborName.trim(),
+        };
+        if (bridgeList) bridgeList.push(bridgeEdge);
+        else secondDegreeBridges.set(neighborKey, [bridgeEdge]);
+      }
+    }
+  }
+
+  return {
+    ratedByKey,
+    reverseFromRated,
+    secondDegreeBridges,
+  };
+}
+
+export interface ArtistSimilarAffinityResult {
+  similarPoints: number;
+  similarNegativePoints: number;
+  directPoints: number;
+  secondDegreePoints: number;
+  matchedArtists: string[];
+  degree?: 1 | 2;
+  mutedArtists: string[];
+  hasMutedConflict: boolean;
+}
+
+const SIMILAR_DIMINISHING_WEIGHTS = [1.0, 0.45, 0.25, 0.15];
+
+function computeArtistSimilarAffinity(
+  artist: Artist,
+  prepared: PreparedScoringData,
+  weights: ScoringWeights
+): ArtistSimilarAffinityResult {
+  if (artist.status !== 'neutral') {
+    return {
+      similarPoints: 0,
+      similarNegativePoints: 0,
+      directPoints: 0,
+      secondDegreePoints: 0,
+      matchedArtists: [],
+      mutedArtists: [],
+      hasMutedConflict: false,
+    };
+  }
+
+  const graph = prepared.similarGraph;
+  if (graph.ratedByKey.size === 0) {
+    return {
+      similarPoints: 0,
+      similarNegativePoints: 0,
+      directPoints: 0,
+      secondDegreePoints: 0,
+      matchedArtists: [],
+      mutedArtists: [],
+      hasMutedConflict: false,
+    };
+  }
+
+  const artistKey = normalizeArtistGraphKey(artist.name);
+  const directPositive = new Map<
+    string,
+    { name: string; basePoints: number; weight: number; mutual: boolean }
+  >();
+  const directMuted = new Map<string, { name: string; weight: number }>();
+
+  // Direction A: candidate's own similarArtists -> user's rated artists
+  const ownNeighbors = artist.similarArtists ?? [];
+  for (let i = 0; i < ownNeighbors.length; i += 1) {
+    const neighborKey = normalizeArtistGraphKey(ownNeighbors[i]);
+    if (!neighborKey || neighborKey === artistKey) continue;
+    const rated = graph.ratedByKey.get(neighborKey);
+    if (!rated) continue;
+
+    const rw = getSimilarRankWeight(i);
+    if (rated.status === 'love' || rated.status === 'like') {
+      const basePoints = rated.status === 'love' ? 36 : 20;
+      const existing = directPositive.get(neighborKey);
+      if (!existing || rw > existing.weight) {
+        directPositive.set(neighborKey, {
+          name: rated.artist.name,
+          basePoints,
+          weight: rw,
+          mutual: existing?.mutual ?? false,
+        });
+      }
+    } else if (rated.status === 'muted') {
+      const existing = directMuted.get(neighborKey);
+      if (!existing || rw > existing.weight) {
+        directMuted.set(neighborKey, { name: rated.artist.name, weight: rw });
+      }
+    }
+  }
+
+  // Direction B: user's rated artists' similarArtists -> candidate artist
+  if (artistKey) {
+    const revEdges = graph.reverseFromRated.get(artistKey) ?? [];
+    for (const edge of revEdges) {
+      const ratedKey = normalizeArtistGraphKey(edge.ratedArtist.name);
+      if (!ratedKey || ratedKey === artistKey) continue;
+      if (edge.status === 'love' || edge.status === 'like') {
+        const basePoints = edge.status === 'love' ? 36 : 20;
+        const existing = directPositive.get(ratedKey);
+        if (existing) {
+          existing.weight = Math.max(existing.weight, edge.rankWeight);
+          existing.mutual = true;
+        } else {
+          directPositive.set(ratedKey, {
+            name: edge.ratedArtist.name,
+            basePoints,
+            weight: edge.rankWeight,
+            mutual: false,
+          });
+        }
+      } else if (edge.status === 'muted') {
+        const existing = directMuted.get(ratedKey);
+        if (!existing || edge.rankWeight > existing.weight) {
+          directMuted.set(ratedKey, {
+            name: edge.ratedArtist.name,
+            weight: edge.rankWeight,
+          });
+        }
+      }
+    }
+  }
+
+  const rankedDirect = Array.from(directPositive.values())
+    .map((m) => ({
+      name: m.name,
+      score: m.basePoints * m.weight * (m.mutual ? 1.15 : 1.0),
+    }))
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+
+  let directRaw = 0;
+  for (
+    let i = 0;
+    i < rankedDirect.length && i < SIMILAR_DIMINISHING_WEIGHTS.length;
+    i += 1
+  ) {
+    directRaw += rankedDirect[i].score * SIMILAR_DIMINISHING_WEIGHTS[i];
+  }
+  const directPoints = Math.min(
+    weights.maxSimilarDirectAffinity,
+    Math.round(directRaw)
+  );
+
+  // 2nd-degree bridge affinity: requires >= 2 distinct bridge artists shared with user's love/like
+  let secondDegreePoints = 0;
+  const secondDegreeMatches: Array<{ name: string; score: number }> = [];
+
+  if (ownNeighbors.length > 0 && graph.secondDegreeBridges.size > 0) {
+    const sharedBridgeKeys = new Set<string>();
+    const ratedViaBridges = new Map<
+      string,
+      { name: string; score: number; bridges: Set<string> }
+    >();
+
+    for (let i = 0; i < ownNeighbors.length; i += 1) {
+      const bridgeKey = normalizeArtistGraphKey(ownNeighbors[i]);
+      if (!bridgeKey || bridgeKey === artistKey) continue;
+      const edges = graph.secondDegreeBridges.get(bridgeKey);
+      if (!edges || edges.length === 0) continue;
+
+      const candWeight = getSimilarRankWeight(i);
+      for (const edge of edges) {
+        const ratedKey = normalizeArtistGraphKey(edge.ratedArtist.name);
+        if (!ratedKey || ratedKey === artistKey || directPositive.has(ratedKey)) {
+          continue;
+        }
+        sharedBridgeKeys.add(bridgeKey);
+        const stepScore =
+          (edge.status === 'love' ? 9 : 5) * candWeight * edge.rankWeight;
+        const prev = ratedViaBridges.get(ratedKey);
+        if (prev) {
+          prev.bridges.add(bridgeKey);
+          prev.score += stepScore;
+        } else {
+          ratedViaBridges.set(ratedKey, {
+            name: edge.ratedArtist.name,
+            score: stepScore,
+            bridges: new Set([bridgeKey]),
+          });
+        }
+      }
+    }
+
+    if (sharedBridgeKeys.size >= 2 && ratedViaBridges.size > 0) {
+      const ranked2nd = Array.from(ratedViaBridges.values()).sort(
+        (a, b) =>
+          b.bridges.size - a.bridges.size ||
+          b.score - a.score ||
+          a.name.localeCompare(b.name)
+      );
+      let raw2nd = 0;
+      for (let i = 0; i < ranked2nd.length && i < 3; i += 1) {
+        raw2nd += ranked2nd[i].score * (i === 0 ? 1.0 : i === 1 ? 0.5 : 0.25);
+        secondDegreeMatches.push({
+          name: ranked2nd[i].name,
+          score: ranked2nd[i].score,
+        });
+      }
+      secondDegreePoints = Math.min(
+        weights.maxSimilarSecondDegreeAffinity,
+        Math.round(raw2nd)
+      );
+    }
+  }
+
+  const similarPoints = Math.min(
+    weights.maxSimilarCombinedAffinity,
+    directPoints + secondDegreePoints
+  );
+
+  const matchedArtists = [
+    ...rankedDirect.map((m) => m.name),
+    ...secondDegreeMatches.map((m) => m.name),
+  ].slice(0, 3);
+
+  const degree: 1 | 2 | undefined =
+    directPoints > 0 ? 1 : secondDegreePoints > 0 ? 2 : undefined;
+
+  // Conservative negative consensus: ONLY penalize when >= 2 muted artists match AND
+  // there is ZERO positive similarity match. Single-muted or mixed matches incur 0 penalty
+  // and feed "Resolver dudas" for manual calibration.
+  const mutedList = Array.from(directMuted.values())
+    .sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name))
+    .map((m) => m.name);
+
+  let similarNegativePoints = 0;
+  if (mutedList.length >= 2 && directPositive.size === 0) {
+    const basePen = weights.similarMutedConsensusPenalty;
+    similarNegativePoints = -Math.min(
+      basePen + 8,
+      basePen + (mutedList.length - 2) * 5
+    );
+  }
+
+  const hasMutedConflict =
+    mutedList.length > 0 &&
+    (directPositive.size > 0 || mutedList.length === 1);
+
+  return {
+    similarPoints,
+    similarNegativePoints,
+    directPoints,
+    secondDegreePoints,
+    matchedArtists,
+    degree,
+    mutedArtists: mutedList.slice(0, 3),
+    hasMutedConflict,
+  };
+}
+
+/**
+ * Distance retention factor for 1st-degree similarity graph matches:
+ * Holds stronger than generic tags on weekend regional trips (up to ~120 km),
+ * while decaying to 0 for distant European acts without explicit artist rating.
+ */
+function computeSimilarDirectDistanceFactor(
+  distanceKm: number,
+  dateKey: string,
+  event: Pick<Event, 'kind' | 'startsAt' | 'endsAt'>
+): number {
+  const isWorkday = isWorkdayEvent(dateKey, event);
+  if (isWorkday) {
+    if (distanceKm <= 18) return 1;
+    if (distanceKm >= 45) return 0;
+    return 1 - (distanceKm - 18) / (45 - 18);
+  }
+  if (distanceKm <= 25) return 1;
+  if (distanceKm <= 115) {
+    return 1 - ((distanceKm - 25) / (115 - 25)) * 0.55;
+  }
+  if (distanceKm >= 160) return 0;
+  return 0.45 * (1 - (distanceKm - 115) / (160 - 115));
+}
+
 export function prepareScoringData(context: ScoringContext): PreparedScoringData {
   const tagProfile = buildTagProfile(context);
   const coBillingLinksByArtist = buildCoBillingIndex(context);
+  const similarGraph = buildPreparedSimilarGraph(context.artistsById);
   const venueDistanceById = new Map<string, number>();
   const interestedSignals: PreparedSignalEvent[] = [];
   const passedSignals: PreparedSignalEvent[] = [];
@@ -901,6 +1277,7 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
   return {
     tagProfile,
     coBillingLinksByArtist,
+    similarGraph,
     venueDistanceById,
     interestedSignals,
     passedSignals,
@@ -1325,6 +1702,8 @@ export function scoreEvent(
     ArtistScoreContribution & {
       _artistIntentPoints: number;
       _sceneIntentPoints: number;
+      _similarDirectPoints: number;
+      _similarSecondDegreePoints: number;
     }
   > = uniqueArtists.map((artist) => {
     let explicitPoints = 0;
@@ -1337,6 +1716,7 @@ export function scoreEvent(
     }
 
     const tagAffinity = computeArtistTagAffinity(artist, event, tagProfile, weights);
+    const similar = computeArtistSimilarAffinity(artist, prepared, weights);
     const coBilling = computeArtistCoBillingAffinity(
       artist,
       event.id,
@@ -1353,6 +1733,8 @@ export function scoreEvent(
 
     const rawScore =
       explicitPoints +
+      similar.similarPoints +
+      similar.similarNegativePoints +
       tagAffinity.positiveTagPoints +
       tagAffinity.negativeTagPoints +
       coBilling.coBillingPoints +
@@ -1364,6 +1746,16 @@ export function scoreEvent(
       explicitPoints,
       positiveTagPoints: tagAffinity.positiveTagPoints,
       negativeTagPoints: tagAffinity.negativeTagPoints,
+      similarPoints: similar.similarPoints > 0 ? similar.similarPoints : undefined,
+      similarNegativePoints:
+        similar.similarNegativePoints < 0
+          ? similar.similarNegativePoints
+          : undefined,
+      similarMatchedArtists:
+        similar.matchedArtists.length > 0 ? similar.matchedArtists : undefined,
+      similarDegree: similar.degree,
+      similarMutedArtists:
+        similar.mutedArtists.length > 0 ? similar.mutedArtists : undefined,
       coBillingPoints: coBilling.coBillingPoints,
       coBillingRelatedArtists:
         coBilling.relatedArtists.length > 0
@@ -1377,6 +1769,8 @@ export function scoreEvent(
       weightedContribution: 0,
       _artistIntentPoints: intentCal.artistIntentPoints,
       _sceneIntentPoints: intentCal.sceneIntentPoints,
+      _similarDirectPoints: similar.directPoints,
+      _similarSecondDegreePoints: similar.secondDegreePoints,
     };
   });
 
@@ -1394,14 +1788,21 @@ export function scoreEvent(
     event,
     weights
   );
+  const similarDirectDistanceFactor = computeSimilarDirectDistanceFactor(
+    distanceKm,
+    targetDateKey,
+    event
+  );
 
   // Combine with diminishing returns, capping event-level ambient signals (tags, co-billing & scene intent)
-  // and attenuating passive ambient affinity with distance/weekday so unknown faraway acts never
-  // outrank local gigs or look appealing on a workday without active artist interest.
+  // and keeping artist similarity graph as the primary discovery driver for neutral artists.
   let musicScoreFloat = 0;
   let explicitSum = 0;
   let positiveTagSum = 0;
   let negativeTagSum = 0;
+  let similarDirectSum = 0;
+  let similarSecondDegreeSum = 0;
+  let similarNegativeSum = 0;
   let coBillingSum = 0;
   let intentSum = 0;
   let artistIntentSum = 0;
@@ -1414,6 +1815,10 @@ export function scoreEvent(
     const primary = rawContributions[0];
     const adjPosTags = primary.positiveTagPoints * ambientFactor;
     const adjCoBilling = (primary.coBillingPoints ?? 0) * ambientFactor;
+    const adjSimDirect =
+      primary._similarDirectPoints * similarDirectDistanceFactor;
+    const adjSim2nd = primary._similarSecondDegreePoints * ambientFactor;
+    const adjSimNeg = primary.similarNegativePoints ?? 0;
     const isTargetTravel = distanceKm >= weights.travelSignalMinDistanceKm;
     const adjSceneIntent = isTargetTravel
       ? primary._sceneIntentPoints
@@ -1421,6 +1826,9 @@ export function scoreEvent(
     const adjIntent = primary._artistIntentPoints + adjSceneIntent;
     const adjRaw =
       primary.explicitPoints +
+      adjSimDirect +
+      adjSim2nd +
+      adjSimNeg +
       adjPosTags +
       adjCoBilling +
       primary.negativeTagPoints +
@@ -1432,6 +1840,9 @@ export function scoreEvent(
     explicitSum = primary.explicitPoints;
     positiveTagSum = adjPosTags;
     negativeTagSum = primary.negativeTagPoints;
+    similarDirectSum = adjSimDirect;
+    similarSecondDegreeSum = adjSim2nd;
+    similarNegativeSum = adjSimNeg;
     coBillingSum = adjCoBilling;
     intentSum = adjIntent;
     travelPassSum = primary.travelPassPenaltyPoints;
@@ -1452,6 +1863,9 @@ export function scoreEvent(
       explicitSum += contrib.explicitPoints * factor;
       positiveTagSum += contrib.positiveTagPoints * factor;
       negativeTagSum += contrib.negativeTagPoints * factor;
+      similarDirectSum += contrib._similarDirectPoints * factor;
+      similarSecondDegreeSum += contrib._similarSecondDegreePoints * factor;
+      similarNegativeSum += (contrib.similarNegativePoints ?? 0) * factor;
       coBillingSum += (contrib.coBillingPoints ?? 0) * factor;
       artistIntentSum += contrib._artistIntentPoints * factor;
       sceneIntentSum += contrib._sceneIntentPoints * factor;
@@ -1475,10 +1889,27 @@ export function scoreEvent(
       );
     }
 
-    // Attenuate passive ambient signals (tags, co-billing, local scene intent) by distance & weekday.
-    // Travel-proven scene intent (for targets >= 150 km) is explicit user travel evidence, so keep it intact.
+    similarDirectSum = Math.min(weights.maxSimilarDirectAffinity, similarDirectSum);
+    similarSecondDegreeSum = Math.min(
+      weights.maxSimilarSecondDegreeAffinity,
+      similarSecondDegreeSum
+    );
+    if (
+      similarDirectSum + similarSecondDegreeSum >
+      weights.maxSimilarCombinedAffinity
+    ) {
+      similarSecondDegreeSum = Math.max(
+        0,
+        weights.maxSimilarCombinedAffinity - similarDirectSum
+      );
+    }
+
+    // Attenuate passive ambient signals by distance & weekday.
+    // 1st-degree similarity graph holds stronger on regional weekend trips than generic tags.
     positiveTagSum *= ambientFactor;
     coBillingSum *= ambientFactor;
+    similarDirectSum *= similarDirectDistanceFactor;
+    similarSecondDegreeSum *= ambientFactor;
 
     artistIntentSum = Math.min(maxEventArtistIntent, artistIntentSum);
     sceneIntentSum = Math.min(maxEventSceneIntent, sceneIntentSum);
@@ -1489,6 +1920,9 @@ export function scoreEvent(
 
     musicScoreFloat =
       explicitSum +
+      similarDirectSum +
+      similarSecondDegreeSum +
+      similarNegativeSum +
       positiveTagSum +
       coBillingSum +
       negativeTagSum +
@@ -1554,6 +1988,9 @@ export function scoreEvent(
   const matchedTagsSet = new Set<string>();
   const penalizedTagsSet = new Set<string>();
   const coBillingRelatedSet = new Set<string>();
+  const similarMatchedSet = new Set<string>();
+  const similarMutedSet = new Set<string>();
+  let eventSimilarDegree: 1 | 2 | undefined;
   for (const c of rawContributions) {
     for (const tag of c.matchedTags) matchedTagsSet.add(tag);
     for (const tag of c.penalizedTags) penalizedTagsSet.add(tag);
@@ -1561,6 +1998,21 @@ export function scoreEvent(
       for (const name of c.coBillingRelatedArtists) {
         coBillingRelatedSet.add(name);
       }
+    }
+    if (c.similarMatchedArtists) {
+      for (const name of c.similarMatchedArtists) {
+        similarMatchedSet.add(name);
+      }
+    }
+    if (c.similarMutedArtists) {
+      for (const name of c.similarMutedArtists) {
+        similarMutedSet.add(name);
+      }
+    }
+    if (c.similarDegree === 1) {
+      eventSimilarDegree = 1;
+    } else if (c.similarDegree === 2 && !eventSimilarDegree) {
+      eventSimilarDegree = 2;
     }
   }
 
@@ -1577,11 +2029,24 @@ export function scoreEvent(
   }
 
   const roundedCoBilling = Math.round(coBillingSum);
+  const roundedSimilarPos = Math.round(similarDirectSum + similarSecondDegreeSum);
+  const roundedSimilarNeg = Math.round(similarNegativeSum);
   const breakdown: ScoreBreakdown = {
     musicScore,
     explicitArtistPoints: Math.round(explicitSum),
     positiveTagPoints: Math.round(positiveTagSum),
     negativeTagPoints: Math.round(negativeTagSum),
+    similarPoints: roundedSimilarPos > 0 ? roundedSimilarPos : undefined,
+    similarNegativePoints: roundedSimilarNeg < 0 ? roundedSimilarNeg : undefined,
+    similarMatchedArtists:
+      roundedSimilarPos > 0 && similarMatchedSet.size > 0
+        ? Array.from(similarMatchedSet).slice(0, 3)
+        : undefined,
+    similarDegree: roundedSimilarPos > 0 ? eventSimilarDegree : undefined,
+    similarMutedArtists:
+      similarMutedSet.size > 0
+        ? Array.from(similarMutedSet).slice(0, 3)
+        : undefined,
     coBillingPoints: roundedCoBilling > 0 ? roundedCoBilling : undefined,
     coBillingRelatedArtists:
       roundedCoBilling > 0 && coBillingRelatedSet.size > 0
@@ -1600,8 +2065,13 @@ export function scoreEvent(
     matchedTags: matchedTagsSet.size > 0 ? Array.from(matchedTagsSet) : undefined,
     penalizedTags: penalizedTagsSet.size > 0 ? Array.from(penalizedTagsSet) : undefined,
     artistContributions: rawContributions.map(
-      ({ _artistIntentPoints: _, _sceneIntentPoints: __, ...publicContrib }) =>
-        publicContrib
+      ({
+        _artistIntentPoints: _,
+        _sceneIntentPoints: __,
+        _similarDirectPoints: ___,
+        _similarSecondDegreePoints: ____,
+        ...publicContrib
+      }) => publicContrib
     ),
     total,
   };
@@ -2094,6 +2564,7 @@ export function findCalibrationCandidates(
       prepared,
       weights
     );
+    const similar = computeArtistSimilarAffinity(artist, prepared, weights);
 
     const targetTags = new Map<string, string>();
     const rawSourceTags =
@@ -2168,6 +2639,12 @@ export function findCalibrationCandidates(
       const positiveParts: string[] = [];
       let positiveStrength = 0;
 
+      if (similar.similarPoints > 0 && similar.matchedArtists.length > 0) {
+        positiveParts.push(
+          `Similar a ${similar.matchedArtists.slice(0, 2).join(' y ')}`
+        );
+        positiveStrength += Math.min(36, similar.similarPoints);
+      }
       if (coBilling.coBillingPoints > 0 && coBilling.relatedArtists.length > 0) {
         positiveParts.push(
           `Comparte cartel con ${coBilling.relatedArtists.slice(0, 2).join(' y ')}`
@@ -2181,10 +2658,24 @@ export function findCalibrationCandidates(
         positiveStrength += Math.min(28, tagAffinity.positiveTagPoints);
       }
 
-      if (positiveStrength <= 0) continue;
+      const hasSingleMutedGraphDoubt =
+        similar.hasMutedConflict && similar.mutedArtists.length > 0;
+
+      if (positiveStrength <= 0 && !hasSingleMutedGraphDoubt) continue;
 
       const negativeParts: string[] = [];
       let negativeStrength = 0;
+
+      if (hasSingleMutedGraphDoubt) {
+        negativeParts.push(
+          `Similar a ${similar.mutedArtists.slice(0, 2).join(' y ')} (👎)`
+        );
+        negativeStrength += similar.similarPoints > 0 ? 38 : 30;
+        if (positiveStrength <= 0) {
+          positiveParts.push('Cerca en tu radar sin señal clara');
+          positiveStrength = 22;
+        }
+      }
 
       if (tagAffinity.penalizedTags.length > 0) {
         negativeParts.push(
@@ -2268,13 +2759,20 @@ export function findCalibrationCandidates(
     } else {
       // mode === 'noise'
       const hasStrongPositivePull =
-        tagAffinity.positiveTagPoints >= 14 || coBilling.coBillingPoints > 0;
+        similar.similarPoints >= 18 ||
+        tagAffinity.positiveTagPoints >= 10 ||
+        coBilling.coBillingPoints > 0;
       if (hasStrongPositivePull) continue;
 
       let noiseScore = 0;
       let negativeSignal = '';
 
-      if (tagAffinity.negativeTagPoints < 0 && tagAffinity.penalizedTags.length > 0) {
+      if (similar.similarNegativePoints < 0 && similar.mutedArtists.length > 0) {
+        noiseScore += 54;
+        negativeSignal = `Muy similar a descartados: ${similar.mutedArtists
+          .slice(0, 2)
+          .join(', ')}`;
+      } else if (tagAffinity.negativeTagPoints < 0 && tagAffinity.penalizedTags.length > 0) {
         noiseScore += 52;
         negativeSignal = `Coincide con estilos penalizados: ${tagAffinity.penalizedTags
           .slice(0, 2)
@@ -2373,6 +2871,11 @@ export interface ArtistScoreExplanation {
   negativeTagPoints: number;
   negativeTagUncapped: number;
   tagDetails: ArtistTagScoreDetail[];
+  similarPoints: number;
+  similarNegativePoints: number;
+  similarMatchedArtists: string[];
+  similarDegree?: 1 | 2;
+  similarMutedArtists: string[];
   coBillingPoints: number;
   coBillingUncapped: number;
   coBillingRelatedArtists: Array<{ name: string; weight: number }>;
@@ -2525,6 +3028,8 @@ export function explainArtistScore(
       ? -Math.min(weights.maxNegativeTagPenalty, Math.round(negativeUncapped))
       : 0;
 
+  const similar = computeArtistSimilarAffinity(artist, prepared, weights);
+
   // Co-billing links across all focused bills (synthetic exclude id so all real shared bills are visible)
   const coBillingRelatedArtists: Array<{ name: string; weight: number }> = [];
   let coBillingUncapped = 0;
@@ -2605,6 +3110,8 @@ export function explainArtistScore(
     artist.status === 'muted'
       ? 0
       : explicitPoints +
+        similar.similarPoints +
+        similar.similarNegativePoints +
         effectivePositiveTagPoints +
         coBillingPoints +
         negativeTagPoints +
@@ -2627,6 +3134,11 @@ export function explainArtistScore(
     negativeTagPoints,
     negativeTagUncapped,
     tagDetails,
+    similarPoints: similar.similarPoints,
+    similarNegativePoints: similar.similarNegativePoints,
+    similarMatchedArtists: similar.matchedArtists,
+    similarDegree: similar.degree,
+    similarMutedArtists: similar.mutedArtists,
     coBillingPoints,
     coBillingUncapped,
     coBillingRelatedArtists,

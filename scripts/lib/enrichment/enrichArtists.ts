@@ -26,6 +26,10 @@ export interface CachedArtistEntry {
   sources: ArtistEnrichmentSource[];
   deezerId?: string;
   spotifyId?: string;
+  /** Ordered list of similar artist names (closest first) */
+  similarArtists?: string[];
+  similarSource?: 'deezer' | 'gemini' | 'none';
+  similarCheckedAt?: string;
   updatedAt: string;
 }
 
@@ -39,12 +43,17 @@ export interface EnrichArtistsOptions {
   cachePath?: string;
   skipExternal?: boolean;
   skipGemini?: boolean;
+  skipSimilar?: boolean;
   /** Max artists to query against Deezer + iTunes per run (default 100). */
   maxDeezerItunesLookups?: number;
+  /** Max artists to query against Deezer `/related` per run (default 250; use Infinity for full backfill). */
+  maxSimilarLookups?: number;
   /** Max Gemini batches (each up to 28 artists) per run (default 15). */
   maxGeminiBatches?: number;
   geminiBatchSize?: number;
   delayBetweenLookupsMs?: number;
+  similarDelayMs?: number;
+  onProgress?: (msg: string) => void;
   now?: Date;
 }
 
@@ -55,8 +64,11 @@ export interface ArtistEnrichmentStats {
   deezerMatches: number;
   itunesMatches: number;
   geminiEnriched: number;
+  similarDeezerEnriched: number;
+  similarGeminiEnriched: number;
   artistsWithTagsBefore: number;
   artistsWithTagsAfter: number;
+  artistsWithSimilarAfter: number;
   cacheTotalEntries: number;
   durationMs: number;
 }
@@ -162,6 +174,11 @@ export interface RawDeezerArtistSearchResponse {
     name?: string;
     nb_fan?: number;
   }>;
+  error?: {
+    type?: string;
+    message?: string;
+    code?: number;
+  };
 }
 
 export interface RawDeezerAlbumsResponse {
@@ -169,6 +186,24 @@ export interface RawDeezerAlbumsResponse {
     id?: number | string;
     genre_id?: number;
   }>;
+  error?: {
+    type?: string;
+    message?: string;
+    code?: number;
+  };
+}
+
+export interface RawDeezerRelatedResponse {
+  data?: Array<{
+    id?: number | string;
+    name?: string;
+    nb_fan?: number;
+  }>;
+  error?: {
+    type?: string;
+    message?: string;
+    code?: number;
+  };
 }
 
 export interface RawItunesArtistSearchResponse {
@@ -206,21 +241,102 @@ export function extractItunesTagsForArtist(
 }
 
 /**
- * Pure parser for Deezer artist search + albums `genre_id` responses.
+ * Pure parser for Deezer artist search response.
+ * Picks the exact/canonical match with the highest fan count to avoid homonym noise.
  */
 export function extractDeezerArtistMatch(
   artistName: string,
   searchPayload: RawDeezerArtistSearchResponse
 ): { deezerId: string } | null {
   const items = Array.isArray(searchPayload?.data) ? searchPayload.data : [];
-  const matched = items.find(
+  const normTarget = normalizeText(artistName);
+  const canonTarget = canonicalArtistKey(artistName);
+  const targetIsTribute = /\b(?:tribute|tributo|karaoke|covers?)\b/i.test(artistName);
+
+  const exactMatches = items.filter(
     (item) =>
       item.id != null &&
       item.name &&
-      (normalizeText(item.name) === normalizeText(artistName) ||
-        areArtistLabelsEquivalent(item.name, artistName))
+      (normalizeText(item.name) === normTarget ||
+        (canonTarget && canonicalArtistKey(item.name) === canonTarget))
   );
-  return matched ? { deezerId: String(matched.id) } : null;
+  if (exactMatches.length > 0) {
+    exactMatches.sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0));
+    return { deezerId: String(exactMatches[0].id) };
+  }
+
+  const looseMatches = items.filter((item) => {
+    if (item.id == null || !item.name) return false;
+    if (
+      !targetIsTribute &&
+      /\b(?:tribute|tributo|karaoke|covers?)\b/i.test(item.name)
+    ) {
+      return false;
+    }
+    return areArtistLabelsEquivalent(item.name, artistName);
+  });
+  if (looseMatches.length === 0) return null;
+
+  looseMatches.sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0));
+  return { deezerId: String(looseMatches[0].id) };
+}
+
+/**
+ * Pure parser for Deezer `/artist/{id}/related` response.
+ * Preserves Deezer's relevance ordering while deduplicating and stripping self-references.
+ */
+export function extractDeezerRelatedArtists(
+  artistName: string,
+  relatedPayload: RawDeezerRelatedResponse,
+  maxCount = 15
+): string[] {
+  const items = Array.isArray(relatedPayload?.data) ? relatedPayload.data : [];
+  const selfCanon = canonicalArtistKey(artistName);
+  const selfNorm = normalizeText(artistName);
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const item of items) {
+    const clean = typeof item?.name === 'string' ? item.name.trim() : '';
+    if (!clean || clean.length < 2 || clean.length > 60) continue;
+    const norm = normalizeText(clean);
+    const canon = canonicalArtistKey(clean) || norm;
+    if (!canon || canon === selfCanon || norm === selfNorm || seen.has(canon)) {
+      continue;
+    }
+    seen.add(canon);
+    out.push(clean);
+    if (out.length >= maxCount) break;
+  }
+
+  return out;
+}
+
+function cleanSimilarNames(
+  artistName: string,
+  rawNames?: string[],
+  maxCount = 15
+): string[] {
+  if (!Array.isArray(rawNames) || rawNames.length === 0) return [];
+  const selfCanon = canonicalArtistKey(artistName);
+  const selfNorm = normalizeText(artistName);
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const raw of rawNames) {
+    if (typeof raw !== 'string') continue;
+    const clean = raw.replace(/\s+/g, ' ').trim();
+    if (!clean || clean.length < 2 || clean.length > 60) continue;
+    const norm = normalizeText(clean);
+    const canon = canonicalArtistKey(clean) || norm;
+    if (!canon || canon === selfCanon || norm === selfNorm || seen.has(canon)) {
+      continue;
+    }
+    seen.add(canon);
+    out.push(clean);
+    if (out.length >= maxCount) break;
+  }
+  return out;
 }
 
 export function extractDeezerTagsFromAlbums(
@@ -293,17 +409,90 @@ async function lookupDeezerTags(
   }
 }
 
+async function fetchDeezerJsonWithQuotaGuard<
+  T extends { error?: { code?: number; message?: string } }
+>(url: string): Promise<{ data: T | null; quotaLimited: boolean }> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetchWithRetry(url, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        userAgent: RADAR_BOT_USER_AGENT,
+        timeoutMs: 6_000,
+        maxRetries: 1,
+        baseBackoffMs: 700,
+      });
+      if (!res.ok) return { data: null, quotaLimited: res.status === 429 };
+      const json = (await res.json()) as T;
+      if (json?.error?.code === 4) {
+        // Deezer returns HTTP 200 with error code 4 on quota throttling
+        if (attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 3_200));
+          continue;
+        }
+        return { data: null, quotaLimited: true };
+      }
+      return { data: json, quotaLimited: false };
+    } catch {
+      return { data: null, quotaLimited: false };
+    }
+  }
+  return { data: null, quotaLimited: true };
+}
+
+export async function lookupDeezerSimilar(
+  artistName: string,
+  existingDeezerId?: string
+): Promise<{
+  deezerId?: string;
+  similarArtists: string[];
+  quotaLimited: boolean;
+}> {
+  let deezerId = existingDeezerId;
+
+  if (!deezerId) {
+    const searchUrl = `https://api.deezer.com/search/artist?q=${encodeURIComponent(artistName)}&limit=5`;
+    const search = await fetchDeezerJsonWithQuotaGuard<RawDeezerArtistSearchResponse>(
+      searchUrl
+    );
+    if (search.quotaLimited) {
+      return { deezerId: undefined, similarArtists: [], quotaLimited: true };
+    }
+    if (!search.data) {
+      return { deezerId: undefined, similarArtists: [], quotaLimited: false };
+    }
+    const match = extractDeezerArtistMatch(artistName, search.data);
+    if (!match) {
+      return { deezerId: undefined, similarArtists: [], quotaLimited: false };
+    }
+    deezerId = match.deezerId;
+  }
+
+  const relatedUrl = `https://api.deezer.com/artist/${encodeURIComponent(deezerId)}/related?limit=18`;
+  const related = await fetchDeezerJsonWithQuotaGuard<RawDeezerRelatedResponse>(
+    relatedUrl
+  );
+  if (related.quotaLimited) {
+    return { deezerId, similarArtists: [], quotaLimited: true };
+  }
+  const similarArtists = related.data
+    ? extractDeezerRelatedArtists(artistName, related.data, 15)
+    : [];
+  return { deezerId, similarArtists, quotaLimited: false };
+}
+
 interface GeminiBatchTagResponse {
   artists?: Array<{
     name?: string;
     tags?: string[];
+    similar?: string[];
   }>;
 }
 
 async function enrichBatchWithGemini(
   batch: Array<{ name: string; cityHint?: string; existingTags: string[] }>
-): Promise<Map<string, string[]>> {
-  const result = new Map<string, string[]>();
+): Promise<Map<string, { tags: string[]; similar: string[] }>> {
+  const result = new Map<string, { tags: string[]; similar: string[] }>();
   const lines = batch
     .map(
       (item, idx) =>
@@ -312,9 +501,11 @@ async function enrichBatchWithGemini(
     .join('\n');
 
   const prompt = `Eres un experto en música independiente, electrónica, rock, escena vasca (Euskadi/Navarra) y española.
-Clasifica cada artista/proyecto de la lista con 2 a 4 tags concisos en minúsculas.
+Para cada artista/proyecto de la lista devuelve:
+1) "tags": de 2 a 4 tags concisos en minúsculas.
+2) "similar": de 4 a 6 artistas reales con sonido y escena muy afines (nombres exactos, priorizando referentes conocidos de su misma escena).
 
-Vocabulario preferente (puedes añadir micro-géneros limpios en minúsculas con guiones como "shoegaze", "dream-pop", "psychedelic", "uk-garage", "breakbeat", "synthpop", "americana", "garage-rock", "math-rock", "krautrock", "dub", "ska"):
+Vocabulario preferente para "tags" (puedes añadir micro-géneros limpios en minúsculas con guiones como "shoegaze", "dream-pop", "psychedelic", "uk-garage", "breakbeat", "synthpop", "americana", "garage-rock", "math-rock", "krautrock", "dub", "ska"):
 - Escena/categoría fuerte (MUY IMPORTANTE si aplica): "tributo", "coral", "clásica", "gospel", "infantil", "musical", "verbena", "euskal-scene", "spanish-indie"
 - Géneros: "electronic", "techno", "house", "club", "ambient", "experimental", "indie", "indie-rock", "indie-pop", "post-punk", "punk", "rock", "metal", "jazz", "blues", "soul", "funk", "folk", "rap", "flamenco", "cantautor", "reggae", "pop"
 
@@ -322,7 +513,7 @@ Reglas:
 - Si es una banda tributo/covers (ej. tributo a ABBA, Queen, Fito, etc.), incluye SIEMPRE "tributo".
 - Si es coro/orquesta/banda sinfónica/música de cine, incluye "clásica" o "coral".
 - Si es una banda o artista de Euskadi/Navarra, añade "euskal-scene" junto a su género real.
-- Si realmente no reconoces el nombre en absoluto, devuelve "tags": [] (no inventes géneros al azar).
+- Si realmente no reconoces el nombre en absoluto, devuelve "tags": [] y "similar": [] (no inventes datos al azar).
 
 Artistas:
 ${lines}
@@ -330,19 +521,22 @@ ${lines}
 Devuelve ÚNICAMENTE JSON válido con este formato exacto:
 {
   "artists": [
-    { "name": "Nombre exacto", "tags": ["tag1", "tag2"] }
+    { "name": "Nombre exacto", "tags": ["tag1", "tag2"], "similar": ["Artista Similar 1", "Artista Similar 2"] }
   ]
 }`;
 
   const response = await generateJsonWithGemini<GeminiBatchTagResponse>(prompt, {
-    timeoutMs: 40_000,
+    timeoutMs: 45_000,
     temperature: 0.1,
   });
 
   for (const item of response?.artists ?? []) {
-    if (!item?.name || !Array.isArray(item.tags)) continue;
-    const normTags = normalizeGenreTags(item.tags, { maxTags: 5 });
-    result.set(normalizeText(item.name), normTags);
+    if (!item?.name) continue;
+    const normTags = Array.isArray(item.tags)
+      ? normalizeGenreTags(item.tags, { maxTags: 5 })
+      : [];
+    const similar = cleanSimilarNames(item.name, item.similar, 8);
+    result.set(normalizeText(item.name), { tags: normTags, similar });
   }
   return result;
 }
@@ -382,17 +576,23 @@ export async function enrichFeedArtists(
   const nowIso = now.toISOString();
   const cachePath = options?.cachePath ?? DEFAULT_ARTISTS_CACHE_PATH;
   const maxDeezerItunesLookups = options?.maxDeezerItunesLookups ?? 100;
+  const maxSimilarLookups = options?.skipSimilar
+    ? 0
+    : options?.maxSimilarLookups ?? 250;
   const maxGeminiBatches = options?.maxGeminiBatches ?? 15;
   const geminiBatchSize = options?.geminiBatchSize ?? 28;
   const delayBetweenLookupsMs = options?.delayBetweenLookupsMs ?? 120;
+  const similarDelayMs = options?.similarDelayMs ?? 220;
 
   const cache = readArtistsCache(cachePath);
   const artistsWithTagsBefore = payload.artists.filter((a) => a.tags.length > 0).length;
 
-  // Map artistId -> first event city hint + Skiddle eligibility.
+  // Map artistId -> first event city hint, earliest event date, and Skiddle eligibility.
   // Only harvest Skiddle tags from focused small-lineup (<= 2) non-festival shows
   // so broad festival genres (e.g. "house, rock, pop, rap") never pollute individual artists.
   const artistCityHint = new Map<string, string>();
+  const artistEarliestDate = new Map<string, string>();
+  const artistEventCount = new Map<string, number>();
   const skiddleFocusedTagArtistIds = new Set<string>();
   const skiddleAnyArtistIds = new Set<string>();
   for (const event of payload.events) {
@@ -400,10 +600,19 @@ export async function enrichFeedArtists(
       event.source === 'skiddle' &&
       event.kind !== 'festival' &&
       event.lineup.length <= 2;
+    const dateKey = event.startsAt.slice(0, 10);
     for (const entry of event.lineup) {
       if (!artistCityHint.has(entry.artistId) && event.municipality) {
         artistCityHint.set(entry.artistId, event.municipality);
       }
+      const prevEarliest = artistEarliestDate.get(entry.artistId);
+      if (!prevEarliest || (dateKey && dateKey < prevEarliest)) {
+        artistEarliestDate.set(entry.artistId, dateKey);
+      }
+      artistEventCount.set(
+        entry.artistId,
+        (artistEventCount.get(entry.artistId) ?? 0) + 1
+      );
       if (event.source === 'skiddle') {
         skiddleAnyArtistIds.add(entry.artistId);
         if (isFocusedSkiddleShow) {
@@ -418,6 +627,8 @@ export async function enrichFeedArtists(
   let deezerMatches = 0;
   let itunesMatches = 0;
   let geminiEnriched = 0;
+  let similarDeezerEnriched = 0;
+  let similarGeminiEnriched = 0;
   let cacheDirty = false;
 
   // Helper to resolve an existing cache entry by exact normalized name OR canonical artist key
@@ -458,11 +669,15 @@ export async function enrichFeedArtists(
 
     let mergedTags = [...artist.tags];
     let spotifyId = artist.externalIds?.spotifyId;
+    let cachedSimilar = artist.similarArtists;
 
     if (cached) {
       cacheHits += 1;
       mergedTags = mergeUniqueTags(mergedTags, cached.tags);
       spotifyId = spotifyId ?? cached.spotifyId;
+      if (cached.similarArtists && cached.similarArtists.length > 0) {
+        cachedSimilar = cached.similarArtists.slice(0, 12);
+      }
     }
 
     // Harvest focused Skiddle tags + Spotify IDs into cache for future reuse across providers
@@ -489,6 +704,9 @@ export async function enrichFeedArtists(
           sources: nextSources,
           deezerId: cached?.deezerId,
           spotifyId: spotifyId ?? cached?.spotifyId,
+          similarArtists: cached?.similarArtists,
+          similarSource: cached?.similarSource,
+          similarCheckedAt: cached?.similarCheckedAt,
           updatedAt: nowIso,
         };
         if (harvestableTags.length > 0) {
@@ -501,6 +719,9 @@ export async function enrichFeedArtists(
     const updatedArtist: Artist = {
       ...artist,
       tags: mergedTags,
+      ...(cachedSimilar && cachedSimilar.length > 0
+        ? { similarArtists: cachedSimilar }
+        : {}),
       externalIds: spotifyId
         ? { ...(artist.externalIds ?? {}), spotifyId }
         : artist.externalIds,
@@ -567,20 +788,169 @@ export async function enrichFeedArtists(
           sources: mergeSources(sources, tags.length > 0 ? [] : ['catalog']),
           deezerId,
           spotifyId: artist.externalIds?.spotifyId ?? existing?.spotifyId,
+          similarArtists: existing?.similarArtists,
+          similarSource: existing?.similarSource,
+          similarCheckedAt: existing?.similarCheckedAt,
           updatedAt: nowIso,
         };
         cacheDirty = true;
-        enrichedById.set(artist.id, { ...artist, tags });
+        enrichedById.set(artist.id, {
+          ...(enrichedById.get(artist.id) ?? artist),
+          tags,
+        });
       }
     }
   );
 
-  // Stage 2: Gemini batched fallback (`gemini-3.5-flash-lite`) for remaining untagged or broad-only local/micro-genre artists
+  // Stage 1.5: Deezer `/artist/{id}/related` similarity graph (0 €, no API key).
+  // Runs incrementally in CI (default cap 250/day, prioritizing soonest events) or in full
+  // when `maxSimilarLookups: Infinity`, checkpointing to disk every 40 artists.
+  if (!options?.skipExternal && maxSimilarLookups > 0) {
+    const seenSimilarKeys = new Set<string>();
+    const similarQueue: Artist[] = [];
+
+    for (const rawArtist of payload.artists) {
+      const artist = enrichedById.get(rawArtist.id) ?? rawArtist;
+      if (!isLookupEligibleArtist(artist.name)) continue;
+      const { key, entry } = resolveCacheLookup(artist.name);
+      if (!key || seenSimilarKeys.has(key)) continue;
+      seenSimilarKeys.add(key);
+
+      const alreadyChecked = Boolean(
+        entry?.similarCheckedAt ||
+          (entry?.similarArtists && entry.similarArtists.length > 0)
+      );
+      if (!alreadyChecked) {
+        similarQueue.push(artist);
+      }
+    }
+
+    similarQueue.sort((a, b) => {
+      const dateA = artistEarliestDate.get(a.id) ?? '9999-99-99';
+      const dateB = artistEarliestDate.get(b.id) ?? '9999-99-99';
+      if (dateA !== dateB) return dateA.localeCompare(dateB);
+      const cntDiff =
+        (artistEventCount.get(b.id) ?? 0) - (artistEventCount.get(a.id) ?? 0);
+      if (cntDiff !== 0) return cntDiff;
+      return a.name.localeCompare(b.name);
+    });
+
+    const cappedSimilar = Number.isFinite(maxSimilarLookups)
+      ? similarQueue.slice(0, maxSimilarLookups)
+      : similarQueue;
+
+    if (cappedSimilar.length > 0) {
+      options?.onProgress?.(
+        `[similar] Fetching Deezer /related for ${cappedSimilar.length}/${similarQueue.length} artists (delay ${similarDelayMs}ms)...`
+      );
+    }
+
+    let consecutiveQuotaErrors = 0;
+    let processedSimilar = 0;
+
+    for (let idx = 0; idx < cappedSimilar.length; idx += 1) {
+      const artist = cappedSimilar[idx];
+      const { key, entry: existing } = resolveCacheLookup(artist.name);
+      if (!key) continue;
+
+      const res = await lookupDeezerSimilar(artist.name, existing?.deezerId);
+      if (res.quotaLimited) {
+        consecutiveQuotaErrors += 1;
+        options?.onProgress?.(
+          `[similar] Deezer quota limit hit at ${idx + 1}/${cappedSimilar.length} (consecutive=${consecutiveQuotaErrors})`
+        );
+        if (consecutiveQuotaErrors >= 4) {
+          options?.onProgress?.(
+            `[similar] Stopping Deezer /related pass early to respect quota (progress saved).`
+          );
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 4_000));
+        continue;
+      }
+
+      consecutiveQuotaErrors = 0;
+      processedSimilar += 1;
+
+      const hasSimilar = res.similarArtists.length > 0;
+      const mergedSources = mergeSources(
+        existing?.sources ?? [],
+        hasSimilar ? ['deezer'] : []
+      );
+      cache.artists[key] = {
+        name: existing?.name ?? artist.name,
+        tags: existing?.tags ?? artist.tags,
+        sources: mergedSources.length > 0 ? mergedSources : ['catalog'],
+        deezerId: res.deezerId ?? existing?.deezerId,
+        spotifyId: artist.externalIds?.spotifyId ?? existing?.spotifyId,
+        similarArtists: hasSimilar
+          ? res.similarArtists
+          : existing?.similarArtists,
+        similarSource: hasSimilar
+          ? 'deezer'
+          : existing?.similarSource ?? 'none',
+        similarCheckedAt: nowIso,
+        updatedAt: nowIso,
+      };
+      cacheDirty = true;
+
+      if (hasSimilar) {
+        similarDeezerEnriched += 1;
+        const current = enrichedById.get(artist.id) ?? artist;
+        enrichedById.set(artist.id, {
+          ...current,
+          similarArtists: res.similarArtists.slice(0, 12),
+        });
+      }
+
+      if (processedSimilar % 40 === 0 && cacheDirty) {
+        cache.updatedAt = nowIso;
+        writeArtistsCache(cachePath, cache);
+        cacheDirty = false;
+        options?.onProgress?.(
+          `[similar] checkpoint ${idx + 1}/${cappedSimilar.length} (deezerHits=${similarDeezerEnriched})`
+        );
+      }
+
+      if (idx + 1 < cappedSimilar.length && similarDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, similarDelayMs));
+      }
+    }
+  }
+
+  // Stage 2: Gemini batched fallback (`gemini-3.5-flash-lite`) for:
+  // (a) untagged / broad-only local artists (returns tags + similar in 1 call)
+  // (b) artists where Deezer found 0 similar neighbors (fills `similar` fallback)
   if (!options?.skipExternal && !options?.skipGemini && getGeminiApiKey()) {
-    const geminiCandidates = lookupQueue
-      .map((a) => enrichedById.get(a.id) ?? a)
-      .filter((a) => needsDeepTagging(a.tags))
-      .slice(0, maxGeminiBatches * geminiBatchSize);
+    const geminiCandidateMap = new Map<string, Artist>();
+
+    for (const a of lookupQueue) {
+      const current = enrichedById.get(a.id) ?? a;
+      if (needsDeepTagging(current.tags)) {
+        geminiCandidateMap.set(current.id, current);
+      }
+    }
+
+    if (!options?.skipSimilar) {
+      for (const rawArtist of payload.artists) {
+        if (geminiCandidateMap.has(rawArtist.id)) continue;
+        const current = enrichedById.get(rawArtist.id) ?? rawArtist;
+        if (!isLookupEligibleArtist(current.name)) continue;
+        const { entry } = resolveCacheLookup(current.name);
+        const missingSimilarAfterDeezer =
+          entry?.similarSource === 'none' &&
+          (!entry.similarArtists || entry.similarArtists.length === 0) &&
+          !entry.sources.includes('gemini');
+        if (missingSimilarAfterDeezer) {
+          geminiCandidateMap.set(current.id, current);
+        }
+      }
+    }
+
+    const geminiCandidates = Array.from(geminiCandidateMap.values()).slice(
+      0,
+      maxGeminiBatches * geminiBatchSize
+    );
 
     const batches: Artist[][] = [];
     for (let i = 0; i < geminiCandidates.length; i += geminiBatchSize) {
@@ -594,16 +964,32 @@ export async function enrichFeedArtists(
           cityHint: artistCityHint.get(a.id),
           existingTags: a.tags,
         }));
-        const tagMap = await enrichBatchWithGemini(batchInput);
+        const geminiMap = await enrichBatchWithGemini(batchInput);
 
         for (const artist of batch) {
           const { key, entry: existing } = resolveCacheLookup(artist.name);
           if (!key) continue;
-          const geminiTags = tagMap.get(normalizeText(artist.name)) ?? [];
+          const geminiData = geminiMap.get(normalizeText(artist.name));
+          const geminiTags = geminiData?.tags ?? [];
+          const geminiSimilar = geminiData?.similar ?? [];
+
           const mergedTags = mergeUniqueTags(
             existing?.tags ?? artist.tags,
             geminiTags
           );
+          const hasExistingSimilar = Boolean(
+            existing?.similarArtists && existing.similarArtists.length > 0
+          );
+          const nextSimilar = hasExistingSimilar
+            ? existing!.similarArtists!
+            : geminiSimilar.length > 0
+            ? geminiSimilar
+            : existing?.similarArtists;
+          const nextSimilarSource = hasExistingSimilar
+            ? existing!.similarSource
+            : geminiSimilar.length > 0
+            ? 'gemini'
+            : existing?.similarSource ?? 'none';
 
           cache.artists[key] = {
             name: artist.name,
@@ -611,6 +997,9 @@ export async function enrichFeedArtists(
             sources: mergeSources(existing?.sources ?? [], ['gemini']),
             deezerId: existing?.deezerId,
             spotifyId: artist.externalIds?.spotifyId ?? existing?.spotifyId,
+            similarArtists: nextSimilar,
+            similarSource: nextSimilarSource,
+            similarCheckedAt: existing?.similarCheckedAt ?? nowIso,
             updatedAt: nowIso,
           };
           cacheDirty = true;
@@ -618,7 +1007,17 @@ export async function enrichFeedArtists(
           if (geminiTags.length > 0) {
             geminiEnriched += 1;
           }
-          enrichedById.set(artist.id, { ...artist, tags: mergedTags });
+          if (!hasExistingSimilar && geminiSimilar.length > 0) {
+            similarGeminiEnriched += 1;
+          }
+          const current = enrichedById.get(artist.id) ?? artist;
+          enrichedById.set(artist.id, {
+            ...current,
+            tags: mergedTags,
+            ...(nextSimilar && nextSimilar.length > 0
+              ? { similarArtists: nextSimilar.slice(0, 12) }
+              : {}),
+          });
         }
       } catch {
         // Non-fatal: retain Deezer/iTunes/existing tags and retry uncached artists on next run
@@ -631,8 +1030,21 @@ export async function enrichFeedArtists(
     writeArtistsCache(cachePath, cache);
   }
 
-  // Stage 3: Propagate enriched artist tags back onto payload.artists and untagged/broad-only solo/duo events
-  const finalArtists = payload.artists.map((a) => enrichedById.get(a.id) ?? a);
+  // Stage 3: Propagate enriched artist tags + similarArtists back onto payload.artists
+  const finalArtists = payload.artists.map((a) => {
+    const enriched = enrichedById.get(a.id) ?? a;
+    if (enriched.similarArtists && enriched.similarArtists.length > 0) {
+      return enriched;
+    }
+    const { entry } = resolveCacheLookup(enriched.name);
+    if (entry?.similarArtists && entry.similarArtists.length > 0) {
+      return {
+        ...enriched,
+        similarArtists: entry.similarArtists.slice(0, 12),
+      };
+    }
+    return enriched;
+  });
   const finalEvents: Event[] = payload.events.map((event) => {
     const existingInferred = event.inferredTags ?? [];
     if (
@@ -657,6 +1069,9 @@ export async function enrichFeedArtists(
   });
 
   const artistsWithTagsAfter = finalArtists.filter((a) => a.tags.length > 0).length;
+  const artistsWithSimilarAfter = finalArtists.filter(
+    (a) => Boolean(a.similarArtists && a.similarArtists.length > 0)
+  ).length;
 
   return {
     payload: {
@@ -671,8 +1086,11 @@ export async function enrichFeedArtists(
       deezerMatches,
       itunesMatches,
       geminiEnriched,
+      similarDeezerEnriched,
+      similarGeminiEnriched,
       artistsWithTagsBefore,
       artistsWithTagsAfter,
+      artistsWithSimilarAfter,
       cacheTotalEntries: Object.keys(cache.artists).length,
       durationMs: Date.now() - startedAt,
     },
@@ -791,7 +1209,7 @@ export async function enrichArtistNamesIntoCache(
       while (attempt < 2 && !succeeded) {
         attempt += 1;
         try {
-          const tagMap = await enrichBatchWithGemini(
+          const geminiMap = await enrichBatchWithGemini(
             batch.map((item) => ({
               name: item.name,
               existingTags: item.existingTags,
@@ -804,11 +1222,16 @@ export async function enrichArtistNamesIntoCache(
           let batchHits = 0;
           for (const item of batch) {
             const existing = cache.artists[item.key];
-            const geminiTags = tagMap.get(item.key) ?? [];
+            const geminiData = geminiMap.get(item.key);
+            const geminiTags = geminiData?.tags ?? [];
+            const geminiSimilar = geminiData?.similar ?? [];
             const mergedTags = mergeUniqueTags(
               existing?.tags ?? item.existingTags,
               geminiTags,
               5
+            );
+            const hasExistingSimilar = Boolean(
+              existing?.similarArtists && existing.similarArtists.length > 0
             );
             cache.artists[item.key] = {
               name: existing?.name ?? item.name,
@@ -816,6 +1239,17 @@ export async function enrichArtistNamesIntoCache(
               sources: mergeSources(existing?.sources ?? [], ['gemini']),
               deezerId: existing?.deezerId,
               spotifyId: existing?.spotifyId,
+              similarArtists: hasExistingSimilar
+                ? existing!.similarArtists
+                : geminiSimilar.length > 0
+                ? geminiSimilar
+                : existing?.similarArtists,
+              similarSource: hasExistingSimilar
+                ? existing!.similarSource
+                : geminiSimilar.length > 0
+                ? 'gemini'
+                : existing?.similarSource,
+              similarCheckedAt: existing?.similarCheckedAt,
               updatedAt: nowIso,
             };
             cacheDirty = true;

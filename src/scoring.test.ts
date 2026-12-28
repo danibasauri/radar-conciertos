@@ -780,13 +780,13 @@ test('huge distant festival with 0 love/like artists cannot inflate via neutral 
   assert.equal(distantForced.breakdown.ambientDistanceFactor, 0);
   assert.ok(distantForced.score < -50);
 
-  // Local festival gets capped tag affinity (35), well below a Bilbao idol (100)
+  // Local festival gets capped tag affinity (14), well below a Bilbao idol (100) or similarity graph match
   const localScored = scoreEvent(localUnknownFestival, ctx, DEFAULT_SCORING_WEIGHTS)!;
   assert.equal(
     localScored.breakdown.positiveTagPoints,
     DEFAULT_SCORING_WEIGHTS.maxPositiveTagAffinity
   );
-  assert.equal(localScored.score, 35);
+  assert.equal(localScored.score, DEFAULT_SCORING_WEIGHTS.maxPositiveTagAffinity);
 });
 
 test('muting broad-genre artists (Fito / La Oreja) never penalizes Geese or Magdalena Bay; subgenres require consensus or explicit dislikedStyles', () => {
@@ -1333,8 +1333,11 @@ test('weekday ambient decay ensures an unknown tag-matched concert at ~38 km (Ar
 
   // In Bilbao (<= 15 km), the exact same neutral artist keeps 100% of tag affinity
   assert.equal(localNeutral.breakdown.ambientDistanceFactor, undefined);
-  assert.ok(localNeutral.breakdown.positiveTagPoints >= 25);
-  assert.ok(localNeutral.score > 20);
+  assert.equal(
+    localNeutral.breakdown.positiveTagPoints,
+    DEFAULT_SCORING_WEIGHTS.maxPositiveTagAffinity
+  );
+  assert.ok(localNeutral.score > 10);
 
   // Actively liking the artist overrides weekday distance and stays positive
   assert.ok(farLiked.score >= 10, `expected liked artist at 38 km to stay positive, got ${farLiked.score}`);
@@ -1375,4 +1378,157 @@ test('explainArtistScore mirrors scoreEvent breakdown transparently for rated, n
 
   const mutedExplanation = explainArtistScore('mutedTribute', ctx)!;
   assert.equal(mutedExplanation.localBaseScore, 0);
+});
+
+test('artist similarity graph drives discovery bidirectionally, supports 2nd-degree bridges (>=2), and handles muted doubts conservatively', () => {
+  const artistsById: Record<string, Artist> = {
+    radiohead: {
+      id: 'radiohead',
+      name: 'Radiohead',
+      status: 'love',
+      source: 'manual',
+      tags: ['alternative-rock', 'art-rock'],
+      similarArtists: ['The Smile', 'Thom Yorke', 'Atoms for Peace', 'Portishead'],
+    },
+    fontaines: {
+      id: 'fontaines',
+      name: 'Fontaines D.C.',
+      status: 'love',
+      source: 'manual',
+      tags: ['post-punk'],
+      similarArtists: ['Idles', 'Shame', 'Yard Act'],
+    },
+    mutedA: {
+      id: 'mutedA',
+      name: 'Orquesta Panorama',
+      status: 'muted',
+      source: 'manual',
+      tags: ['verbena'],
+    },
+    mutedB: {
+      id: 'mutedB',
+      name: 'Orquesta París de Noia',
+      status: 'muted',
+      source: 'manual',
+      tags: ['verbena'],
+    },
+    // Direction A: candidate lists user's loved artist
+    directForward: {
+      id: 'directForward',
+      name: 'Wunderhorse',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['rock'],
+      similarArtists: ['Fontaines D.C.', 'Idles', 'Shame'],
+    },
+    // Direction B: user's loved artist (not touring) lists this candidate
+    directReverse: {
+      id: 'directReverse',
+      name: 'The Smile',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['rock'],
+    },
+    // 2nd-degree: shares >=2 bridge artists (Idles, Shame) with Fontaines D.C.
+    secondDegreeGood: {
+      id: 'secondDegreeGood',
+      name: 'Gilla Band',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['noise-rock'],
+      similarArtists: ['Idles', 'Shame', 'Metz'],
+    },
+    // 2nd-degree noise guard: only 1 bridge shared -> should NOT score
+    secondDegreeSingleBridge: {
+      id: 'secondDegreeSingleBridge',
+      name: 'Random Rock Act',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['rock'],
+      similarArtists: ['Idles', 'Coldplay', 'Muse'],
+    },
+    // Conservative negative consensus: matches >=2 muted and 0 loved -> penalized
+    doubleMutedMatch: {
+      id: 'doubleMutedMatch',
+      name: 'Orquesta Olympus',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['pop'],
+      similarArtists: ['Orquesta Panorama', 'Orquesta París de Noia'],
+    },
+    // Mixed / single-muted doubt: 0 penalty, surfaced in Resolver dudas
+    singleMutedDoubt: {
+      id: 'singleMutedDoubt',
+      name: 'Banda Frontera',
+      status: 'neutral',
+      source: 'manual',
+      tags: ['post-punk'],
+      similarArtists: ['Fontaines D.C.', 'Orquesta Panorama'],
+    },
+  };
+
+  const makeBilbaoGig = (id: string, artistId: string): Event => ({
+    id,
+    title: artistsById[artistId].name,
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-04-10T21:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId }],
+  });
+
+  const evForward = makeBilbaoGig('ev-fwd', 'directForward');
+  const evReverse = makeBilbaoGig('ev-rev', 'directReverse');
+  const evSecondGood = makeBilbaoGig('ev-2nd', 'secondDegreeGood');
+  const evSecondSingle = makeBilbaoGig('ev-2nd-1', 'secondDegreeSingleBridge');
+  const evDoubleMuted = makeBilbaoGig('ev-muted2', 'doubleMutedMatch');
+  const evDoubt = makeBilbaoGig('ev-doubt', 'singleMutedDoubt');
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [
+      evForward,
+      evReverse,
+      evSecondGood,
+      evSecondSingle,
+      evDoubleMuted,
+      evDoubt,
+    ],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const fwd = scoreEvent(evForward, ctx)!;
+  const rev = scoreEvent(evReverse, ctx)!;
+  const second = scoreEvent(evSecondGood, ctx)!;
+  const singleBridge = scoreEvent(evSecondSingle, ctx)!;
+  const muted2 = scoreEvent(evDoubleMuted, ctx)!;
+  const doubt = scoreEvent(evDoubt, ctx)!;
+
+  // 1st-degree forward & reverse both strongly outscore generic tag cap (14)
+  assert.ok((fwd.breakdown.similarPoints ?? 0) >= 34);
+  assert.equal(fwd.breakdown.similarDegree, 1);
+  assert.ok(fwd.breakdown.similarMatchedArtists?.includes('Fontaines D.C.'));
+
+  assert.ok((rev.breakdown.similarPoints ?? 0) >= 34);
+  assert.equal(rev.breakdown.similarDegree, 1);
+  assert.ok(rev.breakdown.similarMatchedArtists?.includes('Radiohead'));
+
+  // 2nd-degree requires >=2 shared bridges
+  assert.ok((second.breakdown.similarPoints ?? 0) > 0);
+  assert.equal(second.breakdown.similarDegree, 2);
+  assert.equal(singleBridge.breakdown.similarPoints ?? 0, 0);
+
+  // >=2 muted neighbors with 0 positive -> penalized; mixed doubt -> 0 negative penalty + surfaces in mixed calibration
+  assert.ok((muted2.breakdown.similarNegativePoints ?? 0) <= -18);
+  assert.equal(doubt.breakdown.similarNegativePoints ?? 0, 0);
+
+  const mixedDoubts = findCalibrationCandidates(ctx, {
+    mode: 'mixed',
+    fromDateKey: '2027-01-01',
+    limit: 6,
+  });
+  const foundDoubt = mixedDoubts.find((s) => s.artist.id === 'singleMutedDoubt');
+  assert.ok(foundDoubt, 'expected graph conflict artist to surface in mixed doubts');
+  assert.ok(foundDoubt.negativeSignal?.includes('Orquesta Panorama'));
 });

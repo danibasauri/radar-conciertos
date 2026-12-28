@@ -266,8 +266,11 @@ export const MonthHeatmapCalendar: React.FC<MonthHeatmapCalendarProps> = ({
   }, [months, selectedDateKey, todayKey]);
 
   const initialLabel = months[initialScrollIndex]?.label ?? '';
+  const todayMonthLabel = months[0]?.label ?? '';
   const [stickyMonthLabel, setStickyMonthLabel] = useState(initialLabel);
   const stickyLabelRef = useRef(initialLabel);
+  const showCalendarTodayBtn =
+    selectedDateKey !== todayKey || stickyMonthLabel !== todayMonthLabel;
 
   useEffect(() => {
     stickyLabelRef.current = initialLabel;
@@ -314,17 +317,38 @@ export const MonthHeatmapCalendar: React.FC<MonthHeatmapCalendarProps> = ({
         { paddingBottom: Math.max(insets.bottom, SPACING.md) },
       ]}
     >
-      {/* Cabecera con el mes visible en sticky (sin handle decorativo) */}
+      {/* Cabecera con el mes visible en sticky + botón Hoy + cerrar */}
       <View style={styles.sheetHeader}>
         <Text style={styles.sheetTitle}>{stickyMonthLabel}</Text>
-        <Pressable
-          onPress={onClose}
-          hitSlop={8}
-          style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
-          accessibilityLabel="Cerrar calendario"
-        >
-          <Ionicons name="close" size={18} color={COLORS.textMuted} />
-        </Pressable>
+        <View style={styles.sheetHeaderActions}>
+          {showCalendarTodayBtn && (
+            <Pressable
+              onPress={() => onSelectDay(todayKey)}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.todaySheetBtn,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Ir a hoy"
+            >
+              <Ionicons
+                name="return-up-back"
+                size={13}
+                color="#D8CEFF"
+              />
+              <Text style={styles.todaySheetBtnText}>Hoy</Text>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={onClose}
+            hitSlop={8}
+            style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+            accessibilityLabel="Cerrar calendario"
+          >
+            <Ionicons name="close" size={18} color={COLORS.textMuted} />
+          </Pressable>
+        </View>
       </View>
 
       {/* Cabecera fija L M X J V S D */}
@@ -381,6 +405,27 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: COLORS.text,
+  },
+  sheetHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  todaySheetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 92, 255, 0.4)',
+  },
+  todaySheetBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#D8CEFF',
   },
   closeBtn: {
     width: 28,

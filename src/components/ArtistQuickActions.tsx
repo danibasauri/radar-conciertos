@@ -7,51 +7,17 @@ import { MicroSparkBurst, PopScale } from './GamificationEffects';
 
 export type ToggleableArtistStatus = Exclude<ArtistStatus, 'neutral'>;
 
-interface ActionDef {
-  value: ToggleableArtistStatus;
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  accessibilityLabel: string;
-  color: string;
-  softBg: string;
-}
-
-const ACTIONS: ActionDef[] = [
-  {
-    value: 'love',
-    icon: 'heart',
-    label: 'Love',
-    accessibilityLabel: 'Imprescindible (love)',
-    color: COLORS.love,
-    softBg: COLORS.loveSoft,
-  },
-  {
-    value: 'like',
-    icon: 'thumbs-up',
-    label: 'Like',
-    accessibilityLabel: 'Me gusta (like)',
-    color: COLORS.like,
-    softBg: COLORS.likeSoft,
-  },
-  {
-    value: 'muted',
-    icon: 'ban',
-    label: 'No',
-    accessibilityLabel: 'Silenciar artista',
-    color: COLORS.muted,
-    softBg: COLORS.mutedSoft,
-  },
-];
-
 interface ArtistQuickActionsProps {
   status: ArtistStatus;
   onToggle: (targetStatus: ToggleableArtistStatus) => void;
-  /** Icon-only compact pills for inline multi-artist rows; labeled pills for single-artist bars */
+  /** Icon-only compact pills for inline rows; labeled pills when wider space is available */
   variant?: 'icons' | 'labeled';
 }
 
 /**
- * Compact 3-button toggle (❤️ 👍 🚫). Pressing the active status resets it to `neutral`.
+ * Consistent 2-button artist rating control:
+ * - Left:  👎 (No me gusta <-> neutral)
+ * - Right: 👍 -> ❤️ -> neutral (2-step positive cycle with level dots)
  */
 export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
   status,
@@ -69,58 +35,138 @@ export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
     prevStatusRef.current = status;
   }, [status]);
 
+  const isMuted = status === 'muted';
+  const isLike = status === 'like';
+  const isLove = status === 'love';
+  const isPositive = isLike || isLove;
+
+  const positiveColor = isLove
+    ? COLORS.love
+    : isLike
+    ? COLORS.like
+    : COLORS.textMuted;
+  const positiveSoftBg = isLove
+    ? COLORS.loveSoft
+    : isLike
+    ? COLORS.likeSoft
+    : undefined;
+  const positiveIcon: keyof typeof Ionicons.glyphMap = isLove
+    ? 'heart'
+    : isLike
+    ? 'thumbs-up'
+    : 'thumbs-up-outline';
+  const positiveLabel = isLove ? 'Me flipa' : 'Me gusta';
+
+  const handlePositivePress = () => {
+    if (isLike) {
+      onToggle('love');
+    } else if (isLove) {
+      onToggle('love');
+    } else {
+      onToggle('like');
+    }
+  };
+
   return (
     <View style={[styles.row, isLabeled && styles.rowLabeled]}>
-      {ACTIONS.map((action) => {
-        const active = status === action.value;
-        const shouldPop = active && action.value !== 'muted';
-        return (
-          <Pressable
-            key={action.value}
-            onPress={(e) => {
-              e.stopPropagation();
-              onToggle(action.value);
-            }}
-            hitSlop={4}
-            style={({ pressed }) => [
-              isLabeled ? styles.labeledBtn : styles.iconBtn,
-              active && {
-                backgroundColor: action.softBg,
-                borderColor: action.color,
-              },
-              pressed && styles.pressed,
+      {/* Botón negativo directo (1 toque) */}
+      <Pressable
+        onPress={(e) => {
+          e.stopPropagation();
+          onToggle('muted');
+        }}
+        hitSlop={4}
+        style={({ pressed }) => [
+          isLabeled ? styles.labeledBtn : styles.iconBtn,
+          isMuted && {
+            backgroundColor: COLORS.mutedSoft,
+            borderColor: COLORS.muted,
+          },
+          pressed && styles.pressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isMuted }}
+        accessibilityLabel={isMuted ? 'Quitar no me gusta' : 'No me gusta'}
+      >
+        <Ionicons
+          name={isMuted ? 'thumbs-down' : 'thumbs-down-outline'}
+          size={isLabeled ? 14 : 13.5}
+          color={isMuted ? COLORS.muted : COLORS.textMuted}
+        />
+        {isLabeled && (
+          <Text
+            style={[
+              styles.label,
+              isMuted && { color: COLORS.muted, fontWeight: '700' },
             ]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={
-              active
-                ? `Quitar ${action.accessibilityLabel}`
-                : action.accessibilityLabel
-            }
           >
-            <PopScale active={shouldPop}>
-              <Ionicons
-                name={action.icon}
-                size={isLabeled ? 14 : 13}
-                color={active ? action.color : COLORS.textMuted}
-              />
-            </PopScale>
-            {action.value === 'love' && (
-              <MicroSparkBurst burstKey={loveBurstKey} color={COLORS.love} />
-            )}
-            {isLabeled && (
-              <Text
-                style={[
-                  styles.label,
-                  active && { color: action.color, fontWeight: '700' },
-                ]}
-              >
-                {action.label}
-              </Text>
-            )}
-          </Pressable>
-        );
-      })}
+            No
+          </Text>
+        )}
+      </Pressable>
+
+      {/* Botón positivo de 2 niveles: neutro -> 👍 Me gusta (●○) -> ❤️ Me flipa (●●) -> neutro */}
+      <Pressable
+        onPress={(e) => {
+          e.stopPropagation();
+          handlePositivePress();
+        }}
+        hitSlop={4}
+        style={({ pressed }) => [
+          isLabeled ? styles.labeledBtn : styles.iconBtnPositive,
+          isPositive && {
+            backgroundColor: positiveSoftBg,
+            borderColor: positiveColor,
+          },
+          pressed && styles.pressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isPositive }}
+        accessibilityLabel={
+          isLove
+            ? 'Me flipa. Pulsa de nuevo para quitar'
+            : isLike
+            ? 'Me gusta. Pulsa otra vez para marcar que te flipa'
+            : 'Me gusta'
+        }
+      >
+        <View style={styles.positiveInner}>
+          <PopScale active={isPositive}>
+            <Ionicons
+              name={positiveIcon}
+              size={isLabeled ? 14 : 13.5}
+              color={positiveColor}
+            />
+          </PopScale>
+          <MicroSparkBurst burstKey={loveBurstKey} color={COLORS.love} />
+          {isLabeled && (
+            <Text
+              style={[
+                styles.label,
+                isPositive && { color: positiveColor, fontWeight: '700' },
+              ]}
+            >
+              {positiveLabel}
+            </Text>
+          )}
+          <View style={styles.levelDots}>
+            <View
+              style={[
+                styles.levelDot,
+                isLike && { backgroundColor: COLORS.like },
+                isLove && { backgroundColor: COLORS.love },
+              ]}
+            />
+            <View
+              style={[
+                styles.levelDot,
+                isLike && styles.levelDotNextHint,
+                isLove && { backgroundColor: COLORS.love },
+              ]}
+            />
+          </View>
+        </View>
+      </Pressable>
     </View>
   );
 };
@@ -129,15 +175,15 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   rowLabeled: {
     flex: 1,
     gap: SPACING.xs,
   },
   iconBtn: {
-    width: 30,
-    height: 28,
+    width: 34,
+    height: 30,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -145,14 +191,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconBtnPositive: {
+    width: 40,
+    height: 30,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  positiveInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  levelDots: {
+    flexDirection: 'column',
+    gap: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  levelDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  levelDotNextHint: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 77, 121, 0.65)',
+  },
   labeledBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
     paddingVertical: 7,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.border,

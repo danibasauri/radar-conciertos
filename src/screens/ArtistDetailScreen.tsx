@@ -160,6 +160,50 @@ const ArtistScoreBreakdownModal: React.FC<ArtistScoreBreakdownModalProps> = ({
             </Text>
           </View>
 
+          {/* 1.5. Grafo de artistas similares */}
+          {artist.status !== 'muted' && scoreExplanation.similarPoints > 0 && (
+            <View style={styles.scoreRow}>
+              <View style={styles.scoreRowLeft}>
+                <Text style={styles.scoreRowTitle}>Artistas similares</Text>
+                <Text style={styles.scoreRowDetail}>
+                  {scoreExplanation.similarMatchedArtists.length > 0
+                    ? `${
+                        scoreExplanation.similarDegree === 2
+                          ? 'Escena afín (2º grado) con '
+                          : 'Similar a '
+                      }${scoreExplanation.similarMatchedArtists
+                        .slice(0, 3)
+                        .join(', ')}`
+                    : 'Coincidencia en el grafo de artistas similares'}
+                </Text>
+              </View>
+              <Text style={[styles.scoreRowPts, styles.ptsPositive]}>
+                {formatSignedPoints(scoreExplanation.similarPoints)}
+              </Text>
+            </View>
+          )}
+
+          {artist.status !== 'muted' &&
+            scoreExplanation.similarNegativePoints < 0 && (
+              <View style={styles.scoreRow}>
+                <View style={styles.scoreRowLeft}>
+                  <Text style={styles.scoreRowTitle}>
+                    Similitud con descartes
+                  </Text>
+                  <Text style={styles.scoreRowDetailNeg}>
+                    {scoreExplanation.similarMutedArtists.length > 0
+                      ? `Muy similar a ${scoreExplanation.similarMutedArtists
+                          .slice(0, 3)
+                          .join(', ')} (👎)`
+                      : 'Coincidencia con varios artistas marcados como 👎'}
+                  </Text>
+                </View>
+                <Text style={[styles.scoreRowPts, styles.ptsNegative]}>
+                  {formatSignedPoints(scoreExplanation.similarNegativePoints)}
+                </Text>
+              </View>
+            )}
+
           {/* 2. Tags positivos */}
           {artist.status !== 'muted' && (
             <View style={styles.scoreRow}>
