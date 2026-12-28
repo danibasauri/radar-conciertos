@@ -151,6 +151,135 @@ function sanitizeEventForFeed(event: Event): Event {
   });
 }
 
+export const VENUES_JSON_FALLBACK_PREFIXES = [
+  'vn-lasttour-',
+  'vn-primaveratours-',
+  'vn-dabadaba-',
+  'vn-santana27-',
+  'vn-kafe-antzokia-',
+  'vn-stereorocks-',
+  'vn-dantz-',
+] as const;
+
+export interface PreviousFeedFallbackResult {
+  snapshots: FeedSourceSnapshot[];
+  preservedByKey: Record<string, number>;
+}
+
+/**
+ * Protects daily/CI feed builds against transient provider outages, missing CI secrets
+ * (e.g. `SKIDDLE_API_KEY`), or cloud-IP WAF blocks (e.g. `lasttour.org` blocking GitHub
+ * Actions runners): when a provider returns 0 events (error/skipped) or a `venues_json`
+ * sub-source prefix drops to 0, preserves its still-upcoming events from the previous
+ * committed `public/events.json` instead of silently wiping them out.
+ */
+export function applyPreviousFeedFallback(params: {
+  freshSnapshots: FeedSourceSnapshot[];
+  previousPayload: EventsFeedPayload | null;
+  now?: Date;
+}): PreviousFeedFallbackResult {
+  const { freshSnapshots, previousPayload } = params;
+  if (!previousPayload || !Array.isArray(previousPayload.events) || previousPayload.events.length === 0) {
+    return { snapshots: freshSnapshots, preservedByKey: {} };
+  }
+
+  const now = params.now ?? new Date();
+  const prevVenuesById = new Map<string, Venue>(
+    (previousPayload.venues ?? []).map((v) => [v.id, v])
+  );
+  const prevArtistsById = new Map<string, Artist>(
+    (previousPayload.artists ?? []).map((a) => [a.id, a])
+  );
+
+  const collectReferenced = (events: Event[]): { venues: Venue[]; artists: Artist[] } => {
+    const venues = new Map<string, Venue>();
+    const artists = new Map<string, Artist>();
+    for (const ev of events) {
+      const v = prevVenuesById.get(ev.venueId);
+      if (v) venues.set(v.id, v);
+      for (const entry of ev.lineup ?? []) {
+        const a = prevArtistsById.get(entry.artistId);
+        if (a) artists.set(a.id, a);
+      }
+    }
+    return {
+      venues: Array.from(venues.values()),
+      artists: Array.from(artists.values()),
+    };
+  };
+
+  const nextSnapshots: FeedSourceSnapshot[] = freshSnapshots.map((s) => ({
+    ...s,
+    events: [...s.events],
+    venues: [...s.venues],
+    artists: s.artists ? [...s.artists] : [],
+  }));
+  const preservedByKey: Record<string, number> = {};
+
+  const freshBySource = new Map<EventSource, FeedSourceSnapshot>(
+    nextSnapshots.map((s) => [s.sourceId, s])
+  );
+
+  // 1. Source-level preservation: if a source from previousPayload produced 0 fresh events,
+  // carry forward its still-upcoming events.
+  const prevUpcomingBySource = new Map<EventSource, Event[]>();
+  for (const ev of previousPayload.events) {
+    if (ev.source === 'mock') continue;
+    if (!isUpcomingOrToday(ev.endsAt ?? ev.startsAt, now)) continue;
+    const list = prevUpcomingBySource.get(ev.source) ?? [];
+    list.push(ev);
+    prevUpcomingBySource.set(ev.source, list);
+  }
+
+  for (const [sourceId, prevEvents] of prevUpcomingBySource.entries()) {
+    const fresh = freshBySource.get(sourceId);
+    if (!fresh || fresh.events.length === 0) {
+      const refs = collectReferenced(prevEvents);
+      if (fresh) {
+        fresh.events.push(...prevEvents);
+        fresh.venues.push(...refs.venues);
+        fresh.artists = [...(fresh.artists ?? []), ...refs.artists];
+      } else {
+        const fallbackSnapshot: FeedSourceSnapshot = {
+          sourceId,
+          events: prevEvents,
+          venues: refs.venues,
+          artists: refs.artists,
+        };
+        nextSnapshots.push(fallbackSnapshot);
+        freshBySource.set(sourceId, fallbackSnapshot);
+      }
+      preservedByKey[sourceId] = prevEvents.length;
+    }
+  }
+
+  // 2. Sub-source preservation inside `venues_json` (e.g. Last Tour blocked on CI while
+  // Santana 27 / Dabadaba / Kafe Antzokia / Primavera Tours succeeded).
+  const venuesSnapshot = freshBySource.get('venues_json');
+  const prevVenuesEvents = prevUpcomingBySource.get('venues_json') ?? [];
+  if (venuesSnapshot && venuesSnapshot.events.length > 0 && prevVenuesEvents.length > 0) {
+    for (const prefix of VENUES_JSON_FALLBACK_PREFIXES) {
+      const hasFreshForPrefix = venuesSnapshot.events.some((ev) =>
+        ev.id.startsWith(prefix)
+      );
+      if (hasFreshForPrefix) continue;
+
+      const prevForPrefix = prevVenuesEvents.filter((ev) =>
+        ev.id.startsWith(prefix)
+      );
+      if (prevForPrefix.length === 0) continue;
+
+      const refs = collectReferenced(prevForPrefix);
+      venuesSnapshot.events.push(...prevForPrefix);
+      venuesSnapshot.venues.push(...refs.venues);
+      venuesSnapshot.artists = [...(venuesSnapshot.artists ?? []), ...refs.artists];
+      preservedByKey[`venues_json:${prefix}`] = prevForPrefix.length;
+    }
+  }
+
+  return { snapshots: nextSnapshots, preservedByKey };
+}
+
 /**
  * Consolidates raw multi-source snapshots into a clean, neutral, referentially
  * valid `EventsFeedPayload` (schemaVersion: 1).

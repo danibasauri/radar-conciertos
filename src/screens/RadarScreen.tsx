@@ -307,8 +307,11 @@ export const RadarScreen: React.FC = () => {
 
   const pagerRef = useRef<FlatList<RadarDaySection> | null>(null);
   const selectedDateRef = useRef<string | null>(null);
+  const pendingScrollDateRef = useRef<string | null>(null);
   const isUserSwipingRef = useRef(false);
   const maxDistanceKmRef = useRef<number | null>(null);
+  const screenWidthRef = useRef(screenWidth);
+  const pageIndexByDateRef = useRef<Map<string, number>>(new Map());
   const unfilteredByDateKeyRef = useRef<Map<string, RadarDaySection>>(new Map());
 
   const todayKey = useMemo(() => getTodayDateKey(), []);
@@ -319,6 +322,7 @@ export const RadarScreen: React.FC = () => {
 
   selectedDateRef.current = selectedDateKey;
   maxDistanceKmRef.current = maxDistanceKm;
+  screenWidthRef.current = screenWidth;
 
   // Defer expensive full-catalog re-scoring while TunerModal covers the screen
   // so rapid voting / typing in the modal doesn't burn CPU on the hidden Radar behind it.
@@ -401,6 +405,7 @@ export const RadarScreen: React.FC = () => {
     () => new Map(pages.map((p, idx) => [p.dateKey, idx])),
     [pages]
   );
+  pageIndexByDateRef.current = pageIndexByDate;
 
   useFocusEffect(
     useCallback(() => {
@@ -414,21 +419,65 @@ export const RadarScreen: React.FC = () => {
     setSelectedDateKey(activeSections[0].dateKey);
   }, [activeSections, selectedDateKey]);
 
-  // Only scroll pager programmatically when pages change (e.g. filter/rotation) or user picks from calendar,
+  // Only scroll pager programmatically when pages change (e.g. radius filter/rotation) or user picks from calendar,
   // NEVER while user is actively swiping horizontally.
+  // Uses `scrollToOffset` + `requestAnimationFrame` + `onContentSizeChange` so changing radius
+  // (which shifts the selected date's page index inside the horizontal FlatList) never leaves
+  // the viewport stuck at the old pixel offset showing a different day.
   const scrollToDateIndex = useCallback(
     (dateKey: string) => {
-      const idx = pageIndexByDate.get(dateKey);
-      if (idx === undefined) return;
-      pagerRef.current?.scrollToIndex({ index: idx, animated: false });
+      const idx = pageIndexByDateRef.current.get(dateKey);
+      const width = screenWidthRef.current;
+      if (idx === undefined || width <= 0) return;
+      pagerRef.current?.scrollToOffset({
+        offset: idx * width,
+        animated: false,
+      });
     },
-    [pageIndexByDate]
+    []
   );
 
   useEffect(() => {
     if (isUserSwipingRef.current || !selectedDateKey) return;
+    pendingScrollDateRef.current = selectedDateKey;
     scrollToDateIndex(selectedDateKey);
+    const rafId = requestAnimationFrame(() => {
+      if (!isUserSwipingRef.current && pendingScrollDateRef.current === selectedDateKey) {
+        scrollToDateIndex(selectedDateKey);
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [pages, screenWidth, selectedDateKey, scrollToDateIndex]);
+
+  const handlePagerContentSizeChange = useCallback(
+    (contentWidth: number) => {
+      const targetDate = pendingScrollDateRef.current;
+      if (!targetDate || isUserSwipingRef.current) return;
+      const idx = pageIndexByDateRef.current.get(targetDate);
+      const width = screenWidthRef.current;
+      if (idx === undefined || width <= 0) return;
+      if (contentWidth >= (idx + 1) * width - 1) {
+        pagerRef.current?.scrollToOffset({
+          offset: idx * width,
+          animated: false,
+        });
+        pendingScrollDateRef.current = null;
+      }
+    },
+    []
+  );
+
+  const handleScrollToIndexFailed = useCallback(
+    (info: { index: number }) => {
+      const width = screenWidthRef.current;
+      if (width <= 0) return;
+      pagerRef.current?.scrollToOffset({
+        offset: info.index * width,
+        animated: false,
+      });
+    },
+    []
+  );
 
   const unfilteredSelectedDayEvents = useMemo(() => {
     if (!selectedDateKey) return [];
@@ -509,6 +558,7 @@ export const RadarScreen: React.FC = () => {
   );
 
   const handlePagerScrollBeginDrag = useCallback(() => {
+    pendingScrollDateRef.current = null;
     isUserSwipingRef.current = true;
   }, []);
 
@@ -651,6 +701,8 @@ export const RadarScreen: React.FC = () => {
           onScrollBeginDrag={handlePagerScrollBeginDrag}
           onScroll={handlePagerScroll}
           onMomentumScrollEnd={handlePagerScrollEnd}
+          onContentSizeChange={handlePagerContentSizeChange}
+          onScrollToIndexFailed={handleScrollToIndexFailed}
           scrollEventThrottle={32}
           renderItem={renderDayPage}
           removeClippedSubviews

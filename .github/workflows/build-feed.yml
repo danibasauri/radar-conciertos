@@ -35,10 +35,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: data/artists-cache.json
-          key: artists-cache-${{ hashFiles('data/artists-cache.json') }}-${{ github.run_id }}
+          key: artists-cache-v2-${{ hashFiles('data/artists-cache.json') }}-${{ github.run_id }}
           restore-keys: |
-            artists-cache-${{ hashFiles('data/artists-cache.json') }}-
-            artists-cache-
+            artists-cache-v2-${{ hashFiles('data/artists-cache.json') }}-
 
       - name: Typecheck and run offline tests
         run: |

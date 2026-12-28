@@ -23,7 +23,10 @@ import {
 } from '../src/adapters/remote/RemoteEventsRepository';
 import { parseUltrasonicosAgendaHtml } from '../src/adapters/ultrasonicos/UltrasonicosEventsProvider';
 import type { Event, EventsFeedPayload, Venue } from '../src/types';
-import { assembleEventsFeed } from './lib/catalog';
+import {
+  applyPreviousFeedFallback,
+  assembleEventsFeed,
+} from './lib/catalog';
 import {
   enrichFeedArtists,
   extractDeezerArtistMatch,
@@ -1813,4 +1816,171 @@ test('Skiddle festivals do not pollute individual artists with aggregate festiva
   assert.ok(pixies);
   assert.deepEqual(pixies.tags, [], 'Festival aggregate tags must not be stamped onto Pixies');
   assert.equal(pixies.externalIds?.spotifyId, '6zvul52xwTWzilBZl6BUbT');
+});
+
+test('applyPreviousFeedFallback preserves upcoming Skiddle and venues_json sub-source events when CI skips or gets WAF-blocked', () => {
+  const previousPayload: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2026-12-28T08:00:00Z',
+    sources: ['skiddle', 'venues_json', 'gemini_search'],
+    venues: [
+      {
+        id: 'v-kobetamendi',
+        name: 'Kobetamendi',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.2591,
+        lng: -2.9639,
+        followed: false,
+      },
+      {
+        id: 'v-live-iconica-sevilla',
+        name: 'Icónica Occident Sevilla Fest',
+        city: 'Sevilla',
+        country: 'España',
+        lat: 37.3891,
+        lng: -5.9845,
+        followed: false,
+      },
+      {
+        id: 'v-dabadaba',
+        name: 'Dabadaba',
+        city: 'Donostia',
+        country: 'España',
+        lat: 43.3186,
+        lng: -1.9756,
+        followed: false,
+      },
+    ],
+    artists: [
+      { id: 'a-live-pixies', name: 'Pixies', status: 'neutral', source: 'manual', tags: ['rock'] },
+      { id: 'a-live-bonobo', name: 'Bonobo', status: 'neutral', source: 'manual', tags: ['electronic'] },
+      { id: 'a-live-old-dabadaba', name: 'Old Dabadaba Act', status: 'neutral', source: 'manual', tags: [] },
+    ],
+    events: [
+      {
+        id: 'sk-42801453',
+        title: 'Bilbao BBK Live',
+        kind: 'festival',
+        venueId: 'v-kobetamendi',
+        venueName: 'Kobetamendi',
+        municipality: 'Bilbao',
+        startsAt: '2027-07-08T11:00:00+00:00',
+        endsAt: '2027-07-10T23:59:00Z',
+        lineup: [
+          { artistId: 'a-live-bonobo', artistName: 'Bonobo', role: 'headliner' },
+          { artistId: 'a-live-pixies', artistName: 'Pixies', role: 'artist' },
+        ],
+        url: 'https://www.skiddle.com/festivals/bilbao-bbk-live/',
+        source: 'skiddle',
+      },
+      {
+        id: 'vn-lasttour-2027-07-08-sevilla-pixies',
+        title: 'Pixies',
+        kind: 'concert',
+        venueId: 'v-live-iconica-sevilla',
+        venueName: 'Icónica Occident Sevilla Fest',
+        municipality: 'Sevilla',
+        startsAt: '2027-07-08T21:00:00+02:00',
+        lineup: [{ artistId: 'a-live-pixies', artistName: 'Pixies', role: 'headliner' }],
+        url: 'https://iconicafest.com/pixies',
+        source: 'venues_json',
+      },
+      {
+        id: 'vn-dabadaba-2027-01-20-old',
+        title: 'Old Dabadaba Act',
+        kind: 'concert',
+        venueId: 'v-dabadaba',
+        venueName: 'Dabadaba',
+        municipality: 'Donostia',
+        startsAt: '2027-01-20T21:00:00+01:00',
+        lineup: [{ artistId: 'a-live-old-dabadaba', artistName: 'Old Dabadaba Act', role: 'headliner' }],
+        source: 'venues_json',
+      },
+      {
+        id: 'sk-past-999',
+        title: 'Past Skiddle Gig',
+        kind: 'concert',
+        venueId: 'v-kobetamendi',
+        startsAt: '2026-12-01T20:00:00Z',
+        lineup: [{ artistId: 'a-live-bonobo', artistName: 'Bonobo', role: 'headliner' }],
+        source: 'skiddle',
+      },
+    ],
+  };
+
+  // Fresh CI run: Skiddle was skipped (absent), Last Tour returned 0, Dabadaba succeeded, Watchlist has empty-lineup BBK Live
+  const freshSnapshots = [
+    {
+      sourceId: 'venues_json' as const,
+      events: [
+        {
+          id: 'vn-dabadaba-2027-01-25-fresh',
+          title: 'Fresh Dabadaba Act',
+          kind: 'concert' as const,
+          venueId: 'v-dabadaba',
+          venueName: 'Dabadaba',
+          municipality: 'Donostia',
+          startsAt: '2027-01-25T21:00:00+01:00',
+          lineup: [{ artistId: 'a-live-fresh', artistName: 'Fresh Dabadaba Act', role: 'headliner' as const }],
+          source: 'venues_json' as const,
+        },
+      ],
+      venues: [previousPayload.venues[2]],
+      artists: [],
+    },
+    {
+      sourceId: 'gemini_search' as const,
+      events: [
+        {
+          id: 'wl-fest-bilbao-bbk-live-2027',
+          title: 'Bilbao BBK Live',
+          kind: 'festival' as const,
+          venueId: 'v-kobetamendi',
+          venueName: 'Kobetamendi',
+          municipality: 'Bilbao',
+          startsAt: '2027-07-08T14:00:00Z',
+          endsAt: '2027-07-10T23:59:00Z',
+          lineup: [{ artistId: 'a-live-bilbao-bbk-live', artistName: 'Bilbao BBK Live', role: 'headliner' as const }],
+          source: 'gemini_search' as const,
+        },
+      ],
+      venues: [previousPayload.venues[0]],
+      artists: [],
+    },
+  ];
+
+  const now = new Date('2026-12-28T12:00:00Z');
+  const fallback = applyPreviousFeedFallback({
+    freshSnapshots,
+    previousPayload,
+    now,
+  });
+
+  assert.equal(fallback.preservedByKey['skiddle'], 1);
+  assert.equal(fallback.preservedByKey['venues_json:vn-lasttour-'], 1);
+  // Dabadaba succeeded fresh, so old Dabadaba event must NOT be carried over
+  assert.equal(fallback.preservedByKey['venues_json:vn-dabadaba-'], undefined);
+
+  const assembled = assembleEventsFeed(fallback.snapshots, { now });
+  const bbk = assembled.payload.events.find((e) => e.title === 'Bilbao BBK Live');
+  assert.ok(bbk);
+  assert.deepEqual(
+    bbk.lineup.map((l) => l.artistName),
+    ['Bonobo', 'Pixies'],
+    'BBK Live keeps real Skiddle lineup instead of falling back to placeholder'
+  );
+  assert.ok(
+    assembled.payload.events.some((e) => e.id === 'vn-lasttour-2027-07-08-sevilla-pixies'),
+    'Last Tour Sevilla Pixies concert is preserved when Last Tour is WAF-blocked on CI'
+  );
+  assert.equal(
+    assembled.payload.events.some((e) => e.id === 'sk-past-999'),
+    false,
+    'Past events from previous feed are never preserved'
+  );
+  assert.equal(
+    assembled.payload.events.some((e) => e.id === 'vn-dabadaba-2027-01-20-old'),
+    false
+  );
 });

@@ -3,8 +3,12 @@ import path from 'node:path';
 import type { EventsProvider } from '../src/adapters/contracts';
 import { KulturklikEventsProvider } from '../src/adapters/kulturklik/KulturklikEventsProvider';
 import { UltrasonicosEventsProvider } from '../src/adapters/ultrasonicos/UltrasonicosEventsProvider';
-import type { EventSource } from '../src/types';
-import { assembleEventsFeed, type FeedSourceSnapshot } from './lib/catalog';
+import type { EventsFeedPayload, EventSource } from '../src/types';
+import {
+  applyPreviousFeedFallback,
+  assembleEventsFeed,
+  type FeedSourceSnapshot,
+} from './lib/catalog';
 import {
   enrichFeedArtists,
   type ArtistEnrichmentStats,
@@ -216,7 +220,31 @@ async function main(): Promise<void> {
     return;
   }
 
-  const assembled = assembleEventsFeed(snapshots, {
+  // Preserve still-upcoming events from the previous feed for any provider or venues_json
+  // sub-source that failed, was skipped (e.g. missing CI secret), or got WAF-blocked.
+  let effectiveSnapshots = snapshots;
+  if (!options.sourceFilter && fs.existsSync(options.outputPath)) {
+    try {
+      const previousPayload = JSON.parse(
+        fs.readFileSync(options.outputPath, 'utf8')
+      ) as EventsFeedPayload;
+      const fallback = applyPreviousFeedFallback({
+        freshSnapshots: snapshots,
+        previousPayload,
+        now,
+      });
+      effectiveSnapshots = fallback.snapshots;
+      for (const [key, count] of Object.entries(fallback.preservedByKey)) {
+        console.warn(
+          `[build-feed] [fallback] Preserved ${count} upcoming event(s) from previous feed for "${key}" (returned 0 in this run).`
+        );
+      }
+    } catch {
+      // Ignore unreadable previous feed file
+    }
+  }
+
+  const assembled = assembleEventsFeed(effectiveSnapshots, {
     now,
     includeCanonicalLocalVenues: true,
   });
