@@ -122,6 +122,9 @@ function buildRadarDaySection(
   const heatScore = maxScore + Math.min(8, extraGoodEvents * 4);
   const heatIntensity = normalizeHeatIntensity(heatScore, weights);
   const heatColor = heatIntensityToColor(heatIntensity, dayEvents.length > 0);
+  const hasIdolArtist = dayEvents.some(
+    (item) => (item.idolArtists?.length ?? 0) > 0
+  );
 
   return {
     dateKey,
@@ -130,7 +133,34 @@ function buildRadarDaySection(
     heatScore,
     heatIntensity,
     heatColor,
+    hasIdolArtist,
   };
+}
+
+/**
+ * Filters already-scored daily sections by maximum travel effort tier (`0..4`)
+ * without re-running the scoring engine. Preserves exact event ordering and recomputes day heat.
+ */
+export function filterDaySectionsByEffort(
+  sections: RadarDaySection[],
+  maxEffortTier: number | null,
+  weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+): RadarDaySection[] {
+  if (maxEffortTier === null) return sections;
+
+  const filtered: RadarDaySection[] = [];
+  for (const section of sections) {
+    const matching = section.events.filter(
+      (item) => (item.travelEffortTier ?? 4) <= maxEffortTier
+    );
+    if (matching.length === 0) continue;
+    if (matching.length === section.events.length) {
+      filtered.push(section);
+    } else {
+      filtered.push(buildRadarDaySection(section.dateKey, matching, weights));
+    }
+  }
+  return filtered;
 }
 
 /**
@@ -308,6 +338,7 @@ export function buildMonthlyHeatmap(
         heatIntensity: section.heatIntensity,
         heatColor: section.heatColor,
         topEventTitle: section.events[0]?.event.title,
+        hasIdolArtist: section.hasIdolArtist,
       });
     } else {
       const heatIntensity = normalizeHeatIntensity(0, weights);

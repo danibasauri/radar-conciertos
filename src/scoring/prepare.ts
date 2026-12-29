@@ -324,6 +324,8 @@ export function computeArtistIntentCalibration(
         localArtistBonus += weights.localInterestedArtistBonus;
       }
     } else if (
+      targetArtist.status !== 'idol' &&
+      targetArtist.status !== 'love' &&
       targetArtist.tags.length > 0 &&
       signal.allNormalizedTags.size > 0
     ) {

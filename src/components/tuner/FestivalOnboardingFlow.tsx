@@ -919,7 +919,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                 <View style={styles.idolGestureBadge}>
                   <Ionicons name="star" size={14} color={COLORS.idol} />
                   <Text style={styles.idolGestureBadgeText}>
-                    NUEVO GESTO · ÍDOLO (+155 PTS)
+                    NUEVO GESTO · ÍDOLO (+215 PTS)
                   </Text>
                 </View>
                 <Text style={styles.idolGestureDesc}>

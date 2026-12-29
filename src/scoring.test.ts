@@ -4,13 +4,16 @@ import {
   applyRadarPreferencesToWeights,
   BILBAO_HOME_LOCATION,
   buildMonthlyHeatmap,
+  classifyTravelEffortTier,
   computeAmbientDistanceFactor,
   computeDistancePenalty,
   computeWeekdayDistancePenalty,
   DEFAULT_RADAR_PREFERENCES,
   DEFAULT_SCORING_WEIGHTS,
+  evaluateTravelEffort,
   explainArtistScore,
   filterDaySectionsByDistance,
+  filterDaySectionsByEffort,
   findCalibrationCandidates,
   getEventDateKeys,
   groupEventsByDay,
@@ -409,13 +412,13 @@ test('unified scoring matches key product scenarios: Bilbao idol, Dekmantel, Eat
 
   // Verify specific score properties
   const dekmantel = ranked[0];
-  assert.ok(dekmantel.score >= 250, `Dekmantel (3 love + 2 like) should be >= 250, got ${dekmantel.score}`);
+  assert.ok(dekmantel.score >= 220, `Dekmantel (3 love + 2 like) should reach flame tier (>= 220), got ${dekmantel.score}`);
 
   const fpBilbao = ranked[1];
   assert.equal(fpBilbao.score, 100); // 100 love, no followedVenueBonus
 
   const eyoe = ranked[2];
-  assert.ok(eyoe.score >= 85 && eyoe.score < fpBilbao.score, `EYOE Manchester (1 love + 2 like) should sit just below Bilbao solo love, got ${eyoe.score}`);
+  assert.ok(eyoe.score >= 25 && eyoe.score < fpBilbao.score, `EYOE Manchester (1 love + 2 like, Tier 3 -130) should stay visible below Bilbao solo love, got ${eyoe.score}`);
 
   const bilborockTagMatch = ranked[3];
   assert.ok(
@@ -1809,7 +1812,7 @@ test('explicit love artists stack linearly, likes taper gently with a floor, and
   assert.equal(isFlameHeatIntensity(normalizeHeatIntensity(p5.score)), true);
 });
 
-test('idol status (+155) makes European solo trips viable while keeping local loves strong, and giant festival attendance does not inflate solo like travel', () => {
+test('idol status (+215) makes European solo trips viable while keeping local loves strong, and giant festival attendance does not inflate solo like travel', () => {
   const idolArtist: Artist = {
     id: 'a-fp',
     name: 'Floating Points',
@@ -1940,19 +1943,23 @@ test('idol status (+155) makes European solo trips viable while keeping local lo
 
   const sFpMcr = scoreEvent(fpManchester, ctx)!;
   const sEzBio = scoreEvent(ezezezBilbao, ctx)!;
-  const sEzMcr = scoreEvent(ezezezManchester, ctx)!;
+  const sEzMcrFiltered = scoreEvent(ezezezManchester, ctx);
+  const sEzMcr = scoreEvent(ezezezManchester, ctx, DEFAULT_SCORING_WEIGHTS, {
+    includeDistantNoise: true,
+  })!;
   const sEyoe = scoreEvent(eyoeTwoIdols, ctx)!;
   const sMetronomyLondon = scoreEvent(metronomySoloLondon, ctx, DEFAULT_SCORING_WEIGHTS, {
     includeDistantNoise: true,
   })!;
 
-  // Idol solo in Europe (~82) sits cleanly below local Love (100) and far above Love solo in Europe (~27)
+  // Idol solo in Europe (215 - 130 = 85) sits cleanly below local Love (100), while solo Love in Europe is filtered out!
+  assert.equal(sEzMcrFiltered, null, 'Solo local-level Love in Manchester should be filtered out as distant noise');
   assert.ok(
     sFpMcr.score >= 75 && sFpMcr.score < sEzBio.score,
     `Expected European solo idol (${sFpMcr.score}) in 75..99 below local love (${sEzBio.score})`
   );
   assert.ok(
-    sFpMcr.score > sEzMcr.score + 40,
+    sFpMcr.score > sEzMcr.score + 90,
     `Expected European solo idol (${sFpMcr.score}) >> European solo love (${sEzMcr.score})`
   );
   // Two idols + like in Manchester hits the top flame tier
@@ -1964,6 +1971,177 @@ test('idol status (+155) makes European solo trips viable while keeping local lo
     sMetronomyLondon.breakdown.intentBonusPoints <= 10,
     `Expected no +25 solo artist travel bonus from giant festival, got ${sMetronomyLondon.breakdown.intentBonusPoints}`
   );
-  // Explain mirrors +155 explicitly
-  assert.equal(explainArtistScore(idolArtist.id, ctx)!.explicitPoints, 155);
+  // Explain mirrors +215 explicitly
+  assert.equal(explainArtistScore(idolArtist.id, ctx)!.explicitPoints, 215);
+});
+
+test('dynamic 5-tier travel effort model classifies Durango (0), Donostia (1), Barcelona (2), Amsterdam (3), and rural UK stopover (4) + marks idol days on heatmap', () => {
+  const basauri = { city: 'Basauri', lat: 43.2369, lng: -2.8858 };
+  const durango: Venue = {
+    id: 'v-durango',
+    name: 'Plateruena',
+    city: 'Durango',
+    country: 'España',
+    lat: 43.1712,
+    lng: -2.6337,
+    followed: false,
+  };
+  const barcelona: Venue = {
+    id: 'v-bcn',
+    name: 'Parc del Fòrum',
+    city: 'Barcelona',
+    country: 'España',
+    lat: 41.4106,
+    lng: 2.2244,
+    followed: false,
+  };
+  const lincolnshireRural: Venue = {
+    id: 'v-lost-village',
+    name: 'Lost Village Forest',
+    city: 'Lincoln',
+    country: 'Reino Unido',
+    lat: 53.153,
+    lng: -0.688,
+    followed: false,
+  };
+
+  assert.equal(
+    classifyTravelEffortTier(haversineDistanceKm(basauri, durango), basauri, durango),
+    0
+  );
+  assert.equal(
+    classifyTravelEffortTier(
+      haversineDistanceKm(basauri, venuesById['v-dabadaba']),
+      basauri,
+      venuesById['v-dabadaba']
+    ),
+    1
+  );
+  assert.equal(
+    classifyTravelEffortTier(haversineDistanceKm(basauri, barcelona), basauri, barcelona),
+    2
+  );
+  assert.equal(
+    classifyTravelEffortTier(
+      haversineDistanceKm(basauri, venuesById['v-amsterdamse-bos']),
+      basauri,
+      venuesById['v-amsterdamse-bos']
+    ),
+    3
+  );
+  assert.equal(
+    classifyTravelEffortTier(
+      haversineDistanceKm(basauri, lincolnshireRural),
+      basauri,
+      lincolnshireRural
+    ),
+    4
+  );
+
+  // Durango weekend is 0 penalty; Tuesday is tiny workday inertia (-8 max)
+  const durangoDist = haversineDistanceKm(basauri, durango);
+  const durangoSat = evaluateTravelEffort(
+    durangoDist,
+    basauri,
+    durango,
+    '2027-05-15',
+    { kind: 'concert', startsAt: '2027-05-15T21:00:00+02:00' }
+  );
+  const durangoTue = evaluateTravelEffort(
+    durangoDist,
+    basauri,
+    durango,
+    '2027-05-18',
+    { kind: 'concert', startsAt: '2027-05-18T21:00:00+02:00' }
+  );
+  assert.equal(durangoSat.basePenaltyPoints, 0);
+  assert.equal(durangoSat.weekdayPenaltyPoints, 0);
+  assert.ok(durangoTue.weekdayPenaltyPoints < 0 && durangoTue.weekdayPenaltyPoints >= -8);
+
+  // Cooking with Palms Trax in Amsterdam: 2 Loves = 200 - 130 = 70 (violet, NOT orange!)
+  const palmsTrax: Artist = {
+    id: 'a-palms',
+    name: 'Palms Trax',
+    status: 'love',
+    source: 'manual',
+    tags: ['house'],
+  };
+  const skeeMask: Artist = {
+    id: 'a-skee',
+    name: 'Skee Mask',
+    status: 'love',
+    source: 'manual',
+    tags: ['uk-electronic'],
+  };
+  const fpIdol: Artist = {
+    id: 'a-fp-idol',
+    name: 'Floating Points',
+    status: 'idol',
+    source: 'manual',
+    tags: ['uk-electronic'],
+  };
+  const cookingEvent: Event = {
+    id: 'ev-cooking-ams',
+    title: 'Cooking with Palms Trax',
+    kind: 'club',
+    venueId: 'v-amsterdamse-bos',
+    startsAt: '2027-08-14T14:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'a-palms' }, { artistId: 'a-skee' }],
+  };
+  const fpRuralEvent: Event = {
+    id: 'ev-fp-rural',
+    title: 'Floating Points at Lost Village',
+    kind: 'festival',
+    venueId: 'v-lost-village',
+    startsAt: '2027-08-21T16:00:00+01:00',
+    source: 'mock',
+    lineup: [{ artistId: 'a-fp-idol' }],
+  };
+  const localGig: Event = {
+    id: 'ev-durango-gig',
+    title: 'Palms Trax Durango',
+    kind: 'concert',
+    venueId: 'v-durango',
+    startsAt: '2027-08-14T21:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'a-palms' }],
+  };
+
+  const ctx: ScoringContext = {
+    artistsById: {
+      'a-palms': palmsTrax,
+      'a-skee': skeeMask,
+      'a-fp-idol': fpIdol,
+    },
+    venuesById: {
+      ...venuesById,
+      'v-durango': durango,
+      'v-lost-village': lincolnshireRural,
+    },
+    allEvents: [cookingEvent, fpRuralEvent, localGig],
+    homeLocation: basauri,
+  };
+
+  const scoredCooking = scoreEvent(cookingEvent, ctx)!;
+  assert.equal(scoredCooking.travelEffortTier, 3);
+  assert.equal(scoredCooking.score, 70); // 200 - 130 = 70 (violet, below orange 105!)
+
+  // Solo idol even in Tier-4 rural UK (-165) stays visible (215 - 165 = 50) and marks calendar day with `hasIdolArtist`
+  const scoredRuralIdol = scoreEvent(fpRuralEvent, ctx)!;
+  assert.equal(scoredRuralIdol.travelEffortTier, 4);
+  assert.equal(scoredRuralIdol.score, 50);
+
+  const daySections = groupEventsByDay([cookingEvent, fpRuralEvent, localGig], ctx);
+  const augHeatmap = buildMonthlyHeatmap(daySections, 2027, 8);
+  const aug14 = augHeatmap.days[13];
+  const aug21 = augHeatmap.days[20];
+  assert.equal(aug14.hasIdolArtist, false);
+  assert.equal(aug21.hasIdolArtist, true);
+
+  // Effort filter ring 0 (Local) keeps Durango gig and excludes Amsterdam/rural UK
+  const localOnly = filterDaySectionsByEffort(daySections, 0);
+  assert.equal(localOnly.length, 1);
+  assert.equal(localOnly[0].events.length, 1);
+  assert.equal(localOnly[0].events[0].event.id, 'ev-durango-gig');
 });

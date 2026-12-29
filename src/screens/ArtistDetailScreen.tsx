@@ -566,7 +566,7 @@ export const ArtistDetailScreen: React.FC = () => {
     let popup: { label: string; color: string; tiltDeg: number; boost: number } | null =
       null;
     if (artist.status === 'idol') {
-      popup = { label: '⭐ +155', color: COLORS.idol, tiltDeg: 6, boost: 1.036 };
+      popup = { label: '⭐ +215', color: COLORS.idol, tiltDeg: 6, boost: 1.036 };
     } else if (artist.status === 'love') {
       popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.028 };
     } else if (artist.status === 'like') {

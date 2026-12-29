@@ -500,3 +500,60 @@ test('savedEvents snapshots preserve attended/interested history after event age
   assert.equal(archived.source, 'past_archive');
   assert.equal(archived.venueName, 'Lumiere');
 });
+
+test('stale persisted addedArtists typos and Live suffixes (Red Hot Chilli Peppers, Bicep Live) collapse into canonical catalog artists without zombie duplicates', () => {
+  const store = createAppStore();
+  const baseBundle = createFixtureBundle();
+  const rhcpCanonical: Artist = {
+    id: 'a-rhcp',
+    name: 'Red Hot Chili Peppers',
+    status: 'neutral',
+    source: 'manual',
+    tags: ['rock', 'funk-rock'],
+  };
+  const bundle: RawSeedBundle = {
+    ...baseBundle,
+    feed: {
+      ...baseBundle.feed,
+      artists: [...baseBundle.feed.artists, rhcpCanonical],
+    },
+  };
+
+  const overrides = createEmptyOverrides();
+  overrides.addedArtists['a-live-red-hot-chilli-peppers'] = {
+    id: 'a-live-red-hot-chilli-peppers',
+    name: 'Red Hot Chilli Peppers',
+    status: 'like',
+    source: 'manual',
+    tags: ['rock'],
+  };
+  overrides.artistStatuses['a-live-red-hot-chilli-peppers'] = 'like';
+
+  overrides.addedArtists['a-live-bicep-live'] = {
+    id: 'a-live-bicep-live',
+    name: 'Bicep Live',
+    status: 'like',
+    source: 'manual',
+    tags: ['electronic'],
+  };
+  overrides.artistStatuses['a-live-bicep-live'] = 'like';
+  overrides.artistStatuses['a-bicep'] = 'idol';
+
+  store.dispatch({
+    type: 'HYDRATE',
+    bundle,
+    slot: 'main',
+    overrides,
+    todayKey: '2027-02-01',
+  });
+
+  const artistsById = store.getCatalogSnapshot().artistsById;
+  // Neither zombie duplicate should exist as a separate artist in the catalog
+  assert.equal(artistsById['a-live-red-hot-chilli-peppers'], undefined);
+  assert.equal(artistsById['a-live-bicep-live'], undefined);
+  // Canonical artists keep the highest-precedence merged vote
+  assert.equal(artistsById['a-rhcp']?.status, 'like');
+  assert.equal(artistsById['a-bicep']?.status, 'idol');
+  assert.equal(store.getCatalogSnapshot().indices.ratedCounts.like, 1);
+  assert.equal(store.getCatalogSnapshot().indices.ratedCounts.idol, 1);
+});

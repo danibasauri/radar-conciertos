@@ -8,8 +8,10 @@ export interface DistanceRingOption {
   label: string;
   shortLabel: string;
   rangeLabel: string;
-  minExclusiveKm: number;
-  maxKm: number | null;
+  minEffortTier: number;
+  maxBandEffortTier: number;
+  /** Maximum travel effort tier included when this filter is active (`null` = all tiers) */
+  maxEffortTier: number | null;
   accessibilityLabel: string;
 }
 
@@ -21,40 +23,44 @@ export interface DistanceRingMeta {
 
 export const DISTANCE_RING_OPTIONS: DistanceRingOption[] = [
   {
-    id: '20',
-    label: '20',
-    shortLabel: '≤ 20 km',
-    rangeLabel: 'Muy cerca (0–20 km)',
-    minExclusiveKm: -1,
-    maxKm: 20,
-    accessibilityLabel: 'Hasta 20 kilómetros',
+    id: 'local',
+    label: 'Loc',
+    shortLabel: 'Local / metro',
+    rangeLabel: 'Andando o transporte público (~≤ 28 km)',
+    minEffortTier: 0,
+    maxBandEffortTier: 0,
+    maxEffortTier: 0,
+    accessibilityLabel: 'Solo planes locales o en transporte público',
   },
   {
-    id: '60',
-    label: '60',
-    shortLabel: '≤ 60 km',
-    rangeLabel: 'Cerca (20–60 km)',
-    minExclusiveKm: 20,
-    maxKm: 60,
-    accessibilityLabel: 'Hasta 60 kilómetros',
+    id: 'near',
+    label: 'Cer',
+    shortLabel: 'Escapada cercana',
+    rangeLabel: 'Coche o bus ida y vuelta (~≤ 140 km)',
+    minEffortTier: 1,
+    maxBandEffortTier: 1,
+    maxEffortTier: 1,
+    accessibilityLabel: 'Hasta escapada cercana en coche o bus',
   },
   {
-    id: '120',
-    label: '120',
-    shortLabel: '≤ 120 km',
-    rangeLabel: 'Escapada (60–120 km)',
-    minExclusiveKm: 60,
-    maxKm: 120,
-    accessibilityLabel: 'Hasta 120 kilómetros',
+    id: 'weekend',
+    label: 'Fin',
+    shortLabel: 'Finde fuera',
+    rangeLabel: 'Coche largo o vuelo interno (~≤ 650 km)',
+    minEffortTier: 2,
+    maxBandEffortTier: 2,
+    maxEffortTier: 2,
+    accessibilityLabel: 'Hasta escapada de fin de semana',
   },
   {
     id: 'all',
     label: '∞',
-    shortLabel: 'Sin límite',
-    rangeLabel: 'Viaje (> 120 km)',
-    minExclusiveKm: 120,
-    maxKm: null,
-    accessibilityLabel: 'Sin límite de distancia',
+    shortLabel: 'Todo · Europa',
+    rangeLabel: 'Incluye vuelos europeos y festivales lejanos',
+    minEffortTier: 3,
+    maxBandEffortTier: 4,
+    maxEffortTier: null,
+    accessibilityLabel: 'Sin límite, incluye toda Europa',
   },
 ];
 
@@ -83,22 +89,22 @@ const RING_SPECS = [
 
 interface DistanceRadarButtonProps {
   rings: DistanceRingMeta[];
-  maxDistanceKm: number | null;
+  maxEffortTier: number | null;
   onPress: () => void;
 }
 
 export const DistanceRadarButton: React.FC<DistanceRadarButtonProps> = React.memo(
-  ({ rings, maxDistanceKm, onPress }) => {
+  ({ rings, maxEffortTier, onPress }) => {
+    const activeOption =
+      maxEffortTier !== null
+        ? DISTANCE_RING_OPTIONS.find((o) => o.maxEffortTier === maxEffortTier)
+        : undefined;
     const activeMaxIndex =
-      maxDistanceKm === null
+      maxEffortTier === null
         ? DISTANCE_RING_OPTIONS.length - 1
-        : DISTANCE_RING_OPTIONS.findIndex((o) => o.maxKm === maxDistanceKm);
+        : DISTANCE_RING_OPTIONS.findIndex((o) => o.maxEffortTier === maxEffortTier);
 
-    const activeBadgeLabel =
-      maxDistanceKm !== null
-        ? DISTANCE_RING_OPTIONS.find((o) => o.maxKm === maxDistanceKm)?.label ??
-          null
-        : null;
+    const activeBadgeLabel = activeOption?.label ?? null;
 
     return (
       <Pressable
@@ -107,9 +113,9 @@ export const DistanceRadarButton: React.FC<DistanceRadarButtonProps> = React.mem
         style={({ pressed }) => [styles.radarBtn, pressed && styles.pressed]}
         accessibilityRole="button"
         accessibilityLabel={
-          maxDistanceKm !== null
-            ? `Radar de distancia, filtro activo hasta ${maxDistanceKm} kilómetros`
-            : 'Radar de distancia, sin límite'
+          activeOption
+            ? `Alcance del radar, filtro activo: ${activeOption.shortLabel}`
+            : 'Alcance del radar, sin límite'
         }
       >
         <View style={styles.ringsCanvas}>
@@ -174,8 +180,8 @@ interface DistanceRadarPopoverProps {
   visible: boolean;
   bottomOffset: number;
   rings: DistanceRingMeta[];
-  maxDistanceKm: number | null;
-  onSelectDistance: (maxKm: number | null) => void;
+  maxEffortTier: number | null;
+  onSelectEffort: (maxTier: number | null) => void;
   onClose: () => void;
 }
 
@@ -183,8 +189,8 @@ export const DistanceRadarPopover: React.FC<DistanceRadarPopoverProps> = ({
   visible,
   bottomOffset,
   rings,
-  maxDistanceKm,
-  onSelectDistance,
+  maxEffortTier,
+  onSelectEffort,
   onClose,
 }) => {
   if (!visible) return null;
@@ -201,19 +207,19 @@ export const DistanceRadarPopover: React.FC<DistanceRadarPopoverProps> = ({
         <Pressable
           style={styles.popoverBackdrop}
           onPress={onClose}
-          accessibilityLabel="Cerrar filtro de distancia"
+          accessibilityLabel="Cerrar alcance del radar"
         />
 
         <View style={[styles.popoverCard, { bottom: bottomOffset }]}>
           <View style={styles.popoverHeader}>
             <View style={styles.popoverTitleRow}>
               <Ionicons name="radio-outline" size={15} color={COLORS.accent} />
-              <Text style={styles.popoverTitle}>Radar de distancia</Text>
+              <Text style={styles.popoverTitle}>Alcance del radar</Text>
             </View>
-            {maxDistanceKm !== null && (
+            {maxEffortTier !== null && (
               <Pressable
                 onPress={() => {
-                  onSelectDistance(null);
+                  onSelectEffort(null);
                   onClose();
                 }}
                 hitSlop={6}
@@ -230,14 +236,14 @@ export const DistanceRadarPopover: React.FC<DistanceRadarPopoverProps> = ({
           <View style={styles.optionsList}>
             {DISTANCE_RING_OPTIONS.map((opt, idx) => {
               const meta = rings[idx];
-              const isSelected = maxDistanceKm === opt.maxKm;
+              const isSelected = maxEffortTier === opt.maxEffortTier;
               const pillColor = meta?.hasEvents ? meta.color : null;
 
               return (
                 <Pressable
                   key={opt.id}
                   onPress={() => {
-                    onSelectDistance(opt.maxKm);
+                    onSelectEffort(opt.maxEffortTier);
                     onClose();
                   }}
                   style={({ pressed }) => [

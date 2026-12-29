@@ -1863,6 +1863,8 @@ test('artist canonicalization merges spelling typos & formatting variants while 
     canonicalArtistKey('Florence and the Machine')
   );
   assert.equal(canonicalArtistKey('Julian Anthony (DJ)'), canonicalArtistKey('Julian Anthony'));
+  assert.equal(canonicalArtistKey('Bicep Live'), canonicalArtistKey('Bicep'));
+  assert.equal(canonicalArtistKey('Modeselektor live'), canonicalArtistKey('Modeselektor'));
   // Short ambiguous names stay distinct
   assert.notEqual(canonicalArtistKey('KI/KI'), canonicalArtistKey('Kiki'));
   assert.notEqual(canonicalArtistKey('M.o.E'), canonicalArtistKey('moe.'));

@@ -4,7 +4,7 @@ const PERFORMANCE_PAREN_SUFFIX_REGEX =
   /\s*\((?:dj(?:\s+set)?|live(?:\s+set|\s+a\/?v)?|a\/?v\s+live|hybrid\s+live|band|acoustic|acustico|uk|us|es|fr|de|nl|al\s+mediodia)\)\s*$/i;
 
 const PERFORMANCE_TRAILING_SUFFIX_REGEX =
-  /\s+(?:dj\s*set|live\s*set|live\s+a\/?v|a\/?v\s+live|hybrid\s+live)\s*$/i;
+  /\s+(?:dj\s*set|live\s*set|live\s+a\/?v|a\/?v\s+live|hybrid\s+live|live)\s*$/i;
 
 const ARTIST_TYPO_STOPWORDS = new Set([
   'the',

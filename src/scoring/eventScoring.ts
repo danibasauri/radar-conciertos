@@ -9,9 +9,8 @@ import type {
 } from '../types';
 import {
   computeAmbientDistanceFactor,
-  computeDistancePenalty,
   computeSimilarDirectDistanceFactor,
-  computeWeekdayDistancePenalty,
+  evaluateTravelEffort,
   getCachedVenueDistance,
 } from './distance';
 import {
@@ -451,13 +450,16 @@ export function scoreEvent(
     }
   }
 
-  const distancePenaltyPoints = computeDistancePenalty(distanceKm, weights);
-  const weekdayDistancePenaltyPoints = computeWeekdayDistancePenalty(
+  const effort = evaluateTravelEffort(
     distanceKm,
+    effectiveContext.homeLocation,
+    venue,
     targetDateKey,
     event,
     weights
   );
+  const distancePenaltyPoints = effort.basePenaltyPoints;
+  const weekdayDistancePenaltyPoints = effort.weekdayPenaltyPoints;
 
   const formatDelta =
     event.kind === 'club' && weights.clubScoreDelta ? weights.clubScoreDelta : 0;
@@ -469,10 +471,13 @@ export function scoreEvent(
     weekdayDistancePenaltyPoints +
     formatDelta;
 
+  const hasIdolOnBill = rawContributions.some((c) => c.artist.status === 'idol');
+
   // Distant noise cutoff: keep the agenda clean of irrelevant far-away events
-  // unless the user already marked the event as `interested` or `attended`.
+  // unless the user already marked the event as `interested`/`attended` or an `idol` is playing.
   if (
     !options?.includeDistantNoise &&
+    !hasIdolOnBill &&
     event.intent !== 'interested' &&
     event.intent !== 'attended' &&
     distanceKm >= weights.distantNoiseMinDistanceKm &&
@@ -557,6 +562,8 @@ export function scoreEvent(
     attendedFestivalYears,
     distancePenaltyPoints,
     weekdayDistancePenaltyPoints,
+    travelEffortTier: effort.tier,
+    travelEffortLabel: effort.label,
     ambientDistanceFactor:
       ambientFactor < 1 ? Math.round(ambientFactor * 100) / 100 : undefined,
     distanceKm,
@@ -586,6 +593,7 @@ export function scoreEvent(
     otherArtists,
     score: total,
     distanceKm,
+    travelEffortTier: effort.tier,
     breakdown,
   };
 }

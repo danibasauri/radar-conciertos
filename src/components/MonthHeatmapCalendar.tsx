@@ -99,6 +99,7 @@ const MonthBlockRow = React.memo<MonthBlockRowProps>(
               const hasInterested = !isPast && interestedDateKeys.has(day.dateKey);
               const isHotDay =
                 hasEvents && isFlameHeatIntensity(day.heatIntensity);
+              const hasIdolDay = hasEvents && Boolean(day.hasIdolArtist);
 
               if (isPast) {
                 return (
@@ -121,6 +122,7 @@ const MonthBlockRow = React.memo<MonthBlockRowProps>(
                     styles.dayCell,
                     { backgroundColor: day.heatColor },
                     !hasEvents && styles.dayCellEmpty,
+                    hasIdolDay && !isHotDay && !isSelected && styles.dayCellIdol,
                     isHotDay && !isSelected && styles.dayCellHot,
                     isToday && !isSelected && styles.dayCellToday,
                     isSelected && styles.dayCellSelected,
@@ -128,8 +130,16 @@ const MonthBlockRow = React.memo<MonthBlockRowProps>(
                   ]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={`${day.dayOfMonth} ${item.label}, ${day.eventCount} eventos`}
+                  accessibilityLabel={`${day.dayOfMonth} ${item.label}, ${day.eventCount} eventos${hasIdolDay ? ', toca un ídolo' : ''}`}
                 >
+                  {hasIdolDay && (
+                    <Ionicons
+                      name="star"
+                      size={8.5}
+                      color={COLORS.idol}
+                      style={styles.idolStarCorner}
+                    />
+                  )}
                   {isHotDay && (
                     <FlickerFlame
                       size={9}
@@ -521,8 +531,17 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 224, 166, 0.78)',
     borderWidth: 1.5,
   },
+  dayCellIdol: {
+    borderColor: 'rgba(255, 184, 48, 0.78)',
+    borderWidth: 1.5,
+  },
   hotCellWrap: {
     flex: 1,
+  },
+  idolStarCorner: {
+    position: 'absolute',
+    top: 3,
+    left: 3,
   },
   hotFlameCorner: {
     position: 'absolute',

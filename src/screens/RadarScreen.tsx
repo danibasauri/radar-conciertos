@@ -45,7 +45,7 @@ import {
 } from '../state/AppStateContext';
 import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import {
-  filterDaySectionsByDistance,
+  filterDaySectionsByEffort,
   selectRadarByDay,
 } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
@@ -70,10 +70,10 @@ function computeHeatScoreFromEvents(events: RadarDayEventItem[]): number {
   return maxScore + Math.min(8, extraGoodEvents * 4);
 }
 
-function findTightestRadiusForDistance(distanceKm: number): number | null {
+function findTightestEffortTier(effortTier: number): number | null {
   for (const opt of DISTANCE_RING_OPTIONS) {
-    if (opt.maxKm !== null && distanceKm <= opt.maxKm) {
-      return opt.maxKm;
+    if (opt.maxEffortTier !== null && effortTier <= opt.maxEffortTier) {
+      return opt.maxEffortTier;
     }
   }
   return null;
@@ -226,7 +226,7 @@ interface DayPageProps {
   listTopPadding: number;
   listBottomPadding: number;
   homeCity: string;
-  maxDistanceKm: number | null;
+  maxEffortTier: number | null;
   unfilteredCount: number;
   hasAnyActiveSections: boolean;
   nextActiveDay: string | null;
@@ -251,7 +251,7 @@ const DayPage = React.memo<DayPageProps>(
     listTopPadding,
     listBottomPadding,
     homeCity,
-    maxDistanceKm,
+    maxEffortTier,
     unfilteredCount,
     hasAnyActiveSections,
     nextActiveDay,
@@ -265,7 +265,11 @@ const DayPage = React.memo<DayPageProps>(
     onSelectDate,
     onOpenTuner,
   }) => {
-    const hasDistantEvents = maxDistanceKm !== null && unfilteredCount > 0;
+    const hasDistantEvents = maxEffortTier !== null && unfilteredCount > 0;
+    const activeEffortOption =
+      maxEffortTier !== null
+        ? DISTANCE_RING_OPTIONS.find((o) => o.maxEffortTier === maxEffortTier)
+        : undefined;
 
     const keyExtractor = useCallback(
       (ev: RadarDayEventItem) => `${ev.dateKey}::${ev.event.id}`,
@@ -317,8 +321,8 @@ const DayPage = React.memo<DayPageProps>(
             color={COLORS.textSubtle}
           />
           <Text style={styles.emptyTitle}>
-            {maxDistanceKm !== null
-              ? `Sin planes a ≤ ${maxDistanceKm} km este día`
+            {activeEffortOption
+              ? `Sin planes en «${activeEffortOption.shortLabel}» este día`
               : !hasAnyActiveSections
               ? 'Sin conciertos activos'
               : 'Sin planes este día'}
@@ -367,7 +371,7 @@ const DayPage = React.memo<DayPageProps>(
       );
     }, [
       section.events.length,
-      maxDistanceKm,
+      activeEffortOption,
       hasAnyActiveSections,
       hasDistantEvents,
       unfilteredCount,
@@ -449,7 +453,7 @@ export const RadarScreen: React.FC = () => {
     ids: string[];
   } | null>(null);
   const isUserSwipingRef = useRef(false);
-  const maxDistanceKmRef = useRef<number | null>(null);
+  const maxEffortTierRef = useRef<number | null>(null);
   const screenWidthRef = useRef(screenWidth);
   const pageIndexByDateRef = useRef<Map<string, number>>(new Map());
   const unfilteredByDateKeyRef = useRef<Map<string, RadarDaySection>>(new Map());
@@ -460,13 +464,13 @@ export const RadarScreen: React.FC = () => {
     [todayKey]
   );
 
-  const [maxDistanceKm, setMaxDistanceKm] = useState<number | null>(null);
+  const [maxEffortTier, setMaxEffortTier] = useState<number | null>(null);
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [distanceMenuOpen, setDistanceMenuOpen] = useState(false);
 
   selectedDateRef.current = selectedDateKey;
-  maxDistanceKmRef.current = maxDistanceKm;
+  maxEffortTierRef.current = maxEffortTier;
   screenWidthRef.current = screenWidth;
 
   const hasCatalogEvents = useMemo(
@@ -494,15 +498,15 @@ export const RadarScreen: React.FC = () => {
       unfilteredDaySections.length === 0 &&
       deferredSelectorInput.eventsById !== selectorInput.eventsById);
 
-  // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on radius tap)
+  // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on ring tap)
   const filteredDaySections = useMemo(
     () =>
-      filterDaySectionsByDistance(
+      filterDaySectionsByEffort(
         unfilteredDaySections,
-        maxDistanceKm,
+        maxEffortTier,
         deferredSelectorInput.scoringWeights
       ),
-    [unfilteredDaySections, maxDistanceKm, deferredSelectorInput.scoringWeights]
+    [unfilteredDaySections, maxEffortTier, deferredSelectorInput.scoringWeights]
   );
 
   const activeSections = useMemo(() => {
@@ -518,7 +522,7 @@ export const RadarScreen: React.FC = () => {
   );
   unfilteredByDateKeyRef.current = unfilteredByDateKey;
 
-  const orderScopeSig = `${maxDistanceKm ?? 'all'}::${
+  const orderScopeSig = `${maxEffortTier ?? 'all'}::${
     deferredSelectorInput.activeProfileSlot ?? 'main'
   }::${deferredSelectorInput.homeLocation.city}::${
     deferredSelectorInput.scoringWeights.distanceNearMaxPenalty
@@ -673,13 +677,12 @@ export const RadarScreen: React.FC = () => {
     return unfilteredByDateKey.get(selectedDateKey)?.events ?? [];
   }, [unfilteredByDateKey, selectedDateKey]);
 
-  // Color each distance ring strictly by the events in its distance band for the selected day
+  // Color each effort ring strictly by the events in its travel-effort band for the selected day
   const distanceRings = useMemo<DistanceRingMeta[]>(() => {
     return DISTANCE_RING_OPTIONS.map((opt) => {
       const ringEvents = unfilteredSelectedDayEvents.filter((item) => {
-        if (item.distanceKm <= opt.minExclusiveKm) return false;
-        if (opt.maxKm !== null && item.distanceKm > opt.maxKm) return false;
-        return true;
+        const tier = item.travelEffortTier ?? 4;
+        return tier >= opt.minEffortTier && tier <= opt.maxBandEffortTier;
       });
       if (ringEvents.length === 0) {
         return { hasEvents: false, count: 0, color: null };
@@ -711,19 +714,19 @@ export const RadarScreen: React.FC = () => {
       setSelectedDateKey(dateKey);
       setCalendarOpen(false);
 
-      // When picking a day from the unfiltered month sheet, auto-expand distance only if needed
-      const currentMaxDist = maxDistanceKmRef.current;
-      if (fromCalendar && currentMaxDist !== null) {
+      // When picking a day from the unfiltered month sheet, auto-expand effort filter only if needed
+      const currentMaxTier = maxEffortTierRef.current;
+      if (fromCalendar && currentMaxTier !== null) {
         const dayEventsAll =
           unfilteredByDateKeyRef.current.get(dateKey)?.events ?? [];
         const hasWithinCurrent = dayEventsAll.some(
-          (item) => item.distanceKm <= currentMaxDist
+          (item) => (item.travelEffortTier ?? 4) <= currentMaxTier
         );
         if (!hasWithinCurrent && dayEventsAll.length > 0) {
-          const minDistanceInDay = Math.min(
-            ...dayEventsAll.map((item) => item.distanceKm)
+          const minEffortInDay = Math.min(
+            ...dayEventsAll.map((item) => item.travelEffortTier ?? 4)
           );
-          setMaxDistanceKm(findTightestRadiusForDistance(minDistanceInDay));
+          setMaxEffortTier(findTightestEffortTier(minEffortInDay));
         }
       }
     },
@@ -799,14 +802,14 @@ export const RadarScreen: React.FC = () => {
     navigation.navigate('Profile');
   }, [navigation]);
 
-  const handleSelectDistance = useCallback((maxKm: number | null) => {
+  const handleSelectEffort = useCallback((maxTier: number | null) => {
     isUserSwipingRef.current = false;
-    setMaxDistanceKm(maxKm);
+    setMaxEffortTier(maxTier);
   }, []);
 
   const handleClearDistance = useCallback(() => {
     isUserSwipingRef.current = false;
-    setMaxDistanceKm(null);
+    setMaxEffortTier(null);
   }, []);
 
   const handleCloseCalendar = useCallback(() => {
@@ -858,7 +861,7 @@ export const RadarScreen: React.FC = () => {
           listTopPadding={listTopPadding}
           listBottomPadding={listBottomPadding}
           homeCity={selectorInput.homeLocation.city}
-          maxDistanceKm={isEmpty ? maxDistanceKm : null}
+          maxEffortTier={isEmpty ? maxEffortTier : null}
           unfilteredCount={unfilteredCount}
           hasAnyActiveSections={isEmpty ? activeSections.length > 0 : true}
           nextActiveDay={nextActiveDay}
@@ -879,7 +882,7 @@ export const RadarScreen: React.FC = () => {
       listTopPadding,
       listBottomPadding,
       selectorInput.homeLocation.city,
-      maxDistanceKm,
+      maxEffortTier,
       unfilteredByDateKey,
       activeSections,
       todayKey,
@@ -995,7 +998,7 @@ export const RadarScreen: React.FC = () => {
           <View>
             <DistanceRadarButton
               rings={distanceRings}
-              maxDistanceKm={maxDistanceKm}
+              maxEffortTier={maxEffortTier}
               onPress={() => setDistanceMenuOpen(true)}
             />
           </View>
@@ -1082,13 +1085,13 @@ export const RadarScreen: React.FC = () => {
         </Animated.View>
       )}
 
-      {/* Popover flotante de anillos de distancia */}
+      {/* Popover flotante de anillos de esfuerzo */}
       <DistanceRadarPopover
         visible={distanceMenuOpen}
         bottomOffset={dockBottomInset + FLOATING_DOCK_HEIGHT + 12}
         rings={distanceRings}
-        maxDistanceKm={maxDistanceKm}
-        onSelectDistance={handleSelectDistance}
+        maxEffortTier={maxEffortTier}
+        onSelectEffort={handleSelectEffort}
         onClose={() => setDistanceMenuOpen(false)}
       />
 

@@ -4,6 +4,7 @@ import {
   DEFAULT_SCORING_WEIGHTS,
   explainArtistScore,
   filterDaySectionsByDistance,
+  filterDaySectionsByEffort,
   groupEventsByDay,
   haversineDistanceKm,
   MIN_SUBGENRE_MUTE_CONSENSUS,
@@ -18,7 +19,7 @@ import {
   type ScoringContext,
 } from '../scoring';
 
-export { filterDaySectionsByDistance };
+export { filterDaySectionsByDistance, filterDaySectionsByEffort };
 export type { ArtistScoreExplanation };
 import type {
   Artist,

@@ -193,7 +193,7 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
       let popup: { label: string; color: string; tiltDeg: number; boost: number } | null =
         null;
       if (liveArtist.status === 'idol' && prev !== 'idol') {
-        popup = { label: '⭐ +155', color: COLORS.idol, tiltDeg: 6, boost: 1.04 };
+        popup = { label: '⭐ +215', color: COLORS.idol, tiltDeg: 6, boost: 1.04 };
       } else if (liveArtist.status === 'love' && prev !== 'love') {
         popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.032 };
       } else if (liveArtist.status === 'like' && prev !== 'like') {
@@ -595,11 +595,21 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
               </View>
             )}
 
-            {/* 7. Distancia */}
+            {/* 7. Esfuerzo de viaje / Distancia */}
             {breakdown.distancePenaltyPoints < 0 && (
               <View style={styles.bkRow}>
                 <View style={styles.bkRowLeft}>
-                  <Text style={styles.bkRowTitle}>Distancia</Text>
+                  <Text style={styles.bkRowTitle}>
+                    {breakdown.travelEffortTier === 1
+                      ? '🚗 Escapada cercana'
+                      : breakdown.travelEffortTier === 2
+                      ? '🚆 Finde fuera'
+                      : breakdown.travelEffortTier === 3
+                      ? '✈️ Europa (vuelo fácil)'
+                      : breakdown.travelEffortTier === 4
+                      ? '🛫 Viaje complejo / escala'
+                      : 'Esfuerzo de viaje'}
+                  </Text>
                   <Text style={styles.bkRowDetail}>
                     A {formatDistanceKm(distanceKm)} de tu ubicación
                   </Text>
@@ -616,7 +626,9 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
                 <View style={styles.bkRowLeft}>
                   <Text style={styles.bkRowTitle}>Día laborable</Text>
                   <Text style={styles.bkRowDetail}>
-                    Desplazamiento regional entre semana
+                    {breakdown.travelEffortTier === 0
+                      ? 'Desplazamiento metropolitano entre semana'
+                      : 'Desplazamiento entre semana'}
                   </Text>
                 </View>
                 <Text style={[styles.bkRowPts, styles.ptsNegative]}>

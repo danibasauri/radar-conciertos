@@ -1,4 +1,5 @@
 export type ArtistStatus = 'idol' | 'love' | 'like' | 'neutral' | 'muted';
+export type TravelEffortTier = 0 | 1 | 2 | 3 | 4;
 
 export type ArtistSource = 'manual' | 'suggested' | 'spotify';
 
@@ -201,7 +202,7 @@ export interface ScoringWeights {
   attendedRecurringFestivalBonus: number;
   attendedRecurringFestivalCap: number;
 
-  // Continuous distance penalty curve (no hard cutoff) + weekday surcharge + ambient decay
+  // Continuous distance penalty curve (legacy) + dynamic 5-tier travel effort model (0..4)
   distanceFreeRadiusKm: number;
   distanceNearRadiusKm: number;
   distanceNearMaxPenalty: number;
@@ -210,6 +211,16 @@ export interface ScoringWeights {
   distanceFarRadiusKm: number;
   distanceFarMaxPenalty: number;
   distanceAbsoluteMaxPenalty: number;
+  effortTier0MaxKm?: number;
+  effortTier1MaxKm?: number;
+  effortTier2MaxKm?: number;
+  effortTier0WeekdayPenalty?: number;
+  effortTier1BasePenalty?: number;
+  effortTier1MaxPenalty?: number;
+  effortTier1LateNightExtraPenalty?: number;
+  effortTier2Penalty?: number;
+  effortTier3Penalty?: number;
+  effortTier4Penalty?: number;
   weekdayPenaltyRampEndKm: number;
   weekdayExtraDistancePenalty: number;
   /** Distance (km) beyond which passive ambient affinity (tags/co-billing) decays to 0 on weekdays (Mon-Thu) */
@@ -280,6 +291,9 @@ export interface ScoreBreakdown {
   attendedFestivalYears?: number[];
   distancePenaltyPoints: number;
   weekdayDistancePenaltyPoints: number;
+  /** Dynamic 5-tier travel effort (0=local/metro, 1=regional, 2=weekend trip, 3=direct Europe, 4=complex/stopover) */
+  travelEffortTier?: TravelEffortTier;
+  travelEffortLabel?: string;
   /** 0..1 retention factor applied to passive ambient affinity (tags/co-billing/local scene) by distance & weekday */
   ambientDistanceFactor?: number;
   distanceKm: number;
@@ -303,6 +317,7 @@ export interface ScoredEvent {
   otherArtists: Artist[];
   score: number;
   distanceKm: number;
+  travelEffortTier?: TravelEffortTier;
   breakdown: ScoreBreakdown;
 }
 
@@ -320,6 +335,8 @@ export interface RadarDaySection {
   /** Normalized 0..1 intensity for blue -> red heatmap */
   heatIntensity: number;
   heatColor: string;
+  /** True if at least one event on this day features an artist rated `idol` */
+  hasIdolArtist?: boolean;
 }
 
 export interface MonthHeatmapDay {
@@ -331,6 +348,7 @@ export interface MonthHeatmapDay {
   heatIntensity: number;
   heatColor: string;
   topEventTitle?: string;
+  hasIdolArtist?: boolean;
 }
 
 export interface MonthHeatmapData {

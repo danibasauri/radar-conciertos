@@ -447,6 +447,7 @@ interface ResolvedBaseCatalog {
   artistIdAlias: Map<string, string>;
   artistIdByNormName: Map<string, string>;
   artistIdByCanonKey: Map<string, string>;
+  artistEntriesByFirstChar: Map<string, Array<{ id: string; canonKey: string }>>;
   baseRatedArtistIds: string[];
   baseIntentEventIds: string[];
   upcomingArtistIds: ReadonlySet<string>;
@@ -481,6 +482,10 @@ function resolveBaseCatalog(
   const artistIdAlias = new Map<string, string>();
   const artistIdByNormName = new Map<string, string>();
   const artistIdByCanonKey = new Map<string, string>();
+  const artistEntriesByFirstChar = new Map<
+    string,
+    Array<{ id: string; canonKey: string }>
+  >();
   const canonKeyCache = new Map<string, string>();
 
   const getCanonKey = (name?: string): string => {
@@ -505,6 +510,15 @@ function resolveBaseCatalog(
     }
     if (canonKey && !artistIdByCanonKey.has(canonKey)) {
       artistIdByCanonKey.set(canonKey, artist.id);
+      if (canonKey.length >= 5) {
+        const ch = canonKey[0];
+        let bucket = artistEntriesByFirstChar.get(ch);
+        if (!bucket) {
+          bucket = [];
+          artistEntriesByFirstChar.set(ch, bucket);
+        }
+        bucket.push({ id: artist.id, canonKey });
+      }
     }
   };
 
@@ -691,6 +705,7 @@ function resolveBaseCatalog(
     artistIdAlias,
     artistIdByNormName,
     artistIdByCanonKey,
+    artistEntriesByFirstChar,
     baseRatedArtistIds,
     baseIntentEventIds,
     upcomingArtistIds,
@@ -757,7 +772,9 @@ export function mergeSeedWithOverridesAndIndices(
     touchedArtistIds.add(targetId);
   }
 
-  // 2. Apply user-added artists (matching existing catalog entries via O(1) alias/canon lookup)
+  // 2. Apply user-added artists (matching existing catalog entries via Tier-1 canon key
+  // and fast bucketed Tier-2 typo fallback so stale persisted variants like
+  // "Red Hot Chilli Peppers" or "Bicep Live" collapse cleanly into canonical artists)
   for (const [id, addedArtist] of Object.entries(overrides.addedArtists)) {
     if (!addedArtist) continue;
     const canonKey =
@@ -766,19 +783,44 @@ export function mergeSeedWithOverridesAndIndices(
     const aliasedId =
       base.artistIdAlias.get(addedArtist.id) ?? base.artistIdAlias.get(id);
     const canonId = canonKey ? artistIdByCanonKey.get(canonKey) : undefined;
-    const existing =
+    let existing =
       (aliasedId ? artistsById[aliasedId] : undefined) ??
       artistsById[addedArtist.id] ??
       (canonId ? artistsById[canonId] : undefined);
+
+    if (!existing && canonKey.length >= 5) {
+      const bucket = base.artistEntriesByFirstChar.get(canonKey[0]);
+      if (bucket) {
+        for (const entry of bucket) {
+          if (Math.abs(entry.canonKey.length - canonKey.length) > 2) continue;
+          const candidate = artistsById[entry.id];
+          if (
+            candidate &&
+            areArtistNamesTypoVariants(addedArtist.name, candidate.name)
+          ) {
+            existing = candidate;
+            break;
+          }
+        }
+      }
+    }
 
     const statusOverride =
       overrides.artistStatuses[id] ?? overrides.artistStatuses[addedArtist.id];
 
     if (existing) {
-      const nextStatus = mergeArtistStatus(
-        existing.status,
-        statusOverride ?? addedArtist.status
-      );
+      // If the user explicitly reset the canonical artist back to `neutral`,
+      // don't let a stale duplicate snapshot resurrect an old vote.
+      const canonicalExplicitlyCleared =
+        existing.id !== id &&
+        existing.id !== addedArtist.id &&
+        overrides.artistStatuses[existing.id] === 'neutral';
+      const nextStatus = canonicalExplicitlyCleared
+        ? existing.status
+        : mergeArtistStatus(
+            existing.status,
+            statusOverride ?? addedArtist.status
+          );
       const nextTags =
         existing.tags.length > 0 ? existing.tags : addedArtist.tags;
       const nextSimilar =

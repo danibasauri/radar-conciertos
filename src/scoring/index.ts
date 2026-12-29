@@ -28,13 +28,17 @@ export {
 } from './tags';
 
 export {
+  classifyTravelEffortTier,
   computeAmbientDistanceFactor,
   computeDistancePenalty,
   computeWeekdayDistancePenalty,
+  evaluateTravelEffort,
   getEventDateKeys,
   haversineDistanceKm,
   isWeekdayDateKey,
   isWorkdayEvent,
+  TRAVEL_EFFORT_LABELS,
+  type TravelEffortAssessment,
 } from './distance';
 
 export {
@@ -52,6 +56,7 @@ export { rankEvents, scoreEvent } from './eventScoring';
 export {
   buildMonthlyHeatmap,
   filterDaySectionsByDistance,
+  filterDaySectionsByEffort,
   groupEventsByDay,
   HEAT_FLAME_MIN_INTENSITY,
   heatIntensityToColor,

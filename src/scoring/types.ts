@@ -16,7 +16,7 @@ export const BILBAO_HOME_LOCATION: UserLocation = {
 };
 
 export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
-  artistIdol: 155,
+  artistIdol: 215,
   artistLove: 100,
   artistLike: 55,
   artistSuggested: 30,
@@ -51,6 +51,16 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
   distanceFarRadiusKm: 1500,
   distanceFarMaxPenalty: 80,
   distanceAbsoluteMaxPenalty: 85,
+  effortTier0MaxKm: 28,
+  effortTier1MaxKm: 140,
+  effortTier2MaxKm: 650,
+  effortTier0WeekdayPenalty: 8,
+  effortTier1BasePenalty: 18,
+  effortTier1MaxPenalty: 45,
+  effortTier1LateNightExtraPenalty: 8,
+  effortTier2Penalty: 90,
+  effortTier3Penalty: 130,
+  effortTier4Penalty: 165,
   weekdayPenaltyRampEndKm: 35,
   weekdayExtraDistancePenalty: 22,
   ambientWeekdayCutoffKm: 30,
@@ -103,12 +113,22 @@ export function applyRadarPreferencesToWeights(
     next.distanceMidMaxPenalty = 78;
     next.distanceFarMaxPenalty = 92;
     next.distanceAbsoluteMaxPenalty = 98;
+    next.effortTier1BasePenalty = 26;
+    next.effortTier1MaxPenalty = 62;
+    next.effortTier2Penalty = 118;
+    next.effortTier3Penalty = 165;
+    next.effortTier4Penalty = 205;
     next.ambientWeekendCutoffKm = 35;
   } else if (mobility === 'traveler') {
     next.distanceNearMaxPenalty = 36;
     next.distanceMidMaxPenalty = 48;
     next.distanceFarMaxPenalty = 62;
     next.distanceAbsoluteMaxPenalty = 68;
+    next.effortTier1BasePenalty = 14;
+    next.effortTier1MaxPenalty = 35;
+    next.effortTier2Penalty = 72;
+    next.effortTier3Penalty = 104;
+    next.effortTier4Penalty = 135;
     next.distantNoiseMinScore = 15;
   }
 

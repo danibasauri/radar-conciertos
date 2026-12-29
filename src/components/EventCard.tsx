@@ -172,6 +172,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
     : COLORS.border;
   const isHighAffinity = !isDemoted && isFlameHeatIntensity(heatIntensity);
   const isWarmTier = !isDemoted && heatIntensity >= 0.5;
+  const hasIdol = !isDemoted && (scored.idolArtists?.length ?? 0) > 0;
 
   // Balatro-style tactile card kick (scale + micro-tilt), floating score chip, and single-shot foil sheen (0% idle GPU)
   const cardScale = useRef(new Animated.Value(isHighAffinity ? 0.985 : 1)).current;
@@ -249,7 +250,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
     } else if (activatedAttended) {
       popup = { label: '★ FUI', color: COLORS.wouldGo, tiltDeg: 4, boost: 1.028 };
     } else if (activatedIdol) {
-      popup = { label: '⭐ +155', color: COLORS.idol, tiltDeg: 6, boost: 1.042 };
+      popup = { label: '⭐ +215', color: COLORS.idol, tiltDeg: 6, boost: 1.042 };
     } else if (activatedLove) {
       popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.034 };
     } else if (activatedLike) {
@@ -362,6 +363,8 @@ const EventCardInner: React.FC<EventCardProps> = ({
     : COLORS.surface;
   const cardBorderColor = isHighAffinity
     ? hexToRgba(heatColor, 0.6)
+    : hasIdol
+    ? hexToRgba(COLORS.idol, 0.55)
     : isWarmTier
     ? hexToRgba(heatColor, 0.34)
     : COLORS.border;
@@ -591,6 +594,14 @@ const EventCardInner: React.FC<EventCardProps> = ({
                   size={13}
                   color={heatColor}
                   igniteKey={flameIgniteKey}
+                  style={styles.highAffinityFlame}
+                />
+              )}
+              {!isPast && hasIdol && (
+                <Ionicons
+                  name="star"
+                  size={12.5}
+                  color={COLORS.idol}
                   style={styles.highAffinityFlame}
                 />
               )}
