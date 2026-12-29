@@ -11,7 +11,7 @@
     "android:apk": "npx eas-cli build --platform android --profile preview",
     "android:apk:local": "npx eas-cli build --platform android --profile preview --local",
     "typecheck": "tsc --noEmit",
-    "test:scoring": "node --test src/scoring.test.ts",
+    "test:scoring": "node --import ./scripts/lib/ts-loader.mjs --test src/scoring.test.ts",
     "test:search": "node --import ./scripts/lib/ts-loader.mjs --test src/state/search.test.ts",
     "test:store": "node --import ./scripts/lib/ts-loader.mjs --test src/state/appStore.test.ts",
     "test:feed": "node --import ./scripts/lib/ts-loader.mjs --test scripts/build-feed.test.ts",

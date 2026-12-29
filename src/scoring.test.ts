@@ -21,8 +21,8 @@ import {
   rankEvents,
   scoreEvent,
   type ScoringContext,
-} from './scoring.ts';
-import type { Artist, Event, Venue } from './types.ts';
+} from './scoring';
+import type { Artist, Event, Venue } from './types';
 
 const bilbaoFollowedVenue: Venue = {
   id: 'v-bilborock',

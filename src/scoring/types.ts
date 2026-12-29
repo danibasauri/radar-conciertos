@@ -1,0 +1,312 @@
+import type {
+  Artist,
+  Event,
+  RadarDayEventItem,
+  RadarPreferences,
+  ScoringWeights,
+  UserLocation,
+  Venue,
+} from '../types';
+
+export const BILBAO_HOME_LOCATION: UserLocation = {
+  city: 'Bilbao',
+  lat: 43.263,
+  lng: -2.935,
+};
+
+export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
+  artistLove: 100,
+  artistLike: 55,
+  artistSuggested: 30,
+
+  maxPositiveTagAffinity: 14,
+  mutedGenrePenalty: 18,
+  maxNegativeTagPenalty: 70,
+
+  maxSimilarDirectAffinity: 52,
+  maxSimilarSecondDegreeAffinity: 18,
+  maxSimilarCombinedAffinity: 56,
+  similarMutedConsensusPenalty: 18,
+
+  maxCoBillingAffinity: 30,
+  maxCombinedAmbientAffinity: 36,
+
+  lineupWeights: [1.0, 0.45, 0.25, 0.15],
+  lineupTailWeight: 0.08,
+
+  nearbyMaxDistanceKm: 120,
+
+  attendedRecurringFestivalBonus: 26,
+  attendedRecurringFestivalCap: 40,
+
+  distanceFreeRadiusKm: 15,
+  distanceNearRadiusKm: 120,
+  distanceNearMaxPenalty: 45,
+  distanceMidRadiusKm: 400,
+  distanceMidMaxPenalty: 60,
+  distanceFarRadiusKm: 1500,
+  distanceFarMaxPenalty: 80,
+  distanceAbsoluteMaxPenalty: 85,
+  weekdayPenaltyRampEndKm: 35,
+  weekdayExtraDistancePenalty: 22,
+  ambientWeekdayCutoffKm: 30,
+  ambientWeekendCutoffKm: 75,
+
+  localSignalMaxDistanceKm: 30,
+  travelSignalMinDistanceKm: 150,
+  localInterestedArtistBonus: 12,
+  localInterestedArtistCap: 18,
+  localInterestedSceneBonus: 6,
+  localInterestedSceneCap: 12,
+  travelInterestedArtistBonus: 25,
+  travelInterestedArtistCap: 40,
+  travelInterestedSceneBonus: 10,
+  travelInterestedSceneCap: 20,
+  travelPassedDistanceExtraPenalty: 30,
+
+  distantNoiseMinDistanceKm: 150,
+  distantNoiseMinScore: 20,
+
+  heatmapMinScore: 15,
+  heatmapMaxScore: 115,
+};
+
+export const DEFAULT_RADAR_PREFERENCES: RadarPreferences = {
+  mobility: 'regional',
+  weekdays: 'balanced',
+  discovery: 'balanced',
+  format: 'all',
+};
+
+/**
+ * Derives effective `ScoringWeights` from user-configurable Radar context preferences.
+ * When all preferences are at their defaults, returns `base` unchanged.
+ */
+export function applyRadarPreferencesToWeights(
+  base: ScoringWeights,
+  prefs?: Partial<RadarPreferences>
+): ScoringWeights {
+  if (!prefs) return base;
+  const mobility = prefs.mobility ?? DEFAULT_RADAR_PREFERENCES.mobility;
+  const weekdays = prefs.weekdays ?? DEFAULT_RADAR_PREFERENCES.weekdays;
+  const discovery = prefs.discovery ?? DEFAULT_RADAR_PREFERENCES.discovery;
+  const format = prefs.format ?? DEFAULT_RADAR_PREFERENCES.format;
+
+  const next: ScoringWeights = { ...base };
+
+  if (mobility === 'local_only') {
+    next.distanceNearMaxPenalty = 64;
+    next.distanceMidMaxPenalty = 78;
+    next.distanceFarMaxPenalty = 92;
+    next.distanceAbsoluteMaxPenalty = 98;
+    next.ambientWeekendCutoffKm = 35;
+  } else if (mobility === 'traveler') {
+    next.distanceNearMaxPenalty = 36;
+    next.distanceMidMaxPenalty = 48;
+    next.distanceFarMaxPenalty = 62;
+    next.distanceAbsoluteMaxPenalty = 68;
+    next.distantNoiseMinScore = 15;
+  }
+
+  if (weekdays === 'weekend_only') {
+    next.weekdayExtraDistancePenalty = 36;
+    next.ambientWeekdayCutoffKm = 20;
+  } else if (weekdays === 'any_day') {
+    next.weekdayExtraDistancePenalty = 0;
+    next.ambientWeekdayCutoffKm = 65;
+  }
+
+  if (discovery === 'safe') {
+    next.maxPositiveTagAffinity = 8;
+    next.maxCoBillingAffinity = 18;
+    next.maxCombinedAmbientAffinity = 22;
+    next.maxSimilarSecondDegreeAffinity = 10;
+  } else if (discovery === 'explorer') {
+    next.maxPositiveTagAffinity = 20;
+    next.maxCoBillingAffinity = 38;
+    next.maxCombinedAmbientAffinity = 46;
+    next.maxSimilarSecondDegreeAffinity = 24;
+  }
+
+  if (format === 'concerts_festivals') {
+    next.clubScoreDelta = -10;
+  } else if (format === 'club_friendly') {
+    next.clubScoreDelta = 8;
+  } else {
+    next.clubScoreDelta = 0;
+  }
+
+  return next;
+}
+
+export interface TagProfile {
+  positiveWeights: Map<string, number>;
+  mutedCounts: Map<string, number>;
+  explicitDislikedTags: Set<string>;
+  tagSpecificity: Map<string, number>;
+}
+
+export interface PreparedSignalEvent {
+  id: string;
+  intent: 'interested' | 'passed' | 'attended';
+  distanceKm: number;
+  lineupLength: number;
+  artistIds: Set<string>;
+  artistNormalizedTags: string[][];
+  allNormalizedTags: Set<string>;
+}
+
+export interface CoBillingLink {
+  seedArtistId: string;
+  seedArtistName: string;
+  weight: number;
+  eventId: string;
+}
+
+export interface AttendedFestivalEntry {
+  eventId: string;
+  year: number;
+}
+
+export interface SimilarRatedEdge {
+  ratedArtist: Artist;
+  status: 'love' | 'like' | 'muted';
+  rankWeight: number;
+}
+
+export interface SimilarBridgeEdge {
+  ratedArtist: Artist;
+  status: 'love' | 'like';
+  rankWeight: number;
+  bridgeName: string;
+}
+
+export interface PreparedSimilarGraph {
+  ratedByKey: Map<string, { artist: Artist; status: 'love' | 'like' | 'muted' }>;
+  reverseFromRated: Map<string, SimilarRatedEdge[]>;
+  secondDegreeBridges: Map<string, SimilarBridgeEdge[]>;
+}
+
+export interface PreparedScoringData {
+  tagProfile: TagProfile;
+  coBillingLinksByArtist: Map<string, CoBillingLink[]>;
+  similarGraph: PreparedSimilarGraph;
+  venueDistanceById: Map<string, number>;
+  interestedSignals: PreparedSignalEvent[];
+  passedSignals: PreparedSignalEvent[];
+  passedArtistIds: Set<string>;
+  attendedFestivalEntriesBySeries: Map<string, AttendedFestivalEntry[]>;
+}
+
+export interface ScoringContext {
+  artistsById: Record<string, Artist>;
+  venuesById: Record<string, Venue>;
+  allEvents: Event[];
+  homeLocation: UserLocation;
+  /** Optional explicit disliked styles text from onboarding profile */
+  dislikedStyles?: string;
+  /** Optional O(1) index of non-neutral artist IDs (`love` | `like` | `muted`) */
+  ratedArtistIds?: ReadonlySet<string>;
+  /** Optional precomputed index reused across batch scoring calls */
+  prepared?: PreparedScoringData;
+}
+
+export interface ArtistSimilarAffinityResult {
+  similarPoints: number;
+  similarNegativePoints: number;
+  directPoints: number;
+  secondDegreePoints: number;
+  matchedArtists: string[];
+  degree?: 1 | 2;
+  mutedArtists: string[];
+  hasMutedConflict: boolean;
+}
+
+export interface ScoreEventOptions {
+  /** Optional YYYY-MM-DD for scoring a specific day of a multi-day festival */
+  forDay?: string;
+  /** Keep distant events even if below `distantNoiseMinScore` (e.g. ArtistDetail / VenueDetail) */
+  includeDistantNoise?: boolean;
+  /** Keep events explicitly marked `passed` */
+  includePassed?: boolean;
+}
+
+export interface GroupByDayOptions extends ScoreEventOptions {
+  /** Optional minimum date key `YYYY-MM-DD` (inclusive) */
+  fromDateKey?: string;
+  /** Optional filter predicate on scored items (e.g. local only, travels/festivals, interested) */
+  filterItem?: (item: RadarDayEventItem) => boolean;
+}
+
+export interface CalibrationCandidatesOptions {
+  mode: 'mixed' | 'noise';
+  fromDateKey?: string;
+  excludedArtistIds?: Set<string>;
+  excludedNames?: Set<string>;
+  limit?: number;
+  weights?: ScoringWeights;
+}
+
+export interface ArtistTagScoreDetail {
+  tag: string;
+  normalizedKey: string;
+  positiveStrength: number;
+  specificity: number;
+  rawPositivePoints: number;
+  mutedArtistCount: number;
+  isExplicitDisliked: boolean;
+  penalized: boolean;
+  penaltyReason?: 'explicit_disliked' | 'muted_consensus';
+  rawPenaltyPoints: number;
+}
+
+export interface ArtistScoreExplanation {
+  artist: Artist;
+  explicitPoints: number;
+  explicitReason: string;
+  positiveTagPoints: number;
+  positiveTagUncapped: number;
+  negativeTagPoints: number;
+  negativeTagUncapped: number;
+  tagDetails: ArtistTagScoreDetail[];
+  similarPoints: number;
+  similarNegativePoints: number;
+  similarMatchedArtists: string[];
+  similarDegree?: 1 | 2;
+  similarMutedArtists: string[];
+  coBillingPoints: number;
+  coBillingUncapped: number;
+  coBillingRelatedArtists: Array<{ name: string; weight: number }>;
+  ambientCombinedCapped: boolean;
+  effectivePositiveTagPoints: number;
+  localIntentPoints: number;
+  localArtistIntentPoints: number;
+  localSceneIntentPoints: number;
+  travelIntentPoints: number;
+  travelArtistIntentPoints: number;
+  travelSceneIntentPoints: number;
+  travelPassPenaltyPoints: number;
+  /** Net standalone artist affinity at local distance (<= 20 km) */
+  localBaseScore: number;
+  inheritedEventTags: string[];
+  caps: {
+    maxPositiveTagAffinity: number;
+    maxCoBillingAffinity: number;
+    maxCombinedAmbientAffinity: number;
+    maxNegativeTagPenalty: number;
+  };
+}
+
+export interface FastNeutralArtistEvaluation {
+  similarPoints: number;
+  similarNegativePoints: number;
+  similarMatchedArtists: string[];
+  similarDegree?: 1 | 2;
+  similarMutedArtists: string[];
+  coBillingPoints: number;
+  coBillingRelatedArtists: string[];
+  positiveTagPoints: number;
+  negativeTagPoints: number;
+  matchedTags: string[];
+  penalizedTags: string[];
+}
