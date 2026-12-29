@@ -1,0 +1,742 @@
+import {
+  applyRadarPreferencesToWeights,
+  DEFAULT_RADAR_PREFERENCES,
+  DEFAULT_SCORING_WEIGHTS,
+  normalizeArtistGraphKey,
+  normalizeTag,
+} from '../scoring';
+import type {
+  Artist,
+  ArtistStatus,
+  Event,
+  EventIntent,
+  OnboardingProfile,
+  PersistedUserOverrides,
+  RadarPreferences,
+} from '../types';
+import {
+  buildDerivedIndices,
+  createEmptyIndices,
+  createEmptyOverrides,
+  DEFAULT_HOME_LOCATION,
+  findArtistByIdOrName,
+  mergeSeedWithOverrides,
+  updateIndicesForArtistChange,
+  updateIndicesForEventIntentChange,
+} from './appCatalogMerge';
+import type {
+  AppAction,
+  AppCatalogSnapshot,
+  AppState,
+  AppStoreState,
+  AppUiSnapshot,
+  AppUserSnapshot,
+} from './appStoreTypes';
+import type { SelectorInput } from './selectors';
+
+function composeFullState(
+  ui: AppUiSnapshot,
+  catalog: AppCatalogSnapshot,
+  user: AppUserSnapshot
+): AppState {
+  return {
+    ready: ui.ready,
+    tunerModalVisible: ui.tunerModalVisible,
+    tunerInitialMode: ui.tunerInitialMode,
+    locationLoading: ui.locationLoading,
+    artistsById: catalog.artistsById,
+    venuesById: catalog.venuesById,
+    eventsById: catalog.eventsById,
+    feedGeneratedAt: catalog.feedGeneratedAt,
+    onboardingSeedOptions: catalog.onboardingSeedOptions,
+    activeProfileSlot: user.activeProfileSlot,
+    overrides: user.overrides,
+    homeLocation: user.homeLocation,
+    locationSource: user.locationSource,
+    radarPreferences: user.radarPreferences,
+    scoringWeights: user.scoringWeights,
+    onboardingCompleted: user.onboardingCompleted,
+    radarTourSeen: user.radarTourSeen,
+    selectedSeeds: user.selectedSeeds,
+    onboardingProfile: user.onboardingProfile,
+    tunerRoundIndex: user.tunerRoundIndex,
+  };
+}
+
+function buildScoringInput(
+  catalog: AppCatalogSnapshot,
+  user: AppUserSnapshot
+): SelectorInput {
+  return {
+    artistsById: catalog.artistsById,
+    venuesById: catalog.venuesById,
+    eventsById: catalog.eventsById,
+    homeLocation: user.homeLocation,
+    scoringWeights: user.scoringWeights,
+    dislikedStyles: user.onboardingProfile.dislikedStyles,
+    activeProfileSlot: user.activeProfileSlot,
+    ratedArtistIds: catalog.indices.ratedArtistIds,
+    interestedEventIds: catalog.indices.interestedEventIds,
+    attendedEventIds: catalog.indices.attendedEventIds,
+    passedEventIds: catalog.indices.passedEventIds,
+  };
+}
+
+function commitSlices(
+  prev: AppStoreState,
+  nextUi: AppUiSnapshot,
+  nextCatalog: AppCatalogSnapshot,
+  nextUser: AppUserSnapshot
+): AppStoreState {
+  if (
+    nextUi === prev.ui &&
+    nextCatalog === prev.catalog &&
+    nextUser === prev.user
+  ) {
+    return prev;
+  }
+
+  const prevScoring = prev.scoringInput;
+  const scoringChanged =
+    prevScoring.artistsById !== nextCatalog.artistsById ||
+    prevScoring.venuesById !== nextCatalog.venuesById ||
+    prevScoring.eventsById !== nextCatalog.eventsById ||
+    prevScoring.homeLocation !== nextUser.homeLocation ||
+    prevScoring.scoringWeights !== nextUser.scoringWeights ||
+    prevScoring.dislikedStyles !== nextUser.onboardingProfile.dislikedStyles ||
+    prevScoring.activeProfileSlot !== nextUser.activeProfileSlot ||
+    prevScoring.ratedArtistIds !== nextCatalog.indices.ratedArtistIds ||
+    prevScoring.interestedEventIds !== nextCatalog.indices.interestedEventIds ||
+    prevScoring.attendedEventIds !== nextCatalog.indices.attendedEventIds ||
+    prevScoring.passedEventIds !== nextCatalog.indices.passedEventIds;
+
+  const scoringInput = scoringChanged
+    ? buildScoringInput(nextCatalog, nextUser)
+    : prevScoring;
+
+  return {
+    ui: nextUi,
+    catalog: nextCatalog,
+    user: nextUser,
+    scoringInput,
+    full: composeFullState(nextUi, nextCatalog, nextUser),
+  };
+}
+
+export function createInitialStoreState(): AppStoreState {
+  const overrides = createEmptyOverrides();
+  const ui: AppUiSnapshot = {
+    ready: false,
+    tunerModalVisible: false,
+    tunerInitialMode: 'affinity',
+    locationLoading: false,
+  };
+  const catalog: AppCatalogSnapshot = {
+    artistsById: {},
+    venuesById: {},
+    eventsById: {},
+    feedGeneratedAt: null,
+    onboardingSeedOptions: [],
+    indices: createEmptyIndices(),
+  };
+  const user: AppUserSnapshot = {
+    activeProfileSlot: 'main',
+    overrides,
+    homeLocation: DEFAULT_HOME_LOCATION,
+    locationSource: 'fallback',
+    radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
+    scoringWeights: DEFAULT_SCORING_WEIGHTS,
+    onboardingCompleted: false,
+    radarTourSeen: false,
+    selectedSeeds: overrides.selectedSeeds,
+    onboardingProfile: overrides.onboardingProfile,
+    tunerRoundIndex: 0,
+  };
+  return {
+    ui,
+    catalog,
+    user,
+    scoringInput: buildScoringInput(catalog, user),
+    full: composeFullState(ui, catalog, user),
+  };
+}
+
+export function appStoreReducer(
+  state: AppStoreState,
+  action: AppAction
+): AppStoreState {
+  switch (action.type) {
+    case 'HYDRATE': {
+      const merged = mergeSeedWithOverrides(action.bundle, action.overrides);
+      const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
+      const indices = buildDerivedIndices(
+        merged.artistsById,
+        merged.eventsById,
+        nextCatalogVersion,
+        action.todayKey
+      );
+      const prefs: RadarPreferences = {
+        ...DEFAULT_RADAR_PREFERENCES,
+        ...(action.overrides.radarPreferences ?? {}),
+      };
+      const nextUi: AppUiSnapshot = {
+        ...state.ui,
+        ready: true,
+        tunerModalVisible: !action.overrides.onboardingCompleted,
+      };
+      const nextCatalog: AppCatalogSnapshot = {
+        artistsById: merged.artistsById,
+        venuesById: merged.venuesById,
+        eventsById: merged.eventsById,
+        feedGeneratedAt: action.bundle.feed.generatedAt,
+        onboardingSeedOptions: action.bundle.seedOptions,
+        indices,
+      };
+      const nextUser: AppUserSnapshot = {
+        activeProfileSlot: action.slot,
+        overrides: action.overrides,
+        homeLocation: action.overrides.lastLocation ?? DEFAULT_HOME_LOCATION,
+        locationSource: action.overrides.lastLocation ? 'gps' : 'fallback',
+        radarPreferences: prefs,
+        scoringWeights: applyRadarPreferencesToWeights(
+          DEFAULT_SCORING_WEIGHTS,
+          prefs
+        ),
+        onboardingCompleted: action.overrides.onboardingCompleted,
+        radarTourSeen: Boolean(action.overrides.radarTourSeen),
+        selectedSeeds: action.overrides.selectedSeeds,
+        onboardingProfile: action.overrides.onboardingProfile,
+        tunerRoundIndex: action.overrides.tunerRoundIndex,
+      };
+      return commitSlices(state, nextUi, nextCatalog, nextUser);
+    }
+
+    case 'SWITCH_PROFILE_SLOT': {
+      const merged = mergeSeedWithOverrides(action.bundle, action.overrides);
+      const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
+      const indices = buildDerivedIndices(
+        merged.artistsById,
+        merged.eventsById,
+        nextCatalogVersion,
+        action.todayKey
+      );
+      const prefs: RadarPreferences = {
+        ...DEFAULT_RADAR_PREFERENCES,
+        ...(action.overrides.radarPreferences ?? {}),
+      };
+      const shouldOpenOnboarding = Boolean(
+        action.openOnboardingIfEmpty && !action.overrides.onboardingCompleted
+      );
+      const nextUi: AppUiSnapshot =
+        state.ui.tunerModalVisible === shouldOpenOnboarding
+          ? state.ui
+          : {
+              ...state.ui,
+              tunerModalVisible: shouldOpenOnboarding,
+            };
+      const nextCatalog: AppCatalogSnapshot = {
+        ...state.catalog,
+        artistsById: merged.artistsById,
+        venuesById: merged.venuesById,
+        eventsById: merged.eventsById,
+        indices,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        activeProfileSlot: action.slot,
+        overrides: action.overrides,
+        radarPreferences: prefs,
+        scoringWeights: applyRadarPreferencesToWeights(
+          DEFAULT_SCORING_WEIGHTS,
+          prefs
+        ),
+        onboardingCompleted: action.overrides.onboardingCompleted,
+        radarTourSeen: Boolean(action.overrides.radarTourSeen),
+        selectedSeeds: action.overrides.selectedSeeds,
+        onboardingProfile: action.overrides.onboardingProfile,
+        tunerRoundIndex: action.overrides.tunerRoundIndex,
+      };
+      return commitSlices(state, nextUi, nextCatalog, nextUser);
+    }
+
+    case 'SET_RADAR_PREFERENCES': {
+      const nextPrefs: RadarPreferences = {
+        ...state.user.radarPreferences,
+        ...action.patch,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        radarPreferences: nextPrefs,
+        scoringWeights: applyRadarPreferencesToWeights(
+          DEFAULT_SCORING_WEIGHTS,
+          nextPrefs
+        ),
+        overrides: {
+          ...state.user.overrides,
+          radarPreferences: nextPrefs,
+        },
+      };
+      return commitSlices(state, state.ui, state.catalog, nextUser);
+    }
+
+    case 'SET_ARTIST_STATUS':
+    case 'TOGGLE_ARTIST_STATUS': {
+      const existing = state.catalog.artistsById[action.artistId];
+      if (!existing) return state;
+
+      const nextStatus: ArtistStatus =
+        action.type === 'TOGGLE_ARTIST_STATUS'
+          ? existing.status === action.targetStatus
+            ? 'neutral'
+            : action.targetStatus
+          : action.status;
+
+      if (existing.status === nextStatus) return state;
+
+      const updatedArtist: Artist = { ...existing, status: nextStatus };
+      const shouldPersistSnapshot =
+        action.artistId.startsWith('a-live-') ||
+        Boolean(state.user.overrides.addedArtists[action.artistId]);
+
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        artistStatuses: {
+          ...state.user.overrides.artistStatuses,
+          [action.artistId]: nextStatus,
+        },
+        addedArtists: shouldPersistSnapshot
+          ? {
+              ...state.user.overrides.addedArtists,
+              [action.artistId]: updatedArtist,
+            }
+          : state.user.overrides.addedArtists,
+      };
+
+      const nextIndices = updateIndicesForArtistChange(
+        state.catalog.indices,
+        updatedArtist,
+        existing.status,
+        false
+      );
+      const nextCatalog: AppCatalogSnapshot = {
+        ...state.catalog,
+        artistsById: {
+          ...state.catalog.artistsById,
+          [action.artistId]: updatedArtist,
+        },
+        indices: nextIndices,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, state.ui, nextCatalog, nextUser);
+    }
+
+    case 'UPSERT_ARTIST': {
+      const existing = findArtistByIdOrName(
+        state.catalog.artistsById,
+        action.artist,
+        state.catalog.indices
+      );
+      const targetId = existing ? existing.id : action.artist.id;
+      const mergedArtist: Artist = existing
+        ? {
+            ...existing,
+            status: action.artist.status,
+            tags: existing.tags.length > 0 ? existing.tags : action.artist.tags,
+            bio: existing.bio ?? action.artist.bio,
+          }
+        : action.artist;
+
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        artistStatuses: {
+          ...state.user.overrides.artistStatuses,
+          [targetId]: mergedArtist.status,
+        },
+        addedArtists: existing
+          ? state.user.overrides.addedArtists
+          : {
+              ...state.user.overrides.addedArtists,
+              [targetId]: mergedArtist,
+            },
+      };
+
+      const nextIndices = updateIndicesForArtistChange(
+        state.catalog.indices,
+        mergedArtist,
+        existing?.status,
+        !existing
+      );
+      const nextCatalog: AppCatalogSnapshot = {
+        ...state.catalog,
+        artistsById: {
+          ...state.catalog.artistsById,
+          [targetId]: mergedArtist,
+        },
+        indices: nextIndices,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, state.ui, nextCatalog, nextUser);
+    }
+
+    case 'UPSERT_NORMALIZED_SEEDS': {
+      if (action.artists.length === 0) return state;
+
+      const nextArtistsById = { ...state.catalog.artistsById };
+      const nextStatuses = { ...state.user.overrides.artistStatuses };
+      const nextAdded = { ...state.user.overrides.addedArtists };
+      let nextIndices = state.catalog.indices;
+
+      for (const candidate of action.artists) {
+        const existing = findArtistByIdOrName(
+          nextArtistsById,
+          candidate,
+          nextIndices
+        );
+        if (existing) {
+          if (existing.status === 'neutral') {
+            const updated: Artist = {
+              ...existing,
+              status: 'love',
+              tags: existing.tags.length > 0 ? existing.tags : candidate.tags,
+            };
+            nextArtistsById[existing.id] = updated;
+            nextStatuses[existing.id] = 'love';
+            nextIndices = updateIndicesForArtistChange(
+              nextIndices,
+              updated,
+              'neutral',
+              false
+            );
+          }
+        } else {
+          const newArtist: Artist = { ...candidate, status: 'love' };
+          nextArtistsById[newArtist.id] = newArtist;
+          nextStatuses[newArtist.id] = 'love';
+          nextAdded[newArtist.id] = newArtist;
+          nextIndices = updateIndicesForArtistChange(
+            nextIndices,
+            newArtist,
+            undefined,
+            true
+          );
+        }
+      }
+
+      const nextCatalog: AppCatalogSnapshot = {
+        ...state.catalog,
+        artistsById: nextArtistsById,
+        indices: nextIndices,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        overrides: {
+          ...state.user.overrides,
+          artistStatuses: nextStatuses,
+          addedArtists: nextAdded,
+        },
+      };
+      return commitSlices(state, state.ui, nextCatalog, nextUser);
+    }
+
+    case 'MERGE_SIMILAR_ARTISTS': {
+      let changed = false;
+      const nextArtistsById = { ...state.catalog.artistsById };
+      for (const [id, artist] of Object.entries(state.catalog.artistsById)) {
+        if (artist.similarArtists && artist.similarArtists.length > 0) continue;
+        const key = normalizeArtistGraphKey(artist.name);
+        const incoming = key ? action.byKey[key] : undefined;
+        if (incoming && incoming.length > 0) {
+          nextArtistsById[id] = {
+            ...artist,
+            similarArtists: incoming,
+          };
+          changed = true;
+        }
+      }
+      if (!changed) return state;
+      const nextCatalog: AppCatalogSnapshot = {
+        ...state.catalog,
+        artistsById: nextArtistsById,
+        indices: {
+          ...state.catalog.indices,
+          catalogVersion: state.catalog.indices.catalogVersion + 1,
+        },
+      };
+      return commitSlices(state, state.ui, nextCatalog, state.user);
+    }
+
+    case 'SET_EVENT_INTENT':
+    case 'TOGGLE_EVENT_INTENT': {
+      const existing = state.catalog.eventsById[action.eventId];
+      if (!existing) return state;
+
+      const nextIntent: EventIntent | undefined =
+        action.type === 'TOGGLE_EVENT_INTENT'
+          ? existing.intent === action.intent
+            ? undefined
+            : action.intent
+          : action.intent;
+
+      if (existing.intent === nextIntent) return state;
+
+      // Never mutate artistsById here: passing an event must not penalize the artist.
+      const updatedEvent: Event = {
+        ...existing,
+        intent: nextIntent,
+      };
+
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        eventIntents: {
+          ...state.user.overrides.eventIntents,
+          [action.eventId]: nextIntent ?? null,
+        },
+      };
+
+      const nextIndices = updateIndicesForEventIntentChange(
+        state.catalog.indices,
+        updatedEvent,
+        existing.intent,
+        nextIntent
+      );
+      const nextCatalog: AppCatalogSnapshot = {
+        ...state.catalog,
+        eventsById: {
+          ...state.catalog.eventsById,
+          [action.eventId]: updatedEvent,
+        },
+        indices: nextIndices,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, state.ui, nextCatalog, nextUser);
+    }
+
+    case 'SET_ONBOARDING_PROFILE': {
+      const derivedSeeds = [
+        ...action.profile.selectedVibes,
+        ...action.profile.favoriteArtists
+          .split(/[,;\n]+/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ];
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        onboardingProfile: action.profile,
+        selectedSeeds: derivedSeeds,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        onboardingProfile: action.profile,
+        selectedSeeds: derivedSeeds,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, state.ui, state.catalog, nextUser);
+    }
+
+    case 'TOGGLE_DISLIKED_STYLE_TAG': {
+      const normalizedTarget = normalizeTag(action.tag);
+      if (!normalizedTarget) return state;
+
+      const currentParts = state.user.onboardingProfile.dislikedStyles
+        .split(/[,;\n]+/)
+        .map((part) => part.trim())
+        .filter(Boolean);
+
+      const exists = currentParts.some(
+        (part) => normalizeTag(part) === normalizedTarget
+      );
+      const nextParts = exists
+        ? currentParts.filter((part) => normalizeTag(part) !== normalizedTarget)
+        : [...currentParts, normalizedTarget];
+
+      const nextProfile: OnboardingProfile = {
+        ...state.user.onboardingProfile,
+        dislikedStyles: nextParts.join(', '),
+      };
+
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        onboardingProfile: nextProfile,
+      };
+
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        onboardingProfile: nextProfile,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, state.ui, state.catalog, nextUser);
+    }
+
+    case 'SET_TUNER_ROUND': {
+      if (state.user.tunerRoundIndex === action.roundIndex) return state;
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        tunerRoundIndex: action.roundIndex,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        tunerRoundIndex: action.roundIndex,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, state.ui, state.catalog, nextUser);
+    }
+
+    case 'SET_TUNER_VISIBLE': {
+      const nextMode = action.mode ?? state.ui.tunerInitialMode;
+      if (
+        state.ui.tunerModalVisible === action.visible &&
+        state.ui.tunerInitialMode === nextMode
+      ) {
+        return state;
+      }
+      const nextUi: AppUiSnapshot = {
+        ...state.ui,
+        tunerModalVisible: action.visible,
+        tunerInitialMode: nextMode,
+      };
+      return commitSlices(state, nextUi, state.catalog, state.user);
+    }
+
+    case 'REFRESH_FEED': {
+      const merged = mergeSeedWithOverrides(action.bundle, state.user.overrides);
+      const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
+      const indices = buildDerivedIndices(
+        merged.artistsById,
+        merged.eventsById,
+        nextCatalogVersion,
+        action.todayKey
+      );
+      const nextCatalog: AppCatalogSnapshot = {
+        artistsById: merged.artistsById,
+        venuesById: merged.venuesById,
+        eventsById: merged.eventsById,
+        feedGeneratedAt: action.bundle.feed.generatedAt,
+        onboardingSeedOptions: action.bundle.seedOptions,
+        indices,
+      };
+      return commitSlices(state, state.ui, nextCatalog, state.user);
+    }
+
+    case 'COMPLETE_ONBOARDING': {
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        onboardingCompleted: true,
+      };
+      const nextUi: AppUiSnapshot = state.ui.tunerModalVisible
+        ? { ...state.ui, tunerModalVisible: false }
+        : state.ui;
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        onboardingCompleted: true,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, nextUi, state.catalog, nextUser);
+    }
+
+    case 'MARK_RADAR_TOUR_SEEN': {
+      if (state.user.radarTourSeen) return state;
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        radarTourSeen: true,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        radarTourSeen: true,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, state.ui, state.catalog, nextUser);
+    }
+
+    case 'SET_LOCATION_LOADING': {
+      if (state.ui.locationLoading === action.loading) return state;
+      const nextUi: AppUiSnapshot = {
+        ...state.ui,
+        locationLoading: action.loading,
+      };
+      return commitSlices(state, nextUi, state.catalog, state.user);
+    }
+
+    case 'SET_HOME_LOCATION': {
+      const isSameLocation =
+        state.user.locationSource === action.source &&
+        state.user.homeLocation.city === action.location.city &&
+        Math.abs(state.user.homeLocation.lat - action.location.lat) < 0.005 &&
+        Math.abs(state.user.homeLocation.lng - action.location.lng) < 0.005;
+
+      const nextUi: AppUiSnapshot = state.ui.locationLoading
+        ? { ...state.ui, locationLoading: false }
+        : state.ui;
+
+      if (isSameLocation) {
+        return commitSlices(state, nextUi, state.catalog, state.user);
+      }
+
+      const nextOverrides: PersistedUserOverrides =
+        action.source === 'gps'
+          ? {
+              ...state.user.overrides,
+              lastLocation: action.location,
+            }
+          : state.user.overrides;
+
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        homeLocation: action.location,
+        locationSource: action.source,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, nextUi, state.catalog, nextUser);
+    }
+
+    case 'RESET_OVERRIDES': {
+      const empty = createEmptyOverrides();
+      const merged = mergeSeedWithOverrides(action.bundle, empty);
+      const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
+      const indices = buildDerivedIndices(
+        merged.artistsById,
+        merged.eventsById,
+        nextCatalogVersion,
+        action.todayKey
+      );
+      const nextUi: AppUiSnapshot =
+        state.ui.tunerModalVisible === action.reopenOnboarding
+          ? state.ui
+          : {
+              ...state.ui,
+              tunerModalVisible: action.reopenOnboarding,
+            };
+      const nextCatalog: AppCatalogSnapshot = {
+        artistsById: merged.artistsById,
+        venuesById: merged.venuesById,
+        eventsById: merged.eventsById,
+        feedGeneratedAt: action.bundle.feed.generatedAt,
+        onboardingSeedOptions: action.bundle.seedOptions,
+        indices,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        onboardingCompleted: false,
+        radarTourSeen: false,
+        selectedSeeds: empty.selectedSeeds,
+        onboardingProfile: empty.onboardingProfile,
+        tunerRoundIndex: 0,
+        radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
+        scoringWeights: DEFAULT_SCORING_WEIGHTS,
+        overrides: empty,
+      };
+      return commitSlices(state, nextUi, nextCatalog, nextUser);
+    }
+
+    default:
+      return state;
+  }
+}

@@ -94,10 +94,23 @@ let cachedDocFreqCount = -1;
 let cachedDocFreqMap: Map<string, number> = new Map();
 let cachedTotalTaggedArtists = 0;
 
-function getCatalogDocFreq(artists: Artist[]): {
+function getCatalogDocFreq(
+  artistsById: Record<string, Artist>,
+  knownArtistCount?: number
+): {
   docFreq: Map<string, number>;
   totalTaggedArtists: number;
 } {
+  if (
+    knownArtistCount !== undefined &&
+    cachedDocFreqCount === knownArtistCount
+  ) {
+    return {
+      docFreq: cachedDocFreqMap,
+      totalTaggedArtists: cachedTotalTaggedArtists,
+    };
+  }
+  const artists = Object.values(artistsById);
   if (cachedDocFreqCount === artists.length) {
     return {
       docFreq: cachedDocFreqMap,
@@ -134,19 +147,32 @@ export function computeRadarLevel(input: {
   venuesById?: Record<string, Venue>;
   homeLocation?: UserLocation;
   dislikedStyles?: string;
+  ratedArtistIds?: ReadonlySet<string>;
+  interestedEventIds?: ReadonlySet<string>;
+  attendedEventIds?: ReadonlySet<string>;
+  catalogArtistCount?: number;
 }): RadarLevelInfo {
-  const artists = Object.values(input.artistsById);
-  const events = Object.values(input.eventsById);
-
   const loveArtists: Artist[] = [];
   const likeArtists: Artist[] = [];
   const mutedArtists: Artist[] = [];
 
-  const { docFreq, totalTaggedArtists } = getCatalogDocFreq(artists);
+  const { docFreq, totalTaggedArtists } = getCatalogDocFreq(
+    input.artistsById,
+    input.catalogArtistCount
+  );
   const positiveTagWeights = new Map<string, number>();
   const mutedTagCounts = new Map<string, number>();
 
-  for (const artist of artists) {
+  const artistsToScan: Iterable<Artist> = input.ratedArtistIds
+    ? (function* () {
+        for (const id of input.ratedArtistIds!) {
+          const artist = input.artistsById[id];
+          if (artist) yield artist;
+        }
+      })()
+    : Object.values(input.artistsById);
+
+  for (const artist of artistsToScan) {
     if (artist.status === 'neutral') continue;
 
     if (artist.status === 'love') {
@@ -182,7 +208,21 @@ export function computeRadarLevel(input: {
   let clubPlans = 0;
   let festivalPlans = 0;
 
-  for (const ev of events) {
+  const eventsToScan: Iterable<Event> =
+    input.interestedEventIds && input.attendedEventIds
+      ? (function* () {
+          for (const id of input.interestedEventIds!) {
+            const ev = input.eventsById[id];
+            if (ev) yield ev;
+          }
+          for (const id of input.attendedEventIds!) {
+            const ev = input.eventsById[id];
+            if (ev) yield ev;
+          }
+        })()
+      : Object.values(input.eventsById);
+
+  for (const ev of eventsToScan) {
     if (ev.intent === 'interested' || ev.intent === 'attended') {
       if (ev.intent === 'interested') interestedEvents += 1;
       if (ev.intent === 'attended') attendedEvents += 1;

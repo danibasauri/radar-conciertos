@@ -24,6 +24,7 @@ import type {
   Artist,
   Event,
   MonthHeatmapData,
+  ProfileSlot,
   RadarDaySection,
   ScoredEvent,
   ScoringWeights,
@@ -41,6 +42,11 @@ export interface SelectorInput {
   scoringWeights: ScoringWeights;
   dislikedStyles?: string;
   onboardingProfile?: { dislikedStyles?: string };
+  activeProfileSlot?: ProfileSlot;
+  ratedArtistIds?: ReadonlySet<string>;
+  interestedEventIds?: ReadonlySet<string>;
+  attendedEventIds?: ReadonlySet<string>;
+  passedEventIds?: ReadonlySet<string>;
 }
 
 function resolveDislikedStyles(input: SelectorInput): string | undefined {
@@ -56,15 +62,23 @@ interface CachedPreparedEntry {
   venuesById: Record<string, Venue>;
   eventsById: Record<string, Event>;
   homeLocation: UserLocation;
+  scoringWeights: ScoringWeights;
   dislikedStyles: string | undefined;
+  activeProfileSlot: ProfileSlot | undefined;
   allEvents: Event[];
   prepared: PreparedScoringData;
 }
 
 let cachedPreparedEntry: CachedPreparedEntry | null = null;
 
+export function resetScoringContextCache(): void {
+  cachedPreparedEntry = null;
+}
+
 export function buildScoringContext(input: SelectorInput): ScoringContext {
   const dislikedStyles = resolveDislikedStyles(input);
+  const scoringWeights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
+  const activeProfileSlot = input.activeProfileSlot;
 
   if (
     cachedPreparedEntry &&
@@ -72,7 +86,9 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     cachedPreparedEntry.venuesById === input.venuesById &&
     cachedPreparedEntry.eventsById === input.eventsById &&
     cachedPreparedEntry.homeLocation === input.homeLocation &&
-    cachedPreparedEntry.dislikedStyles === dislikedStyles
+    cachedPreparedEntry.scoringWeights === scoringWeights &&
+    cachedPreparedEntry.dislikedStyles === dislikedStyles &&
+    cachedPreparedEntry.activeProfileSlot === activeProfileSlot
   ) {
     return {
       artistsById: input.artistsById,
@@ -85,7 +101,9 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
   }
 
   const allEvents =
-    cachedPreparedEntry && cachedPreparedEntry.eventsById === input.eventsById
+    cachedPreparedEntry &&
+    cachedPreparedEntry.eventsById === input.eventsById &&
+    cachedPreparedEntry.activeProfileSlot === activeProfileSlot
       ? cachedPreparedEntry.allEvents
       : Object.values(input.eventsById);
 
@@ -104,7 +122,9 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     venuesById: input.venuesById,
     eventsById: input.eventsById,
     homeLocation: input.homeLocation,
+    scoringWeights,
     dislikedStyles,
+    activeProfileSlot,
     allEvents,
     prepared,
   };
@@ -217,17 +237,30 @@ export function selectInterestedEvents(
   input: SelectorInput,
   todayKey?: string
 ): ScoredEvent[] {
-  const ctx = buildScoringContext(input);
-  const matching = ctx.allEvents.filter((event) => {
-    if (event.hidden || event.intent !== 'interested') return false;
-    if (todayKey) {
-      const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
-      if (endDateKey && endDateKey < todayKey) return false;
+  const matching: Event[] = [];
+  if (input.interestedEventIds) {
+    for (const id of input.interestedEventIds) {
+      const event = input.eventsById[id];
+      if (!event || event.hidden || event.intent !== 'interested') continue;
+      if (todayKey) {
+        const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
+        if (endDateKey && endDateKey < todayKey) continue;
+      }
+      matching.push(event);
     }
-    return true;
-  });
+  } else {
+    for (const event of Object.values(input.eventsById)) {
+      if (event.hidden || event.intent !== 'interested') continue;
+      if (todayKey) {
+        const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
+        if (endDateKey && endDateKey < todayKey) continue;
+      }
+      matching.push(event);
+    }
+  }
   if (matching.length === 0) return [];
 
+  const ctx = buildScoringContext(input);
   const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
 
   return matching
@@ -245,12 +278,24 @@ export function selectInterestedEvents(
  * Past events explicitly marked as `attended` ("Fui"), ordered newest-first.
  */
 export function selectAttendedEvents(input: SelectorInput): ScoredEvent[] {
-  const ctx = buildScoringContext(input);
-  const matching = ctx.allEvents.filter(
-    (event) => !event.hidden && event.intent === 'attended'
-  );
+  const matching: Event[] = [];
+  if (input.attendedEventIds) {
+    for (const id of input.attendedEventIds) {
+      const event = input.eventsById[id];
+      if (event && !event.hidden && event.intent === 'attended') {
+        matching.push(event);
+      }
+    }
+  } else {
+    for (const event of Object.values(input.eventsById)) {
+      if (!event.hidden && event.intent === 'attended') {
+        matching.push(event);
+      }
+    }
+  }
   if (matching.length === 0) return [];
 
+  const ctx = buildScoringContext(input);
   const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
 
   return matching
@@ -269,12 +314,24 @@ export function selectAttendedEvents(input: SelectorInput): ScoredEvent[] {
  * can review or restore them from ProfileScreen.
  */
 export function selectPassedEvents(input: SelectorInput): ScoredEvent[] {
-  const ctx = buildScoringContext(input);
-  const matching = ctx.allEvents.filter(
-    (event) => !event.hidden && event.intent === 'passed'
-  );
+  const matching: Event[] = [];
+  if (input.passedEventIds) {
+    for (const id of input.passedEventIds) {
+      const event = input.eventsById[id];
+      if (event && !event.hidden && event.intent === 'passed') {
+        matching.push(event);
+      }
+    }
+  } else {
+    for (const event of Object.values(input.eventsById)) {
+      if (!event.hidden && event.intent === 'passed') {
+        matching.push(event);
+      }
+    }
+  }
   if (matching.length === 0) return [];
 
+  const ctx = buildScoringContext(input);
   const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
 
   return matching
@@ -313,7 +370,16 @@ export function selectLearnedTagsProfile(
   >();
   const mutedArtistTags = new Map<string, Map<string, string>>();
 
-  for (const artist of Object.values(input.artistsById)) {
+  const artistsToScan: Iterable<Artist> = input.ratedArtistIds
+    ? (function* () {
+        for (const id of input.ratedArtistIds!) {
+          const artist = input.artistsById[id];
+          if (artist) yield artist;
+        }
+      })()
+    : Object.values(input.artistsById);
+
+  for (const artist of artistsToScan) {
     if (artist.status === 'love' || artist.status === 'like') {
       const weight = artist.status === 'love' ? 2 : 1;
       for (const rawTag of artist.tags) {
