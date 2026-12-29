@@ -18,7 +18,12 @@ import {
   type RawKulturklikEvent,
 } from '../src/adapters/kulturklik/KulturklikEventsProvider';
 import {
+  createFileBackedFeedCacheStore,
+  REMOTE_FEED_CACHE_STORAGE_KEY,
+  REMOTE_FEED_DISK_META_FILENAME,
+  REMOTE_FEED_DISK_PAYLOAD_FILENAME,
   RemoteEventsRepository,
+  type DiskFileDriver,
   type KeyValueStorage,
 } from '../src/adapters/remote/RemoteEventsRepository';
 import { parseUltrasonicosAgendaHtml } from '../src/adapters/ultrasonicos/UltrasonicosEventsProvider';
@@ -1405,6 +1410,114 @@ test('RemoteEventsRepository supports instant getCachedFeed and conditional ETag
   assert.equal(revalidated.events[0].id, 'kk-etag-1');
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(writeCount, 1); // 304 did NOT rewrite the 2.4MB cache!
+});
+
+test('createFileBackedFeedCacheStore persists raw JSON to disk, validates ETag 304, and migrates legacy AsyncStorage', async () => {
+  const files = new Map<string, string>();
+  const legacyMap = new Map<string, string>();
+  let diskWrites = 0;
+
+  const driver: DiskFileDriver = {
+    async readText(filename) {
+      return files.get(filename) ?? null;
+    },
+    async writeTextAtomic(filename, contents) {
+      diskWrites += 1;
+      files.set(filename, contents);
+    },
+  };
+  const legacyStorage: KeyValueStorage = {
+    async getItem(key) {
+      return legacyMap.get(key) ?? null;
+    },
+    async setItem(key, value) {
+      legacyMap.set(key, value);
+    },
+    async removeItem(key) {
+      legacyMap.delete(key);
+    },
+  };
+
+  const sampleFeed: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2027-02-01T05:00:00Z',
+    sources: ['kulturklik'],
+    venues: [
+      {
+        id: 'v-kafe',
+        name: 'Kafe Antzokia',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.2646,
+        lng: -2.9277,
+        followed: false,
+      },
+    ],
+    artists: [
+      {
+        id: 'a-live-belako',
+        name: 'Belako',
+        status: 'neutral',
+        source: 'manual',
+        tags: ['post-punk'],
+      },
+    ],
+    events: [
+      {
+        id: 'kk-disk-1',
+        title: 'Belako',
+        kind: 'concert',
+        venueId: 'v-kafe',
+        startsAt: '2027-03-15T21:00:00+01:00',
+        lineup: [{ artistId: 'a-live-belako', artistName: 'Belako' }],
+        source: 'kulturklik',
+      },
+    ],
+  };
+
+  // 1. Pre-populate legacy AsyncStorage envelope -> first read migrates to disk and removes legacy key
+  legacyMap.set(
+    REMOTE_FEED_CACHE_STORAGE_KEY,
+    JSON.stringify({
+      fetchedAt: 1700000000000,
+      etag: '"legacy-v1"',
+      payload: sampleFeed,
+    })
+  );
+
+  const cacheStore = createFileBackedFeedCacheStore(driver, { legacyStorage });
+  const migrated = await cacheStore.read();
+  assert.ok(migrated);
+  assert.equal(migrated.etag, '"legacy-v1"');
+  assert.equal(migrated.payload.events[0].id, 'kk-disk-1');
+
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(legacyMap.has(REMOTE_FEED_CACHE_STORAGE_KEY), false);
+  assert.ok(files.has(REMOTE_FEED_DISK_PAYLOAD_FILENAME));
+  assert.ok(files.has(REMOTE_FEED_DISK_META_FILENAME));
+  const writesAfterMigration = diskWrites;
+
+  // 2. Subsequent RemoteEventsRepository boot reads directly from disk and sends If-None-Match
+  let receivedEtag: string | undefined;
+  const repo = new RemoteEventsRepository({
+    feedUrl: 'https://example.test/events.json',
+    cacheStore,
+    memoryCacheTtlMs: 0,
+    fetcher: async (_url, opts) => {
+      receivedEtag = opts?.headers?.['If-None-Match'];
+      return new Response(null, { status: 304 });
+    },
+  });
+
+  const instant = await repo.getCachedFeed();
+  assert.ok(instant);
+  assert.equal(instant.events[0].id, 'kk-disk-1');
+
+  const validated = await repo.getFeed();
+  assert.equal(receivedEtag, '"legacy-v1"');
+  assert.equal(validated.events[0].id, 'kk-disk-1');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(diskWrites, writesAfterMigration);
 });
 
 test('multi-day single-artist residencies (e.g. Olaia Inziarte 2 nights) are classified as concert, not festival', () => {

@@ -19,6 +19,7 @@ import { KulturklikEventsProvider } from './kulturklik/KulturklikEventsProvider'
 import { MockArtistSeedProvider } from './mock/MockArtistSeedProvider';
 import { MockEventsRepository } from './mock/MockEventsRepository';
 import { MockTunerProvider } from './mock/MockTunerProvider';
+import { createExpoDiskFeedCacheStore } from './remote/ExpoFeedDiskCache';
 import {
   DEFAULT_REMOTE_FEED_URL,
   RemoteEventsRepository,
@@ -255,8 +256,9 @@ function createTunerProvider(): TunerProvider {
 
 /**
  * Central adapter registry.
- * Uses the pre-generated remote `events.json` feed (100% real data) with AsyncStorage
- * offline cache, falling back to mock data only as an emergency last resort offline.
+ * Uses the pre-generated remote `events.json` feed (100% real data) backed by a
+ * disk cache in `expo-file-system` `Paths.cache` (with transparent one-time migration
+ * from legacy AsyncStorage), falling back to mock data only as an emergency last resort offline.
  */
 export function createDefaultAdapters(): AppAdapters {
   return {
@@ -264,7 +266,7 @@ export function createDefaultAdapters(): AppAdapters {
       feedUrl:
         process.env.EXPO_PUBLIC_EVENTS_FEED_URL?.trim() ||
         DEFAULT_REMOTE_FEED_URL,
-      storage: AsyncStorage,
+      cacheStore: createExpoDiskFeedCacheStore(AsyncStorage),
     }),
     artistSeedProvider: new MockArtistSeedProvider(),
     tunerProvider: createTunerProvider(),

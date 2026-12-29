@@ -14,17 +14,56 @@ export const DEFAULT_REMOTE_FEED_URL =
 export const REMOTE_FEED_CACHE_STORAGE_KEY =
   'radar-conciertos:remote-feed-cache:v1';
 
+export const REMOTE_FEED_DISK_PAYLOAD_FILENAME = 'radar-events-feed-v1.json';
+export const REMOTE_FEED_DISK_META_FILENAME = 'radar-events-feed-meta-v1.json';
+
 const MEMORY_CACHE_TTL_MS = 5 * 60_000;
 
 export interface KeyValueStorage {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
+  removeItem?: (key: string) => Promise<void>;
+}
+
+export interface PersistedRemoteFeedEnvelope {
+  fetchedAt: number;
+  etag?: string;
+  lastModified?: string;
+  payload: EventsFeedPayload;
+}
+
+export interface FeedCacheWriteInput extends PersistedRemoteFeedEnvelope {
+  /**
+   * Optional raw JSON text of `payload` directly from the HTTP response so disk
+   * caches can persist ~2.6MB+ feeds without running a redundant `JSON.stringify`.
+   */
+  rawPayloadJson?: string;
+}
+
+export interface FeedCacheStore {
+  read(): Promise<PersistedRemoteFeedEnvelope | null>;
+  write(input: FeedCacheWriteInput): Promise<void>;
+}
+
+export interface DiskFileDriver {
+  readText(filename: string): Promise<string | null>;
+  writeTextAtomic(filename: string, contents: string): Promise<void>;
+}
+
+interface DiskFeedMeta {
+  version: 1;
+  fetchedAt: number;
+  etag?: string;
+  lastModified?: string;
 }
 
 export type RemoteFeedOrigin = 'remote' | 'offline_cache' | 'emergency_mock';
 
 export interface RemoteEventsRepositoryOptions {
   feedUrl?: string;
+  /** Preferred pluggable cache backend (e.g. `expo-file-system` disk cache). */
+  cacheStore?: FeedCacheStore;
+  /** Legacy key-value storage backend (kept for web fallback & unit tests). */
   storage?: KeyValueStorage;
   fallbackRepository?: EventsRepository;
   timeoutMs?: number;
@@ -35,13 +74,6 @@ export interface RemoteEventsRepositoryOptions {
   ) => Promise<Response>;
 }
 
-interface PersistedRemoteFeedEnvelope {
-  fetchedAt: number;
-  etag?: string;
-  lastModified?: string;
-  payload: EventsFeedPayload;
-}
-
 interface MemoryFeedSnapshot {
   payload: EventsFeedPayload;
   origin: RemoteFeedOrigin;
@@ -50,7 +82,7 @@ interface MemoryFeedSnapshot {
   lastModified?: string;
 }
 
-function isValidFeedPayload(raw: unknown): raw is EventsFeedPayload {
+export function isValidFeedPayload(raw: unknown): raw is EventsFeedPayload {
   if (!raw || typeof raw !== 'object') return false;
   const candidate = raw as Partial<EventsFeedPayload>;
   return (
@@ -64,18 +96,184 @@ function isValidFeedPayload(raw: unknown): raw is EventsFeedPayload {
   );
 }
 
+function parseEnvelopeJson(raw: string): PersistedRemoteFeedEnvelope | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<PersistedRemoteFeedEnvelope>;
+    if (parsed && isValidFeedPayload(parsed.payload)) {
+      return {
+        fetchedAt: typeof parsed.fetchedAt === 'number' ? parsed.fetchedAt : 0,
+        etag: typeof parsed.etag === 'string' ? parsed.etag : undefined,
+        lastModified:
+          typeof parsed.lastModified === 'string'
+            ? parsed.lastModified
+            : undefined,
+        payload: parsed.payload,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Wraps a `KeyValueStorage` (such as AsyncStorage on Web or in-memory test storage)
+ * into a `FeedCacheStore`.
+ */
+export function createKeyValueFeedCacheStore(
+  storage: KeyValueStorage,
+  key = REMOTE_FEED_CACHE_STORAGE_KEY
+): FeedCacheStore {
+  return {
+    async read(): Promise<PersistedRemoteFeedEnvelope | null> {
+      try {
+        const raw = await storage.getItem(key);
+        if (!raw) return null;
+        return parseEnvelopeJson(raw);
+      } catch {
+        return null;
+      }
+    },
+    async write(input: FeedCacheWriteInput): Promise<void> {
+      try {
+        const envelope: PersistedRemoteFeedEnvelope = {
+          fetchedAt: input.fetchedAt,
+          ...(input.etag ? { etag: input.etag } : {}),
+          ...(input.lastModified ? { lastModified: input.lastModified } : {}),
+          payload: input.payload,
+        };
+        await storage.setItem(key, JSON.stringify(envelope));
+      } catch {
+        // Non-fatal in storage-constrained environments
+      }
+    },
+  };
+}
+
+/**
+ * File-backed `FeedCacheStore` storing the raw `events.json` payload and tiny ETag metadata
+ * as separate files on disk (`Paths.cache`), avoiding Android AsyncStorage SQLite CursorWindow
+ * limits (~2 MB) and redundant `JSON.stringify` of multi-megabyte payloads.
+ *
+ * When `legacyStorage` is supplied, transparently migrates any pre-existing AsyncStorage cache
+ * to disk on first read and deletes the legacy key to reclaim SQLite space.
+ */
+export function createFileBackedFeedCacheStore(
+  driver: DiskFileDriver,
+  options?: {
+    legacyStorage?: KeyValueStorage;
+    legacyKey?: string;
+    payloadFilename?: string;
+    metaFilename?: string;
+  }
+): FeedCacheStore {
+  const payloadFilename =
+    options?.payloadFilename ?? REMOTE_FEED_DISK_PAYLOAD_FILENAME;
+  const metaFilename = options?.metaFilename ?? REMOTE_FEED_DISK_META_FILENAME;
+  const legacyStorage = options?.legacyStorage;
+  const legacyKey = options?.legacyKey ?? REMOTE_FEED_CACHE_STORAGE_KEY;
+  let legacyCleanedUp = false;
+
+  const cleanupLegacyKeyOnce = () => {
+    if (legacyCleanedUp || !legacyStorage?.removeItem) return;
+    legacyCleanedUp = true;
+    void legacyStorage.removeItem(legacyKey).catch(() => {
+      // Non-fatal
+    });
+  };
+
+  const writeToDisk = async (input: FeedCacheWriteInput): Promise<void> => {
+    const payloadText = input.rawPayloadJson ?? JSON.stringify(input.payload);
+    const meta: DiskFeedMeta = {
+      version: 1,
+      fetchedAt: input.fetchedAt,
+      ...(input.etag ? { etag: input.etag } : {}),
+      ...(input.lastModified ? { lastModified: input.lastModified } : {}),
+    };
+    await driver.writeTextAtomic(payloadFilename, payloadText);
+    await driver.writeTextAtomic(metaFilename, JSON.stringify(meta));
+    cleanupLegacyKeyOnce();
+  };
+
+  return {
+    async read(): Promise<PersistedRemoteFeedEnvelope | null> {
+      try {
+        const [rawPayload, rawMeta] = await Promise.all([
+          driver.readText(payloadFilename),
+          driver.readText(metaFilename),
+        ]);
+
+        if (rawPayload) {
+          const parsedPayload: unknown = JSON.parse(rawPayload);
+          if (isValidFeedPayload(parsedPayload)) {
+            let meta: Partial<DiskFeedMeta> = {};
+            if (rawMeta) {
+              try {
+                meta = JSON.parse(rawMeta) as Partial<DiskFeedMeta>;
+              } catch {
+                meta = {};
+              }
+            }
+            cleanupLegacyKeyOnce();
+            return {
+              fetchedAt:
+                typeof meta.fetchedAt === 'number' ? meta.fetchedAt : 0,
+              etag: typeof meta.etag === 'string' ? meta.etag : undefined,
+              lastModified:
+                typeof meta.lastModified === 'string'
+                  ? meta.lastModified
+                  : undefined,
+              payload: parsedPayload,
+            };
+          }
+        }
+      } catch {
+        // Corrupt or unreadable disk file; try one-time legacy fallback below
+      }
+
+      if (!legacyStorage) return null;
+
+      try {
+        const legacyRaw = await legacyStorage.getItem(legacyKey);
+        if (!legacyRaw) {
+          legacyCleanedUp = true;
+          return null;
+        }
+        const migrated = parseEnvelopeJson(legacyRaw);
+        if (!migrated) {
+          cleanupLegacyKeyOnce();
+          return null;
+        }
+        // Migrate to disk in the background so cold boot isn't delayed, then free AsyncStorage
+        void writeToDisk(migrated).catch(() => {});
+        return migrated;
+      } catch {
+        return null;
+      }
+    },
+
+    async write(input: FeedCacheWriteInput): Promise<void> {
+      try {
+        await writeToDisk(input);
+      } catch {
+        // Non-fatal in storage-constrained environments
+      }
+    },
+  };
+}
+
 /**
  * Production remote `events.json` repository for the mobile app:
  * 1. Fetches the pre-generated daily feed (`schemaVersion: 1`) from GitHub Pages (100% real data).
- * 2. Persists the last valid payload in AsyncStorage for offline usage.
- * 3. If the network request fails, serves the offline AsyncStorage cache.
+ * 2. Persists the last valid payload on disk (`cacheDirectory` via `FeedCacheStore`) for offline usage.
+ * 3. If the network request fails, serves the offline disk cache.
  * 4. Only falls back to `MockEventsRepository` as an emergency last resort when BOTH
  *    network and offline cache are unavailable (e.g., cold install in airplane mode).
  */
 export class RemoteEventsRepository implements EventsRepository {
   readonly sourceId = 'remote-events-feed-v1';
   private readonly feedUrl: string;
-  private readonly storage?: KeyValueStorage;
+  private readonly cacheStore?: FeedCacheStore;
   private readonly fallbackRepository: EventsRepository;
   private readonly timeoutMs: number;
   private readonly memoryCacheTtlMs: number;
@@ -91,7 +289,11 @@ export class RemoteEventsRepository implements EventsRepository {
       options?.feedUrl?.trim() ||
       process.env.EXPO_PUBLIC_EVENTS_FEED_URL?.trim() ||
       DEFAULT_REMOTE_FEED_URL;
-    this.storage = options?.storage;
+    this.cacheStore =
+      options?.cacheStore ??
+      (options?.storage
+        ? createKeyValueFeedCacheStore(options.storage)
+        : undefined);
     this.fallbackRepository =
       options?.fallbackRepository ?? new MockEventsRepository();
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
@@ -109,6 +311,7 @@ export class RemoteEventsRepository implements EventsRepository {
     lastModified?: string;
   } | null): Promise<{
     payload: EventsFeedPayload;
+    rawPayloadJson?: string;
     etag?: string;
     lastModified?: string;
     notModified: boolean;
@@ -141,13 +344,15 @@ export class RemoteEventsRepository implements EventsRepository {
       throw new Error(`Remote feed HTTP ${response.status}`);
     }
 
-    const parsed: unknown = await response.json();
+    const rawText = await response.text();
+    const parsed: unknown = JSON.parse(rawText);
     if (!isValidFeedPayload(parsed)) {
       throw new Error('Remote feed payload failed schema validation');
     }
 
     return {
       payload: parsed,
+      rawPayloadJson: rawText,
       etag: response.headers?.get('etag') ?? undefined,
       lastModified: response.headers?.get('last-modified') ?? undefined,
       notModified: false,
@@ -155,23 +360,9 @@ export class RemoteEventsRepository implements EventsRepository {
   }
 
   private async readOfflineCacheEnvelope(): Promise<PersistedRemoteFeedEnvelope | null> {
-    if (!this.storage) return null;
+    if (!this.cacheStore) return null;
     try {
-      const raw = await this.storage.getItem(REMOTE_FEED_CACHE_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as Partial<PersistedRemoteFeedEnvelope>;
-      if (parsed && isValidFeedPayload(parsed.payload)) {
-        return {
-          fetchedAt: typeof parsed.fetchedAt === 'number' ? parsed.fetchedAt : 0,
-          etag: typeof parsed.etag === 'string' ? parsed.etag : undefined,
-          lastModified:
-            typeof parsed.lastModified === 'string'
-              ? parsed.lastModified
-              : undefined,
-          payload: parsed.payload,
-        };
-      }
-      return null;
+      return await this.cacheStore.read();
     } catch {
       return null;
     }
@@ -179,20 +370,17 @@ export class RemoteEventsRepository implements EventsRepository {
 
   private async writeOfflineCache(
     payload: EventsFeedPayload,
-    meta?: { etag?: string; lastModified?: string }
+    meta?: { etag?: string; lastModified?: string; rawPayloadJson?: string }
   ): Promise<void> {
-    if (!this.storage) return;
+    if (!this.cacheStore) return;
     try {
-      const envelope: PersistedRemoteFeedEnvelope = {
+      await this.cacheStore.write({
         fetchedAt: Date.now(),
         ...(meta?.etag ? { etag: meta.etag } : {}),
         ...(meta?.lastModified ? { lastModified: meta.lastModified } : {}),
         payload,
-      };
-      await this.storage.setItem(
-        REMOTE_FEED_CACHE_STORAGE_KEY,
-        JSON.stringify(envelope)
-      );
+        rawPayloadJson: meta?.rawPayloadJson,
+      });
     } catch {
       // Non-fatal in storage-constrained environments
     }
@@ -241,6 +429,7 @@ export class RemoteEventsRepository implements EventsRepository {
         void this.writeOfflineCache(remoteRes.payload, {
           etag: remoteRes.etag,
           lastModified: remoteRes.lastModified,
+          rawPayloadJson: remoteRes.rawPayloadJson,
         });
       }
 
@@ -254,7 +443,7 @@ export class RemoteEventsRepository implements EventsRepository {
       this.memoryCache = snapshot;
       return snapshot;
     } catch {
-      // Network failed: serve last known real feed from AsyncStorage offline cache
+      // Network failed: serve last known real feed from offline cache
       if (existingCache) {
         const snapshot: MemoryFeedSnapshot = {
           payload: existingCache.payload,
