@@ -1,11 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -268,11 +277,38 @@ export const RadarScreen: React.FC = () => {
   } = useAppActions();
   const ready = useAppReady();
   const selectorInput = useScoringSelectorInput({ pauseWhileTunerOpen: true });
+  // Defer full multi-day Radar re-scoring so button taps inside EventCard paint immediately on frame 0
+  const deferredSelectorInput = useDeferredValue(selectorInput);
   const showRadarTour = useShowRadarTour();
+
+  const [tourMounted, setTourMounted] = useState(false);
+  const tourAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!showRadarTour) {
+      setTourMounted(false);
+      tourAnim.setValue(0);
+      return;
+    }
+    // Wait for TunerModal's native slide-down dismissal to complete so the tour fades in cleanly
+    const timer = setTimeout(() => {
+      setTourMounted(true);
+      tourAnim.setValue(0);
+      Animated.timing(tourAnim, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: Platform.OS !== 'web',
+      }).start();
+    }, 380);
+    return () => clearTimeout(timer);
+  }, [showRadarTour, tourAnim]);
 
   const pagerRef = useRef<FlatList<RadarDaySection> | null>(null);
   const selectedDateRef = useRef<string | null>(null);
   const pendingScrollDateRef = useRef<string | null>(null);
+  const lastScrolledTargetRef = useRef<{ index: number; width: number } | null>(
+    null
+  );
   const isUserSwipingRef = useRef(false);
   const maxDistanceKmRef = useRef<number | null>(null);
   const screenWidthRef = useRef(screenWidth);
@@ -299,13 +335,13 @@ export const RadarScreen: React.FC = () => {
   // Skip scoring while initial catalog hydration runs so frame 0 paints the floating dock immediately.
   const unfilteredDaySections = useMemo(() => {
     if (!ready) return [];
-    return selectRadarByDay(selectorInput, {
+    return selectRadarByDay(deferredSelectorInput, {
       filter: 'all',
       maxDistanceKm: null,
       fromDateKey: todayKey,
       includeDistantNoise: true,
     });
-  }, [ready, selectorInput, todayKey]);
+  }, [ready, deferredSelectorInput, todayKey]);
 
   // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on radius tap)
   const filteredDaySections = useMemo(
@@ -313,9 +349,9 @@ export const RadarScreen: React.FC = () => {
       filterDaySectionsByDistance(
         unfilteredDaySections,
         maxDistanceKm,
-        selectorInput.scoringWeights
+        deferredSelectorInput.scoringWeights
       ),
-    [unfilteredDaySections, maxDistanceKm, selectorInput.scoringWeights]
+    [unfilteredDaySections, maxDistanceKm, deferredSelectorInput.scoringWeights]
   );
 
   const activeSections = useMemo(() => {
@@ -374,6 +410,17 @@ export const RadarScreen: React.FC = () => {
 
   useEffect(() => {
     if (isUserSwipingRef.current || !selectedDateKey) return;
+    const targetIdx = pageIndexByDateRef.current.get(selectedDateKey);
+    if (targetIdx === undefined || screenWidth <= 0) return;
+    // Skip redundant scrollToOffset calls when pages re-score without changing the active page index
+    if (
+      lastScrolledTargetRef.current &&
+      lastScrolledTargetRef.current.index === targetIdx &&
+      lastScrolledTargetRef.current.width === screenWidth
+    ) {
+      return;
+    }
+    lastScrolledTargetRef.current = { index: targetIdx, width: screenWidth };
     pendingScrollDateRef.current = selectedDateKey;
     scrollToDateIndex(selectedDateKey);
     const rafId = requestAnimationFrame(() => {
@@ -430,12 +477,12 @@ export const RadarScreen: React.FC = () => {
       const heatScore = computeHeatScoreFromEvents(ringEvents);
       const intensity = normalizeHeatIntensity(
         heatScore,
-        selectorInput.scoringWeights
+        deferredSelectorInput.scoringWeights
       );
       const color = heatIntensityToColor(intensity, true);
       return { hasEvents: true, count: ringEvents.length, color };
     });
-  }, [unfilteredSelectedDayEvents, selectorInput.scoringWeights]);
+  }, [unfilteredSelectedDayEvents, deferredSelectorInput.scoringWeights]);
 
   const interestedDateKeys = useMemo(() => {
     const set = new Set<string>();
@@ -484,6 +531,7 @@ export const RadarScreen: React.FC = () => {
       const nextDateKey = pages[nextIndex]?.dateKey;
       if (nextDateKey && nextDateKey !== selectedDateRef.current) {
         selectedDateRef.current = nextDateKey;
+        lastScrolledTargetRef.current = { index: nextIndex, width: screenWidth };
         setSelectedDateKey(nextDateKey);
       }
     },
@@ -680,7 +728,7 @@ export const RadarScreen: React.FC = () => {
             onPress={() => setCalendarOpen(true)}
             style={({ pressed }) => [
               styles.dateTrigger,
-              showRadarTour && tourStep === 0 && styles.tourHighlightPill,
+              tourMounted && tourStep === 0 && styles.tourHighlightPill,
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
@@ -721,7 +769,7 @@ export const RadarScreen: React.FC = () => {
 
           <View
             style={
-              showRadarTour && tourStep === 1
+              tourMounted && tourStep === 1
                 ? styles.tourHighlightCircle
                 : undefined
             }
@@ -741,7 +789,7 @@ export const RadarScreen: React.FC = () => {
           delayLongPress={420}
           style={({ pressed }) => [
             styles.searchIsland,
-            showRadarTour && tourStep === 2 && styles.tourHighlightSearch,
+            tourMounted && tourStep === 2 && styles.tourHighlightSearch,
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"
@@ -753,12 +801,23 @@ export const RadarScreen: React.FC = () => {
       </View>
 
       {/* Mini guía rápida de 3 pasos la primera vez que llegas al Radar tras el tutorial */}
-      {showRadarTour && (
-        <View
+      {tourMounted && (
+        <Animated.View
           pointerEvents="box-none"
           style={[
             styles.tourOverlayHost,
-            { bottom: dockBottomInset + FLOATING_DOCK_HEIGHT + 16 },
+            {
+              bottom: dockBottomInset + FLOATING_DOCK_HEIGHT + 16,
+              opacity: tourAnim,
+              transform: [
+                {
+                  translateY: tourAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [14, 0],
+                  }),
+                },
+              ],
+            },
           ]}
         >
           <View style={styles.tourCard}>
@@ -819,7 +878,7 @@ export const RadarScreen: React.FC = () => {
               </Pressable>
             </View>
           </View>
-        </View>
+        </Animated.View>
       )}
 
       {/* Popover flotante de anillos de distancia */}

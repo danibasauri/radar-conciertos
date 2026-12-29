@@ -47,6 +47,7 @@ export interface SelectorInput {
   interestedEventIds?: ReadonlySet<string>;
   attendedEventIds?: ReadonlySet<string>;
   passedEventIds?: ReadonlySet<string>;
+  catalogVersion?: number;
 }
 
 function resolveDislikedStyles(input: SelectorInput): string | undefined {
@@ -114,6 +115,10 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     homeLocation: input.homeLocation,
     dislikedStyles,
     ratedArtistIds: input.ratedArtistIds,
+    interestedEventIds: input.interestedEventIds,
+    attendedEventIds: input.attendedEventIds,
+    passedEventIds: input.passedEventIds,
+    catalogVersion: input.catalogVersion,
   };
   const prepared = prepareScoringData(ctx);
   ctx.prepared = prepared;

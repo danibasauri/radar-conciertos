@@ -401,19 +401,44 @@ const eventTextCache = new WeakMap<Event, CachedEventText>();
 const artistTextCache = new WeakMap<Artist, CachedArtistText>();
 const venueTextCache = new WeakMap<Venue, CachedVenueText>();
 
+interface CachedSearchIndexEntry {
+  catalogVersion: number;
+  homeCity: string;
+  homeLat: number;
+  homeLng: number;
+  todayKey: string;
+  index: SearchIndex;
+}
+
+let cachedSearchIndexEntry: CachedSearchIndexEntry | null = null;
+
 /**
  * Builds a pre-normalized, memoizable search index for the entire catalog.
- * Static normalized text is cached per entity reference via WeakMap so voting
- * an artist or event never re-normalizes thousands of unchanged strings.
+ * When `catalogVersion > 0` is provided, reuses the structural index across status/intent
+ * votes (live artist statuses & event intents are resolved at query time in `executeGlobalSearch`).
  */
 export function buildSearchIndex(
   input: Pick<
     SelectorInput,
-    'artistsById' | 'venuesById' | 'eventsById' | 'homeLocation'
+    'artistsById' | 'venuesById' | 'eventsById' | 'homeLocation' | 'catalogVersion'
   >,
   todayKey: string
 ): SearchIndex {
-  const { artistsById, venuesById, eventsById, homeLocation } = input;
+  const { artistsById, venuesById, eventsById, homeLocation, catalogVersion } =
+    input;
+
+  if (
+    catalogVersion !== undefined &&
+    catalogVersion > 0 &&
+    cachedSearchIndexEntry &&
+    cachedSearchIndexEntry.catalogVersion === catalogVersion &&
+    cachedSearchIndexEntry.homeCity === homeLocation.city &&
+    cachedSearchIndexEntry.homeLat === homeLocation.lat &&
+    cachedSearchIndexEntry.homeLng === homeLocation.lng &&
+    cachedSearchIndexEntry.todayKey === todayKey
+  ) {
+    return cachedSearchIndexEntry.index;
+  }
 
   const venueDistances = new Map<string, number>();
   for (const venue of Object.values(venuesById)) {
@@ -656,13 +681,26 @@ export function buildSearchIndex(
     })
     .slice(0, 20);
 
-  return {
+  const index: SearchIndex = {
     todayKey,
     artists: indexedArtists,
     venues: indexedVenues,
     events: indexedEvents,
     topCatalogTags,
   };
+
+  if (catalogVersion !== undefined && catalogVersion > 0) {
+    cachedSearchIndexEntry = {
+      catalogVersion,
+      homeCity: homeLocation.city,
+      homeLat: homeLocation.lat,
+      homeLng: homeLocation.lng,
+      todayKey,
+      index,
+    };
+  }
+
+  return index;
 }
 
 function compareIso(a: string, b: string): number {
@@ -671,13 +709,14 @@ function compareIso(a: string, b: string): number {
 
 function computeArtistRankScore(
   item: IndexedArtist,
+  liveArtist: Artist,
   matchScore: number
 ): number {
   let score = matchScore * 10;
-  if (item.artist.status === 'love') score += 95;
-  else if (item.artist.status === 'like') score += 45;
-  else if (item.artist.status === 'muted') score -= 120;
-  else if (item.artist.source === 'suggested') score += 12;
+  if (liveArtist.status === 'love') score += 95;
+  else if (liveArtist.status === 'like') score += 45;
+  else if (liveArtist.status === 'muted') score -= 120;
+  else if (liveArtist.source === 'suggested') score += 12;
 
   if (item.upcomingCount > 0) {
     score += 60 + Math.min(30, item.upcomingCount * 8);
@@ -814,7 +853,8 @@ export function executeGlobalSearch(
     item: IndexedEvent,
     matchScore: number
   ): SearchEventResult | null => {
-    const scoredRaw = scoreEvent(item.event, getScoringCtx(), weights, {
+    const liveEvent = selectorInput.eventsById[item.event.id] ?? item.event;
+    const scoredRaw = scoreEvent(liveEvent, getScoringCtx(), weights, {
       includeDistantNoise: true,
       includePassed: true,
     });
@@ -822,7 +862,7 @@ export function executeGlobalSearch(
     const scored =
       scoredRaw ??
       buildFallbackMutedScoredEvent(
-        item.event,
+        liveEvent,
         item.venue,
         item.distanceKm,
         selectorInput.artistsById
@@ -831,7 +871,7 @@ export function executeGlobalSearch(
 
     let rankScore = matchScore * 10 + scored.score * 1.4;
     if (item.isPast) rankScore -= 160;
-    if (item.event.intent === 'passed') rankScore -= 110;
+    if (liveEvent.intent === 'passed') rankScore -= 110;
     if (allMuted) rankScore -= 140;
     if (item.distanceKm <= 25) rankScore += 20;
     else if (item.distanceKm <= 120) rankScore += 10;
@@ -876,22 +916,27 @@ export function executeGlobalSearch(
 
     const browseArtists: SearchArtistResult[] = needArtists
       ? index.artists
-          .filter(
-            (item) =>
-              item.artist.status !== 'muted' &&
+          .reduce<SearchArtistResult[]>((acc, item) => {
+            const liveArtist =
+              selectorInput.artistsById[item.artist.id] ?? item.artist;
+            if (
+              liveArtist.status !== 'muted' &&
               (item.upcomingCount > 0 ||
-                item.artist.status === 'love' ||
-                item.artist.status === 'like')
-          )
-          .map((item) => ({
-            artist: item.artist,
-            upcomingCount: item.upcomingCount,
-            pastCount: item.pastCount,
-            nearestUpcomingDistanceKm: item.nearestUpcomingDistanceKm,
-            nearestUpcomingCity: item.nearestUpcomingCity,
-            matchScore: 0,
-            rankScore: computeArtistRankScore(item, 0),
-          }))
+                liveArtist.status === 'love' ||
+                liveArtist.status === 'like')
+            ) {
+              acc.push({
+                artist: liveArtist,
+                upcomingCount: item.upcomingCount,
+                pastCount: item.pastCount,
+                nearestUpcomingDistanceKm: item.nearestUpcomingDistanceKm,
+                nearestUpcomingCity: item.nearestUpcomingCity,
+                matchScore: 0,
+                rankScore: computeArtistRankScore(item, liveArtist, 0),
+              });
+            }
+            return acc;
+          }, [])
           .sort((a, b) => {
             if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
             return a.artist.name.localeCompare(b.artist.name);
@@ -909,13 +954,14 @@ export function executeGlobalSearch(
       const eligibleEvents: IndexedEvent[] = [];
 
       for (const item of index.events) {
-        if (onlyFestivals && item.event.kind !== 'festival') continue;
+        const liveEvent = selectorInput.eventsById[item.event.id] ?? item.event;
+        if (onlyFestivals && liveEvent.kind !== 'festival') continue;
         if (item.isPast && !includePast) {
           hiddenPastEventCount += 1;
-          if (item.event.kind === 'festival') hiddenPastFestivalCount += 1;
+          if (liveEvent.kind === 'festival') hiddenPastFestivalCount += 1;
           continue;
         }
-        if (!includePast && item.event.intent === 'passed') continue;
+        if (!includePast && liveEvent.intent === 'passed') continue;
         eligibleEvents.push(item);
       }
 
@@ -969,6 +1015,7 @@ export function executeGlobalSearch(
   const matchedArtists: SearchArtistResult[] = [];
   for (const item of index.artists) {
     if (!matchesAllTokensStrict(item.allNorm, tokens)) continue;
+    const liveArtist = selectorInput.artistsById[item.artist.id] ?? item.artist;
     const matchScore = computePrimaryMatchScore(
       normQuery,
       tokens,
@@ -977,13 +1024,13 @@ export function executeGlobalSearch(
       item.secondaryNorm
     );
     matchedArtists.push({
-      artist: item.artist,
+      artist: liveArtist,
       upcomingCount: item.upcomingCount,
       pastCount: item.pastCount,
       nearestUpcomingDistanceKm: item.nearestUpcomingDistanceKm,
       nearestUpcomingCity: item.nearestUpcomingCity,
       matchScore,
-      rankScore: computeArtistRankScore(item, matchScore),
+      rankScore: computeArtistRankScore(item, liveArtist, matchScore),
     });
   }
 
@@ -994,15 +1041,16 @@ export function executeGlobalSearch(
       if (!matchesAllTokensFuzzy(item.allNorm, item.primaryWords, tokens)) {
         continue;
       }
+      const liveArtist = selectorInput.artistsById[item.artist.id] ?? item.artist;
       const matchScore = 26;
       matchedArtists.push({
-        artist: item.artist,
+        artist: liveArtist,
         upcomingCount: item.upcomingCount,
         pastCount: item.pastCount,
         nearestUpcomingDistanceKm: item.nearestUpcomingDistanceKm,
         nearestUpcomingCity: item.nearestUpcomingCity,
         matchScore,
-        rankScore: computeArtistRankScore(item, matchScore),
+        rankScore: computeArtistRankScore(item, liveArtist, matchScore),
       });
     }
   }

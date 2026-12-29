@@ -29,6 +29,7 @@ export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 export function navigateToRadar(): void {
   if (!navigationRef.isReady()) return;
+  if (navigationRef.getCurrentRoute()?.name === 'Radar') return;
   navigationRef.navigate('Radar');
 }
 

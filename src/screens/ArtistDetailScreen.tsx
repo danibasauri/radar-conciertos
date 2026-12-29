@@ -8,6 +8,7 @@ import {
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, {
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -37,6 +38,7 @@ import {
 } from '../scoring';
 import {
   useAppActions,
+  useArtistById,
   useScoringSelectorInput,
 } from '../state/AppStateContext';
 import { useAudioPreviewActions } from '../state/AudioPreviewContext';
@@ -438,9 +440,12 @@ export const ArtistDetailScreen: React.FC = () => {
   const { setArtistStatus, toggleArtistStatus, toggleEventIntent } =
     useAppActions();
   const selectorInput = useScoringSelectorInput();
+  const deferredSelectorInput = useDeferredValue(selectorInput);
   const { toggleArtistPreview } = useAudioPreviewActions();
 
-  const artist = selectorInput.artistsById[route.params.artistId];
+  const artist =
+    useArtistById(route.params.artistId) ??
+    selectorInput.artistsById[route.params.artistId];
   const todayKey = useMemo(() => getTodayDateKey(), []);
   const [scoreModalVisible, setScoreModalVisible] = useState(false);
   const [bioExpanded, setBioExpanded] = useState(false);
@@ -477,13 +482,14 @@ export const ArtistDetailScreen: React.FC = () => {
   }, [navigation, artist?.name]);
 
   const allArtistEvents = useMemo(
-    () => selectEventsForArtist(selectorInput, route.params.artistId),
-    [selectorInput, route.params.artistId]
+    () => selectEventsForArtist(deferredSelectorInput, route.params.artistId),
+    [deferredSelectorInput, route.params.artistId]
   );
 
   const scoreExplanation = useMemo(
-    () => selectArtistScoreExplanation(selectorInput, route.params.artistId),
-    [selectorInput, route.params.artistId]
+    () =>
+      selectArtistScoreExplanation(deferredSelectorInput, route.params.artistId),
+    [deferredSelectorInput, route.params.artistId]
   );
 
   const { upcomingEvents, pastEvents } = useMemo(() => {
@@ -542,7 +548,8 @@ export const ArtistDetailScreen: React.FC = () => {
     ({ item }: { item: ScoredEvent }) => (
       <EventCard
         scored={item}
-        homeCity={selectorInput.homeLocation.city}
+        homeCity={deferredSelectorInput.homeLocation.city}
+        hideAudioPreview
         onPressEvent={handleOpenEvent}
         onPressArtist={handleOpenArtist}
         onPressVenue={handleOpenVenue}
@@ -551,7 +558,7 @@ export const ArtistDetailScreen: React.FC = () => {
       />
     ),
     [
-      selectorInput.homeLocation.city,
+      deferredSelectorInput.homeLocation.city,
       handleOpenEvent,
       handleOpenArtist,
       handleOpenVenue,

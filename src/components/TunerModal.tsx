@@ -617,8 +617,9 @@ const TunerModalContent: React.FC = () => {
       }
     }
     if (!user.onboardingCompleted) {
-      completeOnboarding();
+      // Navigate behind the still-opaque modal so dismissal slides smoothly straight onto Radar
       navigateToRadar();
+      completeOnboarding();
     } else {
       closeTuner();
     }

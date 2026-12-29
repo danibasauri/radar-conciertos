@@ -110,24 +110,69 @@ export function parseExplicitDislikedTags(raw?: string): Set<string> {
   return result;
 }
 
-export function buildTagProfile(context: ScoringContext): TagProfile {
-  const positiveWeights = new Map<string, number>();
-  const mutedArtistTags = new Map<string, Set<string>>();
+// Cached catalog IDF specificity table keyed by `catalogVersion` (tags never change on status/intent taps)
+let cachedIdfVersion = -1;
+let cachedTagSpecificity: Map<string, number> = new Map();
+
+function getOrBuildTagSpecificity(
+  context: ScoringContext
+): Map<string, number> {
+  if (
+    context.catalogVersion !== undefined &&
+    context.catalogVersion > 0 &&
+    cachedIdfVersion === context.catalogVersion
+  ) {
+    return cachedTagSpecificity;
+  }
+
   const docFreq = new Map<string, number>();
   let totalTaggedArtists = 0;
 
   for (const artist of Object.values(context.artistsById)) {
-    if (artist.tags.length > 0) {
-      totalTaggedArtists += 1;
-      const seenForDoc = new Set<string>();
-      for (const rawTag of artist.tags) {
-        const key = normalizeTag(rawTag);
-        if (!key || seenForDoc.has(key)) continue;
-        seenForDoc.add(key);
-        docFreq.set(key, (docFreq.get(key) ?? 0) + 1);
-      }
+    if (artist.tags.length === 0) continue;
+    totalTaggedArtists += 1;
+    const seenForDoc = new Set<string>();
+    for (const rawTag of artist.tags) {
+      const key = normalizeTag(rawTag);
+      if (!key || seenForDoc.has(key)) continue;
+      seenForDoc.add(key);
+      docFreq.set(key, (docFreq.get(key) ?? 0) + 1);
     }
+  }
 
+  // IDF-based specificity multiplier in [0.25, 1.0] for real catalogs (>= 50 tagged artists):
+  // generic tags (electronic on 58% of catalog) give a soft nudge, niche tags (uk-garage, post-punk) get full weight.
+  const tagSpecificity = new Map<string, number>();
+  if (totalTaggedArtists >= MIN_IDF_CATALOG_SIZE) {
+    for (const [key, df] of docFreq.entries()) {
+      const idf = Math.log((totalTaggedArtists + 1) / (df + 1));
+      const mult = Math.max(0.25, Math.min(1.0, idf / 3.2));
+      tagSpecificity.set(key, mult);
+    }
+  }
+
+  if (context.catalogVersion !== undefined && context.catalogVersion > 0) {
+    cachedIdfVersion = context.catalogVersion;
+    cachedTagSpecificity = tagSpecificity;
+  }
+  return tagSpecificity;
+}
+
+export function buildTagProfile(context: ScoringContext): TagProfile {
+  const positiveWeights = new Map<string, number>();
+  const mutedArtistTags = new Map<string, Set<string>>();
+  const tagSpecificity = getOrBuildTagSpecificity(context);
+
+  const ratedArtists: Iterable<Artist> = context.ratedArtistIds
+    ? (function* () {
+        for (const id of context.ratedArtistIds!) {
+          const artist = context.artistsById[id];
+          if (artist) yield artist;
+        }
+      })()
+    : Object.values(context.artistsById);
+
+  for (const artist of ratedArtists) {
     if (artist.status === 'love' || artist.status === 'like') {
       const weight = artist.status === 'love' ? 2 : 1;
       const seenForArtist = new Set<string>();
@@ -166,17 +211,6 @@ export function buildTagProfile(context: ScoringContext): TagProfile {
   for (const tagSet of mutedArtistTags.values()) {
     for (const key of tagSet) {
       mutedCounts.set(key, (mutedCounts.get(key) ?? 0) + 1);
-    }
-  }
-
-  // IDF-based specificity multiplier in [0.25, 1.0] for real catalogs (>= 50 tagged artists):
-  // generic tags (electronic on 58% of catalog) give a soft nudge, niche tags (uk-garage, post-punk) get full weight.
-  const tagSpecificity = new Map<string, number>();
-  if (totalTaggedArtists >= MIN_IDF_CATALOG_SIZE) {
-    for (const [key, df] of docFreq.entries()) {
-      const idf = Math.log((totalTaggedArtists + 1) / (df + 1));
-      const mult = Math.max(0.25, Math.min(1.0, idf / 3.2));
-      tagSpecificity.set(key, mult);
     }
   }
 

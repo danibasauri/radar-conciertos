@@ -141,17 +141,24 @@ export function resolveFestivalSeriesId(event: Event): string | null {
   return null;
 }
 
+const NORMALIZE_GRAPH_KEY_CACHE_MAX = 20000;
+const normalizeGraphKeyCache = new Map<string, string>();
+
 export function normalizeArtistGraphKey(name: string): string {
+  const cached = normalizeGraphKeyCache.get(name);
+  if (cached !== undefined) return cached;
   const base = normalizeTag(name)
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!base) return '';
-  if (base.startsWith('the ') && base.length > 7) {
-    return base.slice(4);
+  const result =
+    !base ? '' : base.startsWith('the ') && base.length > 7 ? base.slice(4) : base;
+  if (normalizeGraphKeyCache.size >= NORMALIZE_GRAPH_KEY_CACHE_MAX) {
+    normalizeGraphKeyCache.clear();
   }
-  return base;
+  normalizeGraphKeyCache.set(name, result);
+  return result;
 }
 
 function getSimilarRankWeight(rankIndex: number): number {
@@ -268,6 +275,16 @@ export function computeArtistSimilarAffinity(
       mutedArtists: [],
       hasMutedConflict: false,
     };
+  }
+
+  // Reuse per-scoring-pass artist result when the same artist appears across multiple events/days
+  if (prepared.similarAffinityCacheWeights !== weights) {
+    prepared.similarAffinityCache = new Map();
+    prepared.similarAffinityCacheWeights = weights;
+  }
+  const cachedSimilar = prepared.similarAffinityCache?.get(artist.id);
+  if (cachedSimilar) {
+    return cachedSimilar;
   }
 
   const artistKey = normalizeArtistGraphKey(artist.name);
@@ -452,7 +469,7 @@ export function computeArtistSimilarAffinity(
     mutedList.length > 0 &&
     (directPositive.size > 0 || mutedList.length === 1);
 
-  return {
+  const result: ArtistSimilarAffinityResult = {
     similarPoints,
     similarNegativePoints,
     directPoints,
@@ -462,82 +479,49 @@ export function computeArtistSimilarAffinity(
     mutedArtists: mutedList.slice(0, 3),
     hasMutedConflict,
   };
+  prepared.similarAffinityCache?.set(artist.id, result);
+  return result;
 }
 
-/**
- * Builds a 1-hop artist-to-artist co-billing graph from focused bills (2..15 artists)
- * so neutral artists who share club nights / showcases / support bills with the user's
- * `love` or `like` artists receive a micro-scene proximity boost on their other dates.
- * Huge eclectic festivals (> 15 acts) are intentionally excluded to avoid cross-genre noise.
- */
-export function buildCoBillingIndex(
+interface FocusedBillGroup {
+  eventId: string;
+  artistIds: string[];
+  tightness: number;
+}
+
+let cachedCoBillingCatalogVersion = -1;
+let cachedFocusedBillsByArtist = new Map<string, FocusedBillGroup[]>();
+
+function getOrBuildFocusedBillsByArtist(
   context: ScoringContext
-): Map<string, CoBillingLink[]> {
-  const linksByArtist = new Map<string, CoBillingLink[]>();
-
-  // Quick exit if user has no loved/liked artists yet (O(R) when ratedArtistIds is provided)
-  let hasAnySeed = false;
-  if (context.ratedArtistIds) {
-    for (const id of context.ratedArtistIds) {
-      const artist = context.artistsById[id];
-      if (artist && (artist.status === 'love' || artist.status === 'like')) {
-        hasAnySeed = true;
-        break;
-      }
-    }
-  } else {
-    for (const artist of Object.values(context.artistsById)) {
-      if (artist.status === 'love' || artist.status === 'like') {
-        hasAnySeed = true;
-        break;
-      }
-    }
+): Map<string, FocusedBillGroup[]> {
+  if (
+    context.catalogVersion !== undefined &&
+    context.catalogVersion > 0 &&
+    cachedCoBillingCatalogVersion === context.catalogVersion
+  ) {
+    return cachedFocusedBillsByArtist;
   }
-  if (!hasAnySeed) return linksByArtist;
 
-  const processBillGroup = (eventId: string, artistIds: string[]) => {
+  const byArtist = new Map<string, FocusedBillGroup[]>();
+  const registerGroup = (eventId: string, artistIds: string[]) => {
     const k = artistIds.length;
     if (k < 2 || k > MAX_FOCUSED_COBILLING_LINEUP) return;
-
-    const seeds: Array<{ artist: Artist; weight: number }> = [];
-    const targets: Artist[] = [];
-
+    const group: FocusedBillGroup = {
+      eventId,
+      artistIds,
+      tightness: 1 / Math.sqrt(k - 1),
+    };
     for (const id of artistIds) {
-      const artist = context.artistsById[id];
-      if (!artist || artist.status === 'muted') continue;
-      if (artist.status === 'love') {
-        seeds.push({ artist, weight: 1.0 });
-      } else if (artist.status === 'like') {
-        seeds.push({ artist, weight: 0.6 });
-      } else {
-        targets.push(artist);
-      }
-    }
-
-    if (seeds.length === 0 || targets.length === 0) return;
-
-    const billTightness = 1 / Math.sqrt(k - 1);
-    for (const target of targets) {
-      let list = linksByArtist.get(target.id);
-      if (!list) {
-        list = [];
-        linksByArtist.set(target.id, list);
-      }
-      for (const seed of seeds) {
-        list.push({
-          seedArtistId: seed.artist.id,
-          seedArtistName: seed.artist.name,
-          weight: seed.weight * billTightness,
-          eventId,
-        });
-      }
+      const list = byArtist.get(id);
+      if (list) list.push(group);
+      else byArtist.set(id, [group]);
     }
   };
 
   for (const event of context.allEvents) {
     if (event.hidden || event.lineup.length < 2) continue;
 
-    // If festival/event has per-day lineup splits, evaluate each day as its own focused bill
     let hasDaySplits = false;
     for (const entry of event.lineup) {
       if (entry.day) {
@@ -558,14 +542,145 @@ export function buildCoBillingIndex(
         set.add(entry.artistId);
       }
       for (const idSet of byDay.values()) {
-        processBillGroup(event.id, Array.from(idSet));
+        registerGroup(event.id, Array.from(idSet));
       }
     } else {
       const uniqueIds = new Set<string>();
       for (const entry of event.lineup) {
         uniqueIds.add(entry.artistId);
       }
-      processBillGroup(event.id, Array.from(uniqueIds));
+      registerGroup(event.id, Array.from(uniqueIds));
+    }
+  }
+
+  if (context.catalogVersion !== undefined && context.catalogVersion > 0) {
+    cachedCoBillingCatalogVersion = context.catalogVersion;
+    cachedFocusedBillsByArtist = byArtist;
+  }
+  return byArtist;
+}
+
+/**
+ * Builds a 1-hop artist-to-artist co-billing graph from focused bills (2..15 artists)
+ * so neutral artists who share club nights / showcases / support bills with the user's
+ * `love` or `like` artists receive a micro-scene proximity boost on their other dates.
+ * Huge eclectic festivals (> 15 acts) are intentionally excluded to avoid cross-genre noise.
+ */
+export function buildCoBillingIndex(
+  context: ScoringContext
+): Map<string, CoBillingLink[]> {
+  const linksByArtist = new Map<string, CoBillingLink[]>();
+
+  // Quick exit & seed list (O(R) when ratedArtistIds is provided)
+  const seedIds: string[] = [];
+  if (context.ratedArtistIds) {
+    for (const id of context.ratedArtistIds) {
+      const artist = context.artistsById[id];
+      if (artist && (artist.status === 'love' || artist.status === 'like')) {
+        seedIds.push(id);
+      }
+    }
+  } else {
+    for (const artist of Object.values(context.artistsById)) {
+      if (artist.status === 'love' || artist.status === 'like') {
+        seedIds.push(artist.id);
+      }
+    }
+  }
+  if (seedIds.length === 0) return linksByArtist;
+
+  const processGroup = (
+    eventId: string,
+    artistIds: string[],
+    billTightness: number
+  ) => {
+    const seeds: Array<{ artist: Artist; weight: number }> = [];
+    const targets: Artist[] = [];
+
+    for (const id of artistIds) {
+      const artist = context.artistsById[id];
+      if (!artist || artist.status === 'muted') continue;
+      if (artist.status === 'love') {
+        seeds.push({ artist, weight: 1.0 });
+      } else if (artist.status === 'like') {
+        seeds.push({ artist, weight: 0.6 });
+      } else {
+        targets.push(artist);
+      }
+    }
+
+    if (seeds.length === 0 || targets.length === 0) return;
+
+    for (const target of targets) {
+      let list = linksByArtist.get(target.id);
+      if (!list) {
+        list = [];
+        linksByArtist.set(target.id, list);
+      }
+      for (const seed of seeds) {
+        list.push({
+          seedArtistId: seed.artist.id,
+          seedArtistName: seed.artist.name,
+          weight: seed.weight * billTightness,
+          eventId,
+        });
+      }
+    }
+  };
+
+  // Fast O(R * billsPerSeed) path using catalog-version-cached focused bill index
+  if (context.catalogVersion !== undefined && context.catalogVersion > 0) {
+    const focusedBillsByArtist = getOrBuildFocusedBillsByArtist(context);
+    const visitedGroups = new Set<FocusedBillGroup>();
+    for (const seedId of seedIds) {
+      const groups = focusedBillsByArtist.get(seedId);
+      if (!groups) continue;
+      for (const group of groups) {
+        if (visitedGroups.has(group)) continue;
+        visitedGroups.add(group);
+        processGroup(group.eventId, group.artistIds, group.tightness);
+      }
+    }
+    return linksByArtist;
+  }
+
+  for (const event of context.allEvents) {
+    if (event.hidden || event.lineup.length < 2) continue;
+
+    let hasDaySplits = false;
+    for (const entry of event.lineup) {
+      if (entry.day) {
+        hasDaySplits = true;
+        break;
+      }
+    }
+
+    if (hasDaySplits) {
+      const byDay = new Map<string, Set<string>>();
+      for (const entry of event.lineup) {
+        const key = entry.day ?? '__all__';
+        let set = byDay.get(key);
+        if (!set) {
+          set = new Set<string>();
+          byDay.set(key, set);
+        }
+        set.add(entry.artistId);
+      }
+      for (const idSet of byDay.values()) {
+        const ids = Array.from(idSet);
+        if (ids.length >= 2 && ids.length <= MAX_FOCUSED_COBILLING_LINEUP) {
+          processGroup(event.id, ids, 1 / Math.sqrt(ids.length - 1));
+        }
+      }
+    } else {
+      const uniqueIds = new Set<string>();
+      for (const entry of event.lineup) {
+        uniqueIds.add(entry.artistId);
+      }
+      const ids = Array.from(uniqueIds);
+      if (ids.length >= 2 && ids.length <= MAX_FOCUSED_COBILLING_LINEUP) {
+        processGroup(event.id, ids, 1 / Math.sqrt(ids.length - 1));
+      }
     }
   }
 

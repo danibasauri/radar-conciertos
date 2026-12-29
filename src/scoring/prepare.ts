@@ -29,12 +29,42 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
   const interestedSignals: PreparedSignalEvent[] = [];
   const passedSignals: PreparedSignalEvent[] = [];
   const passedArtistIds = new Set<string>();
+  const interestedSignalArtistIds = new Set<string>();
+  const interestedSignalAllTags = new Set<string>();
   const attendedFestivalEntriesBySeries = new Map<
     string,
     AttendedFestivalEntry[]
   >();
 
-  for (const signalEvent of context.allEvents) {
+  // Fast O(I) signal event iteration when intent indices are available
+  const hasIntentIndices =
+    context.interestedEventIds !== undefined &&
+    context.attendedEventIds !== undefined &&
+    context.passedEventIds !== undefined;
+
+  const signalEventCandidates: Iterable<typeof context.allEvents[number]> = hasIntentIndices
+    ? (function* () {
+        const byId = new Map<string, typeof context.allEvents[number]>();
+        const totalIntents =
+          context.interestedEventIds!.size +
+          context.attendedEventIds!.size +
+          context.passedEventIds!.size;
+        if (totalIntents === 0) return;
+        for (const ev of context.allEvents) {
+          if (
+            context.interestedEventIds!.has(ev.id) ||
+            context.attendedEventIds!.has(ev.id) ||
+            context.passedEventIds!.has(ev.id)
+          ) {
+            byId.set(ev.id, ev);
+            if (byId.size >= totalIntents) break;
+          }
+        }
+        yield* byId.values();
+      })()
+    : context.allEvents;
+
+  for (const signalEvent of signalEventCandidates) {
     if (
       signalEvent.intent !== 'interested' &&
       signalEvent.intent !== 'passed' &&
@@ -139,6 +169,12 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
         artistNormalizedTags,
         allNormalizedTags,
       });
+      for (const id of artistIds) {
+        interestedSignalArtistIds.add(id);
+      }
+      for (const tag of allNormalizedTags) {
+        interestedSignalAllTags.add(tag);
+      }
     } else if (signalEvent.lineup.length <= 2) {
       passedSignals.push({
         id: signalEvent.id,
@@ -163,6 +199,8 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
     interestedSignals,
     passedSignals,
     passedArtistIds,
+    interestedSignalArtistIds,
+    interestedSignalAllTags,
     attendedFestivalEntriesBySeries,
   };
 }
@@ -203,6 +241,31 @@ export function computeArtistIntentCalibration(
     isTargetTravel && prepared.passedArtistIds.has(targetArtist.id);
 
   if (prepared.interestedSignals.length === 0 && !shouldCheckPassed) {
+    return {
+      intentPoints: 0,
+      artistIntentPoints: 0,
+      sceneIntentPoints: 0,
+      travelPassPenaltyPoints: 0,
+    };
+  }
+
+  // Fast O(1) bailout when target artist isn't in any interested/attended signal
+  // and shares zero tags with all interested/attended signals combined.
+  let canMatchInterested = prepared.interestedSignalArtistIds.has(targetArtist.id);
+  if (
+    !canMatchInterested &&
+    targetArtist.tags.length > 0 &&
+    prepared.interestedSignalAllTags.size > 0
+  ) {
+    for (let i = 0; i < targetArtist.tags.length; i += 1) {
+      const key = normalizeTag(targetArtist.tags[i]);
+      if (key && prepared.interestedSignalAllTags.has(key)) {
+        canMatchInterested = true;
+        break;
+      }
+    }
+  }
+  if (!canMatchInterested && !shouldCheckPassed) {
     return {
       intentPoints: 0,
       artistIntentPoints: 0,

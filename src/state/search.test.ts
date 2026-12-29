@@ -721,3 +721,34 @@ test('trait-based radar levels unlock 1-2 levels in tutorial and keep ample ceil
   assert.ok(powerLevel.level < powerLevel.maxLevel, 'power user must still have headroom');
   assert.equal(powerLevel.unlockedCount, 7);
 });
+
+test('buildSearchIndex caches by catalogVersion while executeGlobalSearch resolves live artist/event changes', () => {
+  const fixture = createInput();
+  const input1: SelectorInput = {
+    ...fixture,
+    catalogVersion: 42,
+  };
+  const index1 = buildSearchIndex(input1, TODAY_KEY);
+
+  // Vote on an artist without changing catalogVersion (simulates rating from ArtistDetail and pressing back)
+  const target = fixture.artistsById['a-ezezez'] ?? Object.values(fixture.artistsById)[0];
+  const updatedArtist: Artist = { ...target, status: 'love' };
+  const input2: SelectorInput = {
+    ...input1,
+    artistsById: {
+      ...input1.artistsById,
+      [target.id]: updatedArtist,
+    },
+  };
+  const index2 = buildSearchIndex(input2, TODAY_KEY);
+  assert.equal(index1, index2, 'cached SearchIndex must be reused across status votes');
+
+  const res = executeGlobalSearch(index2, input2, target.name, { scope: 'artists' });
+  const hit = res.artists.find((r) => r.artist.id === target.id);
+  assert.ok(hit, 'expected target artist in search results');
+  assert.equal(hit!.artist.status, 'love', 'executeGlobalSearch must reflect live artist status');
+
+  // Structural catalog change increments catalogVersion and rebuilds index
+  const index3 = buildSearchIndex({ ...input2, catalogVersion: 43 }, TODAY_KEY);
+  assert.notEqual(index2, index3, 'SearchIndex must rebuild when catalogVersion increments');
+});

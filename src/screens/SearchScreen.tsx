@@ -34,6 +34,7 @@ import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import {
   useAppActions,
+  useArtistById,
   useScoringSelectorInput,
 } from '../state/AppStateContext';
 import {
@@ -135,7 +136,8 @@ interface ArtistResultRowProps {
 
 const ArtistResultRow = React.memo<ArtistResultRowProps>(
   ({ item, includePast, onPressArtist, onToggleArtistStatus }) => {
-    const { artist, upcomingCount, pastCount, nearestUpcomingCity } = item;
+    const { upcomingCount, pastCount, nearestUpcomingCity } = item;
+    const artist = useArtistById(item.artist.id) ?? item.artist;
     const isMuted = artist.status === 'muted';
     const dotColor = getArtistStatusDotColor(artist);
 
@@ -381,6 +383,8 @@ export const SearchScreen: React.FC = () => {
     toggleEventIntent,
   } = useAppActions();
   const selectorInput = useScoringSelectorInput();
+  // Defer search re-execution across votes & back-navigation so transitions and button taps stay instant
+  const deferredSelectorInput = useDeferredValue(selectorInput);
 
   const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const listRef = useRef<FlatList<SearchListItem> | null>(null);
@@ -453,18 +457,17 @@ export const SearchScreen: React.FC = () => {
     () =>
       buildSearchIndex(
         {
-          artistsById: selectorInput.artistsById,
-          venuesById: selectorInput.venuesById,
-          eventsById: selectorInput.eventsById,
-          homeLocation: selectorInput.homeLocation,
+          artistsById: deferredSelectorInput.artistsById,
+          venuesById: deferredSelectorInput.venuesById,
+          eventsById: deferredSelectorInput.eventsById,
+          homeLocation: deferredSelectorInput.homeLocation,
+          catalogVersion: deferredSelectorInput.catalogVersion,
         },
         todayKey
       ),
     [
-      selectorInput.artistsById,
-      selectorInput.venuesById,
-      selectorInput.eventsById,
-      selectorInput.homeLocation,
+      deferredSelectorInput.catalogVersion,
+      deferredSelectorInput.homeLocation,
       todayKey,
     ]
   );
@@ -487,16 +490,16 @@ export const SearchScreen: React.FC = () => {
 
   const searchResults = useMemo(
     () =>
-      executeGlobalSearch(searchIndex, selectorInput, deferredQuery, {
+      executeGlobalSearch(searchIndex, deferredSelectorInput, deferredQuery, {
         includePast: effectiveIncludePast,
         scope,
       }),
-    [searchIndex, selectorInput, deferredQuery, effectiveIncludePast, scope]
+    [searchIndex, deferredSelectorInput, deferredQuery, effectiveIncludePast, scope]
   );
 
   const learnedTags = useMemo(
-    () => selectLearnedTagsProfile(selectorInput),
-    [selectorInput]
+    () => selectLearnedTagsProfile(deferredSelectorInput),
+    [deferredSelectorInput]
   );
 
   const exploreTags = useMemo(() => {

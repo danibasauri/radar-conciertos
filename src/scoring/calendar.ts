@@ -143,6 +143,12 @@ export function groupEventsByDay(
     if (event.hidden) continue;
     if (!options?.includePassed && event.intent === 'passed') continue;
 
+    // Fast string pre-check skips past archive festivals before expanding date arrays
+    if (options?.fromDateKey) {
+      const endKey = (event.endsAt ?? event.startsAt).slice(0, 10);
+      if (endKey && endKey < options.fromDateKey) continue;
+    }
+
     const dateKeys = getEventDateKeys(event);
     const totalDays = dateKeys.length;
     if (totalDays === 0) continue;

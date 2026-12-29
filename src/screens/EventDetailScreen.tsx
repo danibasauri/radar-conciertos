@@ -8,6 +8,7 @@ import {
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, {
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -39,6 +40,8 @@ import {
 } from '../scoring';
 import {
   useAppActions,
+  useArtistById,
+  useEventById,
   useScoringSelectorInput,
 } from '../state/AppStateContext';
 import { selectScoredEventById } from '../state/selectors';
@@ -108,19 +111,52 @@ interface LineupArtistCardProps {
   onChangeStatus: (artistId: string, status: ArtistStatus) => void;
 }
 
+function areLineupCardPropsEqual(
+  prev: Readonly<LineupArtistCardProps>,
+  next: Readonly<LineupArtistCardProps>
+): boolean {
+  if (
+    prev.showDays !== next.showDays ||
+    prev.showRoleBadge !== next.showRoleBadge ||
+    prev.onPressArtist !== next.onPressArtist ||
+    prev.onChangeStatus !== next.onChangeStatus
+  ) {
+    return false;
+  }
+  const a = prev.row;
+  const b = next.row;
+  if (a === b) return true;
+  if (
+    a.artist.id !== b.artist.id ||
+    a.artist.status !== b.artist.status ||
+    a.artist.name !== b.artist.name ||
+    a.artist.tags !== b.artist.tags ||
+    a.role !== b.role ||
+    a.contributionPoints !== b.contributionPoints ||
+    a.days.length !== b.days.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.days.length; i += 1) {
+    if (a.days[i] !== b.days[i]) return false;
+  }
+  return true;
+}
+
 const LineupArtistCard = React.memo<LineupArtistCardProps>(
   ({ row, showDays, showRoleBadge, onPressArtist, onChangeStatus }) => {
-    const { artist, role, days, contributionPoints } = row;
-    const isMuted = artist.status === 'muted';
+    const liveArtist = useArtistById(row.artist.id) ?? row.artist;
+    const { role, days, contributionPoints } = row;
+    const isMuted = liveArtist.status === 'muted';
     return (
       <View style={[styles.artistCard, isMuted && styles.artistCardMuted]}>
         <Pressable
-          onPress={() => onPressArtist(artist.id)}
+          onPress={() => onPressArtist(liveArtist.id)}
           style={({ pressed }) => [styles.artistCardTop, pressed && styles.pressed]}
         >
           <View style={styles.artistInfo}>
             <View style={styles.artistNameRow}>
-              <Text style={styles.artistName}>{artist.name}</Text>
+              <Text style={styles.artistName}>{liveArtist.name}</Text>
               {showRoleBadge && role === 'headliner' && (
                 <View style={styles.rolePill}>
                   <Text style={styles.rolePillText}>Headliner</Text>
@@ -135,9 +171,9 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
               )}
             </View>
 
-            {artist.tags.length > 0 && (
+            {liveArtist.tags.length > 0 && (
               <Text style={styles.artistTags} numberOfLines={1}>
-                {artist.tags.slice(0, 4).join(' · ')}
+                {liveArtist.tags.slice(0, 4).join(' · ')}
               </Text>
             )}
           </View>
@@ -155,7 +191,7 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
                   {formatSignedPoints(contributionPoints)}
                 </Text>
               )}
-            <ArtistPreviewButton artistName={artist.name} size="sm" />
+            <ArtistPreviewButton artistName={liveArtist.name} size="sm" />
             <Ionicons
               name="chevron-forward"
               size={15}
@@ -164,16 +200,17 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
           </View>
         </Pressable>
 
-        <ArtistPreviewInlineBar artistNames={artist.name} />
+        <ArtistPreviewInlineBar artistNames={liveArtist.name} />
 
         <ArtistStatusBar
           compact
-          status={artist.status}
-          onChange={(nextStatus) => onChangeStatus(artist.id, nextStatus)}
+          status={liveArtist.status}
+          onChange={(nextStatus) => onChangeStatus(liveArtist.id, nextStatus)}
         />
       </View>
     );
-  }
+  },
+  areLineupCardPropsEqual
 );
 
 interface ScoreBreakdownModalProps {
@@ -547,9 +584,15 @@ export const EventDetailScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { setArtistStatus, toggleEventIntent } = useAppActions();
   const selectorInput = useScoringSelectorInput();
+  // Defer heavy scoring/lineup breakdown updates while live artist/event hooks paint button taps on frame 0
+  const deferredSelectorInput = useDeferredValue(selectorInput);
 
-  const event = selectorInput.eventsById[route.params.eventId];
-  const venue = event ? selectorInput.venuesById[event.venueId] : undefined;
+  const event =
+    useEventById(route.params.eventId) ??
+    selectorInput.eventsById[route.params.eventId];
+  const venue = event
+    ? deferredSelectorInput.venuesById[event.venueId]
+    : undefined;
 
   const dayTabs = useMemo(() => {
     if (!event) return [];
@@ -622,11 +665,11 @@ export const EventDetailScreen: React.FC = () => {
   const scored = useMemo(
     () =>
       event
-        ? selectScoredEventById(selectorInput, event.id, {
+        ? selectScoredEventById(deferredSelectorInput, event.id, {
             forDay: activeDayFilter ?? undefined,
           })
         : null,
-    [selectorInput, event, activeDayFilter]
+    [deferredSelectorInput, event?.id, activeDayFilter]
   );
 
   const [imageError, setImageError] = useState(false);
@@ -668,7 +711,7 @@ export const EventDetailScreen: React.FC = () => {
     const byArtistId = new Map<string, ResolvedLineupRow>();
 
     for (const entry of entries) {
-      const artist = selectorInput.artistsById[entry.artistId];
+      const artist = deferredSelectorInput.artistsById[entry.artistId];
       if (!artist) continue;
 
       const existing = byArtistId.get(artist.id);
@@ -734,7 +777,7 @@ export const EventDetailScreen: React.FC = () => {
     }
 
     return orderedRows;
-  }, [event, activeDayFilter, lineupOrderKey, selectorInput.artistsById, scored]);
+  }, [event, activeDayFilter, lineupOrderKey, deferredSelectorInput.artistsById, scored]);
 
   const counts = useMemo(() => {
     let love = 0;
@@ -1156,9 +1199,9 @@ export const EventDetailScreen: React.FC = () => {
         data={lineupRows}
         keyExtractor={keyExtractor}
         renderItem={renderLineupRow}
-        initialNumToRender={10}
-        maxToRenderPerBatch={8}
-        windowSize={7}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
         removeClippedSubviews
       />
 

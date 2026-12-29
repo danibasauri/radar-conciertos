@@ -78,6 +78,7 @@ function buildScoringInput(
     interestedEventIds: catalog.indices.interestedEventIds,
     attendedEventIds: catalog.indices.attendedEventIds,
     passedEventIds: catalog.indices.passedEventIds,
+    catalogVersion: catalog.indices.catalogVersion,
   };
 }
 

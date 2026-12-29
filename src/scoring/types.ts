@@ -195,7 +195,12 @@ export interface PreparedScoringData {
   interestedSignals: PreparedSignalEvent[];
   passedSignals: PreparedSignalEvent[];
   passedArtistIds: Set<string>;
+  interestedSignalArtistIds: Set<string>;
+  interestedSignalAllTags: Set<string>;
   attendedFestivalEntriesBySeries: Map<string, AttendedFestivalEntry[]>;
+  /** Per-scoring-pass cache for `computeArtistSimilarAffinity` (keyed by artistId) */
+  similarAffinityCache?: Map<string, ArtistSimilarAffinityResult>;
+  similarAffinityCacheWeights?: ScoringWeights;
 }
 
 export interface ScoringContext {
@@ -207,6 +212,12 @@ export interface ScoringContext {
   dislikedStyles?: string;
   /** Optional O(1) index of non-neutral artist IDs (`love` | `like` | `muted`) */
   ratedArtistIds?: ReadonlySet<string>;
+  /** Optional O(1) indices of events with explicit user intent */
+  interestedEventIds?: ReadonlySet<string>;
+  attendedEventIds?: ReadonlySet<string>;
+  passedEventIds?: ReadonlySet<string>;
+  /** Increments only when catalog entities/structure change (never on status/intent toggles) */
+  catalogVersion?: number;
   /** Optional precomputed index reused across batch scoring calls */
   prepared?: PreparedScoringData;
 }

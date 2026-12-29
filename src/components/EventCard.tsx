@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { heatIntensityToColor, normalizeHeatIntensity } from '../scoring';
+import { useArtistById, useEventById } from '../state/AppStateContext';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
   Artist,
@@ -47,6 +48,7 @@ const MAX_INLINE_LINEUP_ARTISTS = 3;
 interface EventCardProps {
   scored: ScoredEvent | RadarDayEventItem;
   homeCity?: string;
+  hideAudioPreview?: boolean;
   onPressEvent?: (eventId: string, forDay?: string) => void;
   onPressArtist: (artistId: string) => void;
   onPressVenue?: (venueId: string) => void;
@@ -82,9 +84,55 @@ function getStatusDotColor(artist: Artist): string | null {
   return null;
 }
 
+interface EventCardLineupRowProps {
+  artist: Artist;
+  hideAudioPreview: boolean;
+  onOpenEventDetail: () => void;
+  onToggleArtistStatus: (
+    artistId: string,
+    targetStatus: ToggleableArtistStatus
+  ) => void;
+}
+
+const EventCardLineupRow = React.memo<EventCardLineupRowProps>(
+  ({ artist, hideAudioPreview, onOpenEventDetail, onToggleArtistStatus }) => {
+    const liveArtist = useArtistById(artist.id) ?? artist;
+    const dotColor = getStatusDotColor(liveArtist);
+    return (
+      <View style={styles.lineupRow}>
+        {!hideAudioPreview && (
+          <ArtistPreviewButton artistName={liveArtist.name} size="xs" />
+        )}
+
+        <Pressable
+          onPress={onOpenEventDetail}
+          style={({ pressed }) => [
+            styles.lineupArtistBtn,
+            pressed && styles.pressed,
+          ]}
+        >
+          {dotColor && (
+            <View style={[styles.miniDot, { backgroundColor: dotColor }]} />
+          )}
+          <Text style={styles.lineupArtistName} numberOfLines={1}>
+            {liveArtist.name}
+          </Text>
+        </Pressable>
+
+        <ArtistQuickActions
+          status={liveArtist.status}
+          onToggle={(target) => onToggleArtistStatus(liveArtist.id, target)}
+          variant="icons"
+        />
+      </View>
+    );
+  }
+);
+
 const EventCardInner: React.FC<EventCardProps> = ({
   scored,
   homeCity = 'Bilbao',
+  hideAudioPreview = false,
   onPressEvent,
   onPressArtist,
   onPressVenue,
@@ -92,14 +140,19 @@ const EventCardInner: React.FC<EventCardProps> = ({
   onToggleIntent,
 }) => {
   const {
-    event,
+    event: scoredEvent,
     venue,
-    primaryArtist,
+    primaryArtist: scoredPrimaryArtist,
     lineupArtists,
     score,
     distanceKm,
     breakdown,
   } = scored;
+
+  // Granular live subscriptions ensure button taps update on frame 0 even when parent scoring is deferred
+  const event = useEventById(scoredEvent.id) ?? scoredEvent;
+  const primaryArtist =
+    useArtistById(scoredPrimaryArtist.id) ?? scoredPrimaryArtist;
 
   const dayItem = isRadarDayItem(scored) ? scored : null;
   const isFestival = event.kind === 'festival';
@@ -403,7 +456,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
           </View>
 
           <View style={styles.topRightCol}>
-            {!isMultiArtist && (
+            {!isMultiArtist && !hideAudioPreview && (
               <ArtistPreviewButton artistName={primaryArtist.name} size="sm" />
             )}
             {!isPast && renderTicketControl()}
@@ -461,49 +514,29 @@ const EventCardInner: React.FC<EventCardProps> = ({
       </Pressable>
 
       {/* Barra inline de preview para conciertos de un solo artista */}
-      {!isMultiArtist && (
+      {!isMultiArtist && !hideAudioPreview && (
         <ArtistPreviewInlineBar artistNames={primaryArtist.name} />
       )}
 
       {/* Bloque multi-artista compacto (tocar en los nombres también abre el evento) */}
       {isMultiArtist && (
         <View style={styles.lineupBox}>
-          {visibleLineup.map((artist) => {
-            const dotColor = getStatusDotColor(artist);
-            return (
-              <View key={artist.id} style={styles.lineupRow}>
-                <ArtistPreviewButton artistName={artist.name} size="xs" />
+          {visibleLineup.map((artist) => (
+            <EventCardLineupRow
+              key={artist.id}
+              artist={artist}
+              hideAudioPreview={hideAudioPreview}
+              onOpenEventDetail={handleOpenEventDetail}
+              onToggleArtistStatus={onToggleArtistStatus}
+            />
+          ))}
 
-                <Pressable
-                  onPress={handleOpenEventDetail}
-                  style={({ pressed }) => [
-                    styles.lineupArtistBtn,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  {dotColor && (
-                    <View
-                      style={[styles.miniDot, { backgroundColor: dotColor }]}
-                    />
-                  )}
-                  <Text style={styles.lineupArtistName} numberOfLines={1}>
-                    {artist.name}
-                  </Text>
-                </Pressable>
-
-                <ArtistQuickActions
-                  status={artist.status}
-                  onToggle={(target) => onToggleArtistStatus(artist.id, target)}
-                  variant="icons"
-                />
-              </View>
-            );
-          })}
-
-          <ArtistPreviewInlineBar
-            artistNames={visibleLineupNames}
-            showArtistPrefix
-          />
+          {!hideAudioPreview && (
+            <ArtistPreviewInlineBar
+              artistNames={visibleLineupNames}
+              showArtistPrefix
+            />
+          )}
 
           {onPressEvent && remainingActs > 0 && (
             <Pressable
@@ -726,6 +759,7 @@ function areEventCardPropsEqual(
 ): boolean {
   if (
     prev.homeCity !== next.homeCity ||
+    Boolean(prev.hideAudioPreview) !== Boolean(next.hideAudioPreview) ||
     prev.onPressEvent !== next.onPressEvent ||
     prev.onPressArtist !== next.onPressArtist ||
     prev.onPressVenue !== next.onPressVenue ||
