@@ -2335,3 +2335,103 @@ test('Deezer similarity helpers pick highest-fan homonym match and deduplicate r
   });
   assert.deepEqual(related, ['IDLES', 'Shame', 'Yard Act']);
 });
+
+test('dedupe merges same-venue same-time showcase title duplicates and drops placeholder festival artist', () => {
+  const stageLiveVenue: Venue = {
+    id: 'v-stage-live',
+    name: 'Stage Live',
+    city: 'Bilbao',
+    country: 'España',
+    lat: 43.2627,
+    lng: -2.9349,
+    followed: false,
+  };
+
+  const assembled = assembleEventsFeed(
+    [
+      {
+        sourceId: 'kulturklik',
+        venues: [stageLiveVenue],
+        events: [
+          {
+            id: 'kk-grunge-placeholder',
+            title: 'Festival Grunge is Not Dead 2027',
+            kind: 'concert',
+            venueId: 'v-stage-live',
+            venueName: 'Stage Live',
+            municipality: 'Bilbao',
+            startsAt: '2027-01-29T19:45:00+01:00',
+            priceLabel: '15 €',
+            url: 'https://jfpromotickets.es/events/festival-grunge',
+            lineup: [
+              {
+                artistId: 'a-live-festival-grunge-is-not-dead-2027',
+                artistName: 'Festival Grunge is Not Dead 2027',
+                role: 'headliner',
+              },
+            ],
+            source: 'kulturklik',
+          },
+          {
+            id: 'kk-distinct-band',
+            title: 'Asier Gutierrez Quartet',
+            kind: 'concert',
+            venueId: 'v-stage-live',
+            venueName: 'Stage Live',
+            municipality: 'Bilbao',
+            startsAt: '2027-01-29T19:45:00+01:00',
+            lineup: [
+              {
+                artistId: 'a-live-asier-gutierrez-quartet',
+                artistName: 'Asier Gutierrez Quartet',
+                role: 'headliner',
+              },
+            ],
+            source: 'kulturklik',
+          },
+        ],
+      },
+      {
+        sourceId: 'ultrasonicos',
+        venues: [stageLiveVenue],
+        events: [
+          {
+            id: 'us-grunge-full',
+            title:
+              'Festival Grunge is Not Dead XXL con Radiobleach (tributo a Nirvana)+ Black Hole Jam + Foo Fakers + The Rooster Project',
+            kind: 'concert',
+            venueId: 'v-stage-live',
+            venueName: 'Stage Live',
+            municipality: 'Bilbao',
+            startsAt: '2027-01-29T19:45:00+01:00',
+            priceLabel: '16/20 €',
+            lineup: [
+              { artistId: 'a-live-black-hole-jam', artistName: 'Black Hole Jam' },
+              { artistId: 'a-live-radiobleach', artistName: 'Radiobleach' },
+              {
+                artistId: 'a-live-the-rooster-project',
+                artistName: 'The Rooster Project',
+              },
+              { artistId: 'a-live-foo-fakers', artistName: 'Foo Fakers' },
+            ],
+            source: 'ultrasonicos',
+          },
+        ],
+      },
+    ],
+    { now: new Date('2027-01-01T10:00:00+01:00') }
+  );
+
+  // Grunge duplicates merge into 1 event while the distinct band at the same slot stays separate
+  assert.equal(assembled.payload.events.length, 2);
+  const grunge = assembled.payload.events.find((e) =>
+    e.title.toLowerCase().includes('grunge')
+  );
+  assert.ok(grunge, 'expected merged Grunge showcase event');
+  assert.equal(grunge!.lineup.length, 4);
+  const lineupNames = grunge!.lineup.map((l) => l.artistName);
+  assert.ok(!lineupNames.some((n) => n?.includes('Festival Grunge')));
+  assert.ok(lineupNames.includes('Radiobleach'));
+  assert.ok(lineupNames.includes('Black Hole Jam'));
+  assert.equal(grunge!.url, 'https://jfpromotickets.es/events/festival-grunge');
+});

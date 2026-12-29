@@ -40,9 +40,11 @@ import {
 import {
   buildSearchIndex,
   executeGlobalSearch,
+  getCachedSearchIndex,
   normalizeSearchText,
   type SearchArtistResult,
   type SearchEventResult,
+  type SearchIndex,
   type SearchScope,
   type SearchVenueResult,
 } from '../state/search';
@@ -108,6 +110,7 @@ type SearchListItem =
   | { type: 'event'; id: string; item: SearchEventResult }
   | { type: 'remote_header'; id: string; loading: boolean }
   | { type: 'remote_artist'; id: string; name: string }
+  | { type: 'indexing'; id: string }
   | {
       type: 'empty';
       id: string;
@@ -453,24 +456,68 @@ export const SearchScreen: React.FC = () => {
     void saveSearchHistory([]);
   }, []);
 
-  const searchIndex = useMemo(
-    () =>
-      buildSearchIndex(
-        {
-          artistsById: deferredSelectorInput.artistsById,
-          venuesById: deferredSelectorInput.venuesById,
-          eventsById: deferredSelectorInput.eventsById,
-          homeLocation: deferredSelectorInput.homeLocation,
-          catalogVersion: deferredSelectorInput.catalogVersion,
-        },
-        todayKey
-      ),
-    [
-      deferredSelectorInput.catalogVersion,
-      deferredSelectorInput.homeLocation,
-      todayKey,
-    ]
+  // Instant navigation transition: read cached SearchIndex synchronously on mount, and if not built yet,
+  // build it after the screen transition settles so pressing the Search button never stalls.
+  const [searchIndex, setSearchIndex] = useState<SearchIndex | null>(() =>
+    getCachedSearchIndex(
+      {
+        homeLocation: selectorInput.homeLocation,
+        catalogVersion: selectorInput.catalogVersion,
+      },
+      todayKey
+    )
   );
+
+  const latestCatalogRef = useRef(deferredSelectorInput);
+  latestCatalogRef.current = deferredSelectorInput;
+
+  useEffect(() => {
+    const cached = getCachedSearchIndex(
+      {
+        homeLocation: deferredSelectorInput.homeLocation,
+        catalogVersion: deferredSelectorInput.catalogVersion,
+      },
+      todayKey
+    );
+    if (cached) {
+      setSearchIndex(cached);
+      return;
+    }
+
+    let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const rafId = requestAnimationFrame(() => {
+      if (cancelled) return;
+      // Wait for the fade_from_bottom screen transition to settle before indexing
+      timerId = setTimeout(() => {
+        if (cancelled) return;
+        const snap = latestCatalogRef.current;
+        const built = buildSearchIndex(
+          {
+            artistsById: snap.artistsById,
+            venuesById: snap.venuesById,
+            eventsById: snap.eventsById,
+            homeLocation: snap.homeLocation,
+            catalogVersion: snap.catalogVersion,
+          },
+          todayKey
+        );
+        if (!cancelled) {
+          setSearchIndex(built);
+        }
+      }, 180);
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [
+    deferredSelectorInput.catalogVersion,
+    deferredSelectorInput.homeLocation,
+    todayKey,
+  ]);
 
   const currentYear = useMemo(
     () => Number.parseInt(todayKey.slice(0, 4), 10),
@@ -488,14 +535,39 @@ export const SearchScreen: React.FC = () => {
 
   const effectiveIncludePast = includePast || queriedPastYear !== null;
 
-  const searchResults = useMemo(
-    () =>
-      executeGlobalSearch(searchIndex, deferredSelectorInput, deferredQuery, {
-        includePast: effectiveIncludePast,
-        scope,
-      }),
-    [searchIndex, deferredSelectorInput, deferredQuery, effectiveIncludePast, scope]
-  );
+  const searchResults = useMemo(() => {
+    if (!searchIndex) {
+      return {
+        query: deferredQuery,
+        hasQuery: deferredQuery.trim().length > 0,
+        artists: [],
+        venues: [],
+        events: [],
+        festivals: [],
+        totalArtists: 0,
+        totalVenues: 0,
+        totalEvents: 0,
+        totalFestivals: 0,
+        sectionOrder: ['artists', 'venues', 'events'] as Array<
+          'artists' | 'venues' | 'events'
+        >,
+        hiddenPastEventCount: 0,
+        hiddenPastFestivalCount: 0,
+        mentionsYear: queriedPastYear !== null,
+      };
+    }
+    return executeGlobalSearch(searchIndex, deferredSelectorInput, deferredQuery, {
+      includePast: effectiveIncludePast,
+      scope,
+    });
+  }, [
+    searchIndex,
+    deferredSelectorInput,
+    deferredQuery,
+    effectiveIncludePast,
+    scope,
+    queriedPastYear,
+  ]);
 
   const learnedTags = useMemo(
     () => selectLearnedTagsProfile(deferredSelectorInput),
@@ -512,22 +584,22 @@ export const SearchScreen: React.FC = () => {
       seen.add(tag.key);
       combined.push({ key: tag.key, label: tag.label, isPersonal: true });
     }
-    for (const tag of searchIndex.topCatalogTags) {
+    for (const tag of searchIndex?.topCatalogTags ?? []) {
       if (combined.length >= 12) break;
       if (seen.has(tag.key)) continue;
       seen.add(tag.key);
       combined.push({ key: tag.key, label: tag.label, isPersonal: false });
     }
     return combined;
-  }, [learnedTags.positive, searchIndex.topCatalogTags]);
+  }, [learnedTags.positive, searchIndex?.topCatalogTags]);
 
   const knownArtistNormNames = useMemo(() => {
     const set = new Set<string>();
-    for (const entry of searchIndex.artists) {
+    for (const entry of searchIndex?.artists ?? []) {
       if (entry.primaryNorm) set.add(entry.primaryNorm);
     }
     return set;
-  }, [searchIndex.artists]);
+  }, [searchIndex?.artists]);
 
   // Remote artist autocomplete (iTunes API + local curated fallback) for acts without gigs yet
   const shouldFetchRemoteArtists =
@@ -676,6 +748,12 @@ export const SearchScreen: React.FC = () => {
       if (exploreTags.length > 0) {
         items.push({ type: 'zero_tags', id: 'zero-tags', tags: exploreTags });
       }
+      return items;
+    }
+
+    // While the search index builds lazily right after screen transition (first open only)
+    if (!searchIndex) {
+      items.push({ type: 'indexing', id: 'indexing' });
       return items;
     }
 
@@ -1132,6 +1210,14 @@ export const SearchScreen: React.FC = () => {
               onOpenRemoteArtist={handleOpenRemoteArtist}
               onRateRemoteArtist={handleRateRemoteArtist}
             />
+          );
+
+        case 'indexing':
+          return (
+            <View style={styles.emptyBox}>
+              <ActivityIndicator size="small" color={COLORS.accent} />
+              <Text style={styles.emptySubtitle}>Preparando buscador…</Text>
+            </View>
           );
 
         case 'empty':

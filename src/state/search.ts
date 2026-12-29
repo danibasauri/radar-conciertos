@@ -413,20 +413,14 @@ interface CachedSearchIndexEntry {
 let cachedSearchIndexEntry: CachedSearchIndexEntry | null = null;
 
 /**
- * Builds a pre-normalized, memoizable search index for the entire catalog.
- * When `catalogVersion > 0` is provided, reuses the structural index across status/intent
- * votes (live artist statuses & event intents are resolved at query time in `executeGlobalSearch`).
+ * O(1) synchronous cache lookup for `SearchIndex`. Returns `null` when not yet built
+ * so `SearchScreen` can finish its navigation transition on frame 0 and build lazily after.
  */
-export function buildSearchIndex(
-  input: Pick<
-    SelectorInput,
-    'artistsById' | 'venuesById' | 'eventsById' | 'homeLocation' | 'catalogVersion'
-  >,
+export function getCachedSearchIndex(
+  input: Pick<SelectorInput, 'homeLocation' | 'catalogVersion'>,
   todayKey: string
-): SearchIndex {
-  const { artistsById, venuesById, eventsById, homeLocation, catalogVersion } =
-    input;
-
+): SearchIndex | null {
+  const { homeLocation, catalogVersion } = input;
   if (
     catalogVersion !== undefined &&
     catalogVersion > 0 &&
@@ -439,6 +433,26 @@ export function buildSearchIndex(
   ) {
     return cachedSearchIndexEntry.index;
   }
+  return null;
+}
+
+/**
+ * Builds a pre-normalized, memoizable search index for the entire catalog.
+ * When `catalogVersion > 0` is provided, reuses the structural index across status/intent
+ * votes (live artist statuses & event intents are resolved at query time in `executeGlobalSearch`).
+ */
+export function buildSearchIndex(
+  input: Pick<
+    SelectorInput,
+    'artistsById' | 'venuesById' | 'eventsById' | 'homeLocation' | 'catalogVersion'
+  >,
+  todayKey: string
+): SearchIndex {
+  const cached = getCachedSearchIndex(input, todayKey);
+  if (cached) return cached;
+
+  const { artistsById, venuesById, eventsById, homeLocation, catalogVersion } =
+    input;
 
   const venueDistances = new Map<string, number>();
   for (const venue of Object.values(venuesById)) {

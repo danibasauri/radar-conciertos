@@ -68,16 +68,51 @@ import {
 } from './tuner/tunerShared';
 
 /**
- * Lightweight visibility gate so TunerModal mounts ZERO hooks, subscriptions,
- * or Modal trees while closed.
+ * Lightweight visibility gate that keeps `<Modal>` mounted during its native
+ * slide-down dismissal so closing the tutorial glides smoothly instead of snapping out.
  */
 export const TunerModal: React.FC = () => {
   const tunerModalVisible = useTunerModalVisible();
-  if (!tunerModalVisible) return null;
-  return <TunerModalContent />;
+  const [contentMounted, setContentMounted] = useState(tunerModalVisible);
+  const requestCloseRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (tunerModalVisible) {
+      setContentMounted(true);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setContentMounted(false);
+    }, 380);
+    return () => clearTimeout(timer);
+  }, [tunerModalVisible]);
+
+  if (!tunerModalVisible && !contentMounted) return null;
+
+  return (
+    <Modal
+      visible={tunerModalVisible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onDismiss={() => setContentMounted(false)}
+      onRequestClose={() => {
+        requestCloseRef.current?.();
+      }}
+    >
+      {contentMounted && (
+        <TunerModalContent requestCloseRef={requestCloseRef} />
+      )}
+    </Modal>
+  );
 };
 
-const TunerModalContent: React.FC = () => {
+interface TunerModalContentProps {
+  requestCloseRef: React.MutableRefObject<(() => void) | null>;
+}
+
+const TunerModalContent: React.FC<TunerModalContentProps> = ({
+  requestCloseRef,
+}) => {
   const store = useAppStore();
   const {
     adapters,
@@ -598,7 +633,10 @@ const TunerModalContent: React.FC = () => {
     }));
   };
 
+  const finishPendingRef = useRef(false);
+
   const handleFinish = () => {
+    if (finishPendingRef.current) return;
     stopAudioPreview();
     if (exploredLikedFestivalIds.length > 0) {
       const names = exploredLikedFestivalIds
@@ -617,13 +655,23 @@ const TunerModalContent: React.FC = () => {
       }
     }
     if (!user.onboardingCompleted) {
-      // Navigate behind the still-opaque modal so dismissal slides smoothly straight onto Radar
-      navigateToRadar();
-      completeOnboarding();
+      finishPendingRef.current = true;
+      // If triggered from another screen (e.g. Profile sandbox switch), switch back to Radar
+      // behind the still-opaque modal and let the stack settle before gliding the sheet down.
+      const switchedRoute = navigateToRadar();
+      if (switchedRoute) {
+        setTimeout(() => {
+          completeOnboarding();
+        }, 160);
+      } else {
+        completeOnboarding();
+      }
     } else {
       closeTuner();
     }
   };
+
+  requestCloseRef.current = handleFinish;
 
   const handleConfirmReset = () => {
     confirmAction(
@@ -673,18 +721,12 @@ const TunerModalContent: React.FC = () => {
     user.tunerRoundIndex + 1 >= totalRounds;
 
   return (
-    <Modal
-      visible={ui.tunerModalVisible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={handleFinish}
-    >
-      <SafeAreaView style={styles.safeArea}>
-        <MilestoneToast insideModal />
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
+    <SafeAreaView style={styles.safeArea}>
+      <MilestoneToast insideModal />
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
           {/* Header compacto */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
@@ -868,7 +910,6 @@ const TunerModalContent: React.FC = () => {
           )}
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </Modal>
   );
 };
 

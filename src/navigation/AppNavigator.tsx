@@ -27,10 +27,11 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
-export function navigateToRadar(): void {
-  if (!navigationRef.isReady()) return;
-  if (navigationRef.getCurrentRoute()?.name === 'Radar') return;
+export function navigateToRadar(): boolean {
+  if (!navigationRef.isReady()) return false;
+  if (navigationRef.getCurrentRoute()?.name === 'Radar') return false;
   navigationRef.navigate('Radar');
+  return true;
 }
 
 const NAV_THEME: Theme = {

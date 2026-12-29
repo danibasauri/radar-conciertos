@@ -655,6 +655,92 @@ function isLikelySeparateDoubleSession(a: Event, b: Event): boolean {
   return Math.abs(minsA - minsB) >= 120;
 }
 
+const SHOWCASE_TITLE_NOISE = new Set([
+  'festival',
+  'festi',
+  'fest',
+  'ciclo',
+  'concierto',
+  'kontzertua',
+  'noche',
+  'fiesta',
+  'show',
+  'gala',
+  'xxl',
+  'xl',
+  'edicion',
+  'edition',
+  'vol',
+  'parte',
+  'part',
+  'live',
+  'directo',
+  'bilbao',
+  'donostia',
+  'vitoria',
+  'gasteiz',
+  'pamplona',
+  'iruna',
+  'madrid',
+  'barcelona',
+  'con',
+  'and',
+  'the',
+  'los',
+  'las',
+  'del',
+  'de',
+  'en',
+]);
+
+function normalizeShowcaseTitleCore(title: string): {
+  clean: string;
+  tokens: string[];
+} {
+  const withoutParens = normalizeText(title)
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b20\d{2}\b/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const rawTokens = withoutParens.split(' ').filter((t) => t.length >= 2);
+  const tokens = rawTokens.filter((t) => !SHOWCASE_TITLE_NOISE.has(t));
+  return {
+    clean: tokens.join(' '),
+    tokens,
+  };
+}
+
+/**
+ * Detects when two same-venue, same-start-time listings describe the same named
+ * showcase/mini-festival (e.g. "Festival Grunge is Not Dead 2027" vs
+ * "Festival Grunge is Not Dead XXL con Radiobleach (tributo a Nirvana) + Black Hole Jam...").
+ */
+function titlesRepresentSameShowcase(titleA: string, titleB: string): boolean {
+  const a = normalizeShowcaseTitleCore(titleA);
+  const b = normalizeShowcaseTitleCore(titleB);
+  if (a.tokens.length < 2 || b.tokens.length < 2) return false;
+
+  const [shorter, longer] =
+    a.tokens.length <= b.tokens.length ? [a, b] : [b, a];
+
+  if (
+    shorter.clean.length >= 8 &&
+    hasWordBoundaryContainment(shorter.clean, longer.clean)
+  ) {
+    return true;
+  }
+
+  const longerSet = new Set(longer.tokens);
+  let shared = 0;
+  for (const token of new Set(shorter.tokens)) {
+    if (longerSet.has(token)) shared += 1;
+  }
+  const shorterUnique = new Set(shorter.tokens).size;
+  return shorterUnique >= 2 && shared >= 2 && shared / shorterUnique >= 0.8;
+}
+
 function detectDuplicateReason(a: Event, b: Event): string | null {
   const festSlot = detectFestivalSlotAbsorptionReason(a, b);
   if (festSlot) {
@@ -686,6 +772,17 @@ function detectDuplicateReason(a: Event, b: Event): string | null {
     ) >= 0.58
   ) {
     return `same-time-fuzzy-artist+${venueMatch.reason}`;
+  }
+
+  // Same concrete venue & exact same start time with overlapping showcase/festival title
+  if (
+    venueMatch.matched &&
+    !isGenericCityVenue(a) &&
+    !isGenericCityVenue(b) &&
+    a.startsAt.slice(0, 16) === b.startsAt.slice(0, 16) &&
+    titlesRepresentSameShowcase(a.title, b.title)
+  ) {
+    return `same-time-title-overlap+${venueMatch.reason}`;
   }
 
   return null;
@@ -787,9 +884,17 @@ function preferCleanerArtistName(a?: string, b?: string): string | undefined {
 }
 
 function isFestivalTitlePlaceholderLineup(event: Event): boolean {
-  if (event.kind !== 'festival' || event.lineup.length !== 1) return false;
+  if (event.lineup.length !== 1) return false;
   const sole = event.lineup[0]?.artistName ?? '';
-  return Boolean(sole) && areArtistLabelsEquivalent(sole, event.title);
+  if (!sole) return false;
+  if (event.kind === 'festival') {
+    return areArtistLabelsEquivalent(sole, event.title);
+  }
+  return (
+    /\b(?:festival|festi|ciclo|homenaje|tributo|noche\s+de|fiesta|show|gala)\b/i.test(
+      event.title
+    ) && areArtistLabelsEquivalent(sole, event.title)
+  );
 }
 
 function mergeLineups(

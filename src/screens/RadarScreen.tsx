@@ -10,8 +10,8 @@ import React, {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Animated,
+  Easing,
   FlatList,
   Modal,
   Platform,
@@ -86,6 +86,136 @@ function createEmptySection(dateKey: string): RadarDaySection {
     heatColor: heatIntensityToColor(0, false),
   };
 }
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const SKELETON_ROWS = [0, 1, 2, 3];
+
+const RadarColdBootPlaceholder: React.FC<{
+  topPadding: number;
+  bottomPadding: number;
+}> = React.memo(({ topPadding, bottomPadding }) => {
+  const pulseAnim = useRef(new Animated.Value(0)).current;
+  const shimmerAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const radarLoop = Animated.loop(
+      Animated.timing(pulseAnim, {
+        toValue: 1,
+        duration: 1800,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      })
+    );
+    const shimmerLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(shimmerAnim, {
+          toValue: 0,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ])
+    );
+    radarLoop.start();
+    shimmerLoop.start();
+    return () => {
+      radarLoop.stop();
+      shimmerLoop.stop();
+    };
+  }, [pulseAnim, shimmerAnim]);
+
+  const skeletonOpacity = shimmerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.42, 0.82],
+  });
+
+  const ring1Scale = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.65, 1.75],
+  });
+  const ring1Opacity = pulseAnim.interpolate({
+    inputRange: [0, 0.25, 1],
+    outputRange: [0, 0.55, 0],
+  });
+
+  return (
+    <View
+      style={[
+        styles.bootWrap,
+        { paddingTop: topPadding + 12, paddingBottom: bottomPadding },
+      ]}
+    >
+      <View style={styles.bootHero}>
+        <View style={styles.bootRadarOrb}>
+          <Animated.View
+            style={[
+              styles.bootRadarPulse,
+              {
+                opacity: ring1Opacity,
+                transform: [{ scale: ring1Scale }],
+              },
+            ]}
+          />
+          <View style={styles.bootRadarCore}>
+            <Ionicons name="radio-outline" size={22} color="#D8CEFF" />
+          </View>
+        </View>
+        <Text style={styles.bootTitle}>Sintonizando tu Radar…</Text>
+        <Text style={styles.bootSubtitle}>
+          Ordenando conciertos y festivales según tus gustos
+        </Text>
+      </View>
+
+      <View style={styles.bootSkeletonList}>
+        {SKELETON_ROWS.map((idx) => (
+          <Animated.View
+            key={idx}
+            style={[styles.bootSkeletonCard, { opacity: skeletonOpacity }]}
+          >
+            <View style={styles.bootSkeletonTop}>
+              <View
+                style={[
+                  styles.bootSkeletonBar,
+                  { width: idx % 2 === 0 ? '62%' : '48%', height: 15 },
+                ]}
+              />
+              <View
+                style={[styles.bootSkeletonPill, { width: 58, height: 22 }]}
+              />
+            </View>
+            <View
+              style={[
+                styles.bootSkeletonBar,
+                { width: idx % 2 === 0 ? '42%' : '54%', height: 11, opacity: 0.7 },
+              ]}
+            />
+            <View
+              style={[
+                styles.bootSkeletonBar,
+                { width: '72%', height: 11, opacity: 0.55 },
+              ]}
+            />
+            <View style={styles.bootSkeletonFooter}>
+              <View
+                style={[styles.bootSkeletonPill, { width: '46%', height: 28 }]}
+              />
+              <View style={styles.bootSkeletonDots}>
+                <View style={styles.bootSkeletonIcon} />
+                <View style={styles.bootSkeletonIcon} />
+              </View>
+            </View>
+          </Animated.View>
+        ))}
+      </View>
+    </View>
+  );
+});
 
 interface DayPageProps {
   section: RadarDaySection;
@@ -281,27 +411,27 @@ export const RadarScreen: React.FC = () => {
   const deferredSelectorInput = useDeferredValue(selectorInput);
   const showRadarTour = useShowRadarTour();
 
-  const [tourMounted, setTourMounted] = useState(false);
-  const tourAnim = useRef(new Animated.Value(0)).current;
+  const [welcomeMounted, setWelcomeMounted] = useState(false);
+  const welcomeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!showRadarTour) {
-      setTourMounted(false);
-      tourAnim.setValue(0);
+      setWelcomeMounted(false);
+      welcomeAnim.setValue(0);
       return;
     }
-    // Wait for TunerModal's native slide-down dismissal to complete so the tour fades in cleanly
+    // Wait for TunerModal's native slide-down dismissal to finish before revealing the welcome banner
     const timer = setTimeout(() => {
-      setTourMounted(true);
-      tourAnim.setValue(0);
-      Animated.timing(tourAnim, {
+      setWelcomeMounted(true);
+      welcomeAnim.setValue(0);
+      Animated.timing(welcomeAnim, {
         toValue: 1,
         duration: 240,
-        useNativeDriver: Platform.OS !== 'web',
+        useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
-    }, 380);
+    }, 420);
     return () => clearTimeout(timer);
-  }, [showRadarTour, tourAnim]);
+  }, [showRadarTour, welcomeAnim]);
 
   const pagerRef = useRef<FlatList<RadarDaySection> | null>(null);
   const selectedDateRef = useRef<string | null>(null);
@@ -309,6 +439,11 @@ export const RadarScreen: React.FC = () => {
   const lastScrolledTargetRef = useRef<{ index: number; width: number } | null>(
     null
   );
+  const frozenDayOrderRef = useRef<{
+    dateKey: string;
+    scopeSig: string;
+    ids: string[];
+  } | null>(null);
   const isUserSwipingRef = useRef(false);
   const maxDistanceKmRef = useRef<number | null>(null);
   const screenWidthRef = useRef(screenWidth);
@@ -325,11 +460,15 @@ export const RadarScreen: React.FC = () => {
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [distanceMenuOpen, setDistanceMenuOpen] = useState(false);
-  const [tourStep, setTourStep] = useState<0 | 1 | 2>(0);
 
   selectedDateRef.current = selectedDateKey;
   maxDistanceKmRef.current = maxDistanceKm;
   screenWidthRef.current = screenWidth;
+
+  const hasCatalogEvents = useMemo(
+    () => Object.keys(selectorInput.eventsById).length > 0,
+    [selectorInput.eventsById]
+  );
 
   // `selectorInput` stays frozen while TunerModal covers the screen (0 background re-renders per tap).
   // Skip scoring while initial catalog hydration runs so frame 0 paints the floating dock immediately.
@@ -342,6 +481,14 @@ export const RadarScreen: React.FC = () => {
       includeDistantNoise: true,
     });
   }, [ready, deferredSelectorInput, todayKey]);
+
+  // Keep the polished loading state visible until both hydration AND the first deferred scoring pass finish
+  // so cold boot never flashes "Sin planes" for a split second.
+  const isBootLoading =
+    !ready ||
+    (hasCatalogEvents &&
+      unfilteredDaySections.length === 0 &&
+      deferredSelectorInput.eventsById !== selectorInput.eventsById);
 
   // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on radius tap)
   const filteredDaySections = useMemo(
@@ -367,22 +514,81 @@ export const RadarScreen: React.FC = () => {
   );
   unfilteredByDateKeyRef.current = unfilteredByDateKey;
 
+  const orderScopeSig = `${maxDistanceKm ?? 'all'}::${
+    deferredSelectorInput.activeProfileSlot ?? 'main'
+  }::${deferredSelectorInput.homeLocation.city}::${
+    deferredSelectorInput.scoringWeights.distanceNearMaxPenalty
+  }::${deferredSelectorInput.scoringWeights.clubScoreDelta ?? 0}`;
+
   // Horizontal pager pages: all active days for the chosen radius, plus the currently selected
   // date inserted chronologically if it temporarily has 0 events at that radius.
+  // Also freezes the card order of the currently viewed day so liking/voting a card never makes
+  // it jump away from under the user's finger; order naturally refreshes when switching days or filters.
   const pages = useMemo<RadarDaySection[]>(() => {
+    let basePages: RadarDaySection[];
     if (activeSections.length === 0) {
-      return [createEmptySection(selectedDateKey ?? todayKey)];
-    }
-    if (
+      basePages = [createEmptySection(selectedDateKey ?? todayKey)];
+    } else if (
       !selectedDateKey ||
       activeSections.some((s) => s.dateKey === selectedDateKey)
     ) {
-      return activeSections;
+      basePages = activeSections;
+    } else {
+      const merged = [...activeSections, createEmptySection(selectedDateKey)];
+      merged.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+      basePages = merged;
     }
-    const merged = [...activeSections, createEmptySection(selectedDateKey)];
-    merged.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
-    return merged;
-  }, [activeSections, selectedDateKey, todayKey]);
+
+    const activeDate = selectedDateKey ?? basePages[0]?.dateKey;
+    if (!activeDate) return basePages;
+
+    const activeIdx = basePages.findIndex((p) => p.dateKey === activeDate);
+    if (activeIdx === -1) return basePages;
+    const activePage = basePages[activeIdx];
+    if (activePage.events.length <= 1) {
+      frozenDayOrderRef.current = {
+        dateKey: activeDate,
+        scopeSig: orderScopeSig,
+        ids: activePage.events.map((e) => e.event.id),
+      };
+      return basePages;
+    }
+
+    const frozen = frozenDayOrderRef.current;
+    if (
+      !frozen ||
+      frozen.dateKey !== activeDate ||
+      frozen.scopeSig !== orderScopeSig ||
+      frozen.ids.length === 0
+    ) {
+      frozenDayOrderRef.current = {
+        dateKey: activeDate,
+        scopeSig: orderScopeSig,
+        ids: activePage.events.map((e) => e.event.id),
+      };
+      return basePages;
+    }
+
+    const indexById = new Map(frozen.ids.map((id, i) => [id, i]));
+    const stabilizedEvents = [...activePage.events].sort((a, b) => {
+      const idxA = indexById.get(a.event.id);
+      const idxB = indexById.get(b.event.id);
+      if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+      if (idxA !== undefined) return -1;
+      if (idxB !== undefined) return 1;
+      return 0;
+    });
+
+    for (const ev of stabilizedEvents) {
+      if (!indexById.has(ev.event.id)) {
+        frozen.ids.push(ev.event.id);
+      }
+    }
+
+    const nextPages = [...basePages];
+    nextPages[activeIdx] = { ...activePage, events: stabilizedEvents };
+    return nextPages;
+  }, [activeSections, selectedDateKey, todayKey, orderScopeSig]);
 
   const pageIndexByDate = useMemo(
     () => new Map(pages.map((p, idx) => [p.dateKey, idx])),
@@ -612,7 +818,7 @@ export const RadarScreen: React.FC = () => {
 
   const dateLabel = selectedDateKey
     ? formatCompactDayHeader(selectedDateKey, todayKey)
-    : !ready
+    : isBootLoading
     ? formatCompactDayHeader(todayKey, todayKey)
     : 'Sin fechas';
   const showTodayBtn = Boolean(selectedDateKey && selectedDateKey !== todayKey);
@@ -684,10 +890,11 @@ export const RadarScreen: React.FC = () => {
     <View style={styles.root}>
       {/* Pager horizontal nativo por días con 100% pantalla libre arriba */}
       <View style={styles.contentWrap}>
-        {!ready ? (
-          <View style={styles.loadingState}>
-            <ActivityIndicator size="large" color={COLORS.accent} />
-          </View>
+        {isBootLoading ? (
+          <RadarColdBootPlaceholder
+            topPadding={listTopPadding}
+            bottomPadding={listBottomPadding}
+          />
         ) : (
           <FlatList
             ref={pagerRef}
@@ -728,7 +935,6 @@ export const RadarScreen: React.FC = () => {
             onPress={() => setCalendarOpen(true)}
             style={({ pressed }) => [
               styles.dateTrigger,
-              tourMounted && tourStep === 0 && styles.tourHighlightPill,
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
@@ -767,13 +973,7 @@ export const RadarScreen: React.FC = () => {
 
           <View style={styles.islandDivider} />
 
-          <View
-            style={
-              tourMounted && tourStep === 1
-                ? styles.tourHighlightCircle
-                : undefined
-            }
-          >
+          <View>
             <DistanceRadarButton
               rings={distanceRings}
               maxDistanceKm={maxDistanceKm}
@@ -789,7 +989,6 @@ export const RadarScreen: React.FC = () => {
           delayLongPress={420}
           style={({ pressed }) => [
             styles.searchIsland,
-            tourMounted && tourStep === 2 && styles.tourHighlightSearch,
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"
@@ -800,20 +999,20 @@ export const RadarScreen: React.FC = () => {
         </Pressable>
       </View>
 
-      {/* Mini guía rápida de 3 pasos la primera vez que llegas al Radar tras el tutorial */}
-      {tourMounted && (
+      {/* Mensaje de bienvenida único tras completar el tutorial */}
+      {welcomeMounted && (
         <Animated.View
           pointerEvents="box-none"
           style={[
             styles.tourOverlayHost,
             {
               bottom: dockBottomInset + FLOATING_DOCK_HEIGHT + 16,
-              opacity: tourAnim,
+              opacity: welcomeAnim,
               transform: [
                 {
-                  translateY: tourAnim.interpolate({
+                  translateY: welcomeAnim.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [14, 0],
+                    outputRange: [12, 0],
                   }),
                 },
               ],
@@ -823,58 +1022,37 @@ export const RadarScreen: React.FC = () => {
           <View style={styles.tourCard}>
             <View style={styles.tourHeader}>
               <View style={styles.tourBadge}>
-                <Text style={styles.tourBadgeText}>
-                  Guía rápida · {tourStep + 1}/3
-                </Text>
+                <Ionicons name="sparkles" size={11} color="#D8CEFF" />
+                <Text style={styles.tourBadgeText}>¡Radar calibrado!</Text>
               </View>
-              <Pressable onPress={markRadarTourSeen} hitSlop={8}>
-                <Text style={styles.tourSkipText}>Saltar</Text>
+              <Pressable
+                onPress={markRadarTourSeen}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar mensaje de bienvenida"
+              >
+                <Ionicons name="close" size={18} color={COLORS.textMuted} />
               </Pressable>
             </View>
 
             <Text style={styles.tourTitle}>
-              {tourStep === 0
-                ? 'Calendario y mapa de calor'
-                : tourStep === 1
-                ? 'Radar de distancia'
-                : 'Buscador y Mi Perfil'}
+              Ya puedes empezar a explorar música
             </Text>
             <Text style={styles.tourBody}>
-              {tourStep === 0
-                ? 'Toca la fecha de abajo para ver todo el mes por afinidad y saltar a los mejores días (o desliza a los lados).'
-                : tourStep === 1
-                ? 'Toca el icono de radar para alternar entre conciertos en tu ciudad, Euskadi o viajes por Europa.'
-                : 'Toca la lupa para buscar artistas, salas o festivales. Mantén pulsada la lupa para abrir tu Perfil y tu Retrato Musical.'}
+              Sigue afinando tus gustos con ❤️, 👍, 👎 o «Me cuadra» en artistas
+              y eventos para que te vayan saliendo recomendaciones cada vez más
+              personalizadas.
             </Text>
 
             <View style={styles.tourFooter}>
-              <View style={styles.tourDotsRow}>
-                {[0, 1, 2].map((idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.tourDot,
-                      idx === tourStep && styles.tourDotActive,
-                    ]}
-                  />
-                ))}
-              </View>
               <Pressable
-                onPress={() => {
-                  if (tourStep < 2) {
-                    setTourStep((s) => (s + 1) as 0 | 1 | 2);
-                  } else {
-                    markRadarTourSeen();
-                  }
-                }}
+                onPress={markRadarTourSeen}
                 style={({ pressed }) => [
                   styles.tourNextBtn,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.tourNextBtnText}>
-                  {tourStep < 2 ? 'Siguiente' : '¡Entendido!'}
-                </Text>
+                <Text style={styles.tourNextBtnText}>Empezar a explorar</Text>
               </Pressable>
             </View>
           </View>
@@ -930,10 +1108,98 @@ const styles = StyleSheet.create({
   contentWrap: {
     flex: 1,
   },
-  loadingState: {
+  bootWrap: {
     flex: 1,
+    paddingHorizontal: SPACING.md,
+  },
+  bootHero: {
+    alignItems: 'center',
+    paddingVertical: SPACING.md,
+    marginBottom: SPACING.sm,
+    gap: 6,
+  },
+  bootRadarOrb: {
+    width: 60,
+    height: 60,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 4,
+  },
+  bootRadarPulse: {
+    position: 'absolute',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 2,
+    borderColor: COLORS.accent,
+    backgroundColor: 'rgba(124, 92, 255, 0.14)',
+  },
+  bootRadarCore: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 92, 255, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bootTitle: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: COLORS.text,
+    letterSpacing: -0.2,
+  },
+  bootSubtitle: {
+    fontSize: 12.5,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+  },
+  bootSkeletonList: {
+    gap: SPACING.sm,
+  },
+  bootSkeletonCard: {
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderLeftWidth: 3.5,
+    borderLeftColor: 'rgba(124, 92, 255, 0.45)',
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 12,
+    gap: 9,
+  },
+  bootSkeletonTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  bootSkeletonBar: {
+    borderRadius: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  bootSkeletonPill: {
+    borderRadius: RADIUS.sm,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  bootSkeletonFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  bootSkeletonDots: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  bootSkeletonIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   pageContainer: {
     flex: 1,
@@ -1100,22 +1366,6 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.72,
   },
-  tourHighlightPill: {
-    borderWidth: 1.5,
-    borderColor: COLORS.accent,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accentSoft,
-  },
-  tourHighlightCircle: {
-    borderWidth: 1.5,
-    borderColor: COLORS.accent,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accentSoft,
-  },
-  tourHighlightSearch: {
-    borderColor: COLORS.accent,
-    borderWidth: 2,
-  },
   tourOverlayHost: {
     position: 'absolute',
     left: SPACING.lg,
@@ -1141,54 +1391,38 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   tourBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.accentSoft,
   },
   tourBadgeText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '800',
     color: '#D8CEFF',
   },
-  tourSkipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
   tourTitle: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '800',
     color: COLORS.text,
   },
   tourBody: {
-    fontSize: 12.5,
+    fontSize: 13,
     color: COLORS.textMuted,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   tourFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     marginTop: 4,
   },
-  tourDotsRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  tourDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.border,
-  },
-  tourDotActive: {
-    width: 18,
-    backgroundColor: COLORS.accent,
-  },
   tourNextBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.accent,
   },
