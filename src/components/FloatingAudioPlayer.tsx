@@ -40,6 +40,7 @@ import {
   ArtistQuickActions,
   type ToggleableArtistStatus,
 } from './ArtistQuickActions';
+import { BottomEdgeScrim } from './BottomEdgeScrim';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const RADAR_FLOATING_DOCK_HEIGHT = 60;
@@ -220,10 +221,14 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
   };
 
   return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={[containerStyle, animatedTransform]}
-    >
+    <>
+      {!insideModal && !isOnRadar && (
+        <BottomEdgeScrim height={floatingBottom + 86} zIndex={34} />
+      )}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[containerStyle, animatedTransform]}
+      >
       <View
         style={[
           styles.island,
@@ -472,6 +477,7 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
         ) : null}
       </View>
     </Animated.View>
+    </>
   );
 };
 
@@ -484,27 +490,29 @@ const styles = StyleSheet.create({
   },
   modalHost: {
     paddingHorizontal: SPACING.md,
-    paddingTop: 6,
+    paddingTop: 8,
     paddingBottom: 6,
     backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.10)',
   },
   island: {
     borderRadius: RADIUS.lg,
-    backgroundColor: 'rgba(20, 24, 34, 0.97)',
+    backgroundColor: COLORS.surfaceFloatingPlayer,
     borderWidth: 1,
-    borderColor: 'rgba(124, 92, 255, 0.42)',
+    borderColor: 'rgba(124, 92, 255, 0.55)',
     overflow: 'hidden',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.48,
-    shadowRadius: 16,
-    elevation: 14,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.58,
+    shadowRadius: 18,
+    elevation: 18,
   },
   islandError: {
-    borderColor: 'rgba(245, 185, 66, 0.45)',
+    borderColor: 'rgba(245, 185, 66, 0.55)',
   },
   islandMuted: {
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: COLORS.borderFloating,
   },
   progressWrap: {
     height: 2.5,
@@ -643,6 +651,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },

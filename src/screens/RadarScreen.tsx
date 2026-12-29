@@ -25,6 +25,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ToggleableArtistStatus } from '../components/ArtistQuickActions';
+import { BottomEdgeScrim } from '../components/BottomEdgeScrim';
 import {
   DISTANCE_RING_OPTIONS,
   DistanceRadarButton,
@@ -931,6 +932,17 @@ export const RadarScreen: React.FC = () => {
         )}
       </View>
 
+      {/* Velo oscuro degradado que atenúa las cards al pasar detrás del dock y del reproductor */}
+      <BottomEdgeScrim
+        height={
+          dockBottomInset +
+          FLOATING_DOCK_HEIGHT +
+          44 +
+          (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0)
+        }
+        zIndex={15}
+      />
+
       {/* Dock inferior de dos islas flotantes: [ 📅 Fecha ▴  [día] | ◎ ]   [ 🔍 ] */}
       <View
         pointerEvents="box-none"
@@ -1225,6 +1237,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    zIndex: 20,
   },
   mainIsland: {
     flex: 1,
@@ -1235,14 +1248,14 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     gap: 8,
     borderRadius: FLOATING_DOCK_HEIGHT / 2,
-    backgroundColor: 'rgba(22, 26, 34, 0.96)',
+    backgroundColor: COLORS.surfaceFloating,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.13)',
+    borderColor: COLORS.borderFloating,
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.48,
-    shadowRadius: 16,
-    elevation: 12,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.58,
+    shadowRadius: 18,
+    elevation: 18,
   },
   dateTrigger: {
     flex: 1,
@@ -1303,16 +1316,16 @@ const styles = StyleSheet.create({
     width: FLOATING_DOCK_HEIGHT,
     height: FLOATING_DOCK_HEIGHT,
     borderRadius: FLOATING_DOCK_HEIGHT / 2,
-    backgroundColor: 'rgba(22, 26, 34, 0.96)',
+    backgroundColor: COLORS.surfaceFloating,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: COLORS.borderFloating,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.48,
-    shadowRadius: 16,
-    elevation: 12,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.58,
+    shadowRadius: 18,
+    elevation: 18,
   },
   calendarModalOverlay: {
     flex: 1,
@@ -1384,7 +1397,7 @@ const styles = StyleSheet.create({
     zIndex: 40,
   },
   tourCard: {
-    backgroundColor: 'rgba(18, 22, 34, 0.97)',
+    backgroundColor: COLORS.surfaceFloating,
     borderRadius: RADIUS.lg,
     borderWidth: 1.5,
     borderColor: COLORS.accent,
@@ -1392,9 +1405,9 @@ const styles = StyleSheet.create({
     gap: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
-    elevation: 14,
+    shadowOpacity: 0.55,
+    shadowRadius: 20,
+    elevation: 18,
   },
   tourHeader: {
     flexDirection: 'row',
