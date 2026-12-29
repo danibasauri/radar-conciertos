@@ -3,6 +3,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
@@ -27,6 +28,7 @@ import type { RootStackParamList } from '../navigation/AppNavigator';
 import { heatIntensityToColor, normalizeHeatIntensity } from '../scoring';
 import {
   useAppActions,
+  useAppReady,
   useScoringSelectorInput,
   useShowRadarTour,
 } from '../state/AppStateContext';
@@ -264,6 +266,7 @@ export const RadarScreen: React.FC = () => {
     openTuner,
     markRadarTourSeen,
   } = useAppActions();
+  const ready = useAppReady();
   const selectorInput = useScoringSelectorInput({ pauseWhileTunerOpen: true });
   const showRadarTour = useShowRadarTour();
 
@@ -292,17 +295,17 @@ export const RadarScreen: React.FC = () => {
   maxDistanceKmRef.current = maxDistanceKm;
   screenWidthRef.current = screenWidth;
 
-  // `selectorInput` stays frozen while TunerModal covers the screen (0 background re-renders per tap)
-  const unfilteredDaySections = useMemo(
-    () =>
-      selectRadarByDay(selectorInput, {
-        filter: 'all',
-        maxDistanceKm: null,
-        fromDateKey: todayKey,
-        includeDistantNoise: true,
-      }),
-    [selectorInput, todayKey]
-  );
+  // `selectorInput` stays frozen while TunerModal covers the screen (0 background re-renders per tap).
+  // Skip scoring while initial catalog hydration runs so frame 0 paints the floating dock immediately.
+  const unfilteredDaySections = useMemo(() => {
+    if (!ready) return [];
+    return selectRadarByDay(selectorInput, {
+      filter: 'all',
+      maxDistanceKm: null,
+      fromDateKey: todayKey,
+      includeDistantNoise: true,
+    });
+  }, [ready, selectorInput, todayKey]);
 
   // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on radius tap)
   const filteredDaySections = useMemo(
@@ -561,6 +564,8 @@ export const RadarScreen: React.FC = () => {
 
   const dateLabel = selectedDateKey
     ? formatCompactDayHeader(selectedDateKey, todayKey)
+    : !ready
+    ? formatCompactDayHeader(todayKey, todayKey)
     : 'Sin fechas';
   const showTodayBtn = Boolean(selectedDateKey && selectedDateKey !== todayKey);
 
@@ -631,31 +636,37 @@ export const RadarScreen: React.FC = () => {
     <View style={styles.root}>
       {/* Pager horizontal nativo por días con 100% pantalla libre arriba */}
       <View style={styles.contentWrap}>
-        <FlatList
-          ref={pagerRef}
-          data={pages}
-          keyExtractor={(item) => item.dateKey}
-          horizontal
-          pagingEnabled
-          directionalLockEnabled
-          showsHorizontalScrollIndicator={false}
-          getItemLayout={(_, index) => ({
-            length: screenWidth,
-            offset: screenWidth * index,
-            index,
-          })}
-          onScrollBeginDrag={handlePagerScrollBeginDrag}
-          onScroll={handlePagerScroll}
-          onMomentumScrollEnd={handlePagerScrollEnd}
-          onContentSizeChange={handlePagerContentSizeChange}
-          onScrollToIndexFailed={handleScrollToIndexFailed}
-          scrollEventThrottle={32}
-          renderItem={renderDayPage}
-          removeClippedSubviews
-          windowSize={3}
-          initialNumToRender={1}
-          maxToRenderPerBatch={1}
-        />
+        {!ready ? (
+          <View style={styles.loadingState}>
+            <ActivityIndicator size="large" color={COLORS.accent} />
+          </View>
+        ) : (
+          <FlatList
+            ref={pagerRef}
+            data={pages}
+            keyExtractor={(item) => item.dateKey}
+            horizontal
+            pagingEnabled
+            directionalLockEnabled
+            showsHorizontalScrollIndicator={false}
+            getItemLayout={(_, index) => ({
+              length: screenWidth,
+              offset: screenWidth * index,
+              index,
+            })}
+            onScrollBeginDrag={handlePagerScrollBeginDrag}
+            onScroll={handlePagerScroll}
+            onMomentumScrollEnd={handlePagerScrollEnd}
+            onContentSizeChange={handlePagerContentSizeChange}
+            onScrollToIndexFailed={handleScrollToIndexFailed}
+            scrollEventThrottle={32}
+            renderItem={renderDayPage}
+            removeClippedSubviews
+            windowSize={3}
+            initialNumToRender={1}
+            maxToRenderPerBatch={1}
+          />
+        )}
       </View>
 
       {/* Dock inferior de dos islas flotantes: [ 📅 Fecha ▴  [día] | ◎ ]   [ 🔍 ] */}
@@ -859,6 +870,11 @@ const styles = StyleSheet.create({
   },
   contentWrap: {
     flex: 1,
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pageContainer: {
     flex: 1,

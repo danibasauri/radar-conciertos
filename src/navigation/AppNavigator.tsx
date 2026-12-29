@@ -6,14 +6,12 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ArtistDetailScreen } from '../screens/ArtistDetailScreen';
 import { EventDetailScreen } from '../screens/EventDetailScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { RadarScreen } from '../screens/RadarScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { VenueDetailScreen } from '../screens/VenueDetailScreen';
-import { useAppReady } from '../state/AppStateContext';
 import { COLORS } from '../theme';
 
 export type RootStackParamList = {
@@ -48,16 +46,6 @@ const NAV_THEME: Theme = {
 };
 
 export const AppNavigator: React.FC = () => {
-  const ready = useAppReady();
-
-  if (!ready) {
-    return (
-      <View style={styles.splash}>
-        <ActivityIndicator size="large" color={COLORS.accent} />
-      </View>
-    );
-  }
-
   return (
     <NavigationContainer ref={navigationRef} theme={NAV_THEME}>
       <Stack.Navigator
@@ -107,12 +95,3 @@ export const AppNavigator: React.FC = () => {
     </NavigationContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  splash: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

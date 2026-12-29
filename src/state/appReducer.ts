@@ -15,12 +15,11 @@ import type {
   RadarPreferences,
 } from '../types';
 import {
-  buildDerivedIndices,
   createEmptyIndices,
   createEmptyOverrides,
   DEFAULT_HOME_LOCATION,
   findArtistByIdOrName,
-  mergeSeedWithOverrides,
+  mergeSeedWithOverridesAndIndices,
   updateIndicesForArtistChange,
   updateIndicesForEventIntentChange,
 } from './appCatalogMerge';
@@ -167,11 +166,10 @@ export function appStoreReducer(
 ): AppStoreState {
   switch (action.type) {
     case 'HYDRATE': {
-      const merged = mergeSeedWithOverrides(action.bundle, action.overrides);
       const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
-      const indices = buildDerivedIndices(
-        merged.artistsById,
-        merged.eventsById,
+      const merged = mergeSeedWithOverridesAndIndices(
+        action.bundle,
+        action.overrides,
         nextCatalogVersion,
         action.todayKey
       );
@@ -190,7 +188,7 @@ export function appStoreReducer(
         eventsById: merged.eventsById,
         feedGeneratedAt: action.bundle.feed.generatedAt,
         onboardingSeedOptions: action.bundle.seedOptions,
-        indices,
+        indices: merged.indices,
       };
       const nextUser: AppUserSnapshot = {
         activeProfileSlot: action.slot,
@@ -212,11 +210,10 @@ export function appStoreReducer(
     }
 
     case 'SWITCH_PROFILE_SLOT': {
-      const merged = mergeSeedWithOverrides(action.bundle, action.overrides);
       const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
-      const indices = buildDerivedIndices(
-        merged.artistsById,
-        merged.eventsById,
+      const merged = mergeSeedWithOverridesAndIndices(
+        action.bundle,
+        action.overrides,
         nextCatalogVersion,
         action.todayKey
       );
@@ -239,7 +236,7 @@ export function appStoreReducer(
         artistsById: merged.artistsById,
         venuesById: merged.venuesById,
         eventsById: merged.eventsById,
-        indices,
+        indices: merged.indices,
       };
       const nextUser: AppUserSnapshot = {
         ...state.user,
@@ -607,11 +604,10 @@ export function appStoreReducer(
     }
 
     case 'REFRESH_FEED': {
-      const merged = mergeSeedWithOverrides(action.bundle, state.user.overrides);
       const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
-      const indices = buildDerivedIndices(
-        merged.artistsById,
-        merged.eventsById,
+      const merged = mergeSeedWithOverridesAndIndices(
+        action.bundle,
+        state.user.overrides,
         nextCatalogVersion,
         action.todayKey
       );
@@ -621,7 +617,7 @@ export function appStoreReducer(
         eventsById: merged.eventsById,
         feedGeneratedAt: action.bundle.feed.generatedAt,
         onboardingSeedOptions: action.bundle.seedOptions,
-        indices,
+        indices: merged.indices,
       };
       return commitSlices(state, state.ui, nextCatalog, state.user);
     }
@@ -699,11 +695,10 @@ export function appStoreReducer(
 
     case 'RESET_OVERRIDES': {
       const empty = createEmptyOverrides();
-      const merged = mergeSeedWithOverrides(action.bundle, empty);
       const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
-      const indices = buildDerivedIndices(
-        merged.artistsById,
-        merged.eventsById,
+      const merged = mergeSeedWithOverridesAndIndices(
+        action.bundle,
+        empty,
         nextCatalogVersion,
         action.todayKey
       );
@@ -720,7 +715,7 @@ export function appStoreReducer(
         eventsById: merged.eventsById,
         feedGeneratedAt: action.bundle.feed.generatedAt,
         onboardingSeedOptions: action.bundle.seedOptions,
-        indices,
+        indices: merged.indices,
       };
       const nextUser: AppUserSnapshot = {
         ...state.user,

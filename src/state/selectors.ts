@@ -113,6 +113,7 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     allEvents,
     homeLocation: input.homeLocation,
     dislikedStyles,
+    ratedArtistIds: input.ratedArtistIds,
   };
   const prepared = prepareScoringData(ctx);
   ctx.prepared = prepared;

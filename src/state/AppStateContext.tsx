@@ -241,19 +241,35 @@ export const AppStateProvider: React.FC<{
     [refreshLocationInternal]
   );
 
-  // Initial hydration
+  // Initial hydration: overlap disk feed read with AsyncStorage slot/overrides lookup,
+  // and yield one frame so Radar's floating bottom dock paints before catalog merging runs.
   useEffect(() => {
     let active = true;
+    const yieldForFirstPaint = () =>
+      new Promise<void>((resolve) => {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => resolve());
+        } else {
+          setTimeout(resolve, 0);
+        }
+      });
+
     async function hydrate() {
-      const activeSlot = await loadActiveProfileSlot();
-      const [seedArtists, seedOptions, cachedFeed, overrides] =
+      const slotAndOverridesPromise = loadActiveProfileSlot().then(
+        async (slot) => ({
+          slot,
+          overrides: await loadPersistedOverrides(slot),
+        })
+      );
+
+      const [seedArtists, seedOptions, cachedFeed, { slot: activeSlot, overrides }] =
         await Promise.all([
           adapters.artistSeedProvider.getSeedArtists(),
           adapters.artistSeedProvider.getOnboardingSeedOptions(),
           adapters.eventsRepository.getCachedFeed
             ? adapters.eventsRepository.getCachedFeed().catch(() => null)
             : Promise.resolve(null),
-          loadPersistedOverrides(activeSlot),
+          slotAndOverridesPromise,
         ]);
 
       if (!active) return;
@@ -267,6 +283,8 @@ export const AppStateProvider: React.FC<{
         };
         lastBundleRef.current = bundle;
         lastPersistedOverridesRef.current = overrides;
+        await yieldForFirstPaint();
+        if (!active) return;
         store.dispatch({ type: 'HYDRATE', bundle, overrides, slot: activeSlot });
         void refreshFeed();
         return;
@@ -282,6 +300,8 @@ export const AppStateProvider: React.FC<{
       };
       lastBundleRef.current = bundle;
       lastPersistedOverridesRef.current = overrides;
+      await yieldForFirstPaint();
+      if (!active) return;
       store.dispatch({ type: 'HYDRATE', bundle, overrides, slot: activeSlot });
     }
     void hydrate();

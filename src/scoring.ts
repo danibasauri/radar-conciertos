@@ -206,6 +206,8 @@ export interface ScoringContext {
   homeLocation: UserLocation;
   /** Optional explicit disliked styles text from onboarding profile */
   dislikedStyles?: string;
+  /** Optional O(1) index of non-neutral artist IDs (`love` | `like` | `muted`) */
+  ratedArtistIds?: ReadonlySet<string>;
   /** Optional precomputed index reused across batch scoring calls */
   prepared?: PreparedScoringData;
 }
@@ -651,12 +653,22 @@ function buildCoBillingIndex(
 ): Map<string, CoBillingLink[]> {
   const linksByArtist = new Map<string, CoBillingLink[]>();
 
-  // Quick exit if user has no loved/liked artists yet
+  // Quick exit if user has no loved/liked artists yet (O(R) when ratedArtistIds is provided)
   let hasAnySeed = false;
-  for (const artist of Object.values(context.artistsById)) {
-    if (artist.status === 'love' || artist.status === 'like') {
-      hasAnySeed = true;
-      break;
+  if (context.ratedArtistIds) {
+    for (const id of context.ratedArtistIds) {
+      const artist = context.artistsById[id];
+      if (artist && (artist.status === 'love' || artist.status === 'like')) {
+        hasAnySeed = true;
+        break;
+      }
+    }
+  } else {
+    for (const artist of Object.values(context.artistsById)) {
+      if (artist.status === 'love' || artist.status === 'like') {
+        hasAnySeed = true;
+        break;
+      }
     }
   }
   if (!hasAnySeed) return linksByArtist;
@@ -904,7 +916,8 @@ function getSimilarRankWeight(rankIndex: number): number {
 }
 
 function buildPreparedSimilarGraph(
-  artistsById: Record<string, Artist>
+  artistsById: Record<string, Artist>,
+  ratedArtistIds?: ReadonlySet<string>
 ): PreparedSimilarGraph {
   const ratedByKey = new Map<
     string,
@@ -919,7 +932,16 @@ function buildPreparedSimilarGraph(
     muted: 1,
   };
 
-  for (const artist of Object.values(artistsById)) {
+  const candidates: Iterable<Artist> = ratedArtistIds
+    ? (function* () {
+        for (const id of ratedArtistIds) {
+          const artist = artistsById[id];
+          if (artist) yield artist;
+        }
+      })()
+    : Object.values(artistsById);
+
+  for (const artist of candidates) {
     if (
       artist.status !== 'love' &&
       artist.status !== 'like' &&
@@ -1236,7 +1258,10 @@ function computeSimilarDirectDistanceFactor(
 export function prepareScoringData(context: ScoringContext): PreparedScoringData {
   const tagProfile = buildTagProfile(context);
   const coBillingLinksByArtist = buildCoBillingIndex(context);
-  const similarGraph = buildPreparedSimilarGraph(context.artistsById);
+  const similarGraph = buildPreparedSimilarGraph(
+    context.artistsById,
+    context.ratedArtistIds
+  );
   const venueDistanceById = new Map<string, number>();
   const interestedSignals: PreparedSignalEvent[] = [];
   const passedSignals: PreparedSignalEvent[] = [];

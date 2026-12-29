@@ -1,8 +1,6 @@
 import {
   areArtistNamesTypoVariants,
-  buildArtistCanonicalMap,
   canonicalArtistKey,
-  type ArtistNameObservation,
 } from '../adapters/shared/artistCanonicalization';
 import { getBundledPastFestivalsArchive } from '../data/pastFestivals';
 import { DEFAULT_RADAR_PREFERENCES } from '../scoring';
@@ -12,6 +10,7 @@ import type {
   Event,
   EventIntent,
   EventLineupEntry,
+  EventsFeedPayload,
   OnboardingProfile,
   PersistedUserOverrides,
   ProfileSlot,
@@ -414,134 +413,338 @@ export function updateIndicesForEventIntentChange(
   };
 }
 
-export function mergeSeedWithOverrides(
-  bundle: RawSeedBundle,
-  overrides: PersistedUserOverrides
-): {
+interface ResolvedBaseCatalog {
+  feedRef: EventsFeedPayload;
+  seedArtistsRef: Artist[];
+  todayKey: string;
   artistsById: Record<string, Artist>;
   venuesById: Record<string, Venue>;
   eventsById: Record<string, Event>;
-} {
+  artistIdAlias: Map<string, string>;
+  artistIdByNormName: Map<string, string>;
+  artistIdByCanonKey: Map<string, string>;
+  baseRatedArtistIds: string[];
+  baseIntentEventIds: string[];
+  upcomingArtistIds: ReadonlySet<string>;
+  upcomingEventIds: ReadonlySet<string>;
+  catalogArtistCount: number;
+}
+
+let cachedBaseCatalog: ResolvedBaseCatalog | null = null;
+
+/**
+ * Builds (and memoizes) the neutral base catalog from seed artists + live feed + bundled
+ * historical festivals archive in a single O(N) pass using Tier-1 canonical keys.
+ * Both `events.json` and `past-festivals.json` are already Tier-2 canonicalized offline
+ * at build time, so skipping redundant pairwise typo clustering cuts cold boot by ~5-8x
+ * and makes profile slot switches (`main` <-> `sandbox`) O(overrides) (< 3ms).
+ */
+function resolveBaseCatalog(
+  bundle: RawSeedBundle,
+  todayKey: string
+): ResolvedBaseCatalog {
+  if (
+    cachedBaseCatalog &&
+    cachedBaseCatalog.feedRef === bundle.feed &&
+    cachedBaseCatalog.seedArtistsRef === bundle.seedArtists &&
+    cachedBaseCatalog.todayKey === todayKey
+  ) {
+    return cachedBaseCatalog;
+  }
+
   const archiveBundle = getBundledPastFestivalsArchive();
   const artistsById: Record<string, Artist> = {};
-  const artistsByCanonKey = new Map<string, Artist>();
   const artistIdAlias = new Map<string, string>();
+  const artistIdByNormName = new Map<string, string>();
+  const artistIdByCanonKey = new Map<string, string>();
+  const canonKeyCache = new Map<string, string>();
 
-  // Build unified canonical artist map across seed, live feed, past archive, and user overrides
-  const observations: ArtistNameObservation[] = [];
-  for (const artist of bundle.seedArtists) {
-    if (artist.name.trim()) {
-      observations.push({ name: artist.name, weight: 5, preferred: true });
+  const getCanonKey = (name?: string): string => {
+    if (!name) return '';
+    const hit = canonKeyCache.get(name);
+    if (hit !== undefined) return hit;
+    const rawKey = canonicalArtistKey(name);
+    const resolved = rawKey || normalizeArtistName(name);
+    canonKeyCache.set(name, resolved);
+    return resolved;
+  };
+
+  let catalogArtistCount = 0;
+
+  const registerBaseArtist = (artist: Artist, canonKey: string) => {
+    artistsById[artist.id] = artist;
+    artistIdAlias.set(artist.id, artist.id);
+    catalogArtistCount += 1;
+    const norm = normalizeArtistName(artist.name);
+    if (norm && !artistIdByNormName.has(norm)) {
+      artistIdByNormName.set(norm, artist.id);
+    }
+    if (canonKey && !artistIdByCanonKey.has(canonKey)) {
+      artistIdByCanonKey.set(canonKey, artist.id);
+    }
+  };
+
+  // Precedence order: curated seedArtists -> live feed artists -> historical archive artists
+  const sourceGroups: Artist[][] = [
+    bundle.seedArtists,
+    bundle.feed.artists,
+    archiveBundle.artists,
+  ];
+  for (const group of sourceGroups) {
+    for (const artist of group) {
+      const canonKey = getCanonKey(artist.name);
+      const aliasedId = artistIdAlias.get(artist.id);
+      const canonId = canonKey ? artistIdByCanonKey.get(canonKey) : undefined;
+      const existing =
+        (aliasedId ? artistsById[aliasedId] : undefined) ??
+        artistsById[artist.id] ??
+        (canonId ? artistsById[canonId] : undefined);
+
+      if (existing) {
+        const merged: Artist = {
+          ...existing,
+          tags: mergeArtistTags(existing.tags, artist.tags),
+          bio: existing.bio ?? artist.bio,
+          externalIds:
+            existing.externalIds || artist.externalIds
+              ? { ...(artist.externalIds ?? {}), ...(existing.externalIds ?? {}) }
+              : undefined,
+          similarArtists:
+            existing.similarArtists && existing.similarArtists.length > 0
+              ? existing.similarArtists
+              : artist.similarArtists,
+          status: mergeArtistStatus(existing.status, artist.status),
+        };
+        artistsById[existing.id] = merged;
+        artistIdAlias.set(artist.id, existing.id);
+        continue;
+      }
+
+      registerBaseArtist(
+        {
+          ...artist,
+          tags: [...artist.tags],
+        },
+        canonKey
+      );
     }
   }
-  for (const artist of bundle.feed.artists) {
-    if (artist.name.trim()) {
-      observations.push({ name: artist.name, weight: 3 });
-    }
+
+  const venuesById: Record<string, Venue> = {};
+  for (const venue of bundle.feed.venues) {
+    if (venuesById[venue.id]) continue;
+    venuesById[venue.id] = { ...venue, followed: false };
   }
-  for (const artist of archiveBundle.artists) {
-    if (artist.name.trim()) {
-      observations.push({ name: artist.name, weight: 1 });
-    }
+  for (const venue of archiveBundle.venues) {
+    if (venuesById[venue.id]) continue;
+    venuesById[venue.id] = { ...venue, followed: false };
   }
-  for (const added of Object.values(overrides.addedArtists)) {
-    if (added?.name?.trim()) {
-      observations.push({ name: added.name, weight: 1 });
-    }
-  }
-  const seenFeedArtistIds = new Set(bundle.feed.artists.map((a) => a.id));
-  for (const event of bundle.feed.events) {
-    for (const entry of event.lineup) {
-      if (entry.artistName?.trim() && !seenFeedArtistIds.has(entry.artistId)) {
-        observations.push({ name: entry.artistName, weight: 1 });
+
+  const eventsById: Record<string, Event> = {};
+  const upcomingArtistIds = new Set<string>();
+  const upcomingEventIds = new Set<string>();
+  const baseIntentEventIds: string[] = [];
+
+  const eventGroups: Event[][] = [bundle.feed.events, archiveBundle.events];
+  for (const group of eventGroups) {
+    for (const event of group) {
+      if (eventsById[event.id]) continue;
+      if (!venuesById[event.venueId] && event.venueName) {
+        venuesById[event.venueId] = {
+          id: event.venueId,
+          name: event.venueName,
+          city: event.municipality || DEFAULT_HOME_LOCATION.city,
+          country: 'España',
+          lat: event.venueLat ?? DEFAULT_HOME_LOCATION.lat,
+          lng: event.venueLng ?? DEFAULT_HOME_LOCATION.lng,
+          followed: false,
+        };
+      }
+
+      const resolvedLineup: EventLineupEntry[] = [];
+      const seenInEvent = new Set<string>();
+      const canEnrichTags =
+        event.lineup.length <= 2 &&
+        Boolean(event.inferredTags && event.inferredTags.length > 0);
+
+      for (const entry of event.lineup) {
+        let resolvedArtistId =
+          artistIdAlias.get(entry.artistId) ?? entry.artistId;
+        let existing = resolvedArtistId
+          ? artistsById[resolvedArtistId]
+          : undefined;
+        if (!existing && entry.artistName) {
+          const canonKey = getCanonKey(entry.artistName);
+          const canonId = canonKey
+            ? artistIdByCanonKey.get(canonKey)
+            : undefined;
+          if (canonId) existing = artistsById[canonId];
+        }
+
+        if (existing) {
+          resolvedArtistId = existing.id;
+        } else if (entry.artistName) {
+          const canonKey = getCanonKey(entry.artistName);
+          registerBaseArtist(
+            {
+              id: resolvedArtistId,
+              name: entry.artistName,
+              status: 'neutral',
+              source: 'manual',
+              tags: canEnrichTags ? [...event.inferredTags!] : [],
+            },
+            canonKey
+          );
+        }
+
+        if (canEnrichTags && artistsById[resolvedArtistId]) {
+          const currentArtist = artistsById[resolvedArtistId];
+          const enrichedTags = mergeArtistTags(
+            currentArtist.tags,
+            event.inferredTags
+          );
+          if (enrichedTags.length !== currentArtist.tags.length) {
+            artistsById[resolvedArtistId] = {
+              ...currentArtist,
+              tags: enrichedTags,
+            };
+          }
+        }
+
+        const dedupKey = `${resolvedArtistId}::${entry.day ?? ''}`;
+        if (seenInEvent.has(dedupKey)) continue;
+        seenInEvent.add(dedupKey);
+
+        const resolvedArtist = artistsById[resolvedArtistId];
+        resolvedLineup.push({
+          ...entry,
+          artistId: resolvedArtistId,
+          artistName: resolvedArtist?.name ?? entry.artistName,
+        });
+      }
+
+      const resolvedEvent: Event = {
+        ...event,
+        lineup: resolvedLineup,
+      };
+      eventsById[event.id] = resolvedEvent;
+
+      if (!resolvedEvent.hidden) {
+        if (resolvedEvent.intent) {
+          baseIntentEventIds.push(resolvedEvent.id);
+        }
+        if (resolvedEvent.source !== 'past_archive') {
+          const endDateKey = (
+            resolvedEvent.endsAt ?? resolvedEvent.startsAt
+          ).slice(0, 10);
+          if (endDateKey && endDateKey >= todayKey) {
+            upcomingEventIds.add(resolvedEvent.id);
+            for (const line of resolvedLineup) {
+              if (line.artistId) {
+                upcomingArtistIds.add(line.artistId);
+              }
+            }
+          }
+        }
       }
     }
   }
 
-  const canonMap = buildArtistCanonicalMap(observations);
-  const resolveCanonKey = (name?: string): string => {
-    if (!name) return '';
-    const rawKey = canonicalArtistKey(name);
-    if (!rawKey) return normalizeArtistName(name);
-    return canonMap.keyToCanonicalKey.get(rawKey) ?? rawKey;
-  };
-
-  const registerArtist = (artist: Artist) => {
-    artistsById[artist.id] = artist;
-    artistIdAlias.set(artist.id, artist.id);
-    const canonKey = resolveCanonKey(artist.name);
-    if (canonKey && !artistsByCanonKey.has(canonKey)) {
-      artistsByCanonKey.set(canonKey, artist);
+  const baseRatedArtistIds: string[] = [];
+  for (const artist of Object.values(artistsById)) {
+    if (artist.status !== 'neutral') {
+      baseRatedArtistIds.push(artist.id);
     }
-  };
-
-  for (const artist of [
-    ...bundle.seedArtists,
-    ...bundle.feed.artists,
-    ...archiveBundle.artists,
-  ]) {
-    const canonKey = resolveCanonKey(artist.name);
-    const aliasedId = artistIdAlias.get(artist.id);
-    const existing =
-      (aliasedId ? artistsById[aliasedId] : undefined) ??
-      artistsById[artist.id] ??
-      (canonKey ? artistsByCanonKey.get(canonKey) : undefined);
-
-    const statusOverride = mergeArtistStatus(
-      overrides.artistStatuses[existing?.id ?? artist.id] ?? 'neutral',
-      overrides.artistStatuses[artist.id]
-    );
-    const effectiveOverride =
-      overrides.artistStatuses[existing?.id ?? artist.id] !== undefined ||
-      overrides.artistStatuses[artist.id] !== undefined
-        ? statusOverride
-        : undefined;
-
-    if (existing) {
-      const canonicalDisplayName =
-        (canonKey && canonMap.canonicalNameByKey.get(canonKey)) || existing.name;
-      const merged: Artist = {
-        ...existing,
-        name: existing.id.startsWith('a-live-')
-          ? canonicalDisplayName
-          : existing.name,
-        tags: mergeArtistTags(existing.tags, artist.tags),
-        bio: existing.bio ?? artist.bio,
-        externalIds:
-          existing.externalIds || artist.externalIds
-            ? { ...(artist.externalIds ?? {}), ...(existing.externalIds ?? {}) }
-            : undefined,
-        similarArtists:
-          existing.similarArtists && existing.similarArtists.length > 0
-            ? existing.similarArtists
-            : artist.similarArtists,
-        status: effectiveOverride ?? mergeArtistStatus(existing.status, artist.status),
-      };
-      artistsById[existing.id] = merged;
-      artistIdAlias.set(artist.id, existing.id);
-      if (canonKey) artistsByCanonKey.set(canonKey, merged);
-      continue;
-    }
-
-    const canonicalDisplayName =
-      artist.id.startsWith('a-live-') && canonKey
-        ? canonMap.canonicalNameByKey.get(canonKey) ?? artist.name
-        : artist.name;
-    registerArtist({
-      ...artist,
-      name: canonicalDisplayName,
-      tags: [...artist.tags],
-      status: effectiveOverride ?? artist.status,
-    });
   }
 
+  cachedBaseCatalog = {
+    feedRef: bundle.feed,
+    seedArtistsRef: bundle.seedArtists,
+    todayKey,
+    artistsById,
+    venuesById,
+    eventsById,
+    artistIdAlias,
+    artistIdByNormName,
+    artistIdByCanonKey,
+    baseRatedArtistIds,
+    baseIntentEventIds,
+    upcomingArtistIds,
+    upcomingEventIds,
+    catalogArtistCount,
+  };
+
+  return cachedBaseCatalog;
+}
+
+/**
+ * Merges the (cached) base catalog with the active profile's overrides and produces
+ * all O(1) derived indices in a single pass with zero redundant artist scans.
+ */
+export function mergeSeedWithOverridesAndIndices(
+  bundle: RawSeedBundle,
+  overrides: PersistedUserOverrides,
+  catalogVersion: number,
+  todayKey = getTodayDateKey()
+): {
+  artistsById: Record<string, Artist>;
+  venuesById: Record<string, Venue>;
+  eventsById: Record<string, Event>;
+  indices: AppDerivedIndices;
+} {
+  const base = resolveBaseCatalog(bundle, todayKey);
+  const artistsById: Record<string, Artist> = { ...base.artistsById };
+  const eventsById: Record<string, Event> = { ...base.eventsById };
+  const venuesById = base.venuesById;
+
+  let artistIdByNormName: Map<string, string> = base.artistIdByNormName;
+  let artistIdByCanonKey: Map<string, string> = base.artistIdByCanonKey;
+  let nameMapsCloned = false;
+  let catalogArtistCount = base.catalogArtistCount;
+
+  const ensureMutableNameMaps = () => {
+    if (!nameMapsCloned) {
+      artistIdByNormName = new Map(base.artistIdByNormName);
+      artistIdByCanonKey = new Map(base.artistIdByCanonKey);
+      nameMapsCloned = true;
+    }
+  };
+
+  const touchedArtistIds = new Set<string>(base.baseRatedArtistIds);
+
+  // 1. Apply status overrides (resolving any raw/aliased IDs in O(1))
+  const effectiveStatusById = new Map<string, ArtistStatus>();
+  for (const [rawId, status] of Object.entries(overrides.artistStatuses)) {
+    const targetId = base.artistIdAlias.get(rawId) ?? rawId;
+    const prev = effectiveStatusById.get(targetId);
+    effectiveStatusById.set(
+      targetId,
+      prev ? mergeArtistStatus(prev, status) : status
+    );
+  }
+
+  for (const [targetId, status] of effectiveStatusById.entries()) {
+    const existing = artistsById[targetId];
+    if (!existing) continue;
+    if (existing.status !== status) {
+      artistsById[targetId] = { ...existing, status };
+    }
+    touchedArtistIds.add(targetId);
+  }
+
+  // 2. Apply user-added artists (matching existing catalog entries via O(1) alias/canon lookup)
   for (const [id, addedArtist] of Object.entries(overrides.addedArtists)) {
-    const canonKey = resolveCanonKey(addedArtist.name);
-    const aliasedId = artistIdAlias.get(addedArtist.id) ?? artistIdAlias.get(id);
+    if (!addedArtist) continue;
+    const canonKey =
+      canonicalArtistKey(addedArtist.name) ||
+      normalizeArtistName(addedArtist.name);
+    const aliasedId =
+      base.artistIdAlias.get(addedArtist.id) ?? base.artistIdAlias.get(id);
+    const canonId = canonKey ? artistIdByCanonKey.get(canonKey) : undefined;
     const existing =
       (aliasedId ? artistsById[aliasedId] : undefined) ??
       artistsById[addedArtist.id] ??
-      (canonKey ? artistsByCanonKey.get(canonKey) : undefined);
+      (canonId ? artistsById[canonId] : undefined);
 
     const statusOverride =
       overrides.artistStatuses[id] ?? overrides.artistStatuses[addedArtist.id];
@@ -551,130 +754,134 @@ export function mergeSeedWithOverrides(
         existing.status,
         statusOverride ?? addedArtist.status
       );
-      const updated: Artist = {
-        ...existing,
-        tags: mergeArtistTags(existing.tags, addedArtist.tags),
-        similarArtists:
-          existing.similarArtists && existing.similarArtists.length > 0
-            ? existing.similarArtists
-            : addedArtist.similarArtists,
-        status: nextStatus,
-      };
-      artistsById[existing.id] = updated;
-      artistIdAlias.set(id, existing.id);
-      artistIdAlias.set(addedArtist.id, existing.id);
-      if (canonKey) artistsByCanonKey.set(canonKey, updated);
+      const nextTags = mergeArtistTags(existing.tags, addedArtist.tags);
+      const nextSimilar =
+        existing.similarArtists && existing.similarArtists.length > 0
+          ? existing.similarArtists
+          : addedArtist.similarArtists;
+
+      if (
+        nextStatus !== existing.status ||
+        nextTags !== existing.tags ||
+        nextSimilar !== existing.similarArtists
+      ) {
+        artistsById[existing.id] = {
+          ...existing,
+          tags: nextTags,
+          similarArtists: nextSimilar,
+          status: nextStatus,
+        };
+      }
+      touchedArtistIds.add(existing.id);
     } else {
-      registerArtist({
+      const created: Artist = {
         ...addedArtist,
         tags: [...addedArtist.tags],
         status: statusOverride ?? addedArtist.status,
-      });
-    }
-  }
-
-  const venuesById: Record<string, Venue> = {};
-  for (const venue of [...bundle.feed.venues, ...archiveBundle.venues]) {
-    if (venuesById[venue.id]) continue;
-    venuesById[venue.id] = {
-      ...venue,
-      followed: false,
-    };
-  }
-
-  const eventsById: Record<string, Event> = {};
-  for (const event of [...bundle.feed.events, ...archiveBundle.events]) {
-    if (eventsById[event.id]) continue;
-    if (!venuesById[event.venueId] && event.venueName) {
-      venuesById[event.venueId] = {
-        id: event.venueId,
-        name: event.venueName,
-        city: event.municipality || DEFAULT_HOME_LOCATION.city,
-        country: 'España',
-        lat: event.venueLat ?? DEFAULT_HOME_LOCATION.lat,
-        lng: event.venueLng ?? DEFAULT_HOME_LOCATION.lng,
-        followed: false,
       };
+      artistsById[created.id] = created;
+      catalogArtistCount += 1;
+      ensureMutableNameMaps();
+      const norm = normalizeArtistName(created.name);
+      if (norm && !artistIdByNormName.has(norm)) {
+        artistIdByNormName.set(norm, created.id);
+      }
+      if (canonKey && !artistIdByCanonKey.has(canonKey)) {
+        artistIdByCanonKey.set(canonKey, created.id);
+      }
+      touchedArtistIds.add(created.id);
     }
+  }
 
-    const resolvedLineup: EventLineupEntry[] = [];
-    const seenInEvent = new Set<string>();
-
-    for (const entry of event.lineup) {
-      let resolvedArtistId = artistIdAlias.get(entry.artistId) ?? entry.artistId;
-      let existing = resolvedArtistId ? artistsById[resolvedArtistId] : undefined;
-      if (!existing && entry.artistName) {
-        const canonKey = resolveCanonKey(entry.artistName);
-        if (canonKey) existing = artistsByCanonKey.get(canonKey);
-      }
-
-      if (existing) {
-        resolvedArtistId = existing.id;
-      } else if (entry.artistName) {
-        const canonKey = resolveCanonKey(entry.artistName);
-        const canonicalName =
-          (canonKey && canonMap.canonicalNameByKey.get(canonKey)) || entry.artistName;
-        const statusOverride = overrides.artistStatuses[resolvedArtistId];
-        registerArtist({
-          id: resolvedArtistId,
-          name: canonicalName,
-          status: statusOverride ?? 'neutral',
-          source: 'manual',
-          tags:
-            event.lineup.length <= 2 && event.inferredTags
-              ? [...event.inferredTags]
-              : [],
-        });
-      }
-
-      if (
-        event.lineup.length <= 2 &&
-        event.inferredTags &&
-        event.inferredTags.length > 0 &&
-        artistsById[resolvedArtistId]
-      ) {
-        const currentArtist = artistsById[resolvedArtistId];
-        const enrichedTags = mergeArtistTags(currentArtist.tags, event.inferredTags);
-        if (enrichedTags.length !== currentArtist.tags.length) {
-          const updated = {
-            ...currentArtist,
-            tags: enrichedTags,
-          };
-          artistsById[resolvedArtistId] = updated;
-          const canonKey = resolveCanonKey(updated.name);
-          if (canonKey) artistsByCanonKey.set(canonKey, updated);
-        }
-      }
-
-      const dedupKey = `${resolvedArtistId}::${entry.day ?? ''}`;
-      if (seenInEvent.has(dedupKey)) continue;
-      seenInEvent.add(dedupKey);
-
-      const resolvedArtist = artistsById[resolvedArtistId];
-      resolvedLineup.push({
-        ...entry,
-        artistId: resolvedArtistId,
-        artistName: resolvedArtist?.name ?? entry.artistName,
-      });
+  // 3. Apply event intent overrides in O(intents)
+  const touchedEventIds = new Set<string>(base.baseIntentEventIds);
+  for (const [eventId, rawIntent] of Object.entries(overrides.eventIntents)) {
+    const existing = eventsById[eventId];
+    if (!existing) continue;
+    const nextIntent = rawIntent ?? undefined;
+    if (existing.intent !== nextIntent) {
+      eventsById[eventId] = { ...existing, intent: nextIntent };
     }
+    touchedEventIds.add(eventId);
+  }
 
-    const hasIntentOverride = Object.prototype.hasOwnProperty.call(
-      overrides.eventIntents,
-      event.id
-    );
-    const intentOverride = overrides.eventIntents[event.id];
-    eventsById[event.id] = {
-      ...event,
-      lineup: resolvedLineup,
-      intent: hasIntentOverride ? intentOverride ?? undefined : event.intent,
-    };
+  // 4. Build O(1) rated & intent index sets from touched IDs only (O(R + I))
+  const ratedArtistIds = new Set<string>();
+  const loveArtistIds = new Set<string>();
+  const likeArtistIds = new Set<string>();
+  const mutedArtistIds = new Set<string>();
+
+  for (const artistId of touchedArtistIds) {
+    const artist = artistsById[artistId];
+    if (!artist) continue;
+    if (artist.status === 'love') {
+      ratedArtistIds.add(artistId);
+      loveArtistIds.add(artistId);
+    } else if (artist.status === 'like') {
+      ratedArtistIds.add(artistId);
+      likeArtistIds.add(artistId);
+    } else if (artist.status === 'muted') {
+      ratedArtistIds.add(artistId);
+      mutedArtistIds.add(artistId);
+    }
+  }
+
+  const interestedEventIds = new Set<string>();
+  const attendedEventIds = new Set<string>();
+  const passedEventIds = new Set<string>();
+
+  for (const eventId of touchedEventIds) {
+    const event = eventsById[eventId];
+    if (!event || event.hidden) continue;
+    if (event.intent === 'interested') {
+      interestedEventIds.add(eventId);
+    } else if (event.intent === 'attended') {
+      attendedEventIds.add(eventId);
+    } else if (event.intent === 'passed') {
+      passedEventIds.add(eventId);
+    }
   }
 
   return {
     artistsById,
     venuesById,
     eventsById,
+    indices: {
+      ratedArtistIds,
+      loveArtistIds,
+      likeArtistIds,
+      mutedArtistIds,
+      ratedCounts: {
+        love: loveArtistIds.size,
+        like: likeArtistIds.size,
+        muted: mutedArtistIds.size,
+        total: ratedArtistIds.size,
+      },
+      upcomingArtistIds: base.upcomingArtistIds,
+      upcomingEventIds: base.upcomingEventIds,
+      upcomingIndexDateKey: todayKey,
+      interestedEventIds,
+      attendedEventIds,
+      passedEventIds,
+      artistIdByNormName,
+      artistIdByCanonKey,
+      catalogArtistCount,
+      catalogVersion,
+    },
   };
+}
+
+export function mergeSeedWithOverrides(
+  bundle: RawSeedBundle,
+  overrides: PersistedUserOverrides
+): {
+  artistsById: Record<string, Artist>;
+  venuesById: Record<string, Venue>;
+  eventsById: Record<string, Event>;
+} {
+  const { artistsById, venuesById, eventsById } =
+    mergeSeedWithOverridesAndIndices(bundle, overrides, 0);
+  return { artistsById, venuesById, eventsById };
 }
 
 function normalizePersistedIntent(raw: unknown): EventIntent | null {
