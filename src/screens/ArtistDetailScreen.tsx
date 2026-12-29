@@ -549,7 +549,7 @@ export const ArtistDetailScreen: React.FC = () => {
       <EventCard
         scored={item}
         homeCity={deferredSelectorInput.homeLocation.city}
-        hideAudioPreview
+        focusedArtistId={route.params.artistId}
         onPressEvent={handleOpenEvent}
         onPressArtist={handleOpenArtist}
         onPressVenue={handleOpenVenue}
@@ -559,6 +559,7 @@ export const ArtistDetailScreen: React.FC = () => {
     ),
     [
       deferredSelectorInput.homeLocation.city,
+      route.params.artistId,
       handleOpenEvent,
       handleOpenArtist,
       handleOpenVenue,

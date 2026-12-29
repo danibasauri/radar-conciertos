@@ -48,7 +48,8 @@ const MAX_INLINE_LINEUP_ARTISTS = 3;
 interface EventCardProps {
   scored: ScoredEvent | RadarDayEventItem;
   homeCity?: string;
-  hideAudioPreview?: boolean;
+  /** When rendered inside ArtistDetailScreen, omits duplicate controls for this artist while keeping them for co-billed acts. */
+  focusedArtistId?: string;
   onPressEvent?: (eventId: string, forDay?: string) => void;
   onPressArtist: (artistId: string) => void;
   onPressVenue?: (venueId: string) => void;
@@ -86,7 +87,6 @@ function getStatusDotColor(artist: Artist): string | null {
 
 interface EventCardLineupRowProps {
   artist: Artist;
-  hideAudioPreview: boolean;
   onOpenEventDetail: () => void;
   onToggleArtistStatus: (
     artistId: string,
@@ -95,14 +95,12 @@ interface EventCardLineupRowProps {
 }
 
 const EventCardLineupRow = React.memo<EventCardLineupRowProps>(
-  ({ artist, hideAudioPreview, onOpenEventDetail, onToggleArtistStatus }) => {
+  ({ artist, onOpenEventDetail, onToggleArtistStatus }) => {
     const liveArtist = useArtistById(artist.id) ?? artist;
     const dotColor = getStatusDotColor(liveArtist);
     return (
       <View style={styles.lineupRow}>
-        {!hideAudioPreview && (
-          <ArtistPreviewButton artistName={liveArtist.name} size="xs" />
-        )}
+        <ArtistPreviewButton artistName={liveArtist.name} size="xs" />
 
         <Pressable
           onPress={onOpenEventDetail}
@@ -132,7 +130,7 @@ const EventCardLineupRow = React.memo<EventCardLineupRowProps>(
 const EventCardInner: React.FC<EventCardProps> = ({
   scored,
   homeCity = 'Bilbao',
-  hideAudioPreview = false,
+  focusedArtistId,
   onPressEvent,
   onPressArtist,
   onPressVenue,
@@ -158,6 +156,9 @@ const EventCardInner: React.FC<EventCardProps> = ({
   const isFestival = event.kind === 'festival';
   const isMultiArtist =
     isFestival || event.lineup.length > 1 || lineupArtists.length > 1;
+  const isFocusedSolo = Boolean(
+    !isMultiArtist && focusedArtistId && primaryArtist.id === focusedArtistId
+  );
   const isDemoted = (breakdown?.negativeTagPoints ?? 0) < 0 && score <= 0;
 
   const heatIntensity = normalizeHeatIntensity(score);
@@ -220,12 +221,22 @@ const EventCardInner: React.FC<EventCardProps> = ({
     ? hexToRgba(heatColor, 0.42)
     : COLORS.border;
 
+  const displayLineupSource = useMemo(
+    () =>
+      focusedArtistId
+        ? lineupArtists.filter((a) => a.id !== focusedArtistId)
+        : lineupArtists,
+    [lineupArtists, focusedArtistId]
+  );
+
   const frozenLineupOrderRef = useRef<{ key: string; ids: string[] } | null>(
     null
   );
-  const lineupOrderKey = `${event.id}::${dayItem?.dateKey ?? '__all__'}`;
+  const lineupOrderKey = `${event.id}::${dayItem?.dateKey ?? '__all__'}::${
+    focusedArtistId ?? ''
+  }`;
   const visibleLineup = useMemo(() => {
-    const initial = lineupArtists.slice(0, MAX_INLINE_LINEUP_ARTISTS);
+    const initial = displayLineupSource.slice(0, MAX_INLINE_LINEUP_ARTISTS);
     if (
       !frozenLineupOrderRef.current ||
       frozenLineupOrderRef.current.key !== lineupOrderKey
@@ -237,7 +248,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
       return initial;
     }
 
-    const byId = new Map(lineupArtists.map((a) => [a.id, a]));
+    const byId = new Map(displayLineupSource.map((a) => [a.id, a]));
     const ordered: Artist[] = [];
     const seen = new Set<string>();
     for (const id of frozenLineupOrderRef.current.ids) {
@@ -246,7 +257,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
       ordered.push(artist);
       seen.add(id);
     }
-    for (const artist of lineupArtists) {
+    for (const artist of displayLineupSource) {
       if (ordered.length >= MAX_INLINE_LINEUP_ARTISTS) break;
       if (seen.has(artist.id)) continue;
       ordered.push(artist);
@@ -254,19 +265,24 @@ const EventCardInner: React.FC<EventCardProps> = ({
       frozenLineupOrderRef.current.ids.push(artist.id);
     }
     return ordered;
-  }, [lineupArtists, lineupOrderKey]);
+  }, [displayLineupSource, lineupOrderKey]);
   const visibleLineupNames = useMemo(
     () => visibleLineup.map((a) => a.name),
     [visibleLineup]
   );
 
-  const totalUniqueLineupIds = useMemo(
-    () => new Set(event.lineup.map((e) => e.artistId)).size,
-    [event.lineup]
-  );
+  const totalUniqueLineupIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const entry of event.lineup) {
+      if (focusedArtistId && entry.artistId === focusedArtistId) continue;
+      ids.add(entry.artistId);
+    }
+    return ids.size;
+  }, [event.lineup, focusedArtistId]);
   const remainingActs = Math.max(
     0,
-    Math.max(lineupArtists.length, totalUniqueLineupIds) - visibleLineup.length
+    Math.max(displayLineupSource.length, totalUniqueLineupIds) -
+      visibleLineup.length
   );
 
   const displayTags =
@@ -456,7 +472,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
           </View>
 
           <View style={styles.topRightCol}>
-            {!isMultiArtist && !hideAudioPreview && (
+            {!isMultiArtist && !isFocusedSolo && (
               <ArtistPreviewButton artistName={primaryArtist.name} size="sm" />
             )}
             {!isPast && renderTicketControl()}
@@ -514,24 +530,30 @@ const EventCardInner: React.FC<EventCardProps> = ({
       </Pressable>
 
       {/* Barra inline de preview para conciertos de un solo artista */}
-      {!isMultiArtist && !hideAudioPreview && (
+      {!isMultiArtist && !isFocusedSolo && (
         <ArtistPreviewInlineBar artistNames={primaryArtist.name} />
       )}
 
-      {/* Bloque multi-artista compacto (tocar en los nombres también abre el evento) */}
-      {isMultiArtist && (
+      {/* Bloque multi-artista compacto (en ArtistDetail muestra solo los demás artistas del cartel) */}
+      {isMultiArtist && (visibleLineup.length > 0 || remainingActs > 0) && (
         <View style={styles.lineupBox}>
+          {focusedArtistId && visibleLineup.length > 0 && (
+            <Text style={styles.coBilledHeader}>
+              {visibleLineup.length === 1 && remainingActs === 0
+                ? 'También toca'
+                : 'También en el cartel'}
+            </Text>
+          )}
           {visibleLineup.map((artist) => (
             <EventCardLineupRow
               key={artist.id}
               artist={artist}
-              hideAudioPreview={hideAudioPreview}
               onOpenEventDetail={handleOpenEventDetail}
               onToggleArtistStatus={onToggleArtistStatus}
             />
           ))}
 
-          {!hideAudioPreview && (
+          {visibleLineupNames.length > 0 && (
             <ArtistPreviewInlineBar
               artistNames={visibleLineupNames}
               showArtistPrefix
@@ -557,7 +579,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
 
       {/* Votación compacta */}
       {isPast ? (
-        isMultiArtist ? (
+        isMultiArtist || isFocusedSolo ? (
           <View style={styles.multiIntentRow}>
             <Pressable
               onPress={() => onToggleIntent(event.id, 'attended')}
@@ -650,7 +672,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
             />
           </View>
         )
-      ) : isMultiArtist ? (
+      ) : isMultiArtist || isFocusedSolo ? (
         <View style={styles.multiIntentRow}>
           <Pressable
             onPress={() => onToggleIntent(event.id, 'interested')}
@@ -759,7 +781,7 @@ function areEventCardPropsEqual(
 ): boolean {
   if (
     prev.homeCity !== next.homeCity ||
-    Boolean(prev.hideAudioPreview) !== Boolean(next.hideAudioPreview) ||
+    prev.focusedArtistId !== next.focusedArtistId ||
     prev.onPressEvent !== next.onPressEvent ||
     prev.onPressArtist !== next.onPressArtist ||
     prev.onPressVenue !== next.onPressVenue ||
@@ -976,6 +998,13 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
     paddingTop: 6,
     gap: 5,
+  },
+  coBilledHeader: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: COLORS.textSubtle,
+    letterSpacing: 0.2,
+    marginBottom: 1,
   },
   lineupRow: {
     flexDirection: 'row',
