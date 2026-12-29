@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import { getBundledPastFestivalSeries } from '../data/pastFestivals';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { findCalibrationCandidates } from '../scoring';
@@ -24,6 +25,7 @@ import {
   useScoringSelectorInput,
   useTunerModalVisible,
 } from '../state/AppStateContext';
+import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import {
   buildScoringContext,
   selectAttendedEvents,
@@ -50,6 +52,7 @@ type ProfileTab = 'tastes' | 'events' | 'settings';
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
+  const audioPlayerActive = useIsAudioPreviewActive();
   const store = useAppStore();
   const {
     adapters,
@@ -250,7 +253,9 @@ export const ProfileScreen: React.FC = () => {
           styles.scrollContent,
           {
             paddingTop: SPACING.md,
-            paddingBottom: Math.max(insets.bottom, SPACING.xl),
+            paddingBottom:
+              Math.max(insets.bottom, SPACING.xl) +
+              (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
           },
         ]}
       >

@@ -34,7 +34,7 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
  * Native-driver GPU-animated progress bar (translateX inside overflow:hidden).
  * Zero React re-renders and zero Yoga layout passes during the entire 30s preview.
  */
-const PreviewProgressBar: React.FC<{ active: boolean }> = React.memo(
+export const PreviewProgressBar: React.FC<{ active: boolean }> = React.memo(
   ({ active }) => {
     const motion = useAudioPreviewMotion();
     const [trackWidth, setTrackWidth] = useState(0);

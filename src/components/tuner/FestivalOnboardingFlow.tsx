@@ -19,6 +19,7 @@ import type {
   UpcomingEventsByArtistKey,
 } from '../../utils/festivalOnboarding';
 import type { ToggleableArtistStatus } from '../ArtistQuickActions';
+import { FloatingAudioPlayer } from '../FloatingAudioPlayer';
 import {
   CompactArtistRow,
   FestivalArtistList,
@@ -372,6 +373,8 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
       </ScrollView>
 
       {/* Footer contextual del onboarding */}
+      <FloatingAudioPlayer insideModal />
+
       <View style={tunerSharedStyles.footer}>
         {onboardingStage === 'pick_liked' && (
           <>
@@ -410,7 +413,6 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
           <>
             <Pressable
               onPress={() => {
-                onStopAudio();
                 onChangeFestivalQuery('');
                 onSetStage('pick_liked');
                 scrollToTop();
@@ -423,7 +425,6 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
             </Pressable>
             <Pressable
               onPress={() => {
-                onStopAudio();
                 onChangeFestivalQuery('');
                 onSetStage('pick_opposite');
                 scrollToTop();
@@ -465,7 +466,6 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
           <>
             <Pressable
               onPress={() => {
-                onStopAudio();
                 onSetStage('pick_opposite');
                 scrollToTop();
               }}
@@ -490,7 +490,6 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
           <>
             <Pressable
               onPress={() => {
-                onStopAudio();
                 onSetStage('pick_liked');
                 scrollToTop();
               }}

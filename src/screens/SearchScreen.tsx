@@ -22,21 +22,20 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { slugify } from '../adapters/shared/normalization';
-import {
-  ArtistPreviewButton,
-  ArtistPreviewInlineBar,
-} from '../components/ArtistPreviewControls';
+import { ArtistPreviewButton } from '../components/ArtistPreviewControls';
 import {
   ArtistQuickActions,
   type ToggleableArtistStatus,
 } from '../components/ArtistQuickActions';
 import { EventCard } from '../components/EventCard';
+import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import {
   useAppActions,
   useArtistById,
   useScoringSelectorInput,
 } from '../state/AppStateContext';
+import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import {
   buildSearchIndex,
   executeGlobalSearch,
@@ -209,8 +208,6 @@ const ArtistResultRow = React.memo<ArtistResultRowProps>(
             variant="icons"
           />
         </View>
-
-        <ArtistPreviewInlineBar artistNames={artist.name} />
       </View>
     );
   }
@@ -304,8 +301,6 @@ const RemoteArtistRow = React.memo<RemoteArtistRowProps>(
           variant="icons"
         />
       </View>
-
-      <ArtistPreviewInlineBar artistNames={name} />
     </View>
   )
 );
@@ -386,6 +381,7 @@ export const SearchScreen: React.FC = () => {
     toggleEventIntent,
   } = useAppActions();
   const selectorInput = useScoringSelectorInput();
+  const audioPlayerActive = useIsAudioPreviewActive();
   // Defer search re-execution across votes & back-navigation so transitions and button taps stay instant
   const deferredSelectorInput = useDeferredValue(selectorInput);
 
@@ -1429,7 +1425,12 @@ export const SearchScreen: React.FC = () => {
         removeClippedSubviews
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: Math.max(insets.bottom, SPACING.xl) + SPACING.lg },
+          {
+            paddingBottom:
+              Math.max(insets.bottom, SPACING.xl) +
+              SPACING.lg +
+              (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
+          },
         ]}
       />
     </View>

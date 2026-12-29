@@ -9,10 +9,7 @@ import {
   type OnboardingFestivalSummary,
   type UpcomingEventsByArtistKey,
 } from '../../utils/festivalOnboarding';
-import {
-  ArtistPreviewButton,
-  ArtistPreviewInlineBar,
-} from '../ArtistPreviewControls';
+import { ArtistPreviewButton } from '../ArtistPreviewControls';
 import {
   ArtistQuickActions,
   type ToggleableArtistStatus,
@@ -176,8 +173,6 @@ export const CompactArtistRow: React.FC<CompactArtistRowProps> = ({
           )}
         </View>
       )}
-
-      <ArtistPreviewInlineBar artistNames={live.name} />
     </View>
   );
 };

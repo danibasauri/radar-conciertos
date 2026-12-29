@@ -24,12 +24,10 @@ import type {
   OnboardingFestivalSummary,
   UpcomingEventsByArtistKey,
 } from '../../utils/festivalOnboarding';
-import {
-  ArtistPreviewButton,
-  ArtistPreviewInlineBar,
-} from '../ArtistPreviewControls';
+import { ArtistPreviewButton } from '../ArtistPreviewControls';
 import type { ToggleableArtistStatus } from '../ArtistQuickActions';
 import { ArtistStatusBar } from '../ArtistStatusBar';
+import { FloatingAudioPlayer } from '../FloatingAudioPlayer';
 import { FestivalArtistList, FestivalGrid } from './FestivalArtistList';
 import {
   resolveLiveArtist,
@@ -438,8 +436,6 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
                       </Pressable>
                     )}
 
-                  <ArtistPreviewInlineBar artistNames={item.artist.name} />
-
                   <ArtistStatusBar
                     compact
                     status={currentStatus}
@@ -453,6 +449,8 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
           </>
         )}
       </ScrollView>
+
+      <FloatingAudioPlayer insideModal />
 
       <View style={tunerSharedStyles.footer}>
         <Pressable onPress={onFinish} style={tunerSharedStyles.secondaryBtn}>

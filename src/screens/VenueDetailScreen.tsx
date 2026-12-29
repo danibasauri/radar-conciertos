@@ -21,12 +21,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventCard } from '../components/EventCard';
+import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { haversineDistanceKm } from '../scoring';
 import {
   useAppActions,
   useScoringSelectorInput,
 } from '../state/AppStateContext';
+import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import { isEventPast } from '../state/search';
 import { selectEventsForVenue } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
@@ -43,6 +45,7 @@ export const VenueDetailScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
   const { toggleArtistStatus, toggleEventIntent } = useAppActions();
+  const audioPlayerActive = useIsAudioPreviewActive();
   const selectorInput = useScoringSelectorInput();
 
   const venue = selectorInput.venuesById[route.params.venueId];
@@ -288,7 +291,11 @@ export const VenueDetailScreen: React.FC = () => {
         style={styles.eventsList}
         contentContainerStyle={[
           styles.eventsListContent,
-          { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
+          {
+            paddingBottom:
+              Math.max(insets.bottom, SPACING.lg) +
+              (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
+          },
         ]}
         data={displayedEvents}
         keyExtractor={keyExtractor}

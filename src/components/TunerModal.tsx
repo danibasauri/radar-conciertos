@@ -280,7 +280,6 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
       targetStage?: 'rate_liked' | 'rate_opposite',
       hideRated = false
     ) => {
-      stopAudioPreview();
       const snapshot = store.getCatalogSnapshot();
       const picked = pickRelevantArtistsForFestival(festivalId, {
         artistsById: snapshot.artistsById,
@@ -303,7 +302,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
       }
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     },
-    [stopAudioPreview, store]
+    [store]
   );
 
   const handleLoadMoreFestivalArtists = useCallback(() => {
@@ -333,7 +332,6 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
   ]);
 
   const computeAndOpenFinalCheck = useCallback(() => {
-    stopAudioPreview();
     setExpandedEventsArtistId(null);
     setOnboardingStage('final_check');
     setComputingFinalCheck(true);
@@ -354,7 +352,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
       setComputingFinalCheck(false);
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     }, 30);
-  }, [exploredOppositeFestivalIds, stopAudioPreview, store]);
+  }, [exploredOppositeFestivalIds, store]);
 
   // Load current round batch (local similarArtists graph FIRST for `affinity`, real catalog first for `mixed`/`noise`)
   useEffect(() => {
@@ -600,7 +598,6 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
 
   const handleSelectMode = (nextMode: TunerLaunchMode) => {
     if (nextMode === mode) return;
-    stopAudioPreview();
     if (mode !== 'festivals') {
       recordBatchSummaryForMode(mode);
     }
@@ -613,7 +610,6 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
   };
 
   const handleAnotherRound = () => {
-    stopAudioPreview();
     if (mode === 'festivals') return;
     recordBatchSummaryForMode(mode);
 

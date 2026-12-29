@@ -27,10 +27,7 @@ import {
   isDirectTicketUrl,
   parseTicketInfo,
 } from '../utils/format';
-import {
-  ArtistPreviewButton,
-  ArtistPreviewInlineBar,
-} from './ArtistPreviewControls';
+import { ArtistPreviewButton } from './ArtistPreviewControls';
 import {
   ArtistQuickActions,
   type ToggleableArtistStatus,
@@ -266,10 +263,6 @@ const EventCardInner: React.FC<EventCardProps> = ({
     }
     return ordered;
   }, [displayLineupSource, lineupOrderKey]);
-  const visibleLineupNames = useMemo(
-    () => visibleLineup.map((a) => a.name),
-    [visibleLineup]
-  );
 
   const totalUniqueLineupIds = useMemo(() => {
     const ids = new Set<string>();
@@ -529,11 +522,6 @@ const EventCardInner: React.FC<EventCardProps> = ({
         </View>
       </Pressable>
 
-      {/* Barra inline de preview para conciertos de un solo artista */}
-      {!isMultiArtist && !isFocusedSolo && (
-        <ArtistPreviewInlineBar artistNames={primaryArtist.name} />
-      )}
-
       {/* Bloque multi-artista compacto (en ArtistDetail muestra solo los demás artistas del cartel) */}
       {isMultiArtist && (visibleLineup.length > 0 || remainingActs > 0) && (
         <View style={styles.lineupBox}>
@@ -552,13 +540,6 @@ const EventCardInner: React.FC<EventCardProps> = ({
               onToggleArtistStatus={onToggleArtistStatus}
             />
           ))}
-
-          {visibleLineupNames.length > 0 && (
-            <ArtistPreviewInlineBar
-              artistNames={visibleLineupNames}
-              showArtistPrefix
-            />
-          )}
 
           {onPressEvent && remainingActs > 0 && (
             <Pressable

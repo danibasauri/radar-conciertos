@@ -25,11 +25,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ArtistPreviewButton,
-  ArtistPreviewInlineBar,
-} from '../components/ArtistPreviewControls';
+import { ArtistPreviewButton } from '../components/ArtistPreviewControls';
 import { ArtistStatusBar } from '../components/ArtistStatusBar';
+import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import { MicroSparkBurst, PopScale } from '../components/GamificationEffects';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import {
@@ -44,6 +42,7 @@ import {
   useEventById,
   useScoringSelectorInput,
 } from '../state/AppStateContext';
+import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import { selectScoredEventById } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
@@ -199,8 +198,6 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
             />
           </View>
         </Pressable>
-
-        <ArtistPreviewInlineBar artistNames={liveArtist.name} />
 
         <ArtistStatusBar
           compact
@@ -583,6 +580,7 @@ export const EventDetailScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
   const { setArtistStatus, toggleEventIntent } = useAppActions();
+  const audioPlayerActive = useIsAudioPreviewActive();
   const selectorInput = useScoringSelectorInput();
   // Defer heavy scoring/lineup breakdown updates while live artist/event hooks paint button taps on frame 0
   const deferredSelectorInput = useDeferredValue(selectorInput);
@@ -1194,7 +1192,11 @@ export const EventDetailScreen: React.FC = () => {
         style={styles.lineupList}
         contentContainerStyle={[
           styles.lineupContent,
-          { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
+          {
+            paddingBottom:
+              Math.max(insets.bottom, SPACING.lg) +
+              (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
+          },
         ]}
         data={lineupRows}
         keyExtractor={keyExtractor}

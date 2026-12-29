@@ -24,12 +24,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ArtistPreviewButton,
-  ArtistPreviewInlineBar,
-} from '../components/ArtistPreviewControls';
+import { ArtistPreviewButton } from '../components/ArtistPreviewControls';
 import { ArtistStatusBar } from '../components/ArtistStatusBar';
 import { EventCard } from '../components/EventCard';
+import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import {
   heatIntensityToColor,
@@ -41,7 +39,10 @@ import {
   useArtistById,
   useScoringSelectorInput,
 } from '../state/AppStateContext';
-import { useAudioPreviewActions } from '../state/AudioPreviewContext';
+import {
+  useAudioPreviewActions,
+  useIsAudioPreviewActive,
+} from '../state/AudioPreviewContext';
 import { isEventPast } from '../state/search';
 import {
   selectArtistScoreExplanation,
@@ -442,6 +443,7 @@ export const ArtistDetailScreen: React.FC = () => {
   const selectorInput = useScoringSelectorInput();
   const deferredSelectorInput = useDeferredValue(selectorInput);
   const { toggleArtistPreview } = useAudioPreviewActions();
+  const audioPlayerActive = useIsAudioPreviewActive();
 
   const artist =
     useArtistById(route.params.artistId) ??
@@ -739,9 +741,6 @@ export const ArtistDetailScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* Barra inline de preview (solo aparece al reproducir, con salto 1/5) */}
-          <ArtistPreviewInlineBar artistNames={artist.name} />
-
           {/* Fila 3: valoración directa sin label redundante */}
           <ArtistStatusBar
             compact
@@ -807,7 +806,11 @@ export const ArtistDetailScreen: React.FC = () => {
         style={styles.eventsList}
         contentContainerStyle={[
           styles.eventsListContent,
-          { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
+          {
+            paddingBottom:
+              Math.max(insets.bottom, SPACING.lg) +
+              (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
+          },
         ]}
         data={displayedEvents}
         keyExtractor={keyExtractor}

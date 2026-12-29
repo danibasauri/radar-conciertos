@@ -1062,6 +1062,25 @@ export function useAudioPreviewMotion(): AudioPreviewMotionSnapshot {
 }
 
 /**
+ * Primitive boolean selector — only re-renders when the floating player mounts/unmounts.
+ */
+export function useIsAudioPreviewActive(): boolean {
+  const store = useAudioPreviewStore();
+  return useSyncExternalStore(store.subscribeControl, () => {
+    const snap = store.getControlSnapshot();
+    return snap.status !== 'idle' && Boolean(snap.activeArtistName);
+  });
+}
+
+/**
+ * Raw control snapshot for the single global `FloatingAudioPlayer`.
+ */
+export function useAudioPreviewSnapshot(): AudioPreviewControlSnapshot {
+  const store = useAudioPreviewStore();
+  return useSyncExternalStore(store.subscribeControl, store.getControlSnapshot);
+}
+
+/**
  * Full control state + actions (prefer selective hooks above in list items).
  */
 export function useAudioPreviewControl(): AudioPreviewControlValue {

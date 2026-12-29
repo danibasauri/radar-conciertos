@@ -32,6 +32,7 @@ import {
   type DistanceRingMeta,
 } from '../components/DistanceRadarWidget';
 import { EventCard } from '../components/EventCard';
+import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import { MonthHeatmapCalendar } from '../components/MonthHeatmapCalendar';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { heatIntensityToColor, normalizeHeatIntensity } from '../scoring';
@@ -41,6 +42,7 @@ import {
   useScoringSelectorInput,
   useShowRadarTour,
 } from '../state/AppStateContext';
+import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import {
   filterDaySectionsByDistance,
   selectRadarByDay,
@@ -406,6 +408,7 @@ export const RadarScreen: React.FC = () => {
     markRadarTourSeen,
   } = useAppActions();
   const ready = useAppReady();
+  const audioPlayerActive = useIsAudioPreviewActive();
   const selectorInput = useScoringSelectorInput({ pauseWhileTunerOpen: true });
   // Defer full multi-day Radar re-scoring so button taps inside EventCard paint immediately on frame 0
   const deferredSelectorInput = useDeferredValue(selectorInput);
@@ -829,7 +832,11 @@ export const RadarScreen: React.FC = () => {
 
   const dockBottomInset = Math.max(insets.bottom, 12);
   const listTopPadding = insets.top + SPACING.sm;
-  const listBottomPadding = dockBottomInset + FLOATING_DOCK_HEIGHT + 24;
+  const listBottomPadding =
+    dockBottomInset +
+    FLOATING_DOCK_HEIGHT +
+    24 +
+    (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0);
 
   const renderDayPage = useCallback(
     ({ item: section }: { item: RadarDaySection }) => {
@@ -1006,7 +1013,11 @@ export const RadarScreen: React.FC = () => {
           style={[
             styles.tourOverlayHost,
             {
-              bottom: dockBottomInset + FLOATING_DOCK_HEIGHT + 16,
+              bottom:
+                dockBottomInset +
+                FLOATING_DOCK_HEIGHT +
+                16 +
+                (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
               opacity: welcomeAnim,
               transform: [
                 {
