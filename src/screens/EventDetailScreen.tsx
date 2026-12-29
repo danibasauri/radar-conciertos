@@ -37,7 +37,10 @@ import {
   heatIntensityToColor,
   normalizeHeatIntensity,
 } from '../scoring';
-import { useAppState } from '../state/AppStateContext';
+import {
+  useAppActions,
+  useScoringSelectorInput,
+} from '../state/AppStateContext';
 import { selectScoredEventById } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
@@ -542,10 +545,11 @@ export const EventDetailScreen: React.FC = () => {
   const route = useRoute<DetailRoute>();
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
-  const { state, setArtistStatus, toggleEventIntent } = useAppState();
+  const { setArtistStatus, toggleEventIntent } = useAppActions();
+  const selectorInput = useScoringSelectorInput();
 
-  const event = state.eventsById[route.params.eventId];
-  const venue = event ? state.venuesById[event.venueId] : undefined;
+  const event = selectorInput.eventsById[route.params.eventId];
+  const venue = event ? selectorInput.venuesById[event.venueId] : undefined;
 
   const dayTabs = useMemo(() => {
     if (!event) return [];
@@ -577,7 +581,7 @@ export const EventDetailScreen: React.FC = () => {
   const handleShareEvent = useCallback(() => {
     if (!event || !venue) return;
     const detailArtists = event.lineup
-      .map((entry) => state.artistsById[entry.artistId])
+      .map((entry) => selectorInput.artistsById[entry.artistId])
       .filter((a): a is Artist => Boolean(a));
     void shareEvent({
       event,
@@ -586,7 +590,7 @@ export const EventDetailScreen: React.FC = () => {
       lineupArtists: detailArtists,
       forDay: activeDayFilter ?? undefined,
     });
-  }, [event, venue, state.artistsById, activeDayFilter]);
+  }, [event, venue, selectorInput.artistsById, activeDayFilter]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -618,31 +622,11 @@ export const EventDetailScreen: React.FC = () => {
   const scored = useMemo(
     () =>
       event
-        ? selectScoredEventById(
-            {
-              artistsById: state.artistsById,
-              venuesById: state.venuesById,
-              eventsById: state.eventsById,
-              homeLocation: state.homeLocation,
-              scoringWeights: state.scoringWeights,
-              dislikedStyles: state.onboardingProfile.dislikedStyles,
-            },
-            event.id,
-            {
-              forDay: activeDayFilter ?? undefined,
-            }
-          )
+        ? selectScoredEventById(selectorInput, event.id, {
+            forDay: activeDayFilter ?? undefined,
+          })
         : null,
-    [
-      state.artistsById,
-      state.venuesById,
-      state.eventsById,
-      state.homeLocation,
-      state.scoringWeights,
-      state.onboardingProfile.dislikedStyles,
-      event,
-      activeDayFilter,
-    ]
+    [selectorInput, event, activeDayFilter]
   );
 
   const [imageError, setImageError] = useState(false);
@@ -684,7 +668,7 @@ export const EventDetailScreen: React.FC = () => {
     const byArtistId = new Map<string, ResolvedLineupRow>();
 
     for (const entry of entries) {
-      const artist = state.artistsById[entry.artistId];
+      const artist = selectorInput.artistsById[entry.artistId];
       if (!artist) continue;
 
       const existing = byArtistId.get(artist.id);
@@ -750,7 +734,7 @@ export const EventDetailScreen: React.FC = () => {
     }
 
     return orderedRows;
-  }, [event, activeDayFilter, lineupOrderKey, state.artistsById, scored]);
+  }, [event, activeDayFilter, lineupOrderKey, selectorInput.artistsById, scored]);
 
   const counts = useMemo(() => {
     let love = 0;
@@ -800,7 +784,7 @@ export const EventDetailScreen: React.FC = () => {
   }
 
   const distanceKm =
-    scored?.distanceKm ?? haversineDistanceKm(state.homeLocation, venue);
+    scored?.distanceKm ?? haversineDistanceKm(selectorInput.homeLocation, venue);
   const score = scored?.score;
   const breakdown = scored?.breakdown;
   const scoreColor =

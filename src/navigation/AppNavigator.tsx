@@ -13,7 +13,7 @@ import { ProfileScreen } from '../screens/ProfileScreen';
 import { RadarScreen } from '../screens/RadarScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { VenueDetailScreen } from '../screens/VenueDetailScreen';
-import { useAppState } from '../state/AppStateContext';
+import { useAppReady } from '../state/AppStateContext';
 import { COLORS } from '../theme';
 
 export type RootStackParamList = {
@@ -48,9 +48,9 @@ const NAV_THEME: Theme = {
 };
 
 export const AppNavigator: React.FC = () => {
-  const { state } = useAppState();
+  const ready = useAppReady();
 
-  if (!state.ready) {
+  if (!ready) {
     return (
       <View style={styles.splash}>
         <ActivityIndicator size="large" color={COLORS.accent} />

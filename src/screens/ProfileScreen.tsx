@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -18,7 +18,16 @@ import { EventCard } from '../components/EventCard';
 import { getBundledPastFestivalSeries } from '../data/pastFestivals';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { findCalibrationCandidates } from '../scoring';
-import { useAppState } from '../state/AppStateContext';
+import {
+  useActiveProfileSlot,
+  useAppActions,
+  useAppSelector,
+  useAppStore,
+  useLocationLoading,
+  useRadarPreferences,
+  useScoringSelectorInput,
+  useTunerModalVisible,
+} from '../state/AppStateContext';
 import {
   buildScoringContext,
   selectAttendedEvents,
@@ -28,6 +37,7 @@ import {
 } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
+  Artist,
   DiscoveryPreference,
   FormatPreference,
   MobilityPreference,
@@ -75,8 +85,8 @@ const FORMAT_OPTIONS: Array<{ id: FormatPreference; label: string }> = [
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
+  const store = useAppStore();
   const {
-    state,
     adapters,
     toggleArtistStatus,
     toggleEventIntent,
@@ -85,7 +95,18 @@ export const ProfileScreen: React.FC = () => {
     openTuner,
     refreshLocation,
     resetUserOverrides,
-  } = useAppState();
+  } = useAppActions();
+  const selectorInput = useScoringSelectorInput({ pauseWhileTunerOpen: true });
+  const pausedForModal = useTunerModalVisible();
+  const activeProfileSlot = useActiveProfileSlot();
+  const radarPreferences = useRadarPreferences();
+  const locationLoading = useLocationLoading();
+  const locationSource = useAppSelector((s) => s.locationSource, 'user');
+  const onboardingCompleted = useAppSelector(
+    (s) => s.onboardingCompleted,
+    'user'
+  );
+  const feedGeneratedAt = useAppSelector((s) => s.feedGeneratedAt, 'catalog');
 
   const [profileTab, setProfileTab] = useState<ProfileTab>('tastes');
   const [artistTab, setArtistTab] = useState<ArtistTab>('love');
@@ -107,37 +128,7 @@ export const ProfileScreen: React.FC = () => {
   const todayKey = useMemo(() => getTodayDateKey(), []);
 
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
-  const isSandboxProfile = state.activeProfileSlot === 'sandbox';
-
-  // Pause heavy profile recomputations while TunerModal covers the screen so voting stays instant
-  const pausedForModal = state.tunerModalVisible;
-  const rawSelectorInput = useMemo(
-    () => ({
-      artistsById: state.artistsById,
-      venuesById: state.venuesById,
-      eventsById: state.eventsById,
-      homeLocation: state.homeLocation,
-      scoringWeights: state.scoringWeights,
-      dislikedStyles: state.onboardingProfile.dislikedStyles,
-    }),
-    [
-      state.artistsById,
-      state.venuesById,
-      state.eventsById,
-      state.homeLocation,
-      state.scoringWeights,
-      state.onboardingProfile.dislikedStyles,
-    ]
-  );
-  const cachedSelectorInputRef = useRef<typeof rawSelectorInput | null>(null);
-
-  const selectorInput = useMemo(() => {
-    if (pausedForModal && cachedSelectorInputRef.current) {
-      return cachedSelectorInputRef.current;
-    }
-    cachedSelectorInputRef.current = rawSelectorInput;
-    return rawSelectorInput;
-  }, [pausedForModal, rawSelectorInput]);
+  const isSandboxProfile = activeProfileSlot === 'sandbox';
 
   const interestedEvents = useMemo(
     () => selectInterestedEvents(selectorInput, todayKey),
@@ -157,18 +148,29 @@ export const ProfileScreen: React.FC = () => {
   );
 
   const artistBuckets = useMemo(() => {
-    const all = Object.values(selectorInput.artistsById);
-    const love = all
-      .filter((a) => a.status === 'love')
-      .sort((a, b) => a.name.localeCompare(b.name));
-    const like = all
-      .filter((a) => a.status === 'like')
-      .sort((a, b) => a.name.localeCompare(b.name));
-    const muted = all
-      .filter((a) => a.status === 'muted')
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const love: Artist[] = [];
+    const like: Artist[] = [];
+    const muted: Artist[] = [];
+    if (selectorInput.ratedArtistIds) {
+      for (const id of selectorInput.ratedArtistIds) {
+        const artist = selectorInput.artistsById[id];
+        if (!artist) continue;
+        if (artist.status === 'love') love.push(artist);
+        else if (artist.status === 'like') like.push(artist);
+        else if (artist.status === 'muted') muted.push(artist);
+      }
+    } else {
+      for (const artist of Object.values(selectorInput.artistsById)) {
+        if (artist.status === 'love') love.push(artist);
+        else if (artist.status === 'like') like.push(artist);
+        else if (artist.status === 'muted') muted.push(artist);
+      }
+    }
+    love.sort((a, b) => a.name.localeCompare(b.name));
+    like.sort((a, b) => a.name.localeCompare(b.name));
+    muted.sort((a, b) => a.name.localeCompare(b.name));
     return { love, like, muted };
-  }, [selectorInput.artistsById]);
+  }, [selectorInput.artistsById, selectorInput.ratedArtistIds]);
 
   const radarLevel = useMemo(
     () =>
@@ -178,8 +180,13 @@ export const ProfileScreen: React.FC = () => {
         venuesById: selectorInput.venuesById,
         homeLocation: selectorInput.homeLocation,
         dislikedStyles: selectorInput.dislikedStyles,
+        ratedArtistIds: selectorInput.ratedArtistIds,
+        interestedEventIds: selectorInput.interestedEventIds,
+        attendedEventIds: selectorInput.attendedEventIds,
+        catalogArtistCount:
+          store.getCatalogSnapshot().indices.catalogArtistCount,
       }),
-    [selectorInput]
+    [selectorInput, store]
   );
 
   // Live agenda counts for `Resolver dudas` and `Limpiar ruido` (only computed when `Mis gustos` is visible)
@@ -251,8 +258,8 @@ export const ProfileScreen: React.FC = () => {
     try {
       const res = await exportScoringDebugJson(selectorInput, {
         todayKey,
-        feedGeneratedAt: state.feedGeneratedAt,
-        locationSource: state.locationSource,
+        feedGeneratedAt,
+        locationSource,
       });
       setDebugStatusMessage(res.summary);
       if (res.json) {
@@ -271,8 +278,8 @@ export const ProfileScreen: React.FC = () => {
     exportingDebug,
     selectorInput,
     todayKey,
-    state.feedGeneratedAt,
-    state.locationSource,
+    feedGeneratedAt,
+    locationSource,
   ]);
 
   const handleClearPreviewCache = useCallback(async () => {
@@ -442,7 +449,7 @@ export const ProfileScreen: React.FC = () => {
                   </Text>
                 </View>
                 <Text style={styles.tunerRoundLabel}>
-                  {state.onboardingCompleted
+                  {onboardingCompleted
                     ? `${radarLevel.stats.ratedArtists} artistas`
                     : 'Sin calibrar'}
                 </Text>
@@ -710,7 +717,7 @@ export const ProfileScreen: React.FC = () => {
                   <EventCard
                     key={item.event.id}
                     scored={item}
-                    homeCity={state.homeLocation.city}
+                    homeCity={selectorInput.homeLocation.city}
                     onPressEvent={handleOpenEvent}
                     onPressArtist={handleOpenArtist}
                     onPressVenue={handleOpenVenue}
@@ -807,7 +814,7 @@ export const ProfileScreen: React.FC = () => {
                     <EventCard
                       key={item.event.id}
                       scored={item}
-                      homeCity={state.homeLocation.city}
+                      homeCity={selectorInput.homeLocation.city}
                       onPressEvent={handleOpenEvent}
                       onPressArtist={handleOpenArtist}
                       onPressVenue={handleOpenVenue}
@@ -900,7 +907,7 @@ export const ProfileScreen: React.FC = () => {
                           <View style={styles.archiveYearsWrap}>
                             {series.editions.map((ed) => {
                               const eventId = `past-${series.id}-${ed.year}`;
-                              const ev = state.eventsById[eventId];
+                              const ev = selectorInput.eventsById[eventId];
                               const attended = ev?.intent === 'attended';
                               return (
                                 <Pressable
@@ -1057,28 +1064,28 @@ export const ProfileScreen: React.FC = () => {
                   label="Movilidad / viajes"
                   hint="Ajusta cuánto penaliza la distancia en tu ranking"
                   options={MOBILITY_OPTIONS}
-                  value={state.radarPreferences.mobility}
+                  value={radarPreferences.mobility}
                   onChange={(mobility) => setRadarPreferences({ mobility })}
                 />
                 <PreferenceSelectorGroup
                   label="Entre semana"
                   hint="Disponibilidad de domingo tarde a miércoles"
                   options={WEEKDAY_OPTIONS}
-                  value={state.radarPreferences.weekdays}
+                  value={radarPreferences.weekdays}
                   onChange={(weekdays) => setRadarPreferences({ weekdays })}
                 />
                 <PreferenceSelectorGroup
                   label="Nivel de descubrimiento"
                   hint="Peso de artistas nuevos vs. conocidos"
                   options={DISCOVERY_OPTIONS}
-                  value={state.radarPreferences.discovery}
+                  value={radarPreferences.discovery}
                   onChange={(discovery) => setRadarPreferences({ discovery })}
                 />
                 <PreferenceSelectorGroup
                   label="Formato preferido"
                   hint="Equilibrio entre salas, festivales y sesiones club"
                   options={FORMAT_OPTIONS}
-                  value={state.radarPreferences.format}
+                  value={radarPreferences.format}
                   onChange={(format) => setRadarPreferences({ format })}
                 />
               </View>
@@ -1101,23 +1108,23 @@ export const ProfileScreen: React.FC = () => {
                 <View style={styles.locationInfo}>
                   <Ionicons
                     name={
-                      state.locationSource === 'gps'
+                      locationSource === 'gps'
                         ? 'navigate'
                         : 'location-outline'
                     }
                     size={16}
                     color={
-                      state.locationSource === 'gps'
+                      locationSource === 'gps'
                         ? COLORS.going
                         : COLORS.textMuted
                     }
                   />
                   <View style={styles.locationTextCol}>
                     <Text style={styles.locationTitle} numberOfLines={1}>
-                      {state.homeLocation.city}
+                      {selectorInput.homeLocation.city}
                     </Text>
                     <Text style={styles.locationMeta}>
-                      {state.locationSource === 'gps'
+                      {locationSource === 'gps'
                         ? 'Ubicación GPS activa'
                         : 'Ubicación por defecto (Basauri)'}
                     </Text>
@@ -1128,13 +1135,13 @@ export const ProfileScreen: React.FC = () => {
                   onPress={() => {
                     void refreshLocation();
                   }}
-                  disabled={state.locationLoading}
+                  disabled={locationLoading}
                   style={({ pressed }) => [
                     styles.locationBtn,
                     pressed && styles.pressed,
                   ]}
                 >
-                  {state.locationLoading ? (
+                  {locationLoading ? (
                     <ActivityIndicator size="small" color={COLORS.accent} />
                   ) : (
                     <>

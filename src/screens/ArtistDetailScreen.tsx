@@ -35,7 +35,10 @@ import {
   isWorkdayEvent,
   normalizeHeatIntensity,
 } from '../scoring';
-import { useAppState } from '../state/AppStateContext';
+import {
+  useAppActions,
+  useScoringSelectorInput,
+} from '../state/AppStateContext';
 import { useAudioPreviewActions } from '../state/AudioPreviewContext';
 import { isEventPast } from '../state/search';
 import {
@@ -432,11 +435,12 @@ export const ArtistDetailScreen: React.FC = () => {
   const route = useRoute<DetailRoute>();
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
-  const { state, setArtistStatus, toggleArtistStatus, toggleEventIntent } =
-    useAppState();
+  const { setArtistStatus, toggleArtistStatus, toggleEventIntent } =
+    useAppActions();
+  const selectorInput = useScoringSelectorInput();
   const { toggleArtistPreview } = useAudioPreviewActions();
 
-  const artist = state.artistsById[route.params.artistId];
+  const artist = selectorInput.artistsById[route.params.artistId];
   const todayKey = useMemo(() => getTodayDateKey(), []);
   const [scoreModalVisible, setScoreModalVisible] = useState(false);
   const [bioExpanded, setBioExpanded] = useState(false);
@@ -471,25 +475,6 @@ export const ArtistDetailScreen: React.FC = () => {
       navigation.setOptions({ title: artist.name });
     }
   }, [navigation, artist?.name]);
-
-  const selectorInput = useMemo(
-    () => ({
-      artistsById: state.artistsById,
-      venuesById: state.venuesById,
-      eventsById: state.eventsById,
-      homeLocation: state.homeLocation,
-      scoringWeights: state.scoringWeights,
-      dislikedStyles: state.onboardingProfile.dislikedStyles,
-    }),
-    [
-      state.artistsById,
-      state.venuesById,
-      state.eventsById,
-      state.homeLocation,
-      state.scoringWeights,
-      state.onboardingProfile.dislikedStyles,
-    ]
-  );
 
   const allArtistEvents = useMemo(
     () => selectEventsForArtist(selectorInput, route.params.artistId),
@@ -557,7 +542,7 @@ export const ArtistDetailScreen: React.FC = () => {
     ({ item }: { item: ScoredEvent }) => (
       <EventCard
         scored={item}
-        homeCity={state.homeLocation.city}
+        homeCity={selectorInput.homeLocation.city}
         onPressEvent={handleOpenEvent}
         onPressArtist={handleOpenArtist}
         onPressVenue={handleOpenVenue}
@@ -566,7 +551,7 @@ export const ArtistDetailScreen: React.FC = () => {
       />
     ),
     [
-      state.homeLocation.city,
+      selectorInput.homeLocation.city,
       handleOpenEvent,
       handleOpenArtist,
       handleOpenVenue,
@@ -590,7 +575,7 @@ export const ArtistDetailScreen: React.FC = () => {
       ? heatIntensityToColor(
           normalizeHeatIntensity(
             scoreExplanation.localBaseScore,
-            state.scoringWeights
+            selectorInput.scoringWeights
           ),
           true
         )

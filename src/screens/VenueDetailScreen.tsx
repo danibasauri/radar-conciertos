@@ -23,7 +23,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { haversineDistanceKm } from '../scoring';
-import { useAppState } from '../state/AppStateContext';
+import {
+  useAppActions,
+  useScoringSelectorInput,
+} from '../state/AppStateContext';
 import { isEventPast } from '../state/search';
 import { selectEventsForVenue } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
@@ -39,9 +42,10 @@ export const VenueDetailScreen: React.FC = () => {
   const route = useRoute<VenueRoute>();
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
-  const { state, toggleArtistStatus, toggleEventIntent } = useAppState();
+  const { toggleArtistStatus, toggleEventIntent } = useAppActions();
+  const selectorInput = useScoringSelectorInput();
 
-  const venue = state.venuesById[route.params.venueId];
+  const venue = selectorInput.venuesById[route.params.venueId];
   const todayKey = useMemo(() => getTodayDateKey(), []);
 
   useLayoutEffect(() => {
@@ -51,27 +55,8 @@ export const VenueDetailScreen: React.FC = () => {
   }, [navigation, venue?.name]);
 
   const allVenueEvents = useMemo(
-    () =>
-      selectEventsForVenue(
-        {
-          artistsById: state.artistsById,
-          venuesById: state.venuesById,
-          eventsById: state.eventsById,
-          homeLocation: state.homeLocation,
-          scoringWeights: state.scoringWeights,
-          dislikedStyles: state.onboardingProfile.dislikedStyles,
-        },
-        route.params.venueId
-      ),
-    [
-      state.artistsById,
-      state.venuesById,
-      state.eventsById,
-      state.homeLocation,
-      state.scoringWeights,
-      state.onboardingProfile.dislikedStyles,
-      route.params.venueId,
-    ]
+    () => selectEventsForVenue(selectorInput, route.params.venueId),
+    [selectorInput, route.params.venueId]
   );
 
   const { upcomingEvents, pastEvents } = useMemo(() => {
@@ -120,7 +105,7 @@ export const VenueDetailScreen: React.FC = () => {
     ({ item }: { item: ScoredEvent }) => (
       <EventCard
         scored={item}
-        homeCity={state.homeLocation.city}
+        homeCity={selectorInput.homeLocation.city}
         onPressEvent={handleOpenEvent}
         onPressArtist={handleOpenArtist}
         onPressVenue={noopPressVenue}
@@ -129,7 +114,7 @@ export const VenueDetailScreen: React.FC = () => {
       />
     ),
     [
-      state.homeLocation.city,
+      selectorInput.homeLocation.city,
       handleOpenEvent,
       handleOpenArtist,
       noopPressVenue,
@@ -172,7 +157,7 @@ export const VenueDetailScreen: React.FC = () => {
     );
   }
 
-  const distanceKm = haversineDistanceKm(state.homeLocation, venue);
+  const distanceKm = haversineDistanceKm(selectorInput.homeLocation, venue);
   const hasPastEvents = pastEvents.length > 0;
   const effectiveTab: EventsTab = hasPastEvents ? activeTab : 'upcoming';
   const displayedEvents =

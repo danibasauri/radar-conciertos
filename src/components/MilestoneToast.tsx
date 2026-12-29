@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppState } from '../state/AppStateContext';
+import { useTunerModalVisible } from '../state/AppStateContext';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import {
   dismissMilestoneBanner,
@@ -30,11 +30,11 @@ interface MilestoneToastProps {
 export const MilestoneToast: React.FC<MilestoneToastProps> = ({
   insideModal = false,
 }) => {
-  const { state } = useAppState();
+  const tunerModalVisible = useTunerModalVisible();
   const banner = useMilestoneBanner();
   const insets = useSafeAreaInsets();
   const anim = useRef(new Animated.Value(0)).current;
-  const suppressedByModal = !insideModal && state.tunerModalVisible;
+  const suppressedByModal = !insideModal && tunerModalVisible;
 
   useEffect(() => {
     if (!banner || suppressedByModal) return;

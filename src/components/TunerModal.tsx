@@ -21,7 +21,14 @@ import {
   normalizeTag,
   parseExplicitDislikedTags,
 } from '../scoring';
-import { useAppState } from '../state/AppStateContext';
+import {
+  useAppActions,
+  useAppCatalog,
+  useAppStore,
+  useAppUi,
+  useAppUser,
+  useTunerModalVisible,
+} from '../state/AppStateContext';
 import { useAudioPreviewActions } from '../state/AudioPreviewContext';
 import { buildScoringContext } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
@@ -122,7 +129,7 @@ function normalizeName(name: string): string {
 
 function resolveLiveArtist(
   artistsById: Record<string, Artist>,
-  artistIdByNormName: Map<string, string>,
+  artistIdByNormName: ReadonlyMap<string, string>,
   fallback: Artist
 ): Artist {
   if (artistsById[fallback.id]) {
@@ -138,14 +145,14 @@ function resolveLiveArtist(
  * or Modal trees while closed.
  */
 export const TunerModal: React.FC = () => {
-  const { state } = useAppState();
-  if (!state.tunerModalVisible) return null;
+  const tunerModalVisible = useTunerModalVisible();
+  if (!tunerModalVisible) return null;
   return <TunerModalContent />;
 };
 
 const TunerModalContent: React.FC = () => {
+  const store = useAppStore();
   const {
-    state,
     adapters,
     rateTunerArtist,
     saveNormalizedSeedArtists,
@@ -155,11 +162,14 @@ const TunerModalContent: React.FC = () => {
     closeTuner,
     completeOnboarding,
     resetUserOverrides,
-  } = useAppState();
+  } = useAppActions();
+  const ui = useAppUi();
+  const catalog = useAppCatalog();
+  const user = useAppUser();
   const { stop: stopAudioPreview } = useAudioPreviewActions();
 
   const [phase, setPhase] = useState<TunerPhase>(() =>
-    state.onboardingCompleted ? 'rounds' : 'onboarding'
+    user.onboardingCompleted ? 'rounds' : 'onboarding'
   );
   const [onboardingStage, setOnboardingStage] =
     useState<OnboardingStage>('pick_liked');
@@ -185,7 +195,7 @@ const TunerModalContent: React.FC = () => {
 
   // Rounds calibration state
   const [mode, setMode] = useState<TunerLaunchMode>(
-    () => state.tunerInitialMode ?? 'affinity'
+    () => ui.tunerInitialMode ?? 'affinity'
   );
   const [modeRoundIndex, setModeRoundIndex] = useState<
     Record<'mixed' | 'noise', number>
@@ -210,66 +220,42 @@ const TunerModalContent: React.FC = () => {
     Partial<Record<TunerMode, TunerRoundSummary>>
   >({});
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
-  const latestStateRef = useRef(state);
-  latestStateRef.current = state;
 
   const totalRounds = adapters.tunerProvider.getTotalRounds();
   const isUnlimited = totalRounds === null;
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
   const activeRoundIndex =
     mode === 'affinity'
-      ? state.tunerRoundIndex
+      ? user.tunerRoundIndex
       : mode === 'mixed' || mode === 'noise'
       ? modeRoundIndex[mode]
       : 0;
 
   const explicitDislikedTagSet = useMemo(
-    () => parseExplicitDislikedTags(state.onboardingProfile.dislikedStyles),
-    [state.onboardingProfile.dislikedStyles]
+    () => parseExplicitDislikedTags(user.onboardingProfile.dislikedStyles),
+    [user.onboardingProfile.dislikedStyles]
   );
 
   const todayKey = useMemo(() => getTodayDateKey(), []);
-  const catalogArtistCount = Object.keys(state.artistsById).length;
 
-  // Build normalized-name -> id lookup ONLY when catalog size changes (never on every like/dislike tap)
-  const artistIdByNormName = useMemo(() => {
-    const byNorm = new Map<string, string>();
-    for (const artist of Object.values(latestStateRef.current.artistsById)) {
-      const norm = normalizeName(artist.name);
-      if (norm && !byNorm.has(norm)) {
-        byNorm.set(norm, artist.id);
-      }
-    }
-    return byNorm;
-  }, [catalogArtistCount, state.feedGeneratedAt]);
-
-  // O(rated) counts from overrides instead of scanning all ~8,000 artists on every tap
-  const profileCounts = useMemo(() => {
-    let love = 0;
-    let like = 0;
-    let muted = 0;
-    for (const status of Object.values(state.overrides.artistStatuses)) {
-      if (status === 'love') love += 1;
-      else if (status === 'like') like += 1;
-      else if (status === 'muted') muted += 1;
-    }
-    return { love, like, muted };
-  }, [state.overrides.artistStatuses]);
+  // O(1) derived indices from store (never scans ~8,800 catalog artists per render/tap)
+  const artistIdByNormName = catalog.indices.artistIdByNormName;
+  const profileCounts = catalog.indices.ratedCounts;
+  const catalogVersion = catalog.indices.catalogVersion;
 
   const allFestivals = useMemo(
-    () => getAvailableOnboardingFestivals(state.eventsById),
-    [state.eventsById]
+    () => getAvailableOnboardingFestivals(store.getCatalogSnapshot().eventsById),
+    [store, catalogVersion]
   );
 
-  const upcomingEventsIndex = useMemo(
-    () =>
-      buildUpcomingEventsByArtistKey(
-        state.eventsById,
-        state.venuesById,
-        todayKey
-      ),
-    [state.eventsById, state.venuesById, todayKey]
-  );
+  const upcomingEventsIndex = useMemo(() => {
+    const snap = store.getCatalogSnapshot();
+    return buildUpcomingEventsByArtistKey(
+      snap.eventsById,
+      snap.venuesById,
+      todayKey
+    );
+  }, [store, catalogVersion, todayKey]);
 
   const festivalsById = useMemo(() => {
     const map = new Map<string, OnboardingFestivalSummary>();
@@ -288,11 +274,11 @@ const TunerModalContent: React.FC = () => {
     }
     return suggestOppositeFestivals({
       likedFestivalIds: exploredLikedFestivalIds,
-      artistsById: latestStateRef.current.artistsById,
+      artistsById: store.getCatalogSnapshot().artistsById,
       allFestivals,
       limit: 4,
     });
-  }, [phase, onboardingStage, exploredLikedFestivalIds, allFestivals]);
+  }, [phase, onboardingStage, exploredLikedFestivalIds, allFestivals, store]);
 
   const filteredFestivals = useMemo(() => {
     const q = normalizeName(festivalQuery);
@@ -314,16 +300,17 @@ const TunerModalContent: React.FC = () => {
 
   const handleToggleQuickArtist = useCallback(
     (fallbackArtist: Artist, target: ToggleableArtistStatus) => {
+      const snap = store.getCatalogSnapshot();
       const live = resolveLiveArtist(
-        latestStateRef.current.artistsById,
-        artistIdByNormName,
+        snap.artistsById,
+        snap.indices.artistIdByNormName,
         fallbackArtist
       );
       const nextStatus: ArtistStatus =
         live.status === target ? 'neutral' : target;
       rateTunerArtist(live, nextStatus);
     },
-    [artistIdByNormName, rateTunerArtist]
+    [store, rateTunerArtist]
   );
 
   const openFestivalLineup = useCallback(
@@ -333,7 +320,7 @@ const TunerModalContent: React.FC = () => {
       hideRated = false
     ) => {
       stopAudioPreview();
-      const snapshot = latestStateRef.current;
+      const snapshot = store.getCatalogSnapshot();
       const picked = pickRelevantArtistsForFestival(festivalId, {
         artistsById: snapshot.artistsById,
         eventsById: snapshot.eventsById,
@@ -355,12 +342,12 @@ const TunerModalContent: React.FC = () => {
       }
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     },
-    [stopAudioPreview]
+    [stopAudioPreview, store]
   );
 
   const handleLoadMoreFestivalArtists = useCallback(() => {
     if (!activeFestivalId) return;
-    const snapshot = latestStateRef.current;
+    const snapshot = store.getCatalogSnapshot();
     const alreadyShownKeys = new Set<string>(
       activeFestivalCandidates
         .map((c) => normalizeArtistGraphKey(c.artist.name))
@@ -381,6 +368,7 @@ const TunerModalContent: React.FC = () => {
     activeFestivalCandidates,
     phase,
     hideRatedInFestivalMode,
+    store,
   ]);
 
   const computeAndOpenFinalCheck = useCallback(() => {
@@ -392,35 +380,30 @@ const TunerModalContent: React.FC = () => {
 
     // Yield one frame so the loading state renders immediately before running the graph calculation
     setTimeout(() => {
-      const snapshot = latestStateRef.current;
-      const scoringCtx = buildScoringContext({
-        artistsById: snapshot.artistsById,
-        venuesById: snapshot.venuesById,
-        eventsById: snapshot.eventsById,
-        homeLocation: snapshot.homeLocation,
-        scoringWeights: snapshot.scoringWeights,
-        dislikedStyles: snapshot.onboardingProfile.dislikedStyles,
-      });
+      const scoringInput = store.getScoringInputSnapshot();
+      const scoringCtx = buildScoringContext(scoringInput);
       const result = buildFinalVerificationRound(scoringCtx, {
         fromDateKey: getTodayDateKey(),
         oppositeFestivalIds: exploredOppositeFestivalIds,
         affinityLimit: 6,
         antiAffinityLimit: 5,
-        weights: snapshot.scoringWeights,
+        weights: scoringInput.scoringWeights,
       });
       setFinalCheckData(result);
       setComputingFinalCheck(false);
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     }, 30);
-  }, [exploredOppositeFestivalIds, stopAudioPreview]);
+  }, [exploredOppositeFestivalIds, stopAudioPreview, store]);
 
   // Load current round batch (local similarArtists graph FIRST for `affinity`, real catalog first for `mixed`/`noise`)
   useEffect(() => {
-    if (!state.tunerModalVisible || phase !== 'rounds' || mode === 'festivals') {
+    if (!ui.tunerModalVisible || phase !== 'rounds' || mode === 'festivals') {
       return;
     }
     let active = true;
-    const snapshot = latestStateRef.current;
+    const catalogSnap = store.getCatalogSnapshot();
+    const userSnap = store.getUserSnapshot();
+    const scoringInput = store.getScoringInputSnapshot();
     const activeTunerMode: TunerMode = mode;
     const seenInMode = sessionSuggestedNamesByModeRef.current[activeTunerMode];
 
@@ -432,14 +415,7 @@ const TunerModalContent: React.FC = () => {
       excludedNames.add(normalizeName(name));
     }
 
-    const scoringCtx = buildScoringContext({
-      artistsById: snapshot.artistsById,
-      venuesById: snapshot.venuesById,
-      eventsById: snapshot.eventsById,
-      homeLocation: snapshot.homeLocation,
-      scoringWeights: snapshot.scoringWeights,
-      dislikedStyles: snapshot.onboardingProfile.dislikedStyles,
-    });
+    const scoringCtx = buildScoringContext(scoringInput);
 
     // 1. Mine instant on-device catalog candidates first for ALL 3 calibration modes
     let catalogCandidates: TunerSuggestion[] = [];
@@ -448,7 +424,7 @@ const TunerModalContent: React.FC = () => {
         fromDateKey: getTodayDateKey(),
         excludedNames,
         limit: TARGET_BATCH_SIZE,
-        weights: snapshot.scoringWeights,
+        weights: scoringInput.scoringWeights,
       });
     } else {
       catalogCandidates = findCalibrationCandidates(scoringCtx, {
@@ -456,7 +432,7 @@ const TunerModalContent: React.FC = () => {
         fromDateKey: getTodayDateKey(),
         excludedNames,
         limit: TARGET_BATCH_SIZE,
-        weights: snapshot.scoringWeights,
+        weights: scoringInput.scoringWeights,
       });
     }
 
@@ -491,25 +467,35 @@ const TunerModalContent: React.FC = () => {
 
     setLoadingBatch(true);
 
-    const allArtists = Object.values(snapshot.artistsById);
-    const ratedArtists = allArtists
-      .filter((a) => a.status !== 'neutral')
-      .map((a) => ({
+    // O(R) scan over ratedArtistIds instead of scanning ~8,800 catalog artists
+    const ratedArtists: Array<{
+      artistId: string;
+      name: string;
+      status: ArtistStatus;
+      tags: string[];
+    }> = [];
+    for (const artistId of catalogSnap.indices.ratedArtistIds) {
+      const a = catalogSnap.artistsById[artistId];
+      if (!a || a.status === 'neutral') continue;
+      ratedArtists.push({
         artistId: a.id,
         name: a.name,
         status: a.status,
         tags: a.tags,
-      }));
+      });
+    }
 
+    // O(I) scan over interestedEventIds instead of scanning all events
     const liveIntentSignals: TunerLiveIntentSignal[] = [];
-    for (const event of Object.values(snapshot.eventsById)) {
-      if (event.intent !== 'interested') continue;
-      const venue = snapshot.venuesById[event.venueId];
+    for (const eventId of catalogSnap.indices.interestedEventIds) {
+      const event = catalogSnap.eventsById[eventId];
+      if (!event || event.intent !== 'interested') continue;
+      const venue = catalogSnap.venuesById[event.venueId];
       const distanceKm = venue
-        ? haversineDistanceKm(snapshot.homeLocation, venue)
+        ? haversineDistanceKm(userSnap.homeLocation, venue)
         : undefined;
       for (const entry of event.lineup.slice(0, 3)) {
-        const artist = snapshot.artistsById[entry.artistId];
+        const artist = catalogSnap.artistsById[entry.artistId];
         if (!artist || artist.status === 'muted') continue;
         liveIntentSignals.push({
           artistName: artist.name,
@@ -534,8 +520,8 @@ const TunerModalContent: React.FC = () => {
       .getBatch({
         roundIndex: activeRoundIndex,
         mode: activeTunerMode,
-        selectedSeeds: snapshot.selectedSeeds,
-        onboardingProfile: snapshot.onboardingProfile,
+        selectedSeeds: userSnap.selectedSeeds,
+        onboardingProfile: userSnap.onboardingProfile,
         ratedArtists,
         excludedArtistIds: catalogCandidates.map((c) => c.artist.id),
         liveIntentSignals,
@@ -619,13 +605,14 @@ const TunerModalContent: React.FC = () => {
       active = false;
     };
   }, [
-    state.tunerModalVisible,
+    ui.tunerModalVisible,
     phase,
     mode,
     activeRoundIndex,
     adapters.tunerProvider,
     retryNonce,
     saveNormalizedSeedArtists,
+    store,
   ]);
 
   const recordBatchSummaryForMode = (targetMode: TunerMode) => {
@@ -638,7 +625,7 @@ const TunerModalContent: React.FC = () => {
     };
     for (const suggestion of batch.suggestions) {
       const live = resolveLiveArtist(
-        state.artistsById,
+        catalog.artistsById,
         artistIdByNormName,
         suggestion.artist
       );
@@ -670,12 +657,12 @@ const TunerModalContent: React.FC = () => {
     recordBatchSummaryForMode(mode);
 
     if (mode === 'affinity') {
-      if (totalRounds !== null && state.tunerRoundIndex + 1 >= totalRounds) {
+      if (totalRounds !== null && user.tunerRoundIndex + 1 >= totalRounds) {
         setTunerRoundIndex(0);
         completeOnboarding();
         return;
       }
-      setTunerRoundIndex(state.tunerRoundIndex + 1);
+      setTunerRoundIndex(user.tunerRoundIndex + 1);
       return;
     }
 
@@ -691,19 +678,19 @@ const TunerModalContent: React.FC = () => {
       const names = exploredLikedFestivalIds
         .map((id) => festivalsById.get(id)?.name)
         .filter((n): n is string => Boolean(n));
-      const existing = state.onboardingProfile.favoriteFestivals
+      const existing = user.onboardingProfile.favoriteFestivals
         .split(/[,;\n]+/)
         .map((s) => s.trim())
         .filter(Boolean);
       const merged = Array.from(new Set([...existing, ...names])).join(', ');
-      if (merged !== state.onboardingProfile.favoriteFestivals) {
+      if (merged !== user.onboardingProfile.favoriteFestivals) {
         setOnboardingProfile({
-          ...state.onboardingProfile,
+          ...user.onboardingProfile,
           favoriteFestivals: merged,
         });
       }
     }
-    if (!state.onboardingCompleted) {
+    if (!user.onboardingCompleted) {
       completeOnboarding();
       navigateToRadar();
     } else {
@@ -755,7 +742,7 @@ const TunerModalContent: React.FC = () => {
   const isLastMockRound =
     mode === 'affinity' &&
     totalRounds !== null &&
-    state.tunerRoundIndex + 1 >= totalRounds;
+    user.tunerRoundIndex + 1 >= totalRounds;
 
   const renderCompactArtistRow = (
     artist: Artist,
@@ -763,7 +750,7 @@ const TunerModalContent: React.FC = () => {
     opts?: { badgeText?: string; badgeTone?: 'positive' | 'negative' | 'neutral' }
   ) => {
     const live = resolveLiveArtist(
-      state.artistsById,
+      catalog.artistsById,
       artistIdByNormName,
       artist
     );
@@ -773,8 +760,8 @@ const TunerModalContent: React.FC = () => {
     const isExpanded = expandedEventsArtistId === live.id;
     const eventsSummary = getArtistEventsSummary(
       live,
-      state.eventsById,
-      state.venuesById,
+      catalog.eventsById,
+      catalog.venuesById,
       todayKey,
       upcomingEventsIndex
     );
@@ -953,7 +940,7 @@ const TunerModalContent: React.FC = () => {
 
   return (
     <Modal
-      visible={state.tunerModalVisible}
+      visible={ui.tunerModalVisible}
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={handleFinish}
@@ -989,7 +976,7 @@ const TunerModalContent: React.FC = () => {
             </View>
 
             <View style={styles.headerRight}>
-              {state.onboardingCompleted && phase === 'rounds' && (
+              {user.onboardingCompleted && phase === 'rounds' && (
                 <Pressable
                   onPress={() => {
                     stopAudioPreview();
@@ -1744,7 +1731,7 @@ const TunerModalContent: React.FC = () => {
 
                     {batch.suggestions.map((item) => {
                       const liveArtist = resolveLiveArtist(
-                        state.artistsById,
+                        catalog.artistsById,
                         artistIdByNormName,
                         item.artist
                       );
@@ -1965,7 +1952,7 @@ const TunerModalContent: React.FC = () => {
                         ? 'Limpiar más (+6)'
                         : isUnlimited
                         ? 'Otra tanda (+6)'
-                        : `Siguiente (${state.tunerRoundIndex + 2}/${totalRounds})`}
+                        : `Siguiente (${user.tunerRoundIndex + 2}/${totalRounds})`}
                     </Text>
                   </Pressable>
                 )}

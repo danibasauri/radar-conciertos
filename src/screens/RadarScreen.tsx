@@ -25,7 +25,11 @@ import { EventCard } from '../components/EventCard';
 import { MonthHeatmapCalendar } from '../components/MonthHeatmapCalendar';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { heatIntensityToColor, normalizeHeatIntensity } from '../scoring';
-import { useAppState } from '../state/AppStateContext';
+import {
+  useAppActions,
+  useScoringSelectorInput,
+  useShowRadarTour,
+} from '../state/AppStateContext';
 import {
   filterDaySectionsByDistance,
   selectRadarByDay,
@@ -255,12 +259,13 @@ export const RadarScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const {
-    state,
     toggleArtistStatus,
     toggleEventIntent,
     openTuner,
     markRadarTourSeen,
-  } = useAppState();
+  } = useAppActions();
+  const selectorInput = useScoringSelectorInput({ pauseWhileTunerOpen: true });
+  const showRadarTour = useShowRadarTour();
 
   const pagerRef = useRef<FlatList<RadarDaySection> | null>(null);
   const selectedDateRef = useRef<string | null>(null);
@@ -283,51 +288,21 @@ export const RadarScreen: React.FC = () => {
   const [distanceMenuOpen, setDistanceMenuOpen] = useState(false);
   const [tourStep, setTourStep] = useState<0 | 1 | 2>(0);
 
-  const showRadarTour =
-    state.ready &&
-    state.onboardingCompleted &&
-    !state.tunerModalVisible &&
-    !state.radarTourSeen;
-
   selectedDateRef.current = selectedDateKey;
   maxDistanceKmRef.current = maxDistanceKm;
   screenWidthRef.current = screenWidth;
 
-  // Defer expensive full-catalog re-scoring while TunerModal covers the screen
-  // so rapid voting / typing in the modal doesn't burn CPU on the hidden Radar behind it.
-  const cachedUnfilteredSectionsRef = useRef<RadarDaySection[] | null>(null);
-  const unfilteredDaySections = useMemo(() => {
-    if (state.tunerModalVisible && cachedUnfilteredSectionsRef.current) {
-      return cachedUnfilteredSectionsRef.current;
-    }
-    const next = selectRadarByDay(
-      {
-        artistsById: state.artistsById,
-        venuesById: state.venuesById,
-        eventsById: state.eventsById,
-        homeLocation: state.homeLocation,
-        scoringWeights: state.scoringWeights,
-        dislikedStyles: state.onboardingProfile.dislikedStyles,
-      },
-      {
+  // `selectorInput` stays frozen while TunerModal covers the screen (0 background re-renders per tap)
+  const unfilteredDaySections = useMemo(
+    () =>
+      selectRadarByDay(selectorInput, {
         filter: 'all',
         maxDistanceKm: null,
         fromDateKey: todayKey,
         includeDistantNoise: true,
-      }
-    );
-    cachedUnfilteredSectionsRef.current = next;
-    return next;
-  }, [
-    state.tunerModalVisible,
-    state.artistsById,
-    state.venuesById,
-    state.eventsById,
-    state.homeLocation,
-    state.scoringWeights,
-    state.onboardingProfile.dislikedStyles,
-    todayKey,
-  ]);
+      }),
+    [selectorInput, todayKey]
+  );
 
   // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on radius tap)
   const filteredDaySections = useMemo(
@@ -335,9 +310,9 @@ export const RadarScreen: React.FC = () => {
       filterDaySectionsByDistance(
         unfilteredDaySections,
         maxDistanceKm,
-        state.scoringWeights
+        selectorInput.scoringWeights
       ),
-    [unfilteredDaySections, maxDistanceKm, state.scoringWeights]
+    [unfilteredDaySections, maxDistanceKm, selectorInput.scoringWeights]
   );
 
   const activeSections = useMemo(() => {
@@ -450,11 +425,14 @@ export const RadarScreen: React.FC = () => {
         return { hasEvents: false, count: 0, color: null };
       }
       const heatScore = computeHeatScoreFromEvents(ringEvents);
-      const intensity = normalizeHeatIntensity(heatScore, state.scoringWeights);
+      const intensity = normalizeHeatIntensity(
+        heatScore,
+        selectorInput.scoringWeights
+      );
       const color = heatIntensityToColor(intensity, true);
       return { hasEvents: true, count: ringEvents.length, color };
     });
-  }, [unfilteredSelectedDayEvents, state.scoringWeights]);
+  }, [unfilteredSelectedDayEvents, selectorInput.scoringWeights]);
 
   const interestedDateKeys = useMemo(() => {
     const set = new Set<string>();
@@ -612,7 +590,7 @@ export const RadarScreen: React.FC = () => {
           width={screenWidth}
           listTopPadding={listTopPadding}
           listBottomPadding={listBottomPadding}
-          homeCity={state.homeLocation.city}
+          homeCity={selectorInput.homeLocation.city}
           maxDistanceKm={isEmpty ? maxDistanceKm : null}
           unfilteredCount={unfilteredCount}
           hasAnyActiveSections={isEmpty ? activeSections.length > 0 : true}
@@ -633,7 +611,7 @@ export const RadarScreen: React.FC = () => {
       screenWidth,
       listTopPadding,
       listBottomPadding,
-      state.homeLocation.city,
+      selectorInput.homeLocation.city,
       maxDistanceKm,
       unfilteredByDateKey,
       activeSections,
@@ -863,7 +841,7 @@ export const RadarScreen: React.FC = () => {
               selectedDateKey={selectedDateKey}
               todayKey={todayKey}
               interestedDateKeys={interestedDateKeys}
-              scoringWeights={state.scoringWeights}
+              scoringWeights={selectorInput.scoringWeights}
               onSelectDay={handleSelectDayFromCalendar}
               onClose={handleCloseCalendar}
             />

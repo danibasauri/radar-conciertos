@@ -32,7 +32,10 @@ import {
 } from '../components/ArtistQuickActions';
 import { EventCard } from '../components/EventCard';
 import type { RootStackParamList } from '../navigation/AppNavigator';
-import { useAppState } from '../state/AppStateContext';
+import {
+  useAppActions,
+  useScoringSelectorInput,
+} from '../state/AppStateContext';
 import {
   buildSearchIndex,
   executeGlobalSearch,
@@ -373,11 +376,11 @@ export const SearchScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
   const {
-    state,
     toggleArtistStatus,
     rateTunerArtist,
     toggleEventIntent,
-  } = useAppState();
+  } = useAppActions();
+  const selectorInput = useScoringSelectorInput();
 
   const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const listRef = useRef<FlatList<SearchListItem> | null>(null);
@@ -446,41 +449,22 @@ export const SearchScreen: React.FC = () => {
     void saveSearchHistory([]);
   }, []);
 
-  const selectorInput = useMemo(
-    () => ({
-      artistsById: state.artistsById,
-      venuesById: state.venuesById,
-      eventsById: state.eventsById,
-      homeLocation: state.homeLocation,
-      scoringWeights: state.scoringWeights,
-      dislikedStyles: state.onboardingProfile.dislikedStyles,
-    }),
-    [
-      state.artistsById,
-      state.venuesById,
-      state.eventsById,
-      state.homeLocation,
-      state.scoringWeights,
-      state.onboardingProfile.dislikedStyles,
-    ]
-  );
-
   const searchIndex = useMemo(
     () =>
       buildSearchIndex(
         {
-          artistsById: state.artistsById,
-          venuesById: state.venuesById,
-          eventsById: state.eventsById,
-          homeLocation: state.homeLocation,
+          artistsById: selectorInput.artistsById,
+          venuesById: selectorInput.venuesById,
+          eventsById: selectorInput.eventsById,
+          homeLocation: selectorInput.homeLocation,
         },
         todayKey
       ),
     [
-      state.artistsById,
-      state.venuesById,
-      state.eventsById,
-      state.homeLocation,
+      selectorInput.artistsById,
+      selectorInput.venuesById,
+      selectorInput.eventsById,
+      selectorInput.homeLocation,
       todayKey,
     ]
   );
@@ -1112,7 +1096,7 @@ export const SearchScreen: React.FC = () => {
           return (
             <EventResultRow
               item={item.item}
-              homeCity={state.homeLocation.city}
+              homeCity={selectorInput.homeLocation.city}
               onPressEvent={handleOpenEvent}
               onPressArtist={handleOpenArtist}
               onPressVenue={handleOpenVenue}
@@ -1192,7 +1176,7 @@ export const SearchScreen: React.FC = () => {
       handleOpenArtist,
       toggleArtistStatus,
       handleOpenVenue,
-      state.homeLocation.city,
+      selectorInput.homeLocation.city,
       handleOpenEvent,
       toggleEventIntent,
       handleOpenRemoteArtist,
