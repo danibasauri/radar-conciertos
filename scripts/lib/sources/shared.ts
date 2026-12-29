@@ -27,6 +27,9 @@ const COUNTRY_NAME_BY_CODE: Record<string, string> = {
   HR: 'Croacia',
   HU: 'Hungría',
   GR: 'Grecia',
+  MT: 'Malta',
+  AL: 'Albania',
+  ME: 'Montenegro',
 };
 
 const LOCALIZED_CITY_NAMES: Record<string, string> = {
@@ -78,11 +81,16 @@ const EUROPEAN_CANONICAL_VENUE_ALIASES: Array<{
   { venueId: 'v-amsterdamse-bos', patterns: ['amsterdamse bos'] },
   { venueId: 'v-dabadaba', patterns: ['dabadaba'] },
   { venueId: 'v-dantz-donostia', patterns: ['anfiteatro miramon', 'miramon'] },
-  { venueId: 'v-jimmy-jazz', patterns: ['jimmy jazz'] },
+  { venueId: 'v-jimmy-jazz', patterns: ['jimmy jazz', 'jj klub'] },
+  { venueId: 'v-sala-sonora', patterns: ['sala sonora', 'sonora bilbao', 'sonora erandio'] },
+  { venueId: 'v-pajaro-peligro', patterns: ['pajaro peligro', 'nido del pajaro'] },
+  { venueId: 'v-kremlin', patterns: ['kremlin aretoa', 'kremlin bilbao'] },
+  { venueId: 'v-le-bukowski', patterns: ['le bukowski', 'bukowski'] },
+  { venueId: 'v-atabal', patterns: ['atabal'] },
   { venueId: 'v-stereorocks', patterns: ['stereorocks'] },
   { venueId: 'v-lumiere', patterns: ['lumiere'] },
   { venueId: 'v-kafe-antzokia', patterns: ['kafe antzokia'] },
-  { venueId: 'v-santana-27', patterns: ['santana 27', 'fever bilbao', 'bluefever'] },
+  { venueId: 'v-santana-27', patterns: ['santana 27', 'fever bilbao', 'sala fever', 'bluefever'] },
   { venueId: 'v-sala-bbk', patterns: ['sala bbk'] },
   { venueId: 'v-stage-live', patterns: ['stage live'] },
   { venueId: 'v-azkena', patterns: ['sala azkena'] },

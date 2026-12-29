@@ -673,6 +673,8 @@ const EUSKADI_PLACES: Record<string, PlaceCoords> = {
   bilbao: { city: 'Bilbao', lat: 43.263, lng: -2.935 },
   bilbo: { city: 'Bilbao', lat: 43.263, lng: -2.935 },
   deusto: { city: 'Bilbao', neighborhood: 'Deusto', lat: 43.2712, lng: -2.9478 },
+  zorrotzaurre: { city: 'Bilbao', neighborhood: 'Zorrotzaurre', lat: 43.2742, lng: -2.9598 },
+  zorrozaurre: { city: 'Bilbao', neighborhood: 'Zorrotzaurre', lat: 43.2742, lng: -2.9598 },
   zorroza: { city: 'Bilbao', neighborhood: 'Zorrotza', lat: 43.2752, lng: -2.9688 },
   zorrotza: { city: 'Bilbao', neighborhood: 'Zorrotza', lat: 43.2752, lng: -2.9688 },
   otxarkoaga: { city: 'Bilbao', neighborhood: 'Otxarkoaga', lat: 43.2577, lng: -2.8994 },
@@ -723,6 +725,7 @@ const EUSKADI_PLACES: Record<string, PlaceCoords> = {
   'pamplona/iruna': { city: 'Pamplona', lat: 42.8125, lng: -1.6458 },
   villava: { city: 'Villava', lat: 42.8304, lng: -1.6085 },
   zarautz: { city: 'Zarautz', lat: 43.2856, lng: -2.172 },
+  biarritz: { city: 'Biarritz', lat: 43.4832, lng: -1.5586 },
 };
 
 const KNOWN_EXTRA_VENUES: Array<{
@@ -927,7 +930,7 @@ const MOCK_VENUE_ALIASES: Array<{ venueId: string; patterns: string[] }> = [
   { venueId: 'v-stereorocks', patterns: ['stereorocks'] },
   { venueId: 'v-lumiere', patterns: ['lumiere', 'bar lumiere'] },
   { venueId: 'v-kafe-antzokia', patterns: ['kafe antzokia', 'kafea antzokia'] },
-  { venueId: 'v-santana-27', patterns: ['santana 27', 'fever bilbao'] },
+  { venueId: 'v-santana-27', patterns: ['santana 27', 'fever bilbao', 'sala fever', 'fever club', 'fever blue', 'bluefever'] },
   { venueId: 'v-sala-bbk', patterns: ['sala bbk', 'bbk sala'] },
   { venueId: 'v-stage-live', patterns: ['stage live'] },
   { venueId: 'v-azkena', patterns: ['sala azkena', 'azkena bilbao'] },
@@ -946,7 +949,12 @@ const MOCK_VENUE_ALIASES: Array<{ venueId: string; patterns: string[] }> = [
   { venueId: 'v-euskalduna', patterns: ['euskalduna'] },
   { venueId: 'v-dabadaba', patterns: ['dabadaba'] },
   { venueId: 'v-dantz-donostia', patterns: ['anfiteatro miramon', 'miramon', 'recinto dantz'] },
-  { venueId: 'v-jimmy-jazz', patterns: ['jimmy jazz'] },
+  { venueId: 'v-jimmy-jazz', patterns: ['jimmy jazz', 'jj klub'] },
+  { venueId: 'v-sala-sonora', patterns: ['sala sonora', 'sonora bilbao', 'sonora erandio'] },
+  { venueId: 'v-pajaro-peligro', patterns: ['pajaro peligro', 'nido del pajaro'] },
+  { venueId: 'v-kremlin', patterns: ['kremlin aretoa', 'kremlin bilbao'] },
+  { venueId: 'v-le-bukowski', patterns: ['le bukowski', 'club bukowski', 'bukowski'] },
+  { venueId: 'v-atabal', patterns: ['atabal biarritz', 'atabal'] },
 ];
 
 const MOCK_VENUES_BY_ID = new Map<string, Venue>(

@@ -137,7 +137,7 @@ export const AppNavigator: React.FC = () => {
         <Stack.Screen
           name="Profile"
           component={ProfileScreen}
-          options={{ title: 'Mi Perfil' }}
+          options={{ title: 'Mi Radar' }}
         />
         <Stack.Screen
           name="EventDetail"

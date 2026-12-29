@@ -14,6 +14,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { notifyFirstPlayPreview } from '../utils/feedback';
 import {
   fetchArtistPreviews,
   normalizeArtistPreviewKey,
@@ -754,6 +755,9 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       const current = controlRef.current;
       const requestedIndex = options?.trackIndex;
       const forceRefresh = Boolean(options?.forceRefresh);
+
+      // First-time Play discovery toast (once only, only during fresh onboarding)
+      notifyFirstPlayPreview();
 
       // Same artist already active: toggle pause/play, switch track, or retry on error
       if (current.activeArtistKey === artistKey && !forceRefresh) {

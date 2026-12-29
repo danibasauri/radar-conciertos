@@ -110,10 +110,20 @@ function stripPerformanceNoiseForComparison(value: string): string {
     /\s*(?:[:\-–—]\s*(?:gira|tour|bira|ultimos?\s+conciertos?|presentacion|fin\s+de\s+gira|en\s+concierto|zuzenean|live|dj\s+set|acustico).*$|\b(?:dj\s+set|live\s+set|all\s+night\s+long|en\s+concierto|zuzenean|fin\s+de\s+gira)\b.*)$/i,
     ''
   );
-  return cleaned
+  let normalized = cleaned
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  // Strip trailing Basque/Spanish generic band suffix (e.g. "UR Taldea" -> "ur", "Barbis Taldea" -> "barbis")
+  // while protecting names whose prefix is only an article/stopword (e.g. "La Banda").
+  const bandSuffixMatch = normalized.match(/^(.+?)\s+(?:musika\s+taldea|taldea|banda)$/);
+  if (bandSuffixMatch) {
+    const core = bandSuffixMatch[1].trim();
+    if (core.length >= 2 && !ARTIST_STOPWORDS.has(core)) {
+      normalized = core;
+    }
+  }
+  return normalized;
 }
 
 function compactAlphaNum(value: string): string {

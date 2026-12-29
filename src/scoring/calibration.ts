@@ -232,7 +232,7 @@ export function findCalibrationCandidates(
 
       if (hasSingleMutedGraphDoubt) {
         negativeParts.push(
-          `Similar a ${similar.mutedArtists.slice(0, 2).join(' y ')} (👎)`
+          `Similar a ${similar.mutedArtists.slice(0, 2).join(' y ')}`
         );
         negativeStrength += similar.similarPoints > 0 ? 38 : 30;
         if (positiveStrength <= 0) {
@@ -332,17 +332,17 @@ export function findCalibrationCandidates(
       let negativeSignal = '';
 
       if (similar.similarNegativePoints < 0 && similar.mutedArtists.length > 0) {
-        noiseScore += 54;
+        noiseScore += 92;
         negativeSignal = `Muy similar a descartados: ${similar.mutedArtists
           .slice(0, 2)
           .join(', ')}`;
       } else if (tagAffinity.negativeTagPoints < 0 && tagAffinity.penalizedTags.length > 0) {
-        noiseScore += 52;
+        noiseScore += 86;
         negativeSignal = `Coincide con estilos penalizados: ${tagAffinity.penalizedTags
           .slice(0, 2)
           .join(', ')}`;
       } else if (softMutedTags.length > 0 && tagAffinity.positiveTagPoints <= 6) {
-        noiseScore += 44 + Math.min(10, softMutedTags[0].mutedCount * 4);
+        noiseScore += 74 + Math.min(12, softMutedTags[0].mutedCount * 4);
         negativeSignal = `Comparte estilo con artistas silenciados: ${softMutedTags
           .slice(0, 2)
           .map((t) => t.label)

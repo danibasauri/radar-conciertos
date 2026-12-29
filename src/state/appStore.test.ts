@@ -307,3 +307,77 @@ test('buildScoringContext invalidates cachedPreparedEntry on scoringWeights or a
   });
   assert.deepEqual(levelIndexed, levelPlain);
 });
+
+test('SET_TAG_OVERRIDE neutralizes/mutes/restores learned tags without altering artist votes, and clean catalog tags supersede stale addedArtists tags', () => {
+  resetScoringContextCache();
+  const store = createAppStore();
+  const bundle = createFixtureBundle();
+
+  // Simulate an existing user profile whose persisted `addedArtists` snapshot still carries a polluted `rap` tag
+  const staleOverrides = createEmptyOverrides();
+  staleOverrides.artistStatuses['a-belako'] = 'love';
+  staleOverrides.addedArtists['a-belako'] = {
+    id: 'a-belako',
+    name: 'Belako',
+    status: 'love',
+    source: 'manual',
+    tags: ['post-punk', 'euskal-scene', 'rap'],
+  };
+
+  store.dispatch({
+    type: 'HYDRATE',
+    bundle,
+    overrides: staleOverrides,
+    slot: 'main',
+    todayKey: '2027-01-10',
+  });
+
+  // 1. Clean catalog tags win over stale persisted `addedArtists.tags` (no stale `rap` leaks back)
+  const belakoTags = store.getCatalogSnapshot().artistsById['a-belako'].tags;
+  assert.ok(belakoTags.includes('post-punk'));
+  assert.ok(!belakoTags.includes('rap'));
+
+  let profile = selectLearnedTagsProfile(store.getScoringInputSnapshot());
+  assert.ok(profile.positive.some((t) => t.key === 'post-punk'));
+  assert.ok(!profile.positive.some((t) => t.key === 'rap'));
+
+  // 2. Neutralizing `post-punk` moves it to `ignored` and removes it from `positiveWeights` without changing Belako's `love` vote
+  const ctxBefore = buildScoringContext(store.getScoringInputSnapshot());
+  assert.equal(ctxBefore.prepared?.tagProfile.positiveWeights.get('post-punk'), 2);
+
+  store.dispatch({
+    type: 'SET_TAG_OVERRIDE',
+    tag: 'post-punk',
+    override: 'neutral',
+  });
+
+  assert.equal(store.getCatalogSnapshot().artistsById['a-belako'].status, 'love');
+  profile = selectLearnedTagsProfile(store.getScoringInputSnapshot());
+  assert.ok(!profile.positive.some((t) => t.key === 'post-punk'));
+  assert.ok(profile.ignored.some((t) => t.key === 'post-punk'));
+  const ctxNeutral = buildScoringContext(store.getScoringInputSnapshot());
+  assert.notEqual(ctxNeutral.prepared, ctxBefore.prepared);
+  assert.equal(ctxNeutral.prepared?.tagProfile.positiveWeights.has('post-punk'), false);
+
+  // 3. Muting `post-punk` moves it to `muted` and adds it to `explicitDislikedTags`
+  store.dispatch({
+    type: 'SET_TAG_OVERRIDE',
+    tag: 'post-punk',
+    override: 'muted',
+  });
+  profile = selectLearnedTagsProfile(store.getScoringInputSnapshot());
+  assert.ok(profile.muted.some((t) => t.key === 'post-punk' && t.overridden));
+  const ctxMuted = buildScoringContext(store.getScoringInputSnapshot());
+  assert.equal(ctxMuted.prepared?.tagProfile.explicitDislikedTags.has('post-punk'), true);
+
+  // 4. Restoring (`null`) brings `post-punk` right back to `positive`
+  store.dispatch({
+    type: 'SET_TAG_OVERRIDE',
+    tag: 'post-punk',
+    override: null,
+  });
+  profile = selectLearnedTagsProfile(store.getScoringInputSnapshot());
+  assert.ok(profile.positive.some((t) => t.key === 'post-punk'));
+  assert.equal(profile.ignored.length, 0);
+  assert.equal(profile.muted.length, 0);
+});

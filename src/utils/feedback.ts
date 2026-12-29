@@ -22,7 +22,10 @@ export interface MilestoneBannerEvent {
   badge?: string;
   tone: 'accent' | 'going' | 'love';
   size?: 'compact' | 'large';
+  durationMs?: number;
 }
+
+export type FirstActionKey = 'like' | 'love' | 'muted' | 'play';
 
 const PREFS_STORAGE_KEY = 'radar-conciertos:feedback-prefs:v1';
 const STREAK_WINDOW_MS = 8_000;
@@ -41,6 +44,77 @@ const milestoneListeners = new Set<() => void>();
 
 let streakCount = 0;
 let lastStreakAt = 0;
+
+// Once-only tracker for first-time educational toasts (never re-fires on untoggle/retoggle)
+const triggeredFirstActions = new Set<FirstActionKey>();
+let hasPlayedPreviewFlag = false;
+const playFlagListeners = new Set<() => void>();
+
+function notifyPlayFlag(): void {
+  for (const listener of playFlagListeners) {
+    listener();
+  }
+}
+
+export function seedFirstActionToasts(alreadyCompleted: {
+  like?: boolean;
+  love?: boolean;
+  muted?: boolean;
+  play?: boolean;
+}): void {
+  triggeredFirstActions.clear();
+  if (alreadyCompleted.like) triggeredFirstActions.add('like');
+  if (alreadyCompleted.love) triggeredFirstActions.add('love');
+  if (alreadyCompleted.muted) triggeredFirstActions.add('muted');
+  if (alreadyCompleted.play) triggeredFirstActions.add('play');
+  const nextPlayed = Boolean(alreadyCompleted.play);
+  if (hasPlayedPreviewFlag !== nextPlayed) {
+    hasPlayedPreviewFlag = nextPlayed;
+    notifyPlayFlag();
+  }
+}
+
+export function consumeFirstActionToast(key: FirstActionKey): boolean {
+  if (triggeredFirstActions.has(key)) return false;
+  triggeredFirstActions.add(key);
+  if (key === 'play' && !hasPlayedPreviewFlag) {
+    hasPlayedPreviewFlag = true;
+    notifyPlayFlag();
+  }
+  return true;
+}
+
+/** Suppresses the first-play toast (e.g. when the Step 5 spotlight already explains Play) without marking Play as used. */
+export function suppressFirstPlayToast(): void {
+  triggeredFirstActions.add('play');
+}
+
+export function notifyFirstPlayPreview(): void {
+  if (!hasPlayedPreviewFlag) {
+    hasPlayedPreviewFlag = true;
+    notifyPlayFlag();
+  }
+  if (!consumeFirstActionToast('play')) return;
+  showMilestoneBanner(
+    '¡Preview de audio!',
+    'Útil para descubrir cómo suena un grupo al instante sin salir de la app',
+    'accent',
+    { size: 'compact', durationMs: 3_800 }
+  );
+}
+
+export function useHasPlayedPreview(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      playFlagListeners.add(listener);
+      return () => {
+        playFlagListeners.delete(listener);
+      };
+    },
+    () => hasPlayedPreviewFlag,
+    () => hasPlayedPreviewFlag
+  );
+}
 
 function notifyPrefs(): void {
   for (const listener of prefsListeners) {
@@ -144,6 +218,7 @@ export function showMilestoneBanner(
     badge: options?.badge,
     tone,
     size,
+    durationMs,
   };
   notifyMilestone();
   milestoneClearTimer = setTimeout(() => {

@@ -1,0 +1,45 @@
+{
+  "lastVerifiedAt": "2026-12-29T16:45:00.000Z",
+  "events": [
+    {
+      "venueName": "Sala Sonora",
+      "municipality": "Erandio",
+      "date": "2027-01-02",
+      "time": "23:59",
+      "title": "6EJOU + Boery",
+      "artists": ["6EJOU", "Boery"],
+      "kind": "club",
+      "tags": ["electronic", "techno", "club"]
+    },
+    {
+      "venueName": "Sala Sonora",
+      "municipality": "Erandio",
+      "date": "2027-01-05",
+      "time": "23:59",
+      "title": "Vuelta a Sonora: All Night Long (Raving / Boiler)",
+      "artists": ["Sala Sonora Residents"],
+      "kind": "club",
+      "tags": ["electronic", "techno", "club"]
+    },
+    {
+      "venueName": "Sala Sonora",
+      "municipality": "Erandio",
+      "date": "2027-01-23",
+      "time": "23:59",
+      "title": "Redlux con (44444)",
+      "artists": ["Redlux"],
+      "kind": "club",
+      "tags": ["electronic", "techno", "club"]
+    },
+    {
+      "venueName": "Sala Sonora",
+      "municipality": "Erandio",
+      "date": "2027-03-28",
+      "time": "23:59",
+      "title": "Andrés Campo",
+      "artists": ["Andrés Campo"],
+      "kind": "club",
+      "tags": ["electronic", "techno", "tech-house", "club"]
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import type {
   OnboardingProfile,
   PersistedUserOverrides,
   RadarPreferences,
+  TagPreferenceOverride,
 } from '../types';
 import {
   createEmptyIndices,
@@ -54,6 +55,7 @@ function composeFullState(
     locationSource: user.locationSource,
     radarPreferences: user.radarPreferences,
     scoringWeights: user.scoringWeights,
+    tagOverrides: user.tagOverrides,
     onboardingCompleted: user.onboardingCompleted,
     radarTourSeen: user.radarTourSeen,
     selectedSeeds: user.selectedSeeds,
@@ -73,6 +75,7 @@ function buildScoringInput(
     homeLocation: user.homeLocation,
     scoringWeights: user.scoringWeights,
     dislikedStyles: user.onboardingProfile.dislikedStyles,
+    tagOverrides: user.tagOverrides,
     activeProfileSlot: user.activeProfileSlot,
     ratedArtistIds: catalog.indices.ratedArtistIds,
     interestedEventIds: catalog.indices.interestedEventIds,
@@ -104,6 +107,7 @@ function commitSlices(
     prevScoring.homeLocation !== nextUser.homeLocation ||
     prevScoring.scoringWeights !== nextUser.scoringWeights ||
     prevScoring.dislikedStyles !== nextUser.onboardingProfile.dislikedStyles ||
+    prevScoring.tagOverrides !== nextUser.tagOverrides ||
     prevScoring.activeProfileSlot !== nextUser.activeProfileSlot ||
     prevScoring.ratedArtistIds !== nextCatalog.indices.ratedArtistIds ||
     prevScoring.interestedEventIds !== nextCatalog.indices.interestedEventIds ||
@@ -128,7 +132,7 @@ export function createInitialStoreState(): AppStoreState {
   const ui: AppUiSnapshot = {
     ready: false,
     tunerModalVisible: false,
-    tunerInitialMode: 'affinity',
+    tunerInitialMode: null,
     locationLoading: false,
   };
   const catalog: AppCatalogSnapshot = {
@@ -146,6 +150,7 @@ export function createInitialStoreState(): AppStoreState {
     locationSource: 'fallback',
     radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
     scoringWeights: DEFAULT_SCORING_WEIGHTS,
+    tagOverrides: {},
     onboardingCompleted: false,
     radarTourSeen: false,
     selectedSeeds: overrides.selectedSeeds,
@@ -201,6 +206,7 @@ export function appStoreReducer(
           DEFAULT_SCORING_WEIGHTS,
           prefs
         ),
+        tagOverrides: action.overrides.tagOverrides ?? {},
         onboardingCompleted: action.overrides.onboardingCompleted,
         radarTourSeen: Boolean(action.overrides.radarTourSeen),
         selectedSeeds: action.overrides.selectedSeeds,
@@ -248,6 +254,7 @@ export function appStoreReducer(
           DEFAULT_SCORING_WEIGHTS,
           prefs
         ),
+        tagOverrides: action.overrides.tagOverrides ?? {},
         onboardingCompleted: action.overrides.onboardingCompleted,
         radarTourSeen: Boolean(action.overrides.radarTourSeen),
         selectedSeeds: action.overrides.selectedSeeds,
@@ -561,14 +568,71 @@ export function appStoreReducer(
         dislikedStyles: nextParts.join(', '),
       };
 
+      const nextTagOverrides: Record<string, TagPreferenceOverride> = {
+        ...state.user.tagOverrides,
+      };
+      if (exists) {
+        if (nextTagOverrides[normalizedTarget] === 'muted') {
+          delete nextTagOverrides[normalizedTarget];
+        }
+      } else if (nextTagOverrides[normalizedTarget] === 'neutral') {
+        delete nextTagOverrides[normalizedTarget];
+      }
+
       const nextOverrides: PersistedUserOverrides = {
         ...state.user.overrides,
         onboardingProfile: nextProfile,
+        tagOverrides: nextTagOverrides,
       };
 
       const nextUser: AppUserSnapshot = {
         ...state.user,
         onboardingProfile: nextProfile,
+        tagOverrides: nextTagOverrides,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, state.ui, state.catalog, nextUser);
+    }
+
+    case 'SET_TAG_OVERRIDE': {
+      const key = normalizeTag(action.tag);
+      if (!key) return state;
+
+      const nextTagOverrides: Record<string, TagPreferenceOverride> = {
+        ...state.user.tagOverrides,
+      };
+      if (action.override === null) {
+        delete nextTagOverrides[key];
+      } else {
+        nextTagOverrides[key] = action.override;
+      }
+
+      // If restoring or neutralizing a tag that was also saved in `dislikedStyles`, remove it cleanly there too
+      let nextProfile = state.user.onboardingProfile;
+      if (action.override !== 'muted' && state.user.onboardingProfile.dislikedStyles) {
+        const parts = state.user.onboardingProfile.dislikedStyles
+          .split(/[,;\n]+/)
+          .map((part) => part.trim())
+          .filter(Boolean);
+        const filtered = parts.filter((part) => normalizeTag(part) !== key);
+        if (filtered.length !== parts.length) {
+          nextProfile = {
+            ...state.user.onboardingProfile,
+            dislikedStyles: filtered.join(', '),
+          };
+        }
+      }
+
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        onboardingProfile: nextProfile,
+        tagOverrides: nextTagOverrides,
+      };
+
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        onboardingProfile: nextProfile,
+        tagOverrides: nextTagOverrides,
         overrides: nextOverrides,
       };
       return commitSlices(state, state.ui, state.catalog, nextUser);
@@ -589,7 +653,9 @@ export function appStoreReducer(
     }
 
     case 'SET_TUNER_VISIBLE': {
-      const nextMode = action.mode ?? state.ui.tunerInitialMode;
+      const nextMode = action.visible
+        ? action.mode ?? null
+        : state.ui.tunerInitialMode;
       if (
         state.ui.tunerModalVisible === action.visible &&
         state.ui.tunerInitialMode === nextMode
@@ -727,6 +793,7 @@ export function appStoreReducer(
         tunerRoundIndex: 0,
         radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
         scoringWeights: DEFAULT_SCORING_WEIGHTS,
+        tagOverrides: {},
         overrides: empty,
       };
       return commitSlices(state, nextUi, nextCatalog, nextUser);

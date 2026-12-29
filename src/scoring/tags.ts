@@ -216,6 +216,21 @@ export function buildTagProfile(context: ScoringContext): TagProfile {
 
   const explicitDislikedTags = parseExplicitDislikedTags(context.dislikedStyles);
 
+  if (context.tagOverrides) {
+    for (const [rawKey, mode] of Object.entries(context.tagOverrides)) {
+      const key = normalizeTag(rawKey);
+      if (!key) continue;
+      if (mode === 'neutral') {
+        positiveWeights.delete(key);
+        mutedCounts.delete(key);
+        explicitDislikedTags.delete(key);
+      } else if (mode === 'muted') {
+        positiveWeights.delete(key);
+        explicitDislikedTags.add(key);
+      }
+    }
+  }
+
   return {
     positiveWeights,
     mutedCounts,

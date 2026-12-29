@@ -1,92 +1,216 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  ArtistQuickActions,
-  type ToggleableArtistStatus,
-} from '../../components/ArtistQuickActions';
-import type { LearnedTagsProfile } from '../../state/selectors';
+  TUNER_MODE_OPTIONS,
+  type TunerRecommendation,
+} from '../../components/tuner/tunerShared';
+import type { LearnedTagItem, LearnedTagsProfile } from '../../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../../theme';
-import type { Artist, TunerLaunchMode } from '../../types';
+import type { TagPreferenceOverride } from '../../types';
 import type { RadarLevelInfo } from '../../utils/radarLevel';
 import { profileSharedStyles } from './profileSharedStyles';
 
-type ArtistTab = 'love' | 'like' | 'muted';
+export interface ProfileRadarStats {
+  love: number;
+  like: number;
+  muted: number;
+  interested: number;
+  attended: number;
+}
 
 export interface ProfileTastesTabProps {
   radarLevel: RadarLevelInfo;
+  stats: ProfileRadarStats;
   isGeminiProvider: boolean;
   onboardingCompleted: boolean;
-  calibrationCounts: { mixed: number; noise: number };
+  recommendation: TunerRecommendation;
   learnedTags: LearnedTagsProfile;
-  artistBuckets: { love: Artist[]; like: Artist[]; muted: Artist[] };
+  bottomPadding: number;
   onOpenPortraitModal: () => void;
-  onOpenTuner: (mode?: TunerLaunchMode) => void;
-  onOpenArtist: (artistId: string) => void;
-  onToggleArtistStatus: (
-    artistId: string,
-    target: ToggleableArtistStatus
-  ) => void;
+  onOpenTuner: () => void;
+  onSetTagOverride: (tag: string, override: TagPreferenceOverride | null) => void;
 }
+
+type SelectedTagBucket = 'positive' | 'muted' | 'ignored';
 
 export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
   radarLevel,
+  stats,
   isGeminiProvider,
   onboardingCompleted,
-  calibrationCounts,
+  recommendation,
   learnedTags,
-  artistBuckets,
+  bottomPadding,
   onOpenPortraitModal,
   onOpenTuner,
-  onOpenArtist,
-  onToggleArtistStatus,
+  onSetTagOverride,
 }) => {
-  const [artistTab, setArtistTab] = useState<ArtistTab>('love');
-  const visibleArtists = artistBuckets[artistTab];
+  const [selectedTag, setSelectedTag] = useState<{
+    bucket: SelectedTagBucket;
+    item: LearnedTagItem;
+  } | null>(null);
+
+  const handleToggleSelectTag = (
+    bucket: SelectedTagBucket,
+    item: LearnedTagItem
+  ) => {
+    setSelectedTag((prev) =>
+      prev && prev.item.key === item.key && prev.bucket === bucket
+        ? null
+        : { bucket, item }
+    );
+  };
+
+  const handleApplyTagOverride = (
+    tagKey: string,
+    override: TagPreferenceOverride | null
+  ) => {
+    onSetTagOverride(tagKey, override);
+    setSelectedTag(null);
+  };
+
+  const recommendedMeta =
+    TUNER_MODE_OPTIONS.find((opt) => opt.id === recommendation.mode) ??
+    TUNER_MODE_OPTIONS[0];
 
   return (
-    <>
-      {/* 1. Tu Retrato Musical (Niveles por rasgos) */}
-      <View style={styles.radarLevelCard}>
-        <View style={styles.radarLevelTop}>
-          <View style={styles.radarLevelBadgeRow}>
-            <View style={profileSharedStyles.radarLevelPill}>
-              <Ionicons name="radio" size={11} color="#D8CEFF" />
-              <Text style={profileSharedStyles.radarLevelPillText}>
-                Nv. {radarLevel.level}/{radarLevel.maxLevel}
-              </Text>
-            </View>
-            <Text style={styles.radarLevelTitle} numberOfLines={1}>
-              {radarLevel.title}
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[
+        styles.scrollContent,
+        { paddingBottom: bottomPadding },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* 1. Calibrador del Radar (1 único botón -> selector inteligente dentro) */}
+      <View style={styles.tunerCard}>
+        <View style={styles.tunerTop}>
+          <View style={styles.providerPill}>
+            <Ionicons name="sparkles" size={11} color="#D8CEFF" />
+            <Text style={styles.providerPillText}>
+              {isGeminiProvider ? 'Afinador + Grafo' : 'Afinador Local'}
             </Text>
           </View>
-          <Text style={styles.radarLevelXp}>
-            {radarLevel.unlockedCount}/{radarLevel.maxLevel} rasgos
+          <View
+            style={[
+              styles.recMiniPill,
+              { backgroundColor: recommendedMeta.softBg },
+            ]}
+          >
+            <Ionicons
+              name={recommendedMeta.icon}
+              size={11}
+              color={recommendedMeta.color}
+            />
+            <Text
+              style={[styles.recMiniPillText, { color: recommendedMeta.color }]}
+              numberOfLines={1}
+            >
+              Sugerido: {recommendation.shortLabel}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={styles.tunerTitle}>Calibra tu radar musical</Text>
+        <Text style={styles.tunerDesc}>
+          {onboardingCompleted
+            ? recommendation.reason
+            : 'Empieza el recorrido guiado para darle base a tu Radar con tus festivales y artistas.'}
+        </Text>
+
+        <Pressable
+          onPress={onOpenTuner}
+          style={({ pressed }) => [
+            styles.tunerPrimaryBtn,
+            pressed && profileSharedStyles.pressed,
+          ]}
+          accessibilityRole="button"
+        >
+          <Ionicons name="options" size={16} color="#FFFFFF" />
+          <Text style={styles.tunerPrimaryText}>
+            {onboardingCompleted ? 'Calibrar mi Radar' : 'Empezar calibración'}
+          </Text>
+          <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
+        </Pressable>
+      </View>
+
+      {/* 2. Tu Retrato Musical (unificado con nivel, progreso y resumen de votos) */}
+      <View style={styles.portraitCard}>
+        <View style={styles.portraitHeader}>
+          <View style={profileSharedStyles.radarLevelPill}>
+            <Ionicons name="radio" size={11} color="#D8CEFF" />
+            <Text style={profileSharedStyles.radarLevelPillText}>
+              Nv. {radarLevel.level}/{radarLevel.maxLevel}
+            </Text>
+          </View>
+          <Text style={styles.portraitIdentityTitle} numberOfLines={1}>
+            {radarLevel.title}
           </Text>
         </View>
 
-        <View style={styles.radarLevelTrack}>
+        <View style={styles.portraitProgressTrack}>
           <View
             style={[
-              styles.radarLevelFill,
+              styles.portraitProgressFill,
               { width: `${Math.round(radarLevel.progress * 100)}%` },
             ]}
           />
         </View>
 
-        {radarLevel.nextTraitTitle && radarLevel.nextUnlockHint && (
-          <Text style={styles.nextTraitHint}>
-            Próximo rasgo ·{' '}
-            <Text style={styles.nextTraitName}>
-              {radarLevel.nextTraitTitle}
-            </Text>{' '}
-            ({radarLevel.nextUnlockHint})
-          </Text>
-        )}
+        <View style={styles.statsRow}>
+          <View style={[styles.statPill, { backgroundColor: COLORS.loveSoft }]}>
+            <Text style={[styles.statText, { color: COLORS.love }]}>
+              ❤️ {stats.love}
+            </Text>
+          </View>
+          <View style={[styles.statPill, { backgroundColor: COLORS.likeSoft }]}>
+            <Text style={[styles.statText, { color: COLORS.like }]}>
+              👍 {stats.like}
+            </Text>
+          </View>
+          <View style={[styles.statPill, { backgroundColor: COLORS.mutedSoft }]}>
+            <Text style={[styles.statText, { color: COLORS.muted }]}>
+              👎 {stats.muted}
+            </Text>
+          </View>
+          <View style={[styles.statPill, { backgroundColor: COLORS.goingSoft }]}>
+            <Text style={[styles.statText, { color: COLORS.going }]}>
+              {stats.interested} {stats.interested === 1 ? 'plan' : 'planes'}
+            </Text>
+          </View>
+          {stats.attended > 0 && (
+            <View
+              style={[styles.statPill, { backgroundColor: COLORS.wouldGoSoft }]}
+            >
+              <Text style={[styles.statText, { color: COLORS.wouldGo }]}>
+                {stats.attended} fui
+              </Text>
+            </View>
+          )}
+        </View>
 
         <Text style={styles.portraitPreviewText} numberOfLines={3}>
           {radarLevel.fullDescription}
         </Text>
+
+        {radarLevel.nextTraitTitle && radarLevel.nextUnlockHint && (
+          <View style={styles.nextTraitBox}>
+            <Ionicons
+              name="lock-open-outline"
+              size={13}
+              color="#D8CEFF"
+              style={styles.nextTraitIcon}
+            />
+            <Text style={styles.nextTraitHint}>
+              Próximo rasgo ·{' '}
+              <Text style={styles.nextTraitName}>
+                {radarLevel.nextTraitTitle}
+              </Text>{' '}
+              ({radarLevel.nextUnlockHint})
+            </Text>
+          </View>
+        )}
 
         <Pressable
           onPress={onOpenPortraitModal}
@@ -104,109 +228,24 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
         </Pressable>
       </View>
 
-      {/* 2. Calibrador del Radar */}
-      <View style={styles.tunerCard}>
-        <View style={styles.tunerTop}>
-          <View style={styles.providerPill}>
-            <Ionicons name="sparkles" size={12} color="#D8CEFF" />
-            <Text style={styles.providerPillText}>
-              {isGeminiProvider ? 'Afinador + Grafo' : 'Afinador Local'}
-            </Text>
-          </View>
-          <Text style={styles.tunerRoundLabel}>
-            {onboardingCompleted
-              ? `${radarLevel.stats.ratedArtists} artistas`
-              : 'Sin calibrar'}
-          </Text>
-        </View>
-
-        <Text style={styles.tunerTitle}>Calibra tu radar musical</Text>
-        <Text style={styles.tunerDesc}>
-          Suma artistas por afinidad o desde carteles de festivales, resuelve
-          dudas reales o limpia ruido de tu agenda.
-        </Text>
-
-        <View style={styles.tunerActions}>
-          <Pressable
-            onPress={() => onOpenTuner('affinity')}
-            style={({ pressed }) => [
-              styles.tunerPrimaryBtn,
-              pressed && profileSharedStyles.pressed,
-            ]}
-          >
-            <Ionicons name="sparkles" size={15} color="#FFFFFF" />
-            <Text style={styles.tunerPrimaryText}>Afinidad</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => onOpenTuner('festivals')}
-            style={({ pressed }) => [
-              styles.tunerFestivalBtn,
-              pressed && profileSharedStyles.pressed,
-            ]}
-          >
-            <Ionicons
-              name="musical-notes-outline"
-              size={15}
-              color={COLORS.going}
-            />
-            <Text style={styles.tunerFestivalBtnText}>Por festival</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.tunerQuickModesRow}>
-          <Pressable
-            onPress={() => onOpenTuner('mixed')}
-            style={({ pressed }) => [
-              styles.tunerModeShortcut,
-              styles.tunerModeShortcutMixed,
-              pressed && profileSharedStyles.pressed,
-            ]}
-          >
-            <Ionicons
-              name="git-compare-outline"
-              size={14}
-              color={COLORS.wouldGo}
-            />
-            <Text style={styles.tunerModeShortcutMixedText}>
-              Resolver dudas
-              {calibrationCounts.mixed > 0
-                ? ` (${calibrationCounts.mixed})`
-                : ''}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => onOpenTuner('noise')}
-            style={({ pressed }) => [
-              styles.tunerModeShortcut,
-              styles.tunerModeShortcutNoise,
-              pressed && profileSharedStyles.pressed,
-            ]}
-          >
-            <Ionicons name="ban-outline" size={14} color={COLORS.muted} />
-            <Text style={styles.tunerModeShortcutNoiseText}>
-              Limpiar ruido
-              {calibrationCounts.noise > 0
-                ? ` (${calibrationCounts.noise})`
-                : ''}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {/* 3. Tags aprendidos */}
+      {/* 3. Tags aprendidos (tocables para ignorar, penalizar o restaurar sin alterar tus votos) */}
       <View style={profileSharedStyles.section}>
         <View style={profileSharedStyles.sectionHeader}>
           <View style={profileSharedStyles.sectionTitleRow}>
-            <Ionicons name="pricetags" size={16} color={COLORS.accent} />
+            <Ionicons name="pricetags" size={15} color={COLORS.accent} />
             <Text style={profileSharedStyles.sectionTitle}>Tags aprendidos</Text>
           </View>
+          {(learnedTags.positive.length > 0 ||
+            learnedTags.muted.length > 0 ||
+            learnedTags.ignored.length > 0) && (
+            <Text style={styles.tagsEditHint}>Toca un tag para ajustar</Text>
+          )}
         </View>
 
         <View style={styles.tagsCard}>
           {learnedTags.positive.length === 0 &&
-          learnedTags.muted.length === 0 ? (
+          learnedTags.muted.length === 0 &&
+          learnedTags.ignored.length === 0 ? (
             <Text style={profileSharedStyles.emptyCardText}>
               Valora artistas con ❤️, 👍 o 👎 para que el radar aprenda qué
               escenas y géneros potenciar o penalizar automáticamente.
@@ -219,14 +258,33 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                     Escenas potenciadas ({learnedTags.positive.length})
                   </Text>
                   <View style={styles.tagWrap}>
-                    {learnedTags.positive.slice(0, 14).map((tag) => (
-                      <View key={tag.key} style={styles.positiveTagChip}>
-                        <Text style={styles.positiveTagText}>#{tag.label}</Text>
-                        <View style={styles.tagWeightBadge}>
-                          <Text style={styles.tagWeightText}>{tag.weight}</Text>
-                        </View>
-                      </View>
-                    ))}
+                    {learnedTags.positive.slice(0, 14).map((tag) => {
+                      const isSelected =
+                        selectedTag?.bucket === 'positive' &&
+                        selectedTag.item.key === tag.key;
+                      return (
+                        <Pressable
+                          key={tag.key}
+                          onPress={() => handleToggleSelectTag('positive', tag)}
+                          style={({ pressed }) => [
+                            styles.positiveTagChip,
+                            isSelected && styles.tagChipSelected,
+                            pressed && profileSharedStyles.pressed,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isSelected }}
+                        >
+                          <Text style={styles.positiveTagText}>
+                            #{tag.label}
+                          </Text>
+                          <View style={styles.tagWeightBadge}>
+                            <Text style={styles.tagWeightText}>
+                              {tag.weight}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 </View>
               )}
@@ -237,12 +295,241 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                     Estilos penalizados ({learnedTags.muted.length})
                   </Text>
                   <View style={styles.tagWrap}>
-                    {learnedTags.muted.slice(0, 10).map((tag) => (
-                      <View key={tag.key} style={styles.mutedTagChip}>
-                        <Ionicons name="ban" size={11} color={COLORS.muted} />
-                        <Text style={styles.mutedTagText}>#{tag.label}</Text>
-                      </View>
-                    ))}
+                    {learnedTags.muted.slice(0, 12).map((tag) => {
+                      const isSelected =
+                        selectedTag?.bucket === 'muted' &&
+                        selectedTag.item.key === tag.key;
+                      return (
+                        <Pressable
+                          key={tag.key}
+                          onPress={() => handleToggleSelectTag('muted', tag)}
+                          style={({ pressed }) => [
+                            styles.mutedTagChip,
+                            isSelected && styles.tagChipSelectedMuted,
+                            pressed && profileSharedStyles.pressed,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isSelected }}
+                        >
+                          <Ionicons name="ban" size={11} color={COLORS.muted} />
+                          <Text style={styles.mutedTagText}>#{tag.label}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
+
+              {learnedTags.ignored.length > 0 && (
+                <View style={styles.tagGroup}>
+                  <Text style={styles.tagGroupLabel}>
+                    Ignorados manualmente ({learnedTags.ignored.length})
+                  </Text>
+                  <View style={styles.tagWrap}>
+                    {learnedTags.ignored.map((tag) => {
+                      const isSelected =
+                        selectedTag?.bucket === 'ignored' &&
+                        selectedTag.item.key === tag.key;
+                      return (
+                        <Pressable
+                          key={tag.key}
+                          onPress={() => handleToggleSelectTag('ignored', tag)}
+                          style={({ pressed }) => [
+                            styles.ignoredTagChip,
+                            isSelected && styles.tagChipSelected,
+                            pressed && profileSharedStyles.pressed,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isSelected }}
+                        >
+                          <Ionicons
+                            name="eye-off-outline"
+                            size={11}
+                            color={COLORS.textSubtle}
+                          />
+                          <Text style={styles.ignoredTagText}>#{tag.label}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
+
+              {selectedTag && (
+                <View style={styles.tagEditorBox}>
+                  <View style={styles.tagEditorHeader}>
+                    <View style={styles.tagEditorTitleCol}>
+                      <Text style={styles.tagEditorName}>
+                        #{selectedTag.item.label}
+                      </Text>
+                      <Text style={styles.tagEditorMeta}>
+                        {selectedTag.bucket === 'positive'
+                          ? `Aprendido de ${selectedTag.item.artistCount} ${
+                              selectedTag.item.artistCount === 1
+                                ? 'artista'
+                                : 'artistas'
+                            } · tus votos no cambian`
+                          : selectedTag.bucket === 'muted'
+                          ? 'Penaliza artistas neutrales con este estilo (tus ❤️/👍 siguen protegidos)'
+                          : 'Ignorado: no suma ni resta puntos en tu Radar'}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => setSelectedTag(null)}
+                      hitSlop={8}
+                      accessibilityLabel="Cerrar editor de tag"
+                    >
+                      <Ionicons
+                        name="close"
+                        size={16}
+                        color={COLORS.textSubtle}
+                      />
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.tagEditorActions}>
+                    {selectedTag.bucket === 'positive' && (
+                      <>
+                        <Pressable
+                          onPress={() =>
+                            handleApplyTagOverride(
+                              selectedTag.item.key,
+                              'neutral'
+                            )
+                          }
+                          style={({ pressed }) => [
+                            styles.tagEditorBtn,
+                            pressed && profileSharedStyles.pressed,
+                          ]}
+                        >
+                          <Ionicons
+                            name="eye-off-outline"
+                            size={13}
+                            color={COLORS.text}
+                          />
+                          <Text style={styles.tagEditorBtnText}>
+                            No potenciar
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() =>
+                            handleApplyTagOverride(
+                              selectedTag.item.key,
+                              'muted'
+                            )
+                          }
+                          style={({ pressed }) => [
+                            styles.tagEditorBtn,
+                            styles.tagEditorBtnDanger,
+                            pressed && profileSharedStyles.pressed,
+                          ]}
+                        >
+                          <Ionicons
+                            name="ban-outline"
+                            size={13}
+                            color={COLORS.muted}
+                          />
+                          <Text style={styles.tagEditorBtnDangerText}>
+                            Penalizar
+                          </Text>
+                        </Pressable>
+                      </>
+                    )}
+
+                    {selectedTag.bucket === 'muted' && (
+                      <>
+                        <Pressable
+                          onPress={() =>
+                            handleApplyTagOverride(
+                              selectedTag.item.key,
+                              selectedTag.item.overridden ? null : 'neutral'
+                            )
+                          }
+                          style={({ pressed }) => [
+                            styles.tagEditorBtn,
+                            pressed && profileSharedStyles.pressed,
+                          ]}
+                        >
+                          <Ionicons
+                            name="refresh-outline"
+                            size={13}
+                            color={COLORS.text}
+                          />
+                          <Text style={styles.tagEditorBtnText}>
+                            {selectedTag.item.overridden
+                              ? 'Restaurar'
+                              : 'Dejar de penalizar'}
+                          </Text>
+                        </Pressable>
+                        {selectedTag.item.overridden && (
+                          <Pressable
+                            onPress={() =>
+                              handleApplyTagOverride(
+                                selectedTag.item.key,
+                                'neutral'
+                              )
+                            }
+                            style={({ pressed }) => [
+                              styles.tagEditorBtn,
+                              pressed && profileSharedStyles.pressed,
+                            ]}
+                          >
+                            <Ionicons
+                              name="eye-off-outline"
+                              size={13}
+                              color={COLORS.textMuted}
+                            />
+                            <Text style={styles.tagEditorBtnText}>Ignorar</Text>
+                          </Pressable>
+                        )}
+                      </>
+                    )}
+
+                    {selectedTag.bucket === 'ignored' && (
+                      <>
+                        <Pressable
+                          onPress={() =>
+                            handleApplyTagOverride(selectedTag.item.key, null)
+                          }
+                          style={({ pressed }) => [
+                            styles.tagEditorBtn,
+                            styles.tagEditorBtnPrimary,
+                            pressed && profileSharedStyles.pressed,
+                          ]}
+                        >
+                          <Ionicons
+                            name="refresh-outline"
+                            size={13}
+                            color="#E6DFFF"
+                          />
+                          <Text style={styles.tagEditorBtnPrimaryText}>
+                            Restaurar
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() =>
+                            handleApplyTagOverride(
+                              selectedTag.item.key,
+                              'muted'
+                            )
+                          }
+                          style={({ pressed }) => [
+                            styles.tagEditorBtn,
+                            styles.tagEditorBtnDanger,
+                            pressed && profileSharedStyles.pressed,
+                          ]}
+                        >
+                          <Ionicons
+                            name="ban-outline"
+                            size={13}
+                            color={COLORS.muted}
+                          />
+                          <Text style={styles.tagEditorBtnDangerText}>
+                            Penalizar
+                          </Text>
+                        </Pressable>
+                      </>
+                    )}
                   </View>
                 </View>
               )}
@@ -250,210 +537,33 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
           )}
         </View>
       </View>
-
-      {/* 4. Tus artistas (Love / Like / No) */}
-      <View style={profileSharedStyles.section}>
-        <View style={profileSharedStyles.sectionHeader}>
-          <View style={profileSharedStyles.sectionTitleRow}>
-            <Ionicons name="musical-notes" size={16} color={COLORS.love} />
-            <Text style={profileSharedStyles.sectionTitle}>Tus artistas</Text>
-          </View>
-        </View>
-
-        <View style={styles.artistTabsRow}>
-          <ArtistSegmentButton
-            label={`Love (${artistBuckets.love.length})`}
-            icon="heart"
-            active={artistTab === 'love'}
-            color={COLORS.love}
-            softBg={COLORS.loveSoft}
-            onPress={() => setArtistTab('love')}
-          />
-          <ArtistSegmentButton
-            label={`Like (${artistBuckets.like.length})`}
-            icon="thumbs-up"
-            active={artistTab === 'like'}
-            color={COLORS.like}
-            softBg={COLORS.likeSoft}
-            onPress={() => setArtistTab('like')}
-          />
-          <ArtistSegmentButton
-            label={`No (${artistBuckets.muted.length})`}
-            icon="thumbs-down"
-            active={artistTab === 'muted'}
-            color={COLORS.muted}
-            softBg={COLORS.mutedSoft}
-            onPress={() => setArtistTab('muted')}
-          />
-        </View>
-
-        {visibleArtists.length === 0 ? (
-          <View style={profileSharedStyles.emptyCard}>
-            <Text style={profileSharedStyles.emptyCardText}>
-              {artistTab === 'love'
-                ? 'Aún no tienes artistas imprescindibles (love). Usa el afinador o toca ❤️ en cualquier evento.'
-                : artistTab === 'like'
-                ? 'No tienes artistas en "Me gusta". Toca 👍 en eventos o en el afinador.'
-                : 'No has silenciado ningún artista todavía.'}
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.artistsList}>
-            {visibleArtists.map((artist) => (
-              <View key={artist.id} style={styles.artistRow}>
-                <Pressable
-                  onPress={() => onOpenArtist(artist.id)}
-                  style={({ pressed }) => [
-                    styles.artistRowInfo,
-                    pressed && profileSharedStyles.pressed,
-                  ]}
-                >
-                  <Text style={styles.artistRowName} numberOfLines={1}>
-                    {artist.name}
-                  </Text>
-                  {artist.tags.length > 0 && (
-                    <Text style={styles.artistRowTags} numberOfLines={1}>
-                      {artist.tags.slice(0, 3).join(' · ')}
-                    </Text>
-                  )}
-                </Pressable>
-
-                <ArtistQuickActions
-                  status={artist.status}
-                  onToggle={(target) => onToggleArtistStatus(artist.id, target)}
-                  variant="icons"
-                />
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
-    </>
+    </ScrollView>
   );
 };
 
-interface ArtistSegmentButtonProps {
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  active: boolean;
-  color: string;
-  softBg: string;
-  onPress: () => void;
-}
-
-const ArtistSegmentButton: React.FC<ArtistSegmentButtonProps> = ({
-  label,
-  icon,
-  active,
-  color,
-  softBg,
-  onPress,
-}) => (
-  <Pressable
-    onPress={onPress}
-    style={({ pressed }) => [
-      styles.segmentBtn,
-      active && { backgroundColor: softBg, borderColor: color },
-      pressed && profileSharedStyles.pressed,
-    ]}
-    accessibilityRole="button"
-    accessibilityState={{ selected: active }}
-  >
-    <Ionicons name={icon} size={13} color={active ? color : COLORS.textMuted} />
-    <Text
-      style={[styles.segmentText, active && { color, fontWeight: '700' }]}
-      numberOfLines={1}
-    >
-      {label}
-    </Text>
-  </Pressable>
-);
-
 const styles = StyleSheet.create({
-  radarLevelCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.35)',
-    padding: SPACING.md,
-    gap: 9,
-  },
-  radarLevelTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  radarLevelBadgeRow: {
+  scroll: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
-  radarLevelTitle: {
-    flex: 1,
-    fontSize: 14.5,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
-  radarLevelXp: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.textMuted,
-  },
-  radarLevelTrack: {
-    height: 7,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surfaceElevated,
-    overflow: 'hidden',
-  },
-  radarLevelFill: {
-    height: '100%',
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accent,
-  },
-  nextTraitHint: {
-    fontSize: 11.5,
-    color: COLORS.textSubtle,
-    lineHeight: 16,
-  },
-  nextTraitName: {
-    color: '#D8CEFF',
-    fontWeight: '700',
-  },
-  portraitPreviewText: {
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-    lineHeight: 18,
-  },
-  portraitOpenBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.accentSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.45)',
-  },
-  portraitOpenBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#E7E0FF',
+  scrollContent: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
+    gap: SPACING.md,
   },
   tunerCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(139, 108, 255, 0.35)',
     padding: SPACING.md,
-    gap: SPACING.sm,
+    gap: 10,
   },
   tunerTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
   },
   providerPill: {
     flexDirection: 'row',
@@ -465,93 +575,135 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
   },
   providerPillText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: '#D8CEFF',
   },
-  tunerRoundLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: COLORS.textSubtle,
+  recMiniPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    maxWidth: '62%',
+  },
+  recMiniPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    flexShrink: 1,
   },
   tunerTitle: {
-    fontSize: 16,
+    fontSize: 16.5,
     fontWeight: '800',
     color: COLORS.text,
   },
   tunerDesc: {
     fontSize: 12.5,
     color: COLORS.textMuted,
-    lineHeight: 18,
-  },
-  tunerActions: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginTop: 2,
+    lineHeight: 18.5,
   },
   tunerPrimaryBtn: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 7,
     backgroundColor: COLORS.accent,
-    paddingVertical: 11,
+    paddingVertical: 12,
     borderRadius: RADIUS.md,
+    marginTop: 2,
   },
   tunerPrimaryText: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '800',
     color: '#FFFFFF',
   },
-  tunerFestivalBtn: {
-    flex: 1,
+  portraitCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    gap: 10,
+  },
+  portraitHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: COLORS.goingSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(66, 211, 146, 0.45)',
-    paddingVertical: 11,
-    borderRadius: RADIUS.md,
+    gap: 8,
   },
-  tunerFestivalBtnText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: COLORS.going,
-  },
-  tunerQuickModesRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  tunerModeShortcut: {
+  portraitIdentityTitle: {
     flex: 1,
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  portraitProgressTrack: {
+    height: 4.5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surfaceElevated,
+    overflow: 'hidden',
+  },
+  portraitProgressFill: {
+    height: '100%',
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accent,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  statPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: RADIUS.pill,
+  },
+  statText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  portraitPreviewText: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    lineHeight: 19,
+  },
+  nextTraitBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  nextTraitIcon: {
+    marginTop: 1,
+  },
+  nextTraitHint: {
+    flex: 1,
+    fontSize: 11.5,
+    color: COLORS.textSubtle,
+    lineHeight: 16,
+  },
+  nextTraitName: {
+    color: '#D8CEFF',
+    fontWeight: '700',
+  },
+  portraitOpenBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 9,
     borderRadius: RADIUS.md,
+    backgroundColor: COLORS.accentSoft,
     borderWidth: 1,
+    borderColor: 'rgba(139, 108, 255, 0.4)',
   },
-  tunerModeShortcutMixed: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderColor: 'rgba(245, 185, 66, 0.4)',
-  },
-  tunerModeShortcutMixedText: {
-    fontSize: 12,
+  portraitOpenBtnText: {
+    fontSize: 12.5,
     fontWeight: '700',
-    color: COLORS.wouldGo,
-  },
-  tunerModeShortcutNoise: {
-    backgroundColor: COLORS.mutedSoft,
-    borderColor: 'rgba(224, 108, 117, 0.4)',
-  },
-  tunerModeShortcutNoiseText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.muted,
+    color: '#E7E0FF',
   },
   tagsCard: {
     backgroundColor: COLORS.surface,
@@ -565,11 +717,11 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   tagGroupLabel: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
     color: COLORS.textSubtle,
     textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    letterSpacing: 0.35,
   },
   tagWrap: {
     flexDirection: 'row',
@@ -581,6 +733,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'transparent',
     borderRadius: RADIUS.pill,
     paddingLeft: 10,
     paddingRight: 5,
@@ -607,6 +761,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: COLORS.mutedSoft,
+    borderWidth: 1,
+    borderColor: 'transparent',
     borderRadius: RADIUS.pill,
     paddingHorizontal: 9,
     paddingVertical: 4,
@@ -616,55 +772,102 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.muted,
   },
-  artistTabsRow: {
-    flexDirection: 'row',
-    gap: SPACING.xs,
+  tagsEditHint: {
+    fontSize: 11,
+    color: COLORS.textSubtle,
+    fontWeight: '600',
   },
-  segmentBtn: {
+  tagChipSelected: {
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+  },
+  tagChipSelectedMuted: {
+    borderWidth: 1,
+    borderColor: COLORS.muted,
+  },
+  ignoredTagChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  ignoredTagText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.textSubtle,
+    textDecorationLine: 'line-through',
+  },
+  tagEditorBox: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 10,
+    gap: 9,
+  },
+  tagEditorHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  tagEditorTitleCol: {
+    flex: 1,
+    gap: 2,
+  },
+  tagEditorName: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  tagEditorMeta: {
+    fontSize: 11.5,
+    color: COLORS.textSubtle,
+    lineHeight: 16,
+  },
+  tagEditorActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  tagEditorBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 9,
-    borderRadius: RADIUS.md,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
   },
-  segmentText: {
+  tagEditorBtnText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  artistsList: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    overflow: 'hidden',
-  },
-  artistRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  artistRowInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  artistRowName: {
-    fontSize: 14,
     fontWeight: '700',
     color: COLORS.text,
   },
-  artistRowTags: {
-    fontSize: 11.5,
-    color: COLORS.textSubtle,
+  tagEditorBtnPrimary: {
+    backgroundColor: COLORS.accentSoft,
+    borderColor: COLORS.accent,
+  },
+  tagEditorBtnPrimaryText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#E6DFFF',
+  },
+  tagEditorBtnDanger: {
+    backgroundColor: COLORS.mutedSoft,
+    borderColor: 'rgba(224, 108, 117, 0.5)',
+  },
+  tagEditorBtnDangerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.muted,
   },
 });

@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -32,28 +31,27 @@ import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
   Artist,
   ArtistStatus,
-  TunerBatch,
   TunerLaunchMode,
   TunerLiveIntentSignal,
   TunerMode,
   TunerRoundSummary,
   TunerSuggestion,
 } from '../types';
-import { confirmAction } from '../utils/confirm';
 import {
   buildFinalVerificationRound,
   buildUpcomingEventsByArtistKey,
   findLocalAffinityCandidates,
   getAvailableOnboardingFestivals,
   pickRelevantArtistsForFestival,
+  pickRelevantArtistsForFestivals,
   suggestOppositeFestivals,
   type FestivalArtistCandidate,
-  type FinalVerificationRoundResult,
   type OnboardingFestivalSummary,
 } from '../utils/festivalOnboarding';
 import { getTodayDateKey } from '../utils/format';
 import type { ToggleableArtistStatus } from './ArtistQuickActions';
 import { MilestoneToast } from './MilestoneToast';
+import type { ExpandedArtistContext } from './tuner/ArtistEventsContext';
 import { FestivalOnboardingFlow } from './tuner/FestivalOnboardingFlow';
 import { TunerRoundsView } from './tuner/TunerRoundsView';
 import {
@@ -61,18 +59,55 @@ import {
   FESTIVAL_MORE_STEP,
   MIN_INSTANT_CATALOG_BATCH,
   normalizeName,
+  recommendTunerMode,
   resolveLiveArtist,
   TARGET_BATCH_SIZE,
   type OnboardingStage,
   type TunerPhase,
 } from './tuner/tunerShared';
 
+interface ModeFeedState {
+  suggestions: TunerSuggestion[];
+  hasMore: boolean;
+  loadingInitial: boolean;
+  loadingMore: boolean;
+  errorMessage: string | null;
+  loadedOnce: boolean;
+}
+
+function createInitialModeFeed(): ModeFeedState {
+  return {
+    suggestions: [],
+    hasMore: true,
+    loadingInitial: false,
+    loadingMore: false,
+    errorMessage: null,
+    loadedOnce: false,
+  };
+}
+
+const ONBOARDING_HIDDEN_FESTIVAL_IDS = new Set([
+  'fest-canelaparty',
+  'fest-tomavistas',
+  'fest-ehz',
+  'fest-cruilla',
+]);
+
+function createInitialFeeds(): Record<TunerMode, ModeFeedState> {
+  return {
+    affinity: createInitialModeFeed(),
+    mixed: createInitialModeFeed(),
+    noise: createInitialModeFeed(),
+  };
+}
+
 /**
- * Lightweight visibility gate that keeps `<Modal>` mounted during its native
- * slide-down dismissal so closing the tutorial glides smoothly instead of snapping out.
+ * Visibility gate that mounts content synchronously on frame 0 when opening
+ * (no blank white flash) and keeps `<Modal>` mounted briefly while sliding down.
  */
 export const TunerModal: React.FC = () => {
   const tunerModalVisible = useTunerModalVisible();
+  const user = useAppUser();
   const [contentMounted, setContentMounted] = useState(tunerModalVisible);
   const requestCloseRef = useRef<(() => void) | null>(null);
 
@@ -87,21 +122,23 @@ export const TunerModal: React.FC = () => {
     return () => clearTimeout(timer);
   }, [tunerModalVisible]);
 
-  if (!tunerModalVisible && !contentMounted) return null;
+  const shouldRenderContent = tunerModalVisible || contentMounted;
+  if (!shouldRenderContent) return null;
+
+  // Use fullScreen during initial onboarding so iOS pageSheet swipe-down cannot dismiss it prematurely
+  const isInitialOnboarding = !user.onboardingCompleted;
 
   return (
     <Modal
       visible={tunerModalVisible}
       animationType="slide"
-      presentationStyle="pageSheet"
+      presentationStyle={isInitialOnboarding ? 'fullScreen' : 'pageSheet'}
       onDismiss={() => setContentMounted(false)}
       onRequestClose={() => {
         requestCloseRef.current?.();
       }}
     >
-      {contentMounted && (
-        <TunerModalContent requestCloseRef={requestCloseRef} />
-      )}
+      <TunerModalContent requestCloseRef={requestCloseRef} />
     </Modal>
   );
 };
@@ -123,7 +160,6 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
     setTunerRoundIndex,
     closeTuner,
     completeOnboarding,
-    resetUserOverrides,
   } = useAppActions();
   const ui = useAppUi();
   const catalog = useAppCatalog();
@@ -142,34 +178,37 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
   const [activeFestivalCandidates, setActiveFestivalCandidates] = useState<
     FestivalArtistCandidate[]
   >([]);
+  const [hasMoreFestivalArtists, setHasMoreFestivalArtists] = useState(true);
   const [exploredLikedFestivalIds, setExploredLikedFestivalIds] = useState<
     string[]
   >([]);
   const [exploredOppositeFestivalIds, setExploredOppositeFestivalIds] =
     useState<string[]>([]);
-  const [finalCheckData, setFinalCheckData] =
-    useState<FinalVerificationRoundResult | null>(null);
-  const [computingFinalCheck, setComputingFinalCheck] = useState(false);
-  const [expandedEventsArtistId, setExpandedEventsArtistId] = useState<
-    string | null
-  >(null);
+  const [finalAffinityItems, setFinalAffinityItems] = useState<
+    TunerSuggestion[]
+  >([]);
+  const [hasMoreFinalAffinity, setHasMoreFinalAffinity] = useState(true);
+  const [computingFinalAffinity, setComputingFinalAffinity] = useState(false);
+  const [finalNoiseItems, setFinalNoiseItems] = useState<TunerSuggestion[]>([]);
+  const [hasMoreFinalNoise, setHasMoreFinalNoise] = useState(true);
+  const [computingFinalNoise, setComputingFinalNoise] = useState(false);
+  const finalAffinitySeenRef = useRef<Set<string>>(new Set());
+  const finalNoiseSeenRef = useRef<Set<string>>(new Set());
+  const lastFinalLoadAtRef = useRef<number>(0);
+  const [expandedContext, setExpandedContext] =
+    useState<ExpandedArtistContext | null>(null);
   const [hideRatedInFestivalMode, setHideRatedInFestivalMode] = useState(false);
 
-  // Rounds calibration state
-  const [mode, setMode] = useState<TunerLaunchMode>(
-    () => ui.tunerInitialMode ?? 'affinity'
+  // Rounds calibration state (`null` = smart calibration mode chooser)
+  const [mode, setMode] = useState<TunerLaunchMode | null>(
+    () => ui.tunerInitialMode
   );
-  const [modeRoundIndex, setModeRoundIndex] = useState<
-    Record<'mixed' | 'noise', number>
-  >({
-    mixed: 0,
-    noise: 0,
-  });
-  const [batch, setBatch] = useState<TunerBatch | null>(null);
-  const [loadingBatch, setLoadingBatch] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [retryNonce, setRetryNonce] = useState(0);
+  const [feedsByMode, setFeedsByMode] =
+    useState<Record<TunerMode, ModeFeedState>>(createInitialFeeds);
   const [normalizedToastCount, setNormalizedToastCount] = useState(0);
+  const [sessionRatedIds, setSessionRatedIds] = useState<Set<string>>(
+    () => new Set()
+  );
 
   const sessionSuggestedNamesByModeRef = useRef<Record<TunerMode, Set<string>>>(
     {
@@ -181,17 +220,31 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
   const lastRoundSummaryByModeRef = useRef<
     Partial<Record<TunerMode, TunerRoundSummary>>
   >({});
+  const modeRoundCounterRef = useRef<Record<TunerMode, number>>({
+    affinity: user.tunerRoundIndex,
+    mixed: 0,
+    noise: 0,
+  });
+  const loadingModeRef = useRef<Record<TunerMode, boolean>>({
+    affinity: false,
+    mixed: false,
+    noise: false,
+  });
+  const lastLoadMoreAtRef = useRef<number>(0);
+  const lastFestivalLoadMoreAtRef = useRef<number>(0);
+  const mountedRef = useRef(true);
+  const sessionGenerationRef = useRef(0);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const totalRounds = adapters.tunerProvider.getTotalRounds();
-  const isUnlimited = totalRounds === null;
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
-  const activeRoundIndex =
-    mode === 'affinity'
-      ? user.tunerRoundIndex
-      : mode === 'mixed' || mode === 'noise'
-      ? modeRoundIndex[mode]
-      : 0;
 
   const explicitDislikedTagSet = useMemo(
     () => parseExplicitDislikedTags(user.onboardingProfile.dislikedStyles),
@@ -208,6 +261,11 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
   const allFestivals = useMemo(
     () => getAvailableOnboardingFestivals(store.getCatalogSnapshot().eventsById),
     [store, catalogVersion]
+  );
+
+  const onboardingFestivals = useMemo(
+    () => allFestivals.filter((f) => !ONBOARDING_HIDDEN_FESTIVAL_IDS.has(f.id)),
+    [allFestivals]
   );
 
   const upcomingEventsIndex = useMemo(() => {
@@ -236,10 +294,16 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
     return suggestOppositeFestivals({
       likedFestivalIds: exploredLikedFestivalIds,
       artistsById: store.getCatalogSnapshot().artistsById,
-      allFestivals,
+      allFestivals: onboardingFestivals,
       limit: 4,
     });
-  }, [phase, onboardingStage, exploredLikedFestivalIds, allFestivals, store]);
+  }, [
+    phase,
+    onboardingStage,
+    exploredLikedFestivalIds,
+    onboardingFestivals,
+    store,
+  ]);
 
   const filteredFestivals = useMemo(() => {
     const q = normalizeName(festivalQuery);
@@ -252,12 +316,75 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
     );
   }, [allFestivals, festivalQuery]);
 
+  // Live agenda counts for chooser + top mode tabs (recomputed on open or tab switch, never per-tap)
+  const calibrationCounts = useMemo(() => {
+    if (phase !== 'rounds') {
+      return { mixed: 0, noise: 0 };
+    }
+    const scoringInput = store.getScoringInputSnapshot();
+    const ctx = buildScoringContext(scoringInput);
+    const mixed = findCalibrationCandidates(ctx, {
+      mode: 'mixed',
+      fromDateKey: todayKey,
+      limit: 12,
+      weights: scoringInput.scoringWeights,
+    }).length;
+    const noise = findCalibrationCandidates(ctx, {
+      mode: 'noise',
+      fromDateKey: todayKey,
+      limit: 12,
+      weights: scoringInput.scoringWeights,
+    }).length;
+    return { mixed, noise };
+  }, [phase, mode, store, todayKey]);
+
+  const recommendation = useMemo(
+    () =>
+      recommendTunerMode({
+        loveCount: profileCounts.love,
+        likeCount: profileCounts.like,
+        mutedCount: profileCounts.muted,
+        mixedCount: calibrationCounts.mixed,
+        noiseCount: calibrationCounts.noise,
+      }),
+    [
+      profileCounts.love,
+      profileCounts.like,
+      profileCounts.muted,
+      calibrationCounts.mixed,
+      calibrationCounts.noise,
+    ]
+  );
+
   // Stop audio preview if modal unmounts
   useEffect(() => {
     return () => {
       stopAudioPreview();
     };
   }, [stopAudioPreview]);
+
+  const trackSessionRate = useCallback(
+    (artistId: string, nextStatus: ArtistStatus) => {
+      setSessionRatedIds((prev) => {
+        const next = new Set(prev);
+        if (nextStatus === 'neutral') {
+          next.delete(artistId);
+        } else {
+          next.add(artistId);
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleRateTunerArtist = useCallback(
+    (artist: Artist, status: ArtistStatus) => {
+      rateTunerArtist(artist, status);
+      trackSessionRate(artist.id, status);
+    },
+    [rateTunerArtist, trackSessionRate]
+  );
 
   const handleToggleQuickArtist = useCallback(
     (fallbackArtist: Artist, target: ToggleableArtistStatus) => {
@@ -270,8 +397,44 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
       const nextStatus: ArtistStatus =
         live.status === target ? 'neutral' : target;
       rateTunerArtist(live, nextStatus);
+      trackSessionRate(live.id, nextStatus);
     },
-    [store, rateTunerArtist]
+    [store, rateTunerArtist, trackSessionRate]
+  );
+
+  const handleToggleLikedFestival = useCallback((festivalId: string) => {
+    setExploredLikedFestivalIds((prev) =>
+      prev.includes(festivalId)
+        ? prev.filter((id) => id !== festivalId)
+        : [...prev, festivalId]
+    );
+  }, []);
+
+  const handleToggleOppositeFestival = useCallback((festivalId: string) => {
+    setExploredOppositeFestivalIds((prev) =>
+      prev.includes(festivalId)
+        ? prev.filter((id) => id !== festivalId)
+        : [...prev, festivalId]
+    );
+  }, []);
+
+  const startOnboardingFestivalMix = useCallback(
+    (festivalIds: string[], targetStage: 'rate_liked' | 'rate_opposite') => {
+      if (festivalIds.length === 0) return;
+      const snapshot = store.getCatalogSnapshot();
+      const picked = pickRelevantArtistsForFestivals(festivalIds, {
+        artistsById: snapshot.artistsById,
+        eventsById: snapshot.eventsById,
+        hideAlreadyRated: false,
+        limit: FESTIVAL_INITIAL_ARTISTS,
+      });
+      setActiveFestivalId(festivalIds[0] ?? null);
+      setActiveFestivalCandidates(picked);
+      setHasMoreFestivalArtists(picked.length >= FESTIVAL_INITIAL_ARTISTS);
+      setOnboardingStage(targetStage);
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    },
+    [store]
   );
 
   const openFestivalLineup = useCallback(
@@ -289,6 +452,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
       });
       setActiveFestivalId(festivalId);
       setActiveFestivalCandidates(picked);
+      setHasMoreFestivalArtists(picked.length >= FESTIVAL_INITIAL_ARTISTS);
       if (targetStage === 'rate_liked') {
         setExploredLikedFestivalIds((prev) =>
           prev.includes(festivalId) ? prev : [...prev, festivalId]
@@ -299,6 +463,10 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
           prev.includes(festivalId) ? prev : [...prev, festivalId]
         );
         setOnboardingStage('rate_opposite');
+      } else {
+        setExploredLikedFestivalIds((prev) =>
+          prev.includes(festivalId) ? prev : [...prev, festivalId]
+        );
       }
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     },
@@ -306,328 +474,554 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
   );
 
   const handleLoadMoreFestivalArtists = useCallback(() => {
-    if (!activeFestivalId) return;
+    if (!hasMoreFestivalArtists) return;
+    const now = Date.now();
+    if (now - lastFestivalLoadMoreAtRef.current < 250) return;
+    lastFestivalLoadMoreAtRef.current = now;
     const snapshot = store.getCatalogSnapshot();
     const alreadyShownKeys = new Set<string>(
       activeFestivalCandidates
         .map((c) => normalizeArtistGraphKey(c.artist.name))
         .filter(Boolean)
     );
-    const more = pickRelevantArtistsForFestival(activeFestivalId, {
-      artistsById: snapshot.artistsById,
-      eventsById: snapshot.eventsById,
-      excludeArtistKeys: alreadyShownKeys,
-      hideAlreadyRated: phase === 'rounds' ? hideRatedInFestivalMode : false,
-      limit: FESTIVAL_MORE_STEP,
-    });
-    if (more.length > 0) {
-      setActiveFestivalCandidates((prev) => [...prev, ...more]);
+
+    let more: FestivalArtistCandidate[] = [];
+    if (phase === 'onboarding') {
+      const mixIds =
+        onboardingStage === 'rate_opposite'
+          ? exploredOppositeFestivalIds
+          : exploredLikedFestivalIds;
+      if (mixIds.length === 0) return;
+      more = pickRelevantArtistsForFestivals(mixIds, {
+        artistsById: snapshot.artistsById,
+        eventsById: snapshot.eventsById,
+        excludeArtistKeys: alreadyShownKeys,
+        hideAlreadyRated: false,
+        limit: FESTIVAL_MORE_STEP,
+      });
+    } else {
+      if (!activeFestivalId) return;
+      more = pickRelevantArtistsForFestival(activeFestivalId, {
+        artistsById: snapshot.artistsById,
+        eventsById: snapshot.eventsById,
+        excludeArtistKeys: alreadyShownKeys,
+        hideAlreadyRated: hideRatedInFestivalMode,
+        limit: FESTIVAL_MORE_STEP,
+      });
+    }
+
+    if (more.length === 0) {
+      setHasMoreFestivalArtists(false);
+      return;
+    }
+    setActiveFestivalCandidates((prev) => [...prev, ...more]);
+    if (more.length < FESTIVAL_MORE_STEP) {
+      setHasMoreFestivalArtists(false);
     }
   }, [
     activeFestivalId,
+    hasMoreFestivalArtists,
     activeFestivalCandidates,
     phase,
+    onboardingStage,
+    exploredLikedFestivalIds,
+    exploredOppositeFestivalIds,
     hideRatedInFestivalMode,
     store,
   ]);
 
-  const computeAndOpenFinalCheck = useCallback(() => {
-    setExpandedEventsArtistId(null);
-    setOnboardingStage('final_check');
-    setComputingFinalCheck(true);
+  const FINAL_STEP_PAGE_SIZE = 8;
+
+  const openFinalAffinityStep = useCallback(() => {
+    setExpandedContext(null);
+    setOnboardingStage('final_affinity');
+    setComputingFinalAffinity(true);
+    finalAffinitySeenRef.current = new Set();
     scrollRef.current?.scrollTo({ y: 0, animated: false });
 
-    // Yield one frame so the loading state renders immediately before running the graph calculation
+    setTimeout(() => {
+      const scoringInput = store.getScoringInputSnapshot();
+      const scoringCtx = buildScoringContext(scoringInput);
+      const batch = findLocalAffinityCandidates(scoringCtx, {
+        fromDateKey: getTodayDateKey(),
+        limit: FINAL_STEP_PAGE_SIZE,
+        weights: scoringInput.scoringWeights,
+      });
+      for (const item of batch) {
+        finalAffinitySeenRef.current.add(normalizeName(item.artist.name));
+      }
+      setFinalAffinityItems(batch);
+      setHasMoreFinalAffinity(batch.length >= FINAL_STEP_PAGE_SIZE);
+      setComputingFinalAffinity(false);
+    }, 25);
+  }, [store]);
+
+  const handleLoadMoreFinalAffinity = useCallback(() => {
+    if (!hasMoreFinalAffinity || computingFinalAffinity) return;
+    const now = Date.now();
+    if (now - lastFinalLoadAtRef.current < 250) return;
+    lastFinalLoadAtRef.current = now;
+
+    const scoringInput = store.getScoringInputSnapshot();
+    const scoringCtx = buildScoringContext(scoringInput);
+    const more = findLocalAffinityCandidates(scoringCtx, {
+      fromDateKey: getTodayDateKey(),
+      excludedNames: new Set(finalAffinitySeenRef.current),
+      limit: FINAL_STEP_PAGE_SIZE,
+      weights: scoringInput.scoringWeights,
+    });
+    if (more.length === 0) {
+      setHasMoreFinalAffinity(false);
+      return;
+    }
+    for (const item of more) {
+      finalAffinitySeenRef.current.add(normalizeName(item.artist.name));
+    }
+    setFinalAffinityItems((prev) => [...prev, ...more]);
+    if (more.length < FINAL_STEP_PAGE_SIZE) {
+      setHasMoreFinalAffinity(false);
+    }
+  }, [hasMoreFinalAffinity, computingFinalAffinity, store]);
+
+  const openFinalNoiseStep = useCallback(() => {
+    setExpandedContext(null);
+    setOnboardingStage('final_noise');
+    setComputingFinalNoise(true);
+    finalNoiseSeenRef.current = new Set(finalAffinitySeenRef.current);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+
     setTimeout(() => {
       const scoringInput = store.getScoringInputSnapshot();
       const scoringCtx = buildScoringContext(scoringInput);
       const result = buildFinalVerificationRound(scoringCtx, {
         fromDateKey: getTodayDateKey(),
+        excludedNames: new Set(finalNoiseSeenRef.current),
         oppositeFestivalIds: exploredOppositeFestivalIds,
-        affinityLimit: 6,
-        antiAffinityLimit: 5,
+        affinityLimit: 0,
+        antiAffinityLimit: FINAL_STEP_PAGE_SIZE,
         weights: scoringInput.scoringWeights,
       });
-      setFinalCheckData(result);
-      setComputingFinalCheck(false);
-      scrollRef.current?.scrollTo({ y: 0, animated: false });
-    }, 30);
+      const batch = result.antiAffinities;
+      for (const item of batch) {
+        finalNoiseSeenRef.current.add(normalizeName(item.artist.name));
+      }
+      setFinalNoiseItems(batch);
+      setHasMoreFinalNoise(batch.length >= FINAL_STEP_PAGE_SIZE);
+      setComputingFinalNoise(false);
+    }, 25);
   }, [exploredOppositeFestivalIds, store]);
 
-  // Load current round batch (local similarArtists graph FIRST for `affinity`, real catalog first for `mixed`/`noise`)
-  useEffect(() => {
-    if (!ui.tunerModalVisible || phase !== 'rounds' || mode === 'festivals') {
-      return;
-    }
-    let active = true;
-    const catalogSnap = store.getCatalogSnapshot();
-    const userSnap = store.getUserSnapshot();
+  const handleLoadMoreFinalNoise = useCallback(() => {
+    if (!hasMoreFinalNoise || computingFinalNoise) return;
+    const now = Date.now();
+    if (now - lastFinalLoadAtRef.current < 250) return;
+    lastFinalLoadAtRef.current = now;
+
     const scoringInput = store.getScoringInputSnapshot();
-    const activeTunerMode: TunerMode = mode;
-    const seenInMode = sessionSuggestedNamesByModeRef.current[activeTunerMode];
-
-    setErrorMessage(null);
-    setNormalizedToastCount(0);
-
-    const excludedNames = new Set<string>();
-    for (const name of seenInMode) {
-      excludedNames.add(normalizeName(name));
-    }
-
     const scoringCtx = buildScoringContext(scoringInput);
-
-    // 1. Mine instant on-device catalog candidates first for ALL 3 calibration modes
-    let catalogCandidates: TunerSuggestion[] = [];
-    if (activeTunerMode === 'affinity') {
-      catalogCandidates = findLocalAffinityCandidates(scoringCtx, {
-        fromDateKey: getTodayDateKey(),
-        excludedNames,
-        limit: TARGET_BATCH_SIZE,
-        weights: scoringInput.scoringWeights,
-      });
-    } else {
-      catalogCandidates = findCalibrationCandidates(scoringCtx, {
-        mode: activeTunerMode,
-        fromDateKey: getTodayDateKey(),
-        excludedNames,
-        limit: TARGET_BATCH_SIZE,
-        weights: scoringInput.scoringWeights,
-      });
-    }
-
-    if (catalogCandidates.length >= MIN_INSTANT_CATALOG_BATCH) {
-      for (const item of catalogCandidates) {
-        seenInMode.add(item.artist.name);
-      }
-      setBatch({
-        roundIndex: activeRoundIndex,
-        mode: activeTunerMode,
-        totalRounds: null,
-        title:
-          activeTunerMode === 'affinity'
-            ? `Afinidad · ${catalogCandidates.length} cercanos a tu grafo`
-            : activeTunerMode === 'mixed'
-            ? `En duda · ${catalogCandidates.length} casos en tu agenda`
-            : `Limpiar ruido · ${catalogCandidates.length} detectados en tu agenda`,
-        subtitle:
-          activeTunerMode === 'affinity'
-            ? 'Artistas muy cercanos a tus favoritos por artistas similares y carteles compartidos.'
-            : activeTunerMode === 'mixed'
-            ? 'Artistas reales con conciertos próximos que mezclan señales a favor y en contra. Un voto aquí calibra el radar al instante.'
-            : 'Artistas reales que salen cerca pero parecen ruido para tu perfil. Siléncialos o bloquea su subgénero (o rescata si alguno te encaja).',
-        suggestions: catalogCandidates,
-        hasMore: true,
-        provider: adapters.tunerProvider.providerId,
-      });
-      setLoadingBatch(false);
-      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    const result = buildFinalVerificationRound(scoringCtx, {
+      fromDateKey: getTodayDateKey(),
+      excludedNames: new Set(finalNoiseSeenRef.current),
+      oppositeFestivalIds: exploredOppositeFestivalIds,
+      affinityLimit: 0,
+      antiAffinityLimit: FINAL_STEP_PAGE_SIZE,
+      weights: scoringInput.scoringWeights,
+    });
+    const more = result.antiAffinities;
+    if (more.length === 0) {
+      setHasMoreFinalNoise(false);
       return;
     }
-
-    setLoadingBatch(true);
-
-    // O(R) scan over ratedArtistIds instead of scanning ~8,800 catalog artists
-    const ratedArtists: Array<{
-      artistId: string;
-      name: string;
-      status: ArtistStatus;
-      tags: string[];
-    }> = [];
-    for (const artistId of catalogSnap.indices.ratedArtistIds) {
-      const a = catalogSnap.artistsById[artistId];
-      if (!a || a.status === 'neutral') continue;
-      ratedArtists.push({
-        artistId: a.id,
-        name: a.name,
-        status: a.status,
-        tags: a.tags,
-      });
+    for (const item of more) {
+      finalNoiseSeenRef.current.add(normalizeName(item.artist.name));
     }
-
-    // O(I) scan over interestedEventIds instead of scanning all events
-    const liveIntentSignals: TunerLiveIntentSignal[] = [];
-    for (const eventId of catalogSnap.indices.interestedEventIds) {
-      const event = catalogSnap.eventsById[eventId];
-      if (!event || event.intent !== 'interested') continue;
-      const venue = catalogSnap.venuesById[event.venueId];
-      const distanceKm = venue
-        ? haversineDistanceKm(userSnap.homeLocation, venue)
-        : undefined;
-      for (const entry of event.lineup.slice(0, 3)) {
-        const artist = catalogSnap.artistsById[entry.artistId];
-        if (!artist || artist.status === 'muted') continue;
-        liveIntentSignals.push({
-          artistName: artist.name,
-          intent: 'interested',
-          city: venue?.city,
-          venueName: venue?.name,
-          distanceKm,
-          tags: artist.tags,
-        });
-      }
+    setFinalNoiseItems((prev) => [...prev, ...more]);
+    if (more.length < FINAL_STEP_PAGE_SIZE) {
+      setHasMoreFinalNoise(false);
     }
-
-    const knownArtistNames = Array.from(
-      new Set([
-        ...ratedArtists.map((a) => a.name),
-        ...seenInMode,
-        ...catalogCandidates.map((c) => c.artist.name),
-      ])
-    );
-
-    adapters.tunerProvider
-      .getBatch({
-        roundIndex: activeRoundIndex,
-        mode: activeTunerMode,
-        selectedSeeds: userSnap.selectedSeeds,
-        onboardingProfile: userSnap.onboardingProfile,
-        ratedArtists,
-        excludedArtistIds: catalogCandidates.map((c) => c.artist.id),
-        liveIntentSignals,
-        knownArtistNames,
-        recentRoundSummary: lastRoundSummaryByModeRef.current[activeTunerMode],
-      })
-      .then((result) => {
-        if (!active) return;
-
-        const combinedSuggestions: TunerSuggestion[] = [...catalogCandidates];
-        const seenMerged = new Set(
-          combinedSuggestions.map((item) => normalizeName(item.artist.name))
-        );
-        for (const item of result.suggestions) {
-          const norm = normalizeName(item.artist.name);
-          if (seenMerged.has(norm)) continue;
-          seenMerged.add(norm);
-          combinedSuggestions.push(item);
-          if (combinedSuggestions.length >= TARGET_BATCH_SIZE) break;
-        }
-
-        for (const suggestion of combinedSuggestions) {
-          seenInMode.add(suggestion.artist.name);
-        }
-        if (
-          activeTunerMode === 'affinity' &&
-          result.normalizedSeedArtists &&
-          result.normalizedSeedArtists.length > 0
-        ) {
-          saveNormalizedSeedArtists(result.normalizedSeedArtists);
-          setNormalizedToastCount(result.normalizedSeedArtists.length);
-        }
-
-        setBatch({
-          ...result,
-          mode: activeTunerMode,
-          suggestions: combinedSuggestions,
-        });
-        setLoadingBatch(false);
-        scrollRef.current?.scrollTo({ y: 0, animated: false });
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        if (catalogCandidates.length > 0) {
-          for (const item of catalogCandidates) {
-            seenInMode.add(item.artist.name);
-          }
-          setBatch({
-            roundIndex: activeRoundIndex,
-            mode: activeTunerMode,
-            totalRounds: null,
-            title:
-              activeTunerMode === 'affinity'
-                ? `Afinidad · ${catalogCandidates.length} en tu grafo`
-                : activeTunerMode === 'mixed'
-                ? `En duda · ${catalogCandidates.length} en tu agenda`
-                : `Limpiar ruido · ${catalogCandidates.length} en tu agenda`,
-            subtitle:
-              activeTunerMode === 'affinity'
-                ? 'Sugerencias directas desde tu grafo local de artistas similares.'
-                : activeTunerMode === 'mixed'
-                ? 'Casos con señales mixtas detectados directamente en tu catálogo local.'
-                : 'Posibles descartes detectados directamente en tu catálogo local.',
-            suggestions: catalogCandidates,
-            hasMore: true,
-            provider: adapters.tunerProvider.providerId,
-          });
-          setLoadingBatch(false);
-          return;
-        }
-        setBatch(null);
-        setErrorMessage(
-          error instanceof Error && error.message
-            ? error.message
-            : 'No se pudo cargar la tanda de sugerencias.'
-        );
-        setLoadingBatch(false);
-      });
-
-    return () => {
-      active = false;
-    };
   }, [
-    ui.tunerModalVisible,
-    phase,
-    mode,
-    activeRoundIndex,
-    adapters.tunerProvider,
-    retryNonce,
-    saveNormalizedSeedArtists,
+    hasMoreFinalNoise,
+    computingFinalNoise,
+    exploredOppositeFestivalIds,
     store,
   ]);
 
-  const recordBatchSummaryForMode = (targetMode: TunerMode) => {
-    if (!batch || (batch.mode && batch.mode !== targetMode)) return;
-    const summary: TunerRoundSummary = {
-      loveNames: [],
-      likeNames: [],
-      mutedNames: [],
-      neutralNames: [],
-    };
-    for (const suggestion of batch.suggestions) {
-      const live = resolveLiveArtist(
-        catalog.artistsById,
-        artistIdByNormName,
-        suggestion.artist
-      );
-      if (live.status === 'love') summary.loveNames.push(live.name);
-      else if (live.status === 'like') summary.likeNames.push(live.name);
-      else if (live.status === 'muted') summary.mutedNames.push(live.name);
-      else summary.neutralNames.push(live.name);
-    }
-    lastRoundSummaryByModeRef.current[targetMode] = summary;
-  };
+  const recordSummaryFromSuggestions = useCallback(
+    (targetMode: TunerMode, list: TunerSuggestion[]) => {
+      if (list.length === 0) return;
+      const snap = store.getCatalogSnapshot();
+      const recentSlice = list.slice(-TARGET_BATCH_SIZE);
+      const summary: TunerRoundSummary = {
+        loveNames: [],
+        likeNames: [],
+        mutedNames: [],
+        neutralNames: [],
+      };
+      for (const suggestion of recentSlice) {
+        const live = resolveLiveArtist(
+          snap.artistsById,
+          snap.indices.artistIdByNormName,
+          suggestion.artist
+        );
+        if (live.status === 'love') summary.loveNames.push(live.name);
+        else if (live.status === 'like') summary.likeNames.push(live.name);
+        else if (live.status === 'muted') summary.mutedNames.push(live.name);
+        else summary.neutralNames.push(live.name);
+      }
+      lastRoundSummaryByModeRef.current[targetMode] = summary;
+    },
+    [store]
+  );
 
-  const handleSelectMode = (nextMode: TunerLaunchMode) => {
-    if (nextMode === mode) return;
-    if (mode !== 'festivals') {
-      recordBatchSummaryForMode(mode);
-    }
-    if (nextMode === 'festivals') {
-      setActiveFestivalId(null);
-      setActiveFestivalCandidates([]);
-      setFestivalQuery('');
-    }
-    setMode(nextMode);
-  };
+  // Append next chunk of suggestions for infinite scroll (on-device catalog first, provider fallback)
+  const loadMoreForMode = useCallback(
+    (targetMode: TunerMode, options?: { isInitial?: boolean }) => {
+      if (loadingModeRef.current[targetMode]) return;
 
-  const handleAnotherRound = () => {
-    if (mode === 'festivals') return;
-    recordBatchSummaryForMode(mode);
+      const isInitial = Boolean(options?.isInitial);
+      if (!isInitial) {
+        const now = Date.now();
+        if (now - lastLoadMoreAtRef.current < 250) return;
+        lastLoadMoreAtRef.current = now;
+      }
+      const currentGen = sessionGenerationRef.current;
+      const seenInMode = sessionSuggestedNamesByModeRef.current[targetMode];
+      const roundIdx = modeRoundCounterRef.current[targetMode];
 
-    if (mode === 'affinity') {
-      if (totalRounds !== null && user.tunerRoundIndex + 1 >= totalRounds) {
-        setTunerRoundIndex(0);
-        completeOnboarding();
+      if (!isInitial) {
+        const currentList = feedsByMode[targetMode].suggestions;
+        recordSummaryFromSuggestions(targetMode, currentList);
+      }
+
+      const catalogSnap = store.getCatalogSnapshot();
+      const userSnap = store.getUserSnapshot();
+      const scoringInput = store.getScoringInputSnapshot();
+      const scoringCtx = buildScoringContext(scoringInput);
+
+      const excludedNames = new Set<string>();
+      for (const name of seenInMode) {
+        excludedNames.add(normalizeName(name));
+      }
+
+      let catalogCandidates: TunerSuggestion[] = [];
+      if (targetMode === 'affinity') {
+        catalogCandidates = findLocalAffinityCandidates(scoringCtx, {
+          fromDateKey: getTodayDateKey(),
+          excludedNames,
+          limit: TARGET_BATCH_SIZE,
+          weights: scoringInput.scoringWeights,
+        });
+      } else {
+        catalogCandidates = findCalibrationCandidates(scoringCtx, {
+          mode: targetMode,
+          fromDateKey: getTodayDateKey(),
+          excludedNames,
+          limit: TARGET_BATCH_SIZE,
+          weights: scoringInput.scoringWeights,
+        });
+      }
+
+      // Fast path: enough on-device catalog candidates to append instantaneously
+      if (catalogCandidates.length >= MIN_INSTANT_CATALOG_BATCH) {
+        for (const item of catalogCandidates) {
+          seenInMode.add(item.artist.name);
+        }
+        modeRoundCounterRef.current[targetMode] = roundIdx + 1;
+        if (targetMode === 'affinity') {
+          setTunerRoundIndex(roundIdx + 1);
+        }
+
+        setFeedsByMode((prev) => {
+          const cur = prev[targetMode];
+          const existingNorms = new Set(
+            cur.suggestions.map((s) => normalizeName(s.artist.name))
+          );
+          const fresh = catalogCandidates.filter(
+            (s) => !existingNorms.has(normalizeName(s.artist.name))
+          );
+          return {
+            ...prev,
+            [targetMode]: {
+              ...cur,
+              suggestions: [...cur.suggestions, ...fresh],
+              hasMore: true,
+              loadingInitial: false,
+              loadingMore: false,
+              errorMessage: null,
+              loadedOnce: true,
+            },
+          };
+        });
         return;
       }
-      setTunerRoundIndex(user.tunerRoundIndex + 1);
+
+      if (
+        totalRounds !== null &&
+        roundIdx >= totalRounds &&
+        catalogCandidates.length === 0
+      ) {
+        setFeedsByMode((prev) => ({
+          ...prev,
+          [targetMode]: {
+            ...prev[targetMode],
+            hasMore: false,
+            loadingInitial: false,
+            loadingMore: false,
+            errorMessage: null,
+            loadedOnce: true,
+          },
+        }));
+        return;
+      }
+
+      // Async path: query tunerProvider (Gemini / Mock)
+      loadingModeRef.current[targetMode] = true;
+      setFeedsByMode((prev) => ({
+        ...prev,
+        [targetMode]: {
+          ...prev[targetMode],
+          loadingInitial: isInitial && prev[targetMode].suggestions.length === 0,
+          loadingMore: !isInitial || prev[targetMode].suggestions.length > 0,
+          errorMessage: null,
+        },
+      }));
+
+      const ratedArtists: Array<{
+        artistId: string;
+        name: string;
+        status: ArtistStatus;
+        tags: string[];
+      }> = [];
+      for (const artistId of catalogSnap.indices.ratedArtistIds) {
+        const a = catalogSnap.artistsById[artistId];
+        if (!a || a.status === 'neutral') continue;
+        ratedArtists.push({
+          artistId: a.id,
+          name: a.name,
+          status: a.status,
+          tags: a.tags,
+        });
+      }
+
+      const liveIntentSignals: TunerLiveIntentSignal[] = [];
+      for (const eventId of catalogSnap.indices.interestedEventIds) {
+        const event = catalogSnap.eventsById[eventId];
+        if (!event || event.intent !== 'interested') continue;
+        const venue = catalogSnap.venuesById[event.venueId];
+        const distanceKm = venue
+          ? haversineDistanceKm(userSnap.homeLocation, venue)
+          : undefined;
+        for (const entry of event.lineup.slice(0, 3)) {
+          const artist = catalogSnap.artistsById[entry.artistId];
+          if (!artist || artist.status === 'muted') continue;
+          liveIntentSignals.push({
+            artistName: artist.name,
+            intent: 'interested',
+            city: venue?.city,
+            venueName: venue?.name,
+            distanceKm,
+            tags: artist.tags,
+          });
+        }
+      }
+
+      const knownArtistNames = Array.from(
+        new Set([
+          ...ratedArtists.map((a) => a.name),
+          ...seenInMode,
+          ...catalogCandidates.map((c) => c.artist.name),
+        ])
+      );
+
+      adapters.tunerProvider
+        .getBatch({
+          roundIndex: roundIdx,
+          mode: targetMode,
+          selectedSeeds: userSnap.selectedSeeds,
+          onboardingProfile: userSnap.onboardingProfile,
+          ratedArtists,
+          excludedArtistIds: catalogCandidates.map((c) => c.artist.id),
+          liveIntentSignals,
+          knownArtistNames,
+          recentRoundSummary: lastRoundSummaryByModeRef.current[targetMode],
+        })
+        .then((result) => {
+          loadingModeRef.current[targetMode] = false;
+          if (!mountedRef.current || currentGen !== sessionGenerationRef.current) {
+            return;
+          }
+
+          const combined: TunerSuggestion[] = [...catalogCandidates];
+          const seenMerged = new Set(
+            combined.map((item) => normalizeName(item.artist.name))
+          );
+          for (const item of result.suggestions) {
+            const norm = normalizeName(item.artist.name);
+            if (!norm || seenMerged.has(norm) || excludedNames.has(norm)) {
+              continue;
+            }
+            seenMerged.add(norm);
+            combined.push(item);
+            if (combined.length >= TARGET_BATCH_SIZE) break;
+          }
+
+          for (const suggestion of combined) {
+            seenInMode.add(suggestion.artist.name);
+          }
+
+          if (
+            targetMode === 'affinity' &&
+            result.normalizedSeedArtists &&
+            result.normalizedSeedArtists.length > 0
+          ) {
+            saveNormalizedSeedArtists(result.normalizedSeedArtists);
+            setNormalizedToastCount(result.normalizedSeedArtists.length);
+          }
+
+          const nextRound = roundIdx + 1;
+          modeRoundCounterRef.current[targetMode] = nextRound;
+          if (targetMode === 'affinity') {
+            setTunerRoundIndex(nextRound);
+          }
+
+          const hasMoreAfter =
+            combined.length > 0 &&
+            (totalRounds === null || nextRound < totalRounds);
+
+          setFeedsByMode((prev) => {
+            const cur = prev[targetMode];
+            const existingNorms = new Set(
+              cur.suggestions.map((s) => normalizeName(s.artist.name))
+            );
+            const fresh = combined.filter(
+              (s) => !existingNorms.has(normalizeName(s.artist.name))
+            );
+            return {
+              ...prev,
+              [targetMode]: {
+                ...cur,
+                suggestions: [...cur.suggestions, ...fresh],
+                hasMore: fresh.length > 0 && hasMoreAfter,
+                loadingInitial: false,
+                loadingMore: false,
+                errorMessage: null,
+                loadedOnce: true,
+              },
+            };
+          });
+        })
+        .catch((error: unknown) => {
+          loadingModeRef.current[targetMode] = false;
+          if (!mountedRef.current || currentGen !== sessionGenerationRef.current) {
+            return;
+          }
+
+          if (catalogCandidates.length > 0) {
+            for (const item of catalogCandidates) {
+              seenInMode.add(item.artist.name);
+            }
+            setFeedsByMode((prev) => {
+              const cur = prev[targetMode];
+              const existingNorms = new Set(
+                cur.suggestions.map((s) => normalizeName(s.artist.name))
+              );
+              const fresh = catalogCandidates.filter(
+                (s) => !existingNorms.has(normalizeName(s.artist.name))
+              );
+              return {
+                ...prev,
+                [targetMode]: {
+                  ...cur,
+                  suggestions: [...cur.suggestions, ...fresh],
+                  hasMore: false,
+                  loadingInitial: false,
+                  loadingMore: false,
+                  errorMessage: null,
+                  loadedOnce: true,
+                },
+              };
+            });
+            return;
+          }
+
+          setFeedsByMode((prev) => ({
+            ...prev,
+            [targetMode]: {
+              ...prev[targetMode],
+              loadingInitial: false,
+              loadingMore: false,
+              errorMessage:
+                error instanceof Error && error.message
+                  ? error.message
+                  : 'No se pudo cargar la tanda de sugerencias.',
+              loadedOnce: true,
+            },
+          }));
+        });
+    },
+    [
+      adapters.tunerProvider,
+      feedsByMode,
+      recordSummaryFromSuggestions,
+      saveNormalizedSeedArtists,
+      setTunerRoundIndex,
+      store,
+      totalRounds,
+    ]
+  );
+
+  // Trigger initial load ONLY once a specific mode (`affinity` | `mixed` | `noise`) is selected
+  useEffect(() => {
+    if (
+      !ui.tunerModalVisible ||
+      phase !== 'rounds' ||
+      mode === null ||
+      mode === 'festivals'
+    ) {
       return;
     }
+    const feed = feedsByMode[mode];
+    if (!feed.loadedOnce && !loadingModeRef.current[mode]) {
+      loadMoreForMode(mode, { isInitial: true });
+    }
+  }, [ui.tunerModalVisible, phase, mode, feedsByMode, loadMoreForMode]);
 
-    setModeRoundIndex((prev) => ({
-      ...prev,
-      [mode]: prev[mode] + 1,
-    }));
-  };
+  const handleSelectMode = useCallback(
+    (nextMode: TunerLaunchMode | null) => {
+      if (nextMode === mode) return;
+      setExpandedContext(null);
+      if (mode && mode !== 'festivals') {
+        recordSummaryFromSuggestions(mode, feedsByMode[mode].suggestions);
+      }
+      if (nextMode === 'festivals') {
+        setActiveFestivalId(null);
+        setActiveFestivalCandidates([]);
+        setHasMoreFestivalArtists(true);
+        setFestivalQuery('');
+      }
+      setMode(nextMode);
+    },
+    [mode, feedsByMode, recordSummaryFromSuggestions]
+  );
+
+  const handleLoadMoreActiveMode = useCallback(() => {
+    if (!mode || mode === 'festivals') return;
+    loadMoreForMode(mode, { isInitial: false });
+  }, [mode, loadMoreForMode]);
+
+  const handleRetryActiveMode = useCallback(() => {
+    if (!mode || mode === 'festivals') return;
+    loadMoreForMode(mode, {
+      isInitial: feedsByMode[mode].suggestions.length === 0,
+    });
+  }, [mode, feedsByMode, loadMoreForMode]);
+
+  const handleReplayTutorial = useCallback(() => {
+    stopAudioPreview();
+    setExpandedContext(null);
+    setOnboardingStage('pick_liked');
+    setPhase('onboarding');
+  }, [stopAudioPreview]);
 
   const finishPendingRef = useRef(false);
 
@@ -652,8 +1046,6 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
     }
     if (!user.onboardingCompleted) {
       finishPendingRef.current = true;
-      // If triggered from another screen (e.g. Profile sandbox switch), switch back to Radar
-      // behind the still-opaque modal and let the stack settle before gliding the sheet down.
       const switchedRoute = navigateToRadar();
       if (switchedRoute) {
         setTimeout(() => {
@@ -667,54 +1059,43 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
     }
   };
 
-  requestCloseRef.current = handleFinish;
-
-  const handleConfirmReset = () => {
-    confirmAction(
-      'Reiniciar perfil de gustos',
-      'Se borrarán todos tus artistas guardados (love, like, muted), semillas e intenciones de conciertos para empezar desde cero.',
-      'Reiniciar todo',
-      () => {
-        sessionSuggestedNamesByModeRef.current = {
-          affinity: new Set(),
-          mixed: new Set(),
-          noise: new Set(),
-        };
-        lastRoundSummaryByModeRef.current = {};
-        setMode('affinity');
-        setModeRoundIndex({ mixed: 0, noise: 0 });
-        setBatch(null);
-        setErrorMessage(null);
-        setNormalizedToastCount(0);
-        setFestivalQuery('');
-        setActiveFestivalId(null);
-        setActiveFestivalCandidates([]);
-        setExploredLikedFestivalIds([]);
-        setExploredOppositeFestivalIds([]);
-        setFinalCheckData(null);
+  const handleModalRequestClose = () => {
+    // During initial onboarding, block exiting via Back button; navigate back a step inside the tutorial instead
+    if (phase === 'onboarding' && !user.onboardingCompleted) {
+      if (onboardingStage === 'rate_liked') {
         setOnboardingStage('pick_liked');
-        setPhase('onboarding');
-        void resetUserOverrides({ reopenOnboarding: true });
+      } else if (onboardingStage === 'pick_opposite') {
+        setOnboardingStage('rate_liked');
+      } else if (onboardingStage === 'rate_opposite') {
+        setOnboardingStage('pick_opposite');
+      } else if (onboardingStage === 'final_affinity') {
+        setOnboardingStage('rate_opposite');
+      } else if (onboardingStage === 'final_noise') {
+        setOnboardingStage('final_affinity');
       }
-    );
+      return;
+    }
+    handleFinish();
   };
 
-  const totalRated =
-    profileCounts.love + profileCounts.like + profileCounts.muted;
+  requestCloseRef.current = handleModalRequestClose;
+
+  const positiveCount = profileCounts.love + profileCounts.like;
   const onboardingProgressStep =
     onboardingStage === 'pick_liked'
       ? 1
       : onboardingStage === 'rate_liked'
       ? 2
-      : onboardingStage === 'pick_opposite' ||
-        onboardingStage === 'rate_opposite'
+      : onboardingStage === 'pick_opposite'
       ? 3
-      : 4;
+      : onboardingStage === 'rate_opposite'
+      ? 4
+      : onboardingStage === 'final_affinity'
+      ? 5
+      : 6;
 
-  const isLastMockRound =
-    mode === 'affinity' &&
-    totalRounds !== null &&
-    user.tunerRoundIndex + 1 >= totalRounds;
+  const activeFeed =
+    mode && mode !== 'festivals' ? feedsByMode[mode] : createInitialModeFeed();
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -723,189 +1104,138 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-          {/* Header compacto */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <View style={styles.providerPill}>
-                <Ionicons
-                  name={phase === 'onboarding' ? 'musical-notes' : 'sparkles'}
-                  size={11}
-                  color="#D8CEFF"
-                />
-                <Text style={styles.providerText}>
-                  {phase === 'onboarding'
-                    ? `Paso ${onboardingProgressStep}/4`
-                    : isGeminiProvider
-                    ? 'Afinador + Grafo'
-                    : 'Afinador'}
+        {/* Cabecera mínima solo durante el tutorial guiado; sin botón Terminar en el primer onboarding */}
+        {phase === 'onboarding' && (
+          <View style={styles.onboardingHeader}>
+            <View style={styles.onboardingHeaderLeft}>
+              <View style={styles.stepPill}>
+                <Text style={styles.stepPillText}>
+                  Paso {onboardingProgressStep}/6
                 </Text>
               </View>
-              <Text style={styles.headerTitle} numberOfLines={1}>
-                {phase === 'onboarding'
-                  ? 'Calibra tu Radar'
-                  : 'Afinar perfil'}
+              <Text style={styles.onboardingTitle} numberOfLines={1}>
+                Calibra tu Radar
               </Text>
             </View>
-
-            <View style={styles.headerRight}>
-              {user.onboardingCompleted && phase === 'rounds' && (
-                <Pressable
-                  onPress={() => {
-                    stopAudioPreview();
-                    setOnboardingStage('pick_liked');
-                    setPhase('onboarding');
-                  }}
-                  style={styles.textHeaderBtn}
-                >
-                  <Text style={styles.textHeaderBtnLabel}>Tutorial</Text>
-                </Pressable>
-              )}
-              <Pressable
-                onPress={handleConfirmReset}
-                style={styles.iconBtn}
-                accessibilityLabel="Reiniciar perfil de gustos"
-              >
-                <Ionicons
-                  name="refresh-outline"
-                  size={18}
-                  color={COLORS.textMuted}
-                />
-              </Pressable>
+            {user.onboardingCompleted && (
               <Pressable
                 onPress={handleFinish}
-                style={styles.iconBtn}
-                accessibilityLabel="Cerrar afinador"
+                style={({ pressed }) => [
+                  styles.finishHeaderBtn,
+                  pressed && { opacity: 0.78 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar tutorial"
               >
-                <Ionicons name="close" size={21} color={COLORS.textMuted} />
+                <Text style={styles.finishHeaderBtnText}>Cerrar</Text>
               </Pressable>
-            </View>
-          </View>
-
-          {/* Barra de votos acumulados siempre visible */}
-          <View style={styles.statsStrip}>
-            <View
-              style={[styles.statPill, { backgroundColor: COLORS.loveSoft }]}
-            >
-              <Text style={[styles.statText, { color: COLORS.love }]}>
-                ❤️ {profileCounts.love}
-              </Text>
-            </View>
-            <View
-              style={[styles.statPill, { backgroundColor: COLORS.likeSoft }]}
-            >
-              <Text style={[styles.statText, { color: COLORS.like }]}>
-                👍 {profileCounts.like}
-              </Text>
-            </View>
-            <View
-              style={[styles.statPill, { backgroundColor: COLORS.mutedSoft }]}
-            >
-              <Text style={[styles.statText, { color: COLORS.muted }]}>
-                👎 {profileCounts.muted}
-              </Text>
-            </View>
-            {phase === 'onboarding' && exploredLikedFestivalIds.length > 0 && (
-              <View
-                style={[styles.statPill, { backgroundColor: COLORS.goingSoft }]}
-              >
-                <Text style={[styles.statText, { color: COLORS.going }]}>
-                  {exploredLikedFestivalIds.length}{' '}
-                  {exploredLikedFestivalIds.length === 1 ? 'festi' : 'festis'}
-                </Text>
-              </View>
             )}
           </View>
+        )}
 
-          {phase === 'onboarding' ? (
-            <FestivalOnboardingFlow
-              scrollRef={scrollRef}
-              onboardingStage={onboardingStage}
-              onboardingProgressStep={onboardingProgressStep}
-              festivalQuery={festivalQuery}
-              onChangeFestivalQuery={setFestivalQuery}
-              allFestivals={allFestivals}
-              filteredFestivals={filteredFestivals}
-              exploredLikedFestivalIds={exploredLikedFestivalIds}
-              exploredOppositeFestivalIds={exploredOppositeFestivalIds}
-              oppositeSuggestions={oppositeSuggestions}
-              activeFestival={activeFestival}
-              activeFestivalCandidates={activeFestivalCandidates}
-              computingFinalCheck={computingFinalCheck}
-              finalCheckData={finalCheckData}
-              totalRated={totalRated}
-              artistsById={catalog.artistsById}
-              artistIdByNormName={artistIdByNormName}
-              eventsById={catalog.eventsById}
-              venuesById={catalog.venuesById}
-              todayKey={todayKey}
-              upcomingEventsIndex={upcomingEventsIndex}
-              expandedEventsArtistId={expandedEventsArtistId}
-              onToggleExpandEvents={setExpandedEventsArtistId}
-              onToggleArtist={handleToggleQuickArtist}
-              onOpenFestivalLineup={(id, stage) =>
-                openFestivalLineup(id, stage)
-              }
-              onLoadMoreFestivalArtists={handleLoadMoreFestivalArtists}
-              onSetStage={setOnboardingStage}
-              onComputeFinalCheck={computeAndOpenFinalCheck}
-              onFinish={handleFinish}
-              onStopAudio={stopAudioPreview}
-            />
-          ) : (
-            <TunerRoundsView
-              scrollRef={scrollRef}
-              mode={mode}
-              onSelectMode={handleSelectMode}
-              isGeminiProvider={isGeminiProvider}
-              isUnlimited={isUnlimited}
-              isLastMockRound={isLastMockRound}
-              tunerRoundIndex={user.tunerRoundIndex}
-              totalRounds={totalRounds}
-              loadingBatch={loadingBatch}
-              errorMessage={errorMessage}
-              batch={batch}
-              normalizedToastCount={normalizedToastCount}
-              explicitDislikedTagSet={explicitDislikedTagSet}
-              festivalQuery={festivalQuery}
-              onChangeFestivalQuery={setFestivalQuery}
-              filteredFestivals={filteredFestivals}
-              exploredLikedFestivalIds={exploredLikedFestivalIds}
-              activeFestival={activeFestival}
-              activeFestivalCandidates={activeFestivalCandidates}
-              hideRatedInFestivalMode={hideRatedInFestivalMode}
-              onToggleHideRatedInFestivalMode={() => {
-                if (!activeFestival) return;
-                const nextHide = !hideRatedInFestivalMode;
-                setHideRatedInFestivalMode(nextHide);
-                openFestivalLineup(activeFestival.id, undefined, nextHide);
-              }}
-              onOpenFestivalLineup={(id, hideRated) =>
-                openFestivalLineup(id, undefined, hideRated)
-              }
-              onClearActiveFestival={() => {
-                stopAudioPreview();
-                setActiveFestivalId(null);
-                setActiveFestivalCandidates([]);
-              }}
-              onLoadMoreFestivalArtists={handleLoadMoreFestivalArtists}
-              artistsById={catalog.artistsById}
-              artistIdByNormName={artistIdByNormName}
-              eventsById={catalog.eventsById}
-              venuesById={catalog.venuesById}
-              todayKey={todayKey}
-              upcomingEventsIndex={upcomingEventsIndex}
-              expandedEventsArtistId={expandedEventsArtistId}
-              onToggleExpandEvents={setExpandedEventsArtistId}
-              onToggleQuickArtist={handleToggleQuickArtist}
-              onRateArtist={rateTunerArtist}
-              onToggleDislikedStyleTag={toggleDislikedStyleTag}
-              onRetryBatch={() => setRetryNonce((n) => n + 1)}
-              onAnotherRound={handleAnotherRound}
-              onFinish={handleFinish}
-            />
-          )}
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+        {phase === 'onboarding' ? (
+          <FestivalOnboardingFlow
+            scrollRef={scrollRef}
+            onboardingStage={onboardingStage}
+            onboardingProgressStep={onboardingProgressStep}
+            festivals={onboardingFestivals}
+            selectedLikedFestivalIds={exploredLikedFestivalIds}
+            selectedOppositeFestivalIds={exploredOppositeFestivalIds}
+            onToggleLikedFestival={handleToggleLikedFestival}
+            onToggleOppositeFestival={handleToggleOppositeFestival}
+            oppositeSuggestions={oppositeSuggestions}
+            activeFestivalCandidates={activeFestivalCandidates}
+            hasMoreFestivalArtists={hasMoreFestivalArtists}
+            finalAffinityItems={finalAffinityItems}
+            hasMoreFinalAffinity={hasMoreFinalAffinity}
+            computingFinalAffinity={computingFinalAffinity}
+            onLoadMoreFinalAffinity={handleLoadMoreFinalAffinity}
+            finalNoiseItems={finalNoiseItems}
+            hasMoreFinalNoise={hasMoreFinalNoise}
+            computingFinalNoise={computingFinalNoise}
+            onLoadMoreFinalNoise={handleLoadMoreFinalNoise}
+            positiveCount={positiveCount}
+            mutedCount={profileCounts.muted}
+            artistsById={catalog.artistsById}
+            artistIdByNormName={artistIdByNormName}
+            expandedContext={expandedContext}
+            onToggleExpandContext={setExpandedContext}
+            onToggleArtist={handleToggleQuickArtist}
+            onStartRateLikedMix={() =>
+              startOnboardingFestivalMix(exploredLikedFestivalIds, 'rate_liked')
+            }
+            onStartRateOppositeMix={() =>
+              startOnboardingFestivalMix(
+                exploredOppositeFestivalIds,
+                'rate_opposite'
+              )
+            }
+            onLoadMoreFestivalArtists={handleLoadMoreFestivalArtists}
+            onSetStage={setOnboardingStage}
+            onOpenFinalAffinity={openFinalAffinityStep}
+            onOpenFinalNoise={openFinalNoiseStep}
+            onFinish={handleFinish}
+          />
+        ) : (
+          <TunerRoundsView
+            scrollRef={scrollRef}
+            mode={mode}
+            onSelectMode={handleSelectMode}
+            recommendation={recommendation}
+            sessionRatedCount={sessionRatedIds.size}
+            canReplayTutorial={user.onboardingCompleted}
+            onReplayTutorial={handleReplayTutorial}
+            isGeminiProvider={isGeminiProvider}
+            loadingInitial={activeFeed.loadingInitial}
+            loadingMore={activeFeed.loadingMore}
+            hasMoreSuggestions={activeFeed.hasMore}
+            errorMessage={activeFeed.errorMessage}
+            suggestions={activeFeed.suggestions}
+            normalizedToastCount={normalizedToastCount}
+            explicitDislikedTagSet={explicitDislikedTagSet}
+            festivalQuery={festivalQuery}
+            onChangeFestivalQuery={setFestivalQuery}
+            allFestivals={allFestivals}
+            filteredFestivals={filteredFestivals}
+            exploredLikedFestivalIds={exploredLikedFestivalIds}
+            activeFestival={activeFestival}
+            activeFestivalCandidates={activeFestivalCandidates}
+            hasMoreFestivalArtists={hasMoreFestivalArtists}
+            hideRatedInFestivalMode={hideRatedInFestivalMode}
+            onToggleHideRatedInFestivalMode={() => {
+              if (!activeFestival) return;
+              const nextHide = !hideRatedInFestivalMode;
+              setHideRatedInFestivalMode(nextHide);
+              openFestivalLineup(activeFestival.id, undefined, nextHide);
+            }}
+            onOpenFestivalLineup={(id, hideRated) =>
+              openFestivalLineup(id, undefined, hideRated)
+            }
+            onClearActiveFestival={() => {
+              stopAudioPreview();
+              setActiveFestivalId(null);
+              setActiveFestivalCandidates([]);
+              setHasMoreFestivalArtists(true);
+            }}
+            onLoadMoreFestivalArtists={handleLoadMoreFestivalArtists}
+            artistsById={catalog.artistsById}
+            artistIdByNormName={artistIdByNormName}
+            eventsById={catalog.eventsById}
+            venuesById={catalog.venuesById}
+            todayKey={todayKey}
+            upcomingEventsIndex={upcomingEventsIndex}
+            expandedContext={expandedContext}
+            onToggleExpandContext={setExpandedContext}
+            onToggleQuickArtist={handleToggleQuickArtist}
+            onRateArtist={handleRateTunerArtist}
+            onToggleDislikedStyleTag={toggleDislikedStyleTag}
+            onRetryBatch={handleRetryActiveMode}
+            onLoadMoreMode={handleLoadMoreActiveMode}
+            onFinish={handleFinish}
+          />
+        )}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
@@ -917,85 +1247,50 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.bg,
   },
-  header: {
+  onboardingHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    gap: SPACING.sm,
   },
-  headerLeft: {
+  onboardingHeaderLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+    minWidth: 0,
   },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xs,
-  },
-  textHeaderBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  textHeaderBtnLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.textMuted,
-  },
-  providerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  stepPill: {
     backgroundColor: COLORS.accentSoft,
     borderRadius: RADIUS.pill,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
   },
-  providerText: {
-    fontSize: 10,
-    fontWeight: '700',
+  stepPillText: {
+    fontSize: 11,
+    fontWeight: '800',
     color: '#D8CEFF',
   },
-  headerTitle: {
-    fontSize: 17,
+  onboardingTitle: {
+    fontSize: 16.5,
     fontWeight: '800',
     color: COLORS.text,
     flexShrink: 1,
   },
-  iconBtn: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
+  finishHeaderBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.accentSoft,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.accent,
   },
-  statsStrip: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.xs,
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.sm,
-  },
-  statPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
-  },
-  statText: {
-    fontSize: 11,
-    fontWeight: '700',
+  finishHeaderBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#EDE7FF',
   },
 });

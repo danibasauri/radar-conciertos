@@ -34,6 +34,8 @@ import {
 } from './ArtistQuickActions';
 import {
   CardFoilSheen,
+  FlickerFlame,
+  FloatingScoreChip,
   MicroSparkBurst,
   PopScale,
 } from './GamificationEffects';
@@ -167,12 +169,52 @@ const EventCardInner: React.FC<EventCardProps> = ({
     !isDemoted &&
     (score >= 85 || (scored.loveArtists.length > 0 && score >= 65));
 
-  // Subtle tactile scale bump & single-shot sheen replay on positive user votes
-  const cardScale = useRef(new Animated.Value(1)).current;
+  // Balatro-style tactile card kick (scale + micro-tilt), floating score chip, and single-shot foil sheen (0% idle GPU)
+  const cardScale = useRef(new Animated.Value(isHighAffinity ? 0.985 : 1)).current;
+  const cardTilt = useRef(new Animated.Value(isHighAffinity ? -0.45 : 0)).current;
   const [cuadraBurstKey, setCuadraBurstKey] = useState(0);
-  const [sheenReplayKey, setSheenReplayKey] = useState(0);
+  const [sheenState, setSheenState] = useState<{ key: number; color: string }>({
+    key: 0,
+    color: heatColor,
+  });
+  const [chipPopup, setChipPopup] = useState<{
+    key: number;
+    label: string;
+    color: string;
+    tiltDeg: number;
+  }>({ key: 0, label: '', color: COLORS.going, tiltDeg: -5 });
+  const [flameIgniteKey, setFlameIgniteKey] = useState(0);
   const prevIntentRef = useRef(event.intent);
   const prevPrimaryStatusRef = useRef(primaryArtist.status);
+  const prevScoreRef = useRef<{ eventId: string; score: number }>({
+    eventId: event.id,
+    score,
+  });
+  const hasPlayedHotDealRef = useRef(false);
+
+  // One-shot crisp Balatro deal-in settle on high-affinity cards (0% idle GPU once settled)
+  useEffect(() => {
+    if (!isHighAffinity || hasPlayedHotDealRef.current) return;
+    hasPlayedHotDealRef.current = true;
+    const anim = Animated.parallel([
+      Animated.spring(cardScale, {
+        toValue: 1,
+        friction: 6,
+        tension: 240,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.spring(cardTilt, {
+        toValue: 0,
+        friction: 6,
+        tension: 240,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]);
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [isHighAffinity, cardScale, cardTilt]);
 
   useEffect(() => {
     const activatedCuadra =
@@ -182,6 +224,9 @@ const EventCardInner: React.FC<EventCardProps> = ({
     const activatedLove =
       primaryArtist.status === 'love' &&
       prevPrimaryStatusRef.current !== 'love';
+    const activatedLike =
+      primaryArtist.status === 'like' &&
+      prevPrimaryStatusRef.current !== 'like';
 
     prevIntentRef.current = event.intent;
     prevPrimaryStatusRef.current = primaryArtist.status;
@@ -189,24 +234,116 @@ const EventCardInner: React.FC<EventCardProps> = ({
     if (activatedCuadra || activatedAttended) {
       setCuadraBurstKey((k) => k + 1);
     }
-    if (activatedCuadra || activatedLove) {
-      setSheenReplayKey((k) => k + 1);
+
+    let popup: { label: string; color: string; tiltDeg: number; boost: number } | null =
+      null;
+    if (activatedCuadra) {
+      popup = { label: '¡ME CUADRA!', color: COLORS.going, tiltDeg: -5, boost: 1.032 };
+    } else if (activatedAttended) {
+      popup = { label: '★ FUI', color: COLORS.wouldGo, tiltDeg: 4, boost: 1.028 };
+    } else if (activatedLove) {
+      popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.034 };
+    } else if (activatedLike) {
+      popup = { label: '👍 +55', color: COLORS.like, tiltDeg: -4, boost: 1.022 };
+    }
+
+    if (popup) {
+      const nextColor = popup.color;
+      const tiltDir = popup.tiltDeg >= 0 ? 1 : -1;
+      setSheenState((s) => ({ key: s.key + 1, color: nextColor }));
+      setFlameIgniteKey((k) => k + 1);
+      setChipPopup((c) => ({
+        key: c.key + 1,
+        label: popup!.label,
+        color: nextColor,
+        tiltDeg: popup!.tiltDeg,
+      }));
       cardScale.stopAnimation();
+      cardTilt.stopAnimation();
       Animated.sequence([
-        Animated.timing(cardScale, {
-          toValue: 1.014,
-          duration: 90,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-        Animated.spring(cardScale, {
-          toValue: 1,
-          friction: 6,
-          tension: 220,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
+        Animated.parallel([
+          Animated.timing(cardScale, {
+            toValue: popup.boost,
+            duration: 75,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(cardTilt, {
+            toValue: tiltDir,
+            duration: 75,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+        Animated.parallel([
+          Animated.spring(cardScale, {
+            toValue: 1,
+            friction: 5.2,
+            tension: 260,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.spring(cardTilt, {
+            toValue: 0,
+            friction: 5.2,
+            tension: 240,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
       ]).start();
     }
-  }, [event.intent, primaryArtist.status, cardScale]);
+  }, [event.intent, primaryArtist.status, cardScale, cardTilt]);
+
+  // Also kick multi-artist cards when voting on any co-billed lineup artist lifts the event score
+  useEffect(() => {
+    const prev = prevScoreRef.current;
+    prevScoreRef.current = { eventId: event.id, score };
+    if (prev.eventId !== event.id || score <= prev.score || !isMultiArtist) {
+      return;
+    }
+    const delta = score - prev.score;
+    const nextColor = score >= 85 ? heatColor : COLORS.like;
+    setSheenState((s) => ({ key: s.key + 1, color: nextColor }));
+    setFlameIgniteKey((k) => k + 1);
+    setChipPopup((c) => ({
+      key: c.key + 1,
+      label: `+${delta}`,
+      color: nextColor,
+      tiltDeg: 5,
+    }));
+    cardScale.stopAnimation();
+    cardTilt.stopAnimation();
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(cardScale, {
+          toValue: 1.024,
+          duration: 75,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(cardTilt, {
+          toValue: 1,
+          duration: 75,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.spring(cardScale, {
+          toValue: 1,
+          friction: 5.2,
+          tension: 260,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(cardTilt, {
+          toValue: 0,
+          friction: 5.2,
+          tension: 240,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]),
+    ]).start();
+  }, [event.id, score, isMultiArtist, heatColor, cardScale, cardTilt]);
+
+  const cardRotate = cardTilt.interpolate({
+    inputRange: [-1, 1],
+    outputRange: ['-1.5deg', '1.5deg'],
+  });
 
   // Subtle tint scaled gently with intensity so red/orange stands out without shouting
   const cardTintBg = isDemoted
@@ -215,7 +352,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
     ? hexToRgba(heatColor, 0.06 + heatIntensity * 0.08)
     : COLORS.surface;
   const cardBorderColor = isHighAffinity
-    ? hexToRgba(heatColor, 0.42)
+    ? hexToRgba(heatColor, 0.56)
     : COLORS.border;
 
   const displayLineupSource = useMemo(
@@ -405,16 +542,24 @@ const EventCardInner: React.FC<EventCardProps> = ({
           backgroundColor: cardTintBg,
           borderColor: cardBorderColor,
           borderLeftColor: isDemoted ? COLORS.passed : heatColor,
-          transform: [{ scale: cardScale }],
+          transform: [{ scale: cardScale }, { rotate: cardRotate }],
         },
         isDemoted && styles.cardDemoted,
       ]}
     >
-      {/* Destello sutil de 1 sola pasada para eventos próximos claramente afines (0% GPU en reposo) */}
+      {/* Destello foil de 1 sola pasada para eventos próximos muy afines o al votar (0% GPU en reposo) */}
       <CardFoilSheen
-        enabled={(!isPast && isHighAffinity) || sheenReplayKey > 0}
-        replayKey={sheenReplayKey}
-        tintColor={isHighAffinity ? heatColor : COLORS.going}
+        enabled={(!isPast && isHighAffinity) || sheenState.key > 0}
+        replayKey={sheenState.key}
+        tintColor={sheenState.key > 0 ? sheenState.color : heatColor}
+      />
+
+      {/* Chip flotante estilo Balatro al dar Me cuadra / 👍 / ❤️ (se desmonta al terminar) */}
+      <FloatingScoreChip
+        triggerKey={chipPopup.key}
+        label={chipPopup.label}
+        color={chipPopup.color}
+        tiltDeg={chipPopup.tiltDeg}
       />
 
       {/* Cabecera tocable -> EventDetailScreen */}
@@ -423,13 +568,18 @@ const EventCardInner: React.FC<EventCardProps> = ({
         style={({ pressed }) => [styles.mainArea, pressed && styles.pressed]}
       >
         <View style={styles.topRow}>
+          {!isMultiArtist && !isFocusedSolo && (
+            <View style={styles.soloPlayWrap}>
+              <ArtistPreviewButton artistName={primaryArtist.name} size="sm" />
+            </View>
+          )}
           <View style={styles.titleCol}>
             <View style={styles.titleRow}>
               {!isPast && isHighAffinity && (
-                <Ionicons
-                  name="flame"
+                <FlickerFlame
                   size={13}
                   color={heatColor}
+                  igniteKey={flameIgniteKey}
                   style={styles.highAffinityFlame}
                 />
               )}
@@ -464,12 +614,9 @@ const EventCardInner: React.FC<EventCardProps> = ({
               ) : null)}
           </View>
 
-          <View style={styles.topRightCol}>
-            {!isMultiArtist && !isFocusedSolo && (
-              <ArtistPreviewButton artistName={primaryArtist.name} size="sm" />
-            )}
-            {!isPast && renderTicketControl()}
-          </View>
+          {!isPast && hasTicketInfo && ticketText ? (
+            <View style={styles.topRightCol}>{renderTicketControl()}</View>
+          ) : null}
         </View>
 
         {/* Sala y hora en 1 sola línea limpia + botón discreto de compartir a la derecha */}
@@ -860,6 +1007,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: SPACING.sm,
+  },
+  soloPlayWrap: {
+    paddingTop: 2,
+    flexShrink: 0,
   },
   highAffinityFlame: {
     flexShrink: 0,

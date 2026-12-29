@@ -13352,10 +13352,11 @@
       "experimental"
     ],
     "bonobo": [
+      "electronic",
+      "downtempo",
       "house",
-      "rock",
-      "pop",
-      "rap"
+      "club",
+      "experimental"
     ],
     "bootie brown": [
       "rap"
@@ -13651,10 +13652,10 @@
       "pop-latino"
     ],
     "caroline polachek": [
+      "art-pop",
       "pop",
       "indie",
-      "rap",
-      "electro"
+      "electronic"
     ],
     "carpenter brut": [
       "electronic",
@@ -13701,10 +13702,11 @@
       "club"
     ],
     "ccl": [
+      "electronic",
       "house",
-      "rock",
-      "pop",
-      "rap"
+      "techno",
+      "club",
+      "uk-garage"
     ],
     "cecilia payne": [
       "spanish-indie",
@@ -14423,10 +14425,10 @@
       "garage-rock"
     ],
     "diiv": [
-      "indie",
-      "pop",
-      "rap",
-      "electro"
+      "shoegaze",
+      "dream-pop",
+      "indie-rock",
+      "indie"
     ],
     "dijon": [
       "indie",
@@ -14448,10 +14450,10 @@
       "pop"
     ],
     "dinosaur jr.": [
-      "pop",
+      "indie-rock",
+      "rock",
       "indie",
-      "rap",
-      "electro"
+      "post-punk"
     ],
     "diplo": [
       "electronic",
@@ -14472,9 +14474,9 @@
     ],
     "dixon": [
       "electronic",
+      "house",
       "club",
-      "pop",
-      "indie"
+      "techno"
     ],
     "dj coco": [
       "electronic",
@@ -14947,10 +14949,10 @@
       "house"
     ],
     "fat dog": [
-      "house",
-      "rock",
-      "pop",
-      "rap"
+      "post-punk",
+      "indie-rock",
+      "electronic",
+      "punk"
     ],
     "fat white family": [
       "rock",
@@ -15059,10 +15061,10 @@
       "club"
     ],
     "fka twigs": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
+      "art-pop",
+      "electronic",
+      "experimental",
+      "pop"
     ],
     "fleet foxes": [
       "folk",
@@ -15115,7 +15117,7 @@
       "post-punk",
       "indie-rock",
       "irish",
-      "pop"
+      "rock"
     ],
     "foo fighters": [
       "rock",
@@ -15135,7 +15137,8 @@
       "electronic",
       "uk-electronic",
       "house",
-      "ambient"
+      "ambient",
+      "club"
     ],
     "foxing": [
       "indie",
@@ -15342,10 +15345,10 @@
       "rock"
     ],
     "gilla band": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
+      "post-punk",
+      "noise-rock",
+      "indie-rock",
+      "experimental"
     ],
     "ginebras": [
       "indie",
@@ -16188,10 +16191,11 @@
       "pop"
     ],
     "joy orbison": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
+      "electronic",
+      "uk-garage",
+      "house",
+      "techno",
+      "club"
     ],
     "judas priest": [
       "metal",
@@ -16864,10 +16868,9 @@
       "big-beat"
     ],
     "lola young": [
+      "soul",
       "pop",
-      "indie",
-      "rap",
-      "electro"
+      "indie"
     ],
     "london grammar": [
       "indie",
@@ -18376,10 +18379,10 @@
       "tributo"
     ],
     "phoebe bridgers": [
-      "pop",
+      "indie-rock",
       "indie",
-      "rap",
-      "electro"
+      "folk",
+      "art-pop"
     ],
     "phoenix": [
       "indie",
@@ -18761,9 +18764,9 @@
     ],
     "richie hawtin": [
       "electronic",
-      "club",
-      "pop",
-      "indie"
+      "techno",
+      "minimal",
+      "club"
     ],
     "ride": [
       "indie-rock",
@@ -19343,10 +19346,10 @@
       "dubstep"
     ],
     "skrillex": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
+      "electronic",
+      "dubstep",
+      "bass",
+      "club"
     ],
     "skunk d.f.": [
       "metal",
@@ -19975,10 +19978,10 @@
       "rock"
     ],
     "the chemical brothers": [
-      "pop",
-      "indie",
-      "rap",
-      "electro"
+      "electronic",
+      "big-beat",
+      "club",
+      "live-av"
     ],
     "the chesterfield kings": [
       "garage-rock",

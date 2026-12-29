@@ -38,6 +38,7 @@ jobs:
           key: artists-cache-v3-${{ hashFiles('data/artists-cache.json') }}-${{ github.run_id }}
           restore-keys: |
             artists-cache-v3-${{ hashFiles('data/artists-cache.json') }}-
+            artists-cache-v3-
 
       - name: Typecheck and run offline tests
         run: |
@@ -48,7 +49,7 @@ jobs:
         env:
           SKIDDLE_API_KEY: ${{ secrets.SKIDDLE_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: npm run build:feed -- --minify --full-similar --verbose
+        run: npm run build:feed -- --minify --full-similar --verbose --compare-url https://danibasauri.github.io/radar-conciertos/events.json
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

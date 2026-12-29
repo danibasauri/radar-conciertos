@@ -19,6 +19,7 @@ import type {
   ScoringWeights,
 } from '../types';
 import { formatMonthYear } from '../utils/format';
+import { FlickerFlame, HotDayEntrancePop } from './GamificationEffects';
 
 const WEEKDAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const CELL_HEIGHT = 38;
@@ -31,7 +32,6 @@ interface MonthBlock {
   label: string;
   heatmap: MonthHeatmapData;
   weeks: Array<Array<MonthHeatmapDay | null>>;
-  totalEvents: number;
   height: number;
 }
 
@@ -77,11 +77,6 @@ const MonthBlockRow = React.memo<MonthBlockRowProps>(
     <View style={[styles.monthBlock, { height: item.height }]}>
       <View style={styles.monthTitleRow}>
         <Text style={styles.monthTitle}>{item.label}</Text>
-        {item.totalEvents > 0 && (
-          <Text style={styles.monthCount}>
-            {item.totalEvents} {item.totalEvents === 1 ? 'plan' : 'planes'}
-          </Text>
-        )}
       </View>
 
       <View style={styles.grid}>
@@ -102,6 +97,7 @@ const MonthBlockRow = React.memo<MonthBlockRowProps>(
               const isSelected = !isPast && selectedDateKey === day.dateKey;
               const isToday = day.dateKey === todayKey;
               const hasInterested = !isPast && interestedDateKeys.has(day.dateKey);
+              const isHotDay = hasEvents && day.heatIntensity >= 0.85;
 
               if (isPast) {
                 return (
@@ -113,19 +109,18 @@ const MonthBlockRow = React.memo<MonthBlockRowProps>(
                     <Text style={[styles.dayNumber, styles.dayNumberPast]}>
                       {day.dayOfMonth}
                     </Text>
-                    <View style={styles.cellIndicators} />
                   </View>
                 );
               }
 
-              return (
+              const dayButton = (
                 <Pressable
-                  key={day.dateKey}
                   onPress={() => onSelectDay(day.dateKey)}
                   style={({ pressed }) => [
                     styles.dayCell,
                     { backgroundColor: day.heatColor },
                     !hasEvents && styles.dayCellEmpty,
+                    isHotDay && !isSelected && styles.dayCellHot,
                     isToday && !isSelected && styles.dayCellToday,
                     isSelected && styles.dayCellSelected,
                     pressed && styles.pressed,
@@ -134,25 +129,47 @@ const MonthBlockRow = React.memo<MonthBlockRowProps>(
                   accessibilityState={{ selected: isSelected }}
                   accessibilityLabel={`${day.dayOfMonth} ${item.label}, ${day.eventCount} eventos`}
                 >
+                  {isHotDay && (
+                    <FlickerFlame
+                      size={9}
+                      color="rgba(255, 224, 150, 0.96)"
+                      coreColor="#FFFFFF"
+                      delayMs={(day.dayOfMonth % 6) * 55 + 120}
+                      style={styles.hotFlameCorner}
+                    />
+                  )}
                   <Text
                     style={[
                       styles.dayNumber,
                       !hasEvents && styles.dayNumberMuted,
+                      isHotDay && styles.dayNumberHot,
                     ]}
                   >
                     {day.dayOfMonth}
                   </Text>
 
-                  <View style={styles.cellIndicators}>
-                    {hasEvents && (
-                      <Text style={styles.eventCountBadge}>
-                        {day.eventCount}
-                      </Text>
-                    )}
-                    {hasInterested && <View style={styles.interestedDot} />}
-                  </View>
+                  {hasInterested && (
+                    <View style={styles.cellIndicators}>
+                      <View style={styles.interestedDot} />
+                    </View>
+                  )}
                 </Pressable>
               );
+
+              if (isHotDay) {
+                return (
+                  <HotDayEntrancePop
+                    key={day.dateKey}
+                    enabled
+                    delayMs={(day.dayOfMonth % 6) * 35}
+                    style={styles.hotCellWrap}
+                  >
+                    {dayButton}
+                  </HotDayEntrancePop>
+                );
+              }
+
+              return React.cloneElement(dayButton, { key: day.dateKey });
             })}
           </View>
         ))}
@@ -216,10 +233,8 @@ export const MonthHeatmapCalendar: React.FC<MonthHeatmapCalendarProps> = ({
       for (let i = 0; i < heatmap.leadingEmptyCells; i += 1) {
         cells.push(null);
       }
-      let totalEvents = 0;
       for (const day of heatmap.days) {
         cells.push(day);
-        totalEvents += day.eventCount;
       }
       while (cells.length % 7 !== 0) {
         cells.push(null);
@@ -243,7 +258,6 @@ export const MonthHeatmapCalendar: React.FC<MonthHeatmapCalendarProps> = ({
         label: formatMonthYear(year, month),
         heatmap,
         weeks,
-        totalEvents,
         height,
       });
     }
@@ -469,11 +483,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.textMuted,
   },
-  monthCount: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.textSubtle,
-  },
   grid: {
     gap: WEEK_ROW_GAP,
   },
@@ -507,6 +516,18 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accent,
     borderWidth: 1.5,
   },
+  dayCellHot: {
+    borderColor: 'rgba(255, 224, 166, 0.78)',
+    borderWidth: 1.5,
+  },
+  hotCellWrap: {
+    flex: 1,
+  },
+  hotFlameCorner: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+  },
   dayCellSelected: {
     borderColor: '#FFFFFF',
     borderWidth: 2,
@@ -515,6 +536,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  dayNumberHot: {
+    fontWeight: '900',
   },
   dayNumberMuted: {
     color: COLORS.textSubtle,
@@ -528,14 +552,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    minHeight: 10,
-  },
-  eventCountBadge: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: 'rgba(255, 255, 255, 0.92)',
-    lineHeight: 10,
+    marginTop: 2,
   },
   interestedDot: {
     width: 5,

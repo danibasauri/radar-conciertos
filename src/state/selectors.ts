@@ -28,6 +28,7 @@ import type {
   RadarDaySection,
   ScoredEvent,
   ScoringWeights,
+  TagPreferenceOverride,
   UserLocation,
   Venue,
 } from '../types';
@@ -42,6 +43,7 @@ export interface SelectorInput {
   scoringWeights: ScoringWeights;
   dislikedStyles?: string;
   onboardingProfile?: { dislikedStyles?: string };
+  tagOverrides?: Record<string, TagPreferenceOverride>;
   activeProfileSlot?: ProfileSlot;
   ratedArtistIds?: ReadonlySet<string>;
   interestedEventIds?: ReadonlySet<string>;
@@ -65,6 +67,7 @@ interface CachedPreparedEntry {
   homeLocation: UserLocation;
   scoringWeights: ScoringWeights;
   dislikedStyles: string | undefined;
+  tagOverrides: Record<string, TagPreferenceOverride> | undefined;
   activeProfileSlot: ProfileSlot | undefined;
   allEvents: Event[];
   prepared: PreparedScoringData;
@@ -89,6 +92,7 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     cachedPreparedEntry.homeLocation === input.homeLocation &&
     cachedPreparedEntry.scoringWeights === scoringWeights &&
     cachedPreparedEntry.dislikedStyles === dislikedStyles &&
+    cachedPreparedEntry.tagOverrides === input.tagOverrides &&
     cachedPreparedEntry.activeProfileSlot === activeProfileSlot
   ) {
     return {
@@ -97,6 +101,7 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
       allEvents: cachedPreparedEntry.allEvents,
       homeLocation: input.homeLocation,
       dislikedStyles,
+      tagOverrides: input.tagOverrides,
       prepared: cachedPreparedEntry.prepared,
     };
   }
@@ -114,6 +119,7 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     allEvents,
     homeLocation: input.homeLocation,
     dislikedStyles,
+    tagOverrides: input.tagOverrides,
     ratedArtistIds: input.ratedArtistIds,
     interestedEventIds: input.interestedEventIds,
     attendedEventIds: input.attendedEventIds,
@@ -130,6 +136,7 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     homeLocation: input.homeLocation,
     scoringWeights,
     dislikedStyles,
+    tagOverrides: input.tagOverrides,
     activeProfileSlot,
     allEvents,
     prepared,
@@ -356,11 +363,13 @@ export interface LearnedTagItem {
   label: string;
   weight: number;
   artistCount: number;
+  overridden?: boolean;
 }
 
 export interface LearnedTagsProfile {
   positive: LearnedTagItem[];
   muted: LearnedTagItem[];
+  ignored: LearnedTagItem[];
 }
 
 /**
@@ -445,10 +454,44 @@ export function selectLearnedTagsProfile(
     resolveDislikedStyles(input)
   );
 
+  const normalizedOverrides = new Map<string, TagPreferenceOverride>();
+  if (input.tagOverrides) {
+    for (const [rawKey, mode] of Object.entries(input.tagOverrides)) {
+      const key = normalizeTag(rawKey);
+      if (key && (mode === 'neutral' || mode === 'muted')) {
+        normalizedOverrides.set(key, mode);
+      }
+    }
+  }
+
+  const ignoredItems: LearnedTagItem[] = [];
+  for (const [key, mode] of normalizedOverrides.entries()) {
+    if (mode === 'neutral') {
+      const posEntry = positiveMap.get(key);
+      const mutedEntry = mutedMap.get(key);
+      ignoredItems.push({
+        key,
+        label: posEntry?.label ?? mutedEntry?.label ?? key,
+        weight: posEntry?.weight ?? mutedEntry?.count ?? 0,
+        artistCount: posEntry?.artistIds.size ?? mutedEntry?.count ?? 0,
+        overridden: true,
+      });
+      positiveMap.delete(key);
+      mutedMap.delete(key);
+      explicitDisliked.delete(key);
+    } else if (mode === 'muted') {
+      positiveMap.delete(key);
+      explicitDisliked.add(key);
+    }
+  }
+
   // Only expose tags that are actually penalized by scoring.ts:
-  // - Explicit disliked styles from onboarding (when no positive weight overrides them)
+  // - Explicit disliked styles from onboarding / manual overrides (when no positive weight overrides them)
   // - Specific subgenres/styles (never broad umbrella genres) with >= MIN_SUBGENRE_MUTE_CONSENSUS muted & 0 positive
-  const effectiveMutedMap = new Map<string, { label: string; weight: number; artistCount: number }>();
+  const effectiveMutedMap = new Map<
+    string,
+    { label: string; weight: number; artistCount: number; overridden?: boolean }
+  >();
 
   for (const [key, entry] of mutedMap.entries()) {
     const positiveWeight = positiveMap.get(key)?.weight ?? 0;
@@ -459,6 +502,7 @@ export function selectLearnedTagsProfile(
         label: entry.label,
         weight: entry.count + 2,
         artistCount: entry.count,
+        overridden: normalizedOverrides.get(key) === 'muted',
       });
       continue;
     }
@@ -484,6 +528,7 @@ export function selectLearnedTagsProfile(
       label: key,
       weight: 2,
       artistCount: 0,
+      overridden: normalizedOverrides.get(key) === 'muted',
     });
   }
 
@@ -506,13 +551,16 @@ export function selectLearnedTagsProfile(
       label: entry.label,
       weight: entry.weight,
       artistCount: entry.artistCount,
+      overridden: entry.overridden,
     }))
     .sort((a, b) => {
       if (b.weight !== a.weight) return b.weight - a.weight;
       return a.label.localeCompare(b.label);
     });
 
-  return { positive, muted };
+  ignoredItems.sort((a, b) => a.label.localeCompare(b.label));
+
+  return { positive, muted, ignored: ignoredItems };
 }
 
 export interface LocalVenueItem {

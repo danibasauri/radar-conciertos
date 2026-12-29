@@ -1567,3 +1567,92 @@ test('applyRadarPreferencesToWeights preserves defaults and tunes mobility, week
   assert.ok(travelerExplorer.maxCombinedAmbientAffinity > DEFAULT_SCORING_WEIGHTS.maxCombinedAmbientAffinity);
   assert.equal(travelerExplorer.clubScoreDelta, 8);
 });
+
+test('scoring is strictly monotonic (neutral < like < love) even when a neutral artist maxes out similarity, co-billing, and tags', () => {
+  const buildScenario = (ezezezStatus: Artist['status']) => {
+    const artistsById: Record<string, Artist> = {
+      belako: {
+        id: 'belako',
+        name: 'Belako',
+        status: 'love',
+        source: 'manual',
+        tags: ['post-punk', 'euskal-scene', 'garage-rock'],
+        similarArtists: ['Ezezez', 'Vulk', 'Lukiek'],
+      },
+      vulk: {
+        id: 'vulk',
+        name: 'Vulk',
+        status: 'love',
+        source: 'manual',
+        tags: ['post-punk', 'euskal-scene'],
+        similarArtists: ['Ezezez', 'Belako'],
+      },
+      lukiek: {
+        id: 'lukiek',
+        name: 'Lukiek',
+        status: 'love',
+        source: 'manual',
+        tags: ['post-punk', 'garage-rock', 'euskal-scene'],
+        similarArtists: ['Ezezez', 'Belako'],
+      },
+      ezezez: {
+        id: 'ezezez',
+        name: 'Ezezez',
+        status: ezezezStatus,
+        source: 'manual',
+        tags: ['post-punk', 'garage-rock', 'euskal-scene'],
+        similarArtists: ['Belako', 'Vulk', 'Lukiek'],
+      },
+    };
+
+    const sharedBill: Event = {
+      id: 'ev-shared-bill',
+      title: 'Belako + Ezezez',
+      kind: 'concert',
+      venueId: 'v-bilborock',
+      startsAt: '2027-05-01T21:00:00+02:00',
+      source: 'mock',
+      lineup: [{ artistId: 'belako' }, { artistId: 'ezezez' }],
+    };
+    const ezezezSolo: Event = {
+      id: 'ev-ezezez-solo',
+      title: 'Ezezez',
+      kind: 'concert',
+      venueId: 'v-bilborock',
+      startsAt: '2027-05-15T21:00:00+02:00',
+      source: 'mock',
+      lineup: [{ artistId: 'ezezez' }],
+    };
+    const ctx: ScoringContext = {
+      artistsById,
+      venuesById,
+      allEvents: [sharedBill, ezezezSolo],
+      homeLocation: BILBAO_HOME_LOCATION,
+    };
+    return {
+      artistScore: explainArtistScore('ezezez', ctx)!.localBaseScore,
+      eventScore: scoreEvent(ezezezSolo, ctx)!.score,
+    };
+  };
+
+  const neutral = buildScenario('neutral');
+  const liked = buildScenario('like');
+  const loved = buildScenario('love');
+
+  assert.ok(
+    neutral.artistScore < liked.artistScore,
+    `Expected neutral artist (${neutral.artistScore}) < like (${liked.artistScore})`
+  );
+  assert.ok(
+    liked.artistScore < loved.artistScore,
+    `Expected like artist (${liked.artistScore}) < love (${loved.artistScore})`
+  );
+  assert.ok(
+    neutral.eventScore < liked.eventScore,
+    `Expected neutral event (${neutral.eventScore}) < like (${liked.eventScore})`
+  );
+  assert.ok(
+    liked.eventScore < loved.eventScore,
+    `Expected like event (${liked.eventScore}) < love (${loved.eventScore})`
+  );
+});

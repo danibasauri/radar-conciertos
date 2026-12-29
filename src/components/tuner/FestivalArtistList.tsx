@@ -1,19 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme';
-import type { Artist, Event, Venue } from '../../types';
+import React, { useCallback } from 'react';
 import {
-  getArtistEventsSummary,
-  type FestivalArtistCandidate,
-  type OnboardingFestivalSummary,
-  type UpcomingEventsByArtistKey,
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { COLORS, RADIUS, SPACING } from '../../theme';
+import type { Artist } from '../../types';
+import type {
+  FestivalArtistCandidate,
+  OnboardingFestivalSummary,
 } from '../../utils/festivalOnboarding';
 import { ArtistPreviewButton } from '../ArtistPreviewControls';
 import {
   ArtistQuickActions,
   type ToggleableArtistStatus,
 } from '../ArtistQuickActions';
+import { BalatroVoteCard } from '../GamificationEffects';
 import {
   FESTIVAL_MORE_STEP,
   resolveLiveArtist,
@@ -25,52 +32,29 @@ export interface CompactArtistRowProps {
   metaLine: string;
   artistsById: Record<string, Artist>;
   artistIdByNormName: ReadonlyMap<string, string>;
-  eventsById: Record<string, Event>;
-  venuesById: Record<string, Venue>;
-  todayKey: string;
-  upcomingEventsIndex: UpcomingEventsByArtistKey;
-  expandedEventsArtistId: string | null;
-  onToggleExpandEvents: (artistId: string | null) => void;
   onToggleArtist: (artist: Artist, target: ToggleableArtistStatus) => void;
-  badgeText?: string;
-  badgeTone?: 'positive' | 'negative' | 'neutral';
 }
 
+/**
+ * Clean, distraction-free artist row for festival lineup rating (Tutorial & Festis tab):
+ * Play on the left, name + genres in the middle, quick 👍/❤️ & 👎 on the right.
+ */
 export const CompactArtistRow: React.FC<CompactArtistRowProps> = ({
   artist,
   metaLine,
   artistsById,
   artistIdByNormName,
-  eventsById,
-  venuesById,
-  todayKey,
-  upcomingEventsIndex,
-  expandedEventsArtistId,
-  onToggleExpandEvents,
   onToggleArtist,
-  badgeText,
-  badgeTone,
 }) => {
   const live = resolveLiveArtist(artistsById, artistIdByNormName, artist);
   const isMuted = live.status === 'muted';
   const isLove = live.status === 'love';
   const isLike = live.status === 'like';
-  const isExpanded = expandedEventsArtistId === live.id;
-  const eventsSummary = getArtistEventsSummary(
-    live,
-    eventsById,
-    venuesById,
-    todayKey,
-    upcomingEventsIndex
-  );
-  const pillText = eventsSummary.pillLabel ?? badgeText ?? null;
-  const pillIsClickable =
-    eventsSummary.upcoming.length > 0 || eventsSummary.pastFestivals.length > 0;
-  const pillPositive = eventsSummary.hasUpcoming || badgeTone === 'positive';
-  const pillNegative = !eventsSummary.hasUpcoming && badgeTone === 'negative';
 
   return (
-    <View
+    <BalatroVoteCard
+      entityId={live.id}
+      status={live.status}
       style={[
         styles.compactArtistCard,
         isLove && styles.compactArtistCardLove,
@@ -81,51 +65,9 @@ export const CompactArtistRow: React.FC<CompactArtistRowProps> = ({
       <View style={styles.compactArtistTop}>
         <ArtistPreviewButton artistName={live.name} size="sm" />
         <View style={styles.compactArtistInfo}>
-          <View style={styles.compactArtistNameRow}>
-            <Text style={styles.compactArtistName} numberOfLines={1}>
-              {live.name}
-            </Text>
-            {pillText && (
-              <Pressable
-                disabled={!pillIsClickable}
-                onPress={() => onToggleExpandEvents(isExpanded ? null : live.id)}
-                hitSlop={4}
-                style={({ pressed }) => [
-                  styles.miniBadge,
-                  pillPositive && styles.miniBadgePositive,
-                  pillNegative && styles.miniBadgeNegative,
-                  isExpanded && styles.miniBadgeExpanded,
-                  pressed && pillIsClickable && tunerSharedStyles.pressed,
-                ]}
-              >
-                <Ionicons
-                  name={
-                    eventsSummary.hasUpcoming
-                      ? 'calendar-outline'
-                      : 'albums-outline'
-                  }
-                  size={10}
-                  color={
-                    pillPositive
-                      ? COLORS.going
-                      : pillNegative
-                      ? COLORS.muted
-                      : COLORS.textMuted
-                  }
-                />
-                <Text
-                  style={[
-                    styles.miniBadgeText,
-                    pillPositive && styles.miniBadgeTextPositive,
-                    pillNegative && styles.miniBadgeTextNegative,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {pillText}
-                </Text>
-              </Pressable>
-            )}
-          </View>
+          <Text style={styles.compactArtistName} numberOfLines={1}>
+            {live.name}
+          </Text>
           {metaLine.length > 0 && (
             <Text style={styles.compactArtistMeta} numberOfLines={1}>
               {metaLine}
@@ -138,42 +80,7 @@ export const CompactArtistRow: React.FC<CompactArtistRowProps> = ({
           variant="icons"
         />
       </View>
-
-      {isExpanded && pillIsClickable && (
-        <View style={styles.artistEventsDrawer}>
-          {eventsSummary.upcoming.length > 0 && (
-            <View style={styles.artistEventsGroup}>
-              <Text style={styles.artistEventsGroupTitle}>Próximas fechas</Text>
-              {eventsSummary.upcoming.map((u) => (
-                <Text
-                  key={u.eventId}
-                  style={styles.artistEventsLine}
-                  numberOfLines={1}
-                >
-                  • {u.dateLabel} · {u.venueLabel || u.title}
-                </Text>
-              ))}
-            </View>
-          )}
-          {eventsSummary.pastFestivals.length > 0 && (
-            <View style={styles.artistEventsGroup}>
-              <Text style={styles.artistEventsGroupTitle}>
-                Festivales en archivo
-              </Text>
-              {eventsSummary.pastFestivals.map((pf) => (
-                <Text
-                  key={pf.festivalName}
-                  style={styles.artistEventsLine}
-                  numberOfLines={1}
-                >
-                  • {pf.festivalName} ({pf.years.slice(0, 4).join(', ')})
-                </Text>
-              ))}
-            </View>
-          )}
-        </View>
-      )}
-    </View>
+    </BalatroVoteCard>
   );
 };
 
@@ -184,6 +91,9 @@ export interface FestivalGridProps {
   tone: 'positive' | 'opposite';
 }
 
+/**
+ * Dense wrapped festival name pills so the user sees 15-20 festivals at a glance.
+ */
 export const FestivalGrid: React.FC<FestivalGridProps> = ({
   festivals,
   exploredIds,
@@ -192,7 +102,7 @@ export const FestivalGrid: React.FC<FestivalGridProps> = ({
 }) => {
   const exploredSet = new Set(exploredIds);
   return (
-    <View style={styles.festivalGrid}>
+    <View style={styles.festivalPillsWrap}>
       {festivals.map((fest) => {
         const explored = exploredSet.has(fest.id);
         return (
@@ -200,31 +110,32 @@ export const FestivalGrid: React.FC<FestivalGridProps> = ({
             key={fest.id}
             onPress={() => onSelectFestival(fest.id)}
             style={({ pressed }) => [
-              styles.festivalCard,
+              styles.festivalPill,
               explored &&
                 (tone === 'opposite'
-                  ? styles.festivalCardExploredOpposite
-                  : styles.festivalCardExplored),
+                  ? styles.festivalPillExploredOpposite
+                  : styles.festivalPillExplored),
               pressed && tunerSharedStyles.pressed,
             ]}
           >
-            <View style={styles.festivalCardHeader}>
-              <Text style={styles.festivalCardName} numberOfLines={1}>
-                {fest.name}
-              </Text>
-              {explored && (
-                <Ionicons
-                  name="checkmark-circle"
-                  size={15}
-                  color={tone === 'opposite' ? COLORS.muted : COLORS.going}
-                />
-              )}
-            </View>
-            <Text style={styles.festivalCardCity} numberOfLines={1}>
-              {fest.city} · {fest.editionsCount} eds
-            </Text>
-            <Text style={styles.festivalCardScene} numberOfLines={1}>
-              {fest.sceneLabel}
+            {explored && (
+              <Ionicons
+                name="checkmark-circle"
+                size={14}
+                color={tone === 'opposite' ? COLORS.muted : COLORS.going}
+              />
+            )}
+            <Text
+              style={[
+                styles.festivalPillName,
+                explored &&
+                  (tone === 'opposite'
+                    ? styles.festivalPillNameOpposite
+                    : styles.festivalPillNamePositive),
+              ]}
+              numberOfLines={1}
+            >
+              {fest.name}
             </Text>
           </Pressable>
         );
@@ -233,228 +144,359 @@ export const FestivalGrid: React.FC<FestivalGridProps> = ({
   );
 };
 
+export interface FestivalSwitcherStripProps {
+  festivals: OnboardingFestivalSummary[];
+  activeFestivalId: string;
+  exploredIds: string[];
+  tone: 'positive' | 'opposite';
+  onSelectFestival: (festivalId: string) => void;
+  onOpenAllFestivals: () => void;
+}
+
+/**
+ * Horizontal 1-tap festival switcher pinned above the lineup list so users
+ * naturally hop between 2-3 festivals without having to navigate back.
+ */
+export const FestivalSwitcherStrip: React.FC<FestivalSwitcherStripProps> = ({
+  festivals,
+  activeFestivalId,
+  exploredIds,
+  tone,
+  onSelectFestival,
+  onOpenAllFestivals,
+}) => {
+  const exploredSet = new Set(exploredIds);
+  const activeColor = tone === 'opposite' ? COLORS.muted : COLORS.going;
+  const activeSoftBg =
+    tone === 'opposite' ? COLORS.mutedSoft : COLORS.goingSoft;
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.switcherContent}
+      style={styles.switcherScroll}
+    >
+      {festivals.map((fest) => {
+        const isActive = fest.id === activeFestivalId;
+        const isExplored = exploredSet.has(fest.id);
+        return (
+          <Pressable
+            key={fest.id}
+            onPress={() => {
+              if (!isActive) onSelectFestival(fest.id);
+            }}
+            style={({ pressed }) => [
+              styles.switcherChip,
+              isActive && {
+                backgroundColor: activeSoftBg,
+                borderColor: activeColor,
+              },
+              !isActive && isExplored && styles.switcherChipExplored,
+              pressed && !isActive && tunerSharedStyles.pressed,
+            ]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+          >
+            {isExplored && (
+              <Ionicons
+                name="checkmark-circle"
+                size={12.5}
+                color={isActive ? activeColor : COLORS.textMuted}
+              />
+            )}
+            <Text
+              style={[
+                styles.switcherChipText,
+                isActive && { color: activeColor, fontWeight: '800' },
+              ]}
+              numberOfLines={1}
+            >
+              {fest.name}
+            </Text>
+          </Pressable>
+        );
+      })}
+
+      <Pressable
+        onPress={onOpenAllFestivals}
+        style={({ pressed }) => [
+          styles.switcherSearchChip,
+          pressed && tunerSharedStyles.pressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Ver todos los festivales"
+      >
+        <Ionicons name="search" size={12.5} color="#D8CEFF" />
+        <Text style={styles.switcherSearchText}>Todos</Text>
+      </Pressable>
+    </ScrollView>
+  );
+};
+
 export interface FestivalArtistListProps {
-  festival: OnboardingFestivalSummary;
+  /** Key identifying the current lineup/mix so FlatList resets scroll cleanly on change. */
+  listKey: string;
+  switcherFestivals?: OnboardingFestivalSummary[];
+  activeFestivalId?: string;
+  exploredIds?: string[];
   candidates: FestivalArtistCandidate[];
+  hasMore: boolean;
   variant: 'onboarding_liked' | 'onboarding_opposite' | 'rounds';
   artistsById: Record<string, Artist>;
   artistIdByNormName: ReadonlyMap<string, string>;
-  eventsById: Record<string, Event>;
-  venuesById: Record<string, Venue>;
-  todayKey: string;
-  upcomingEventsIndex: UpcomingEventsByArtistKey;
-  expandedEventsArtistId: string | null;
-  onToggleExpandEvents: (artistId: string | null) => void;
+  onSelectFestival?: (festivalId: string) => void;
+  onOpenAllFestivals?: () => void;
   onToggleArtist: (artist: Artist, target: ToggleableArtistStatus) => void;
   onLoadMore: () => void;
   // Rounds-mode only props
   hideRated?: boolean;
   onToggleHideRated?: () => void;
-  onChangeFestival?: () => void;
 }
 
 export const FestivalArtistList: React.FC<FestivalArtistListProps> = ({
-  festival,
+  listKey,
+  switcherFestivals = [],
+  activeFestivalId = '',
+  exploredIds = [],
   candidates,
+  hasMore,
   variant,
   artistsById,
   artistIdByNormName,
-  eventsById,
-  venuesById,
-  todayKey,
-  upcomingEventsIndex,
-  expandedEventsArtistId,
-  onToggleExpandEvents,
+  onSelectFestival,
+  onOpenAllFestivals,
   onToggleArtist,
   onLoadMore,
   hideRated = false,
   onToggleHideRated,
-  onChangeFestival,
 }) => {
   const isOpposite = variant === 'onboarding_opposite';
   const isRounds = variant === 'rounds';
+  const showSwitcher =
+    switcherFestivals.length > 0 &&
+    Boolean(onSelectFestival) &&
+    Boolean(onOpenAllFestivals);
+
+  const handleEndReached = useCallback(() => {
+    if (hasMore) {
+      onLoadMore();
+    }
+  }, [hasMore, onLoadMore]);
+
+  const keyExtractor = useCallback(
+    (item: FestivalArtistCandidate) => item.artist.id,
+    []
+  );
+
+  const renderItem = useCallback(
+    ({ item: cand }: { item: FestivalArtistCandidate }) => {
+      const tagsText = cand.artist.tags.slice(0, 3).join(' · ');
+      return (
+        <View style={styles.rowSpacing}>
+          <CompactArtistRow
+            artist={cand.artist}
+            metaLine={tagsText}
+            artistsById={artistsById}
+            artistIdByNormName={artistIdByNormName}
+            onToggleArtist={onToggleArtist}
+          />
+        </View>
+      );
+    },
+    [artistsById, artistIdByNormName, onToggleArtist]
+  );
+
+  const listFooter = hasMore ? (
+    <Pressable
+      onPress={onLoadMore}
+      style={({ pressed }) => [
+        styles.infiniteFooterBtn,
+        pressed && tunerSharedStyles.pressed,
+      ]}
+    >
+      <ActivityIndicator size="small" color={COLORS.accent} />
+      <Text style={styles.infiniteFooterText}>
+        Cargando más del cartel (+{FESTIVAL_MORE_STEP})…
+      </Text>
+    </Pressable>
+  ) : candidates.length > 0 ? (
+    <View style={styles.endOfListWrap}>
+      <Ionicons
+        name="checkmark-done-outline"
+        size={14}
+        color={COLORS.textSubtle}
+      />
+      <Text style={styles.endOfListText}>
+        Fin del cartel · {candidates.length} artistas mostrados
+      </Text>
+    </View>
+  ) : (
+    <View style={styles.endOfListWrap}>
+      <Text style={styles.endOfListText}>
+        No quedan artistas sin valorar en este festival.
+      </Text>
+    </View>
+  );
 
   return (
-    <>
-      <View
-        style={[
-          styles.festivalActiveBanner,
-          isOpposite && styles.festivalActiveBannerOpposite,
-        ]}
-      >
-        <View style={styles.festivalActiveTop}>
-          <Text style={styles.festivalActiveTitle}>{festival.name}</Text>
-          {isRounds && onChangeFestival ? (
-            <Pressable onPress={onChangeFestival} style={styles.changeFestBtn}>
-              <Text style={styles.changeFestBtnText}>Cambiar</Text>
+    <View style={styles.container}>
+      {/* Tira fija superior solo en modo Festis del recalibrador (en el tutorial ya elegiste la mezcla) */}
+      {(showSwitcher || (isRounds && onToggleHideRated)) && (
+        <View style={styles.switcherBar}>
+          {showSwitcher && onSelectFestival && onOpenAllFestivals && (
+            <FestivalSwitcherStrip
+              festivals={switcherFestivals}
+              activeFestivalId={activeFestivalId}
+              exploredIds={exploredIds}
+              tone={isOpposite ? 'opposite' : 'positive'}
+              onSelectFestival={onSelectFestival}
+              onOpenAllFestivals={onOpenAllFestivals}
+            />
+          )}
+
+          {isRounds && onToggleHideRated && (
+            <Pressable
+              onPress={onToggleHideRated}
+              style={styles.hideRatedToggle}
+            >
+              <Ionicons
+                name={hideRated ? 'checkbox' : 'square-outline'}
+                size={14}
+                color={COLORS.accent}
+              />
+              <Text style={styles.hideRatedText}>Ocultar ya valorados</Text>
             </Pressable>
-          ) : (
-            <Text style={styles.festivalActiveMeta}>
-              {festival.city} · {festival.minYear}–{festival.maxYear}
-            </Text>
           )}
         </View>
-        <Text style={styles.festivalActiveHint}>
-          {isRounds
-            ? `${festival.city} · ${festival.sceneLabel}`
-            : isOpposite
-            ? 'Marca 👎 en los que NO quieres que salgan en tu Radar (y 👍/❤️ si alguno sí te gusta).'
-            : '1 toque en 👍 = Me gusta · 2 toques = ❤️ Me flipa · 👎 si no te encaja.'}
-        </Text>
-        {isRounds && onToggleHideRated && (
-          <Pressable
-            onPress={onToggleHideRated}
-            style={styles.hideRatedToggle}
-          >
-            <Ionicons
-              name={hideRated ? 'checkbox' : 'square-outline'}
-              size={15}
-              color={COLORS.accent}
-            />
-            <Text style={styles.hideRatedText}>
-              Ocultar artistas ya valorados
-            </Text>
-          </Pressable>
-        )}
-      </View>
+      )}
 
-      <View style={tunerSharedStyles.compactList}>
-        {candidates.map((cand) => {
-          const tagsText = cand.artist.tags.slice(0, 3).join(' · ');
-          return (
-            <CompactArtistRow
-              key={cand.artist.id}
-              artist={cand.artist}
-              metaLine={tagsText}
-              artistsById={artistsById}
-              artistIdByNormName={artistIdByNormName}
-              eventsById={eventsById}
-              venuesById={venuesById}
-              todayKey={todayKey}
-              upcomingEventsIndex={upcomingEventsIndex}
-              expandedEventsArtistId={expandedEventsArtistId}
-              onToggleExpandEvents={onToggleExpandEvents}
-              onToggleArtist={onToggleArtist}
-            />
-          );
-        })}
-      </View>
-
-      <Pressable
-        onPress={onLoadMore}
-        style={({ pressed }) => [
-          tunerSharedStyles.loadMoreBtn,
-          pressed && tunerSharedStyles.pressed,
-        ]}
-      >
-        <Ionicons name="add-circle-outline" size={16} color="#D8CEFF" />
-        <Text style={tunerSharedStyles.loadMoreBtnText}>
-          {isRounds
-            ? `Ver ${FESTIVAL_MORE_STEP} artistas más`
-            : `Ver ${FESTIVAL_MORE_STEP} artistas más de ${festival.name}`}
-        </Text>
-      </Pressable>
-    </>
+      <FlatList
+        key={listKey}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        data={candidates}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ListFooterComponent={listFooter}
+        onEndReached={handleEndReached}
+        onEndReachedThreshold={0.45}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+      />
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  festivalGrid: {
+  container: {
+    flex: 1,
+  },
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.xl,
+  },
+  rowSpacing: {
+    marginBottom: 8,
+  },
+  festivalPillsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACING.sm,
+    gap: 8,
   },
-  festivalCard: {
-    width: '48.2%',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 11,
-    gap: 3,
-  },
-  festivalCardExplored: {
-    borderColor: COLORS.going,
-    backgroundColor: 'rgba(66, 211, 146, 0.08)',
-  },
-  festivalCardExploredOpposite: {
-    borderColor: COLORS.muted,
-    backgroundColor: 'rgba(224, 108, 117, 0.08)',
-  },
-  festivalCardHeader: {
+  festivalPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
+    gap: 5,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
   },
-  festivalCardName: {
-    flex: 1,
+  festivalPillExplored: {
+    borderColor: COLORS.going,
+    backgroundColor: COLORS.goingSoft,
+  },
+  festivalPillExploredOpposite: {
+    borderColor: COLORS.muted,
+    backgroundColor: COLORS.mutedSoft,
+  },
+  festivalPillName: {
     fontSize: 13.5,
     fontWeight: '700',
     color: COLORS.text,
   },
-  festivalCardCity: {
-    fontSize: 11,
-    color: COLORS.textSubtle,
-    fontWeight: '600',
+  festivalPillNamePositive: {
+    color: COLORS.going,
   },
-  festivalCardScene: {
-    fontSize: 11,
-    color: COLORS.textMuted,
+  festivalPillNameOpposite: {
+    color: COLORS.muted,
   },
-  festivalActiveBanner: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-    gap: 4,
+  switcherBar: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+    paddingBottom: SPACING.xs,
   },
-  festivalActiveBannerOpposite: {
-    borderColor: COLORS.muted,
-    backgroundColor: 'rgba(224, 108, 117, 0.08)',
+  switcherScroll: {
+    flexGrow: 0,
   },
-  festivalActiveTop: {
+  switcherContent: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 6,
+    gap: 7,
+    alignItems: 'center',
+  },
+  switcherChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  festivalActiveTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.text,
-    flex: 1,
-  },
-  festivalActiveMeta: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: COLORS.textSubtle,
-  },
-  festivalActiveHint: {
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-    lineHeight: 17.5,
-  },
-  changeFestBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 6.5,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  changeFestBtnText: {
-    fontSize: 11.5,
+  switcherChipExplored: {
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  switcherChipText: {
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#D8CEFF',
+    color: COLORS.textMuted,
+  },
+  switcherSearchChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 6.5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 108, 255, 0.45)',
+  },
+  switcherSearchText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#EDE7FF',
   },
   hideRatedToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 6,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: 2,
+    paddingBottom: 4,
   },
   hideRatedText: {
     fontSize: 12,
@@ -468,7 +510,6 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     paddingHorizontal: 10,
     paddingVertical: 9,
-    gap: 6,
   },
   compactArtistCardLove: {
     borderColor: 'rgba(255, 77, 121, 0.55)',
@@ -492,75 +533,36 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: 2,
   },
-  compactArtistNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   compactArtistName: {
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.text,
-    flexShrink: 1,
   },
   compactArtistMeta: {
     fontSize: 11.5,
     color: COLORS.textSubtle,
   },
-  miniBadge: {
+  infiniteFooterBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    maxWidth: '52%',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
   },
-  miniBadgePositive: {
-    backgroundColor: COLORS.goingSoft,
-    borderColor: 'rgba(45, 212, 191, 0.35)',
-  },
-  miniBadgeNegative: {
-    backgroundColor: COLORS.mutedSoft,
-    borderColor: 'rgba(224, 108, 117, 0.35)',
-  },
-  miniBadgeExpanded: {
-    borderColor: COLORS.accent,
-  },
-  miniBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '700',
+  infiniteFooterText: {
+    fontSize: 12.5,
+    fontWeight: '600',
     color: COLORS.textMuted,
-    flexShrink: 1,
   },
-  miniBadgeTextPositive: {
-    color: COLORS.going,
-  },
-  miniBadgeTextNegative: {
-    color: COLORS.muted,
-  },
-  artistEventsDrawer: {
-    backgroundColor: COLORS.surfaceElevated,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+  endOfListWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
+    paddingVertical: 14,
   },
-  artistEventsGroup: {
-    gap: 2,
-  },
-  artistEventsGroupTitle: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#D8CEFF',
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-  },
-  artistEventsLine: {
-    fontSize: 11.5,
-    color: COLORS.textMuted,
+  endOfListText: {
+    fontSize: 12,
+    color: COLORS.textSubtle,
   },
 });

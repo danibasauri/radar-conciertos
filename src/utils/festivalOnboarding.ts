@@ -1,5 +1,6 @@
 import { getBundledPastFestivalSeries } from '../data/pastFestivals';
 import {
+  BROAD_UMBRELLA_TAGS,
   DEFAULT_SCORING_WEIGHTS,
   evaluateNeutralArtistFast,
   findCalibrationCandidates,
@@ -555,6 +556,133 @@ export function pickRelevantArtistsForFestival(
 }
 
 /**
+ * Combines & interleaves representative artists across multiple user-selected festivals,
+ * boosting acts shared by 2+ chosen festivals while preserving balance across all of them.
+ */
+export function pickRelevantArtistsForFestivals(
+  festivalIds: string[],
+  input: {
+    artistsById: Record<string, Artist>;
+    eventsById: Record<string, Event>;
+    excludeArtistKeys?: Set<string>;
+    hideAlreadyRated?: boolean;
+    limit?: number;
+    seriesOverride?: PastFestivalSeries[];
+  }
+): FestivalArtistCandidate[] {
+  const uniqueIds = Array.from(new Set(festivalIds)).filter(Boolean);
+  if (uniqueIds.length === 0) return [];
+  if (uniqueIds.length === 1) {
+    return pickRelevantArtistsForFestival(uniqueIds[0], input);
+  }
+
+  const limit = input.limit ?? 16;
+  const perFestivalLimit = Math.max(
+    10,
+    Math.ceil((limit * 2) / uniqueIds.length) + 4
+  );
+
+  // Pull candidate pools per festival
+  const perFestivalLists = uniqueIds.map((festId) =>
+    pickRelevantArtistsForFestival(festId, {
+      ...input,
+      limit: perFestivalLimit,
+    })
+  );
+
+  // Track how many selected festivals each artist appears in (shared acts are highest signal)
+  const overlapByKey = new Map<
+    string,
+    {
+      cand: FestivalArtistCandidate;
+      festCount: number;
+      years: Set<number>;
+      bestScore: number;
+    }
+  >();
+
+  for (const list of perFestivalLists) {
+    const seenInList = new Set<string>();
+    for (const cand of list) {
+      const key = normalizeArtistGraphKey(cand.artist.name);
+      if (!key || seenInList.has(key)) continue;
+      seenInList.add(key);
+      const prev = overlapByKey.get(key);
+      if (!prev) {
+        overlapByKey.set(key, {
+          cand,
+          festCount: 1,
+          years: new Set(cand.years),
+          bestScore: cand.relevanceScore,
+        });
+      } else {
+        prev.festCount += 1;
+        for (const y of cand.years) prev.years.add(y);
+        prev.bestScore = Math.max(prev.bestScore, cand.relevanceScore);
+        if (cand.isHeadliner) {
+          prev.cand = { ...prev.cand, isHeadliner: true };
+        }
+      }
+    }
+  }
+
+  const selected: FestivalArtistCandidate[] = [];
+  const usedKeys = new Set<string>();
+
+  const pushKey = (key: string) => {
+    const entry = overlapByKey.get(key);
+    if (!entry || usedKeys.has(key)) return;
+    usedKeys.add(key);
+    selected.push({
+      artist: entry.cand.artist,
+      years: Array.from(entry.years).sort((a, b) => b - a),
+      isHeadliner: entry.cand.isHeadliner,
+      relevanceScore:
+        Math.round((entry.bestScore + (entry.festCount - 1) * 2.2) * 10) / 10,
+    });
+  };
+
+  // 1. Surface up to 4 artists shared across 2+ chosen festivals first (strongest taste intersection)
+  const sharedKeys = Array.from(overlapByKey.entries())
+    .filter(([, v]) => v.festCount >= 2)
+    .sort(
+      (a, b) =>
+        b[1].festCount - a[1].festCount ||
+        b[1].bestScore - a[1].bestScore ||
+        a[1].cand.artist.name.localeCompare(b[1].cand.artist.name)
+    )
+    .slice(0, Math.min(4, Math.floor(limit / 3)))
+    .map(([k]) => k);
+
+  for (const k of sharedKeys) {
+    if (selected.length >= limit) break;
+    pushKey(k);
+  }
+
+  // 2. Round-robin interleave across every chosen festival so all picked festivals feel present
+  const cursors = perFestivalLists.map(() => 0);
+  let progressed = true;
+  while (selected.length < limit && progressed) {
+    progressed = false;
+    for (let f = 0; f < perFestivalLists.length; f += 1) {
+      if (selected.length >= limit) break;
+      const list = perFestivalLists[f];
+      while (cursors[f] < list.length) {
+        const cand = list[cursors[f]];
+        cursors[f] += 1;
+        const key = normalizeArtistGraphKey(cand.artist.name);
+        if (!key || usedKeys.has(key)) continue;
+        pushKey(key);
+        progressed = true;
+        break;
+      }
+    }
+  }
+
+  return selected;
+}
+
+/**
  * Deduces "opposite" festivals whose scene contrasts sharply with the user's liked
  * festivals & artists, prioritizing locally recognizable festivals (e.g. Sonorama,
  * Arenal Sound, Viña Rock, Resurrection, Monegros) so the user recognizes acts to mute.
@@ -846,39 +974,97 @@ export function buildFinalVerificationRound(
     excluded.add(normalizeTextSimple(item.artist.name));
   }
 
-  // Start with real local agenda noise candidates
-  const antiAffinities = findCalibrationCandidates(ctxWithPrepared, {
+  const antiAffinities: TunerSuggestion[] = [];
+
+  // 1. Collect direct negative-signal matches from the user's 👎 dislikes FIRST
+  // (upcoming gigs matching muted graph/tags + catalog neighbors of muted artists),
+  // BEFORE falling back to generic "Fuera de tus escenas" local agenda concerts
+  // (bandas municipales, corales, tributos, etc.).
+  const upcomingNoise = findCalibrationCandidates(ctxWithPrepared, {
     mode: 'noise',
     fromDateKey,
     excludedNames: excluded,
-    limit: antiAffinityLimit,
+    limit: antiAffinityLimit * 2,
     weights,
   });
 
-  for (const item of antiAffinities) {
-    excluded.add(normalizeTextSimple(item.artist.name));
+  const directUpcomingNoise: TunerSuggestion[] = [];
+  const genericUpcomingNoise: TunerSuggestion[] = [];
+  for (const item of upcomingNoise) {
+    const sig = item.negativeSignal ?? '';
+    if (sig.startsWith('Fuera de tus escenas')) {
+      genericUpcomingNoise.push(item);
+    } else {
+      directUpcomingNoise.push(item);
+    }
   }
 
-  // If agenda noise had fewer than `antiAffinityLimit`, supplement from muted-similar neighbors
+  for (const item of directUpcomingNoise) {
+    if (antiAffinities.length >= antiAffinityLimit) break;
+    excluded.add(normalizeTextSimple(item.artist.name));
+    antiAffinities.push(item);
+  }
+
+  // 2. Supplement with catalog artists directly linked to the user's 👎 dislikes
+  // (muted similarity consensus, penalized tags, single muted similar, soft-muted subgenres)
   if (antiAffinities.length < antiAffinityLimit) {
     const fallbackRows: Array<{ artist: Artist; penalty: number; reason: string }> = [];
+    const mutedCounts = prepared.tagProfile.mutedCounts;
+    const positiveWeights = prepared.tagProfile.positiveWeights;
+
     for (const artist of Object.values(context.artistsById)) {
       if (artist.status !== 'neutral') continue;
       const norm = normalizeTextSimple(artist.name);
       if (!norm || excluded.has(norm)) continue;
       const exp = evaluateNeutralArtistFast(artist, prepared, weights);
       if (exp.similarPoints > 0 || exp.positiveTagPoints > 4) continue;
-      const negStrength =
+
+      const consensusStrength =
         Math.abs(exp.similarNegativePoints) + Math.abs(exp.negativeTagPoints);
-      if (negStrength < 10) continue;
-      const reason =
-        exp.similarMutedArtists.length > 0
-          ? `Cercano a tus descartes (${exp.similarMutedArtists.slice(0, 2).join(', ')})`
-          : exp.penalizedTags.length > 0
-          ? `Escena evitada (#${exp.penalizedTags[0]})`
-          : 'Escena opuesta a tu perfil';
-      fallbackRows.push({ artist, penalty: negStrength, reason });
+
+      if (consensusStrength >= 10) {
+        const reason =
+          exp.similarMutedArtists.length > 0
+            ? `Cercano a tus descartes (${exp.similarMutedArtists
+                .slice(0, 2)
+                .join(', ')})`
+            : exp.penalizedTags.length > 0
+            ? `Escena evitada (#${exp.penalizedTags[0]})`
+            : 'Escena opuesta a tu perfil';
+        fallbackRows.push({ artist, penalty: 100 + consensusStrength, reason });
+        continue;
+      }
+
+      if (exp.similarMutedArtists.length > 0) {
+        fallbackRows.push({
+          artist,
+          penalty: 60 + exp.similarMutedArtists.length * 10,
+          reason: `Similar a ${exp.similarMutedArtists
+            .slice(0, 2)
+            .join(' y ')}`,
+        });
+        continue;
+      }
+
+      let bestSoftTag: { label: string; count: number } | null = null;
+      for (const rawTag of artist.tags) {
+        const k = normalizeTag(rawTag);
+        if (!k || BROAD_UMBRELLA_TAGS.has(k)) continue;
+        if ((positiveWeights.get(k) ?? 0) > 0) continue;
+        const mc = mutedCounts.get(k) ?? 0;
+        if (mc >= 1 && (!bestSoftTag || mc > bestSoftTag.count)) {
+          bestSoftTag = { label: rawTag.trim(), count: mc };
+        }
+      }
+      if (bestSoftTag) {
+        fallbackRows.push({
+          artist,
+          penalty: 20 + bestSoftTag.count * 12,
+          reason: `Comparte escena con tus descartes (#${bestSoftTag.label})`,
+        });
+      }
     }
+
     fallbackRows.sort(
       (a, b) => b.penalty - a.penalty || a.artist.name.localeCompare(b.artist.name)
     );
@@ -892,6 +1078,17 @@ export function buildFinalVerificationRound(
         contextBadge: 'Anti-afinidad',
         origin: 'catalog',
       });
+    }
+  }
+
+  // 3. Only if direct dislike-based signals are exhausted, top up with generic local agenda noise
+  if (antiAffinities.length < antiAffinityLimit) {
+    for (const item of genericUpcomingNoise) {
+      if (antiAffinities.length >= antiAffinityLimit) break;
+      const norm = normalizeTextSimple(item.artist.name);
+      if (!norm || excluded.has(norm)) continue;
+      excluded.add(norm);
+      antiAffinities.push(item);
     }
   }
 

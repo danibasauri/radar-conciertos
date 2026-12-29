@@ -4,6 +4,7 @@ import type {
   RadarDayEventItem,
   RadarPreferences,
   ScoringWeights,
+  TagPreferenceOverride,
   UserLocation,
   Venue,
 } from '../types';
@@ -210,6 +211,8 @@ export interface ScoringContext {
   homeLocation: UserLocation;
   /** Optional explicit disliked styles text from onboarding profile */
   dislikedStyles?: string;
+  /** Optional per-tag manual overrides (`neutral` = ignore tag, `muted` = force penalize) */
+  tagOverrides?: Record<string, TagPreferenceOverride>;
   /** Optional O(1) index of non-neutral artist IDs (`love` | `like` | `muted`) */
   ratedArtistIds?: ReadonlySet<string>;
   /** Optional O(1) indices of events with explicit user intent */

@@ -146,22 +146,49 @@ export function scoreEvent(
       { excludeEventId: event.id }
     );
 
+    // Keep any single neutral artist's combined inferred discovery signals strictly below `artistLike`
+    // so rating an artist 👍 Me gusta always lifts their score (never neutral > like).
+    let effSimDirect = similar.directPoints;
+    let effSim2nd = similar.secondDegreePoints;
+    let effCoBilling = coBilling.coBillingPoints;
+    let effPosTags = tagAffinity.positiveTagPoints;
+    if (artist.status === 'neutral') {
+      const maxNeutralDiscovery = Math.max(0, weights.artistLike - 5);
+      const budgetAfterSuggested = Math.max(0, maxNeutralDiscovery - explicitPoints);
+      if (effSimDirect > budgetAfterSuggested) {
+        effSimDirect = budgetAfterSuggested;
+      }
+      const remAfterDirect = Math.max(0, budgetAfterSuggested - effSimDirect);
+      if (effSim2nd > remAfterDirect) {
+        effSim2nd = remAfterDirect;
+      }
+      const remAfterSim = Math.max(0, remAfterDirect - effSim2nd);
+      if (effCoBilling > remAfterSim) {
+        effCoBilling = remAfterSim;
+      }
+      const remAfterCoBilling = Math.max(0, remAfterSim - effCoBilling);
+      if (effPosTags > remAfterCoBilling) {
+        effPosTags = remAfterCoBilling;
+      }
+    }
+    const effSimTotal = effSimDirect + effSim2nd;
+
     const rawScore =
       explicitPoints +
-      similar.similarPoints +
+      effSimTotal +
       similar.similarNegativePoints +
-      tagAffinity.positiveTagPoints +
+      effPosTags +
       tagAffinity.negativeTagPoints +
-      coBilling.coBillingPoints +
+      effCoBilling +
       intentCal.intentPoints +
       intentCal.travelPassPenaltyPoints;
 
     return {
       artist,
       explicitPoints,
-      positiveTagPoints: tagAffinity.positiveTagPoints,
+      positiveTagPoints: effPosTags,
       negativeTagPoints: tagAffinity.negativeTagPoints,
-      similarPoints: similar.similarPoints > 0 ? similar.similarPoints : undefined,
+      similarPoints: effSimTotal > 0 ? effSimTotal : undefined,
       similarNegativePoints:
         similar.similarNegativePoints < 0
           ? similar.similarNegativePoints
@@ -171,7 +198,7 @@ export function scoreEvent(
       similarDegree: similar.degree,
       similarMutedArtists:
         similar.mutedArtists.length > 0 ? similar.mutedArtists : undefined,
-      coBillingPoints: coBilling.coBillingPoints,
+      coBillingPoints: effCoBilling,
       coBillingRelatedArtists:
         coBilling.relatedArtists.length > 0
           ? coBilling.relatedArtists
@@ -184,8 +211,8 @@ export function scoreEvent(
       weightedContribution: 0,
       _artistIntentPoints: intentCal.artistIntentPoints,
       _sceneIntentPoints: intentCal.sceneIntentPoints,
-      _similarDirectPoints: similar.directPoints,
-      _similarSecondDegreePoints: similar.secondDegreePoints,
+      _similarDirectPoints: effSimDirect,
+      _similarSecondDegreePoints: effSim2nd,
     };
   });
 
@@ -317,6 +344,20 @@ export function scoreEvent(
         0,
         weights.maxSimilarCombinedAffinity - similarDirectSum
       );
+    }
+
+    // Cap event-level combined passive discovery below explicit `artistLike` when no rated artists are on the bill
+    const maxEventPassiveDiscovery = Math.max(0, weights.artistLike - 5);
+    const totalPassivePool =
+      similarDirectSum + similarSecondDegreeSum + coBillingSum + positiveTagSum;
+    if (explicitSum === 0 && totalPassivePool > maxEventPassiveDiscovery) {
+      similarDirectSum = Math.min(similarDirectSum, maxEventPassiveDiscovery);
+      const rem1 = Math.max(0, maxEventPassiveDiscovery - similarDirectSum);
+      similarSecondDegreeSum = Math.min(similarSecondDegreeSum, rem1);
+      const rem2 = Math.max(0, rem1 - similarSecondDegreeSum);
+      coBillingSum = Math.min(coBillingSum, rem2);
+      const rem3 = Math.max(0, rem2 - coBillingSum);
+      positiveTagSum = Math.min(positiveTagSum, rem3);
     }
 
     // Attenuate passive ambient signals by distance & weekday.

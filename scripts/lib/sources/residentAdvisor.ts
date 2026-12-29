@@ -157,6 +157,13 @@ export interface ResidentAdvisorAreaConfig {
   pageSize: number;
   maxEvents: number;
   requireNamedArtists: boolean;
+  /**
+   * When true, runs additional time-windowed `attending: DESCENDING` passes
+   * (+21..+120 days and +121+ days) so big summer/autumn travel shows (e.g.
+   * Bicep at Old Royal Naval College, Drumsheds, ADE, open-air festivals) are
+   * never crowded out by imminent club nights.
+   */
+  fetchFutureAttending?: boolean;
   /** Optional city/address filter (used for multi-city RA regions like North UK / North Spain). */
   subcityMatcher?: (venue: RawResidentAdvisorVenue | null | undefined, title: string) => {
     keep: boolean;
@@ -164,6 +171,122 @@ export interface ResidentAdvisorAreaConfig {
     lat?: number;
     lng?: number;
   };
+}
+
+export interface RaListingWindowQuery {
+  label: string;
+  filters: Record<string, unknown>;
+  pageSize: number;
+  sort: Record<string, unknown>;
+}
+
+const DESTINATION_COUNTRY_COORDS: Record<
+  string,
+  { defaultCity: string; lat: number; lng: number }
+> = {
+  HR: { defaultCity: 'Tisno', lat: 43.7972, lng: 15.6436 },
+  PT: { defaultCity: 'Lisboa', lat: 38.7223, lng: -9.1393 },
+  IT: { defaultCity: 'Milán', lat: 45.4642, lng: 9.19 },
+  ES: { defaultCity: 'Ibiza', lat: 38.9067, lng: 1.4206 },
+  BE: { defaultCity: 'Bruselas', lat: 50.8503, lng: 4.3517 },
+  FR: { defaultCity: 'París', lat: 48.8566, lng: 2.3522 },
+  DE: { defaultCity: 'Berlín', lat: 52.52, lng: 13.405 },
+  NL: { defaultCity: 'Ámsterdam', lat: 52.3676, lng: 4.9041 },
+  GB: { defaultCity: 'Londres', lat: 51.5074, lng: -0.1278 },
+  MT: { defaultCity: 'Malta', lat: 35.8989, lng: 14.5146 },
+  AL: { defaultCity: 'Dhërmi', lat: 40.1516, lng: 19.6395 },
+  ME: { defaultCity: 'Budva', lat: 42.2911, lng: 18.8403 },
+  GR: { defaultCity: 'Atenas', lat: 37.9838, lng: 23.7275 },
+  CH: { defaultCity: 'Zúrich', lat: 47.3769, lng: 8.5417 },
+  AT: { defaultCity: 'Viena', lat: 48.2082, lng: 16.3738 },
+  IE: { defaultCity: 'Dublín', lat: 53.3498, lng: -6.2603 },
+};
+
+const DESTINATION_AREA_COORDS: Record<string, { city: string; lat: number; lng: number }> = {
+  croatia: { city: 'Tisno', lat: 43.7972, lng: 15.6436 },
+  tisno: { city: 'Tisno', lat: 43.7972, lng: 15.6436 },
+  ibiza: { city: 'Ibiza', lat: 38.9067, lng: 1.4206 },
+  bristol: { city: 'Bristol', lat: 51.4545, lng: -2.5879 },
+  lisbon: { city: 'Lisboa', lat: 38.7223, lng: -9.1393 },
+  porto: { city: 'Oporto', lat: 41.1579, lng: -8.6291 },
+  brussels: { city: 'Bruselas', lat: 50.8503, lng: 4.3517 },
+  antwerp: { city: 'Amberes', lat: 51.2194, lng: 4.4025 },
+  rotterdam: { city: 'Róterdam', lat: 51.9244, lng: 4.4777 },
+  utrecht: { city: 'Utrecht', lat: 52.0907, lng: 5.1214 },
+  milan: { city: 'Milán', lat: 45.4642, lng: 9.19 },
+  turin: { city: 'Turín', lat: 45.0703, lng: 7.6869 },
+  rome: { city: 'Roma', lat: 41.9028, lng: 12.4964 },
+};
+
+function addDaysIsoStart(now: Date, days: number): string {
+  const dt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+  return `${dt.toISOString().slice(0, 10)}T00:00:00.000Z`;
+}
+
+function addDaysIsoEnd(now: Date, days: number): string {
+  const dt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+  return `${dt.toISOString().slice(0, 10)}T23:59:59.999Z`;
+}
+
+/**
+ * Builds the Resident Advisor GraphQL listing queries for an area:
+ * - Always runs Pass 1 (`score: DESCENDING` from today) for imminent highlights.
+ * - For major European hubs (`fetchFutureAttending: true`), adds two future
+ *   `attending: DESCENDING` windows (+21..+120 days and +121+ days) so headline
+ *   spring/summer/autumn travel shows surface reliably months in advance.
+ */
+export function buildRaAreaListingQueries(
+  area: ResidentAdvisorAreaConfig,
+  now: Date = new Date()
+): RaListingWindowQuery[] {
+  const todayIso = addDaysIsoStart(now, 0);
+  const queries: RaListingWindowQuery[] = [
+    {
+      label: `${area.city} (score)`,
+      filters: {
+        areas: { eq: area.areaId },
+        listingDate: { gte: todayIso },
+      },
+      pageSize: area.pageSize,
+      sort: {
+        score: { order: 'DESCENDING' },
+      },
+    },
+  ];
+
+  if (area.fetchFutureAttending) {
+    queries.push(
+      {
+        label: `${area.city} (attending +21..+120d)`,
+        filters: {
+          areas: { eq: area.areaId },
+          listingDate: {
+            gte: addDaysIsoStart(now, 21),
+            lte: addDaysIsoEnd(now, 120),
+          },
+        },
+        pageSize: 80,
+        sort: {
+          attending: { priority: 1, order: 'DESCENDING' },
+        },
+      },
+      {
+        label: `${area.city} (attending +121d+)`,
+        filters: {
+          areas: { eq: area.areaId },
+          listingDate: {
+            gte: addDaysIsoStart(now, 121),
+          },
+        },
+        pageSize: 80,
+        sort: {
+          attending: { priority: 1, order: 'DESCENDING' },
+        },
+      }
+    );
+  }
+
+  return queries;
 }
 
 const UK_NORTH_SUBCITIES: Array<{
@@ -200,8 +323,9 @@ export const DEFAULT_RA_AREAS: ResidentAdvisorAreaConfig[] = [
     lng: -0.1278,
     currency: '£',
     pageSize: 70,
-    maxEvents: 45,
+    maxEvents: 140,
     requireNamedArtists: true,
+    fetchFutureAttending: true,
   },
   {
     areaId: 34,
@@ -211,8 +335,9 @@ export const DEFAULT_RA_AREAS: ResidentAdvisorAreaConfig[] = [
     lng: 13.405,
     currency: '€',
     pageSize: 70,
-    maxEvents: 45,
+    maxEvents: 120,
     requireNamedArtists: true,
+    fetchFutureAttending: true,
   },
   {
     areaId: 29,
@@ -222,8 +347,9 @@ export const DEFAULT_RA_AREAS: ResidentAdvisorAreaConfig[] = [
     lng: 4.9041,
     currency: '€',
     pageSize: 60,
-    maxEvents: 40,
+    maxEvents: 110,
     requireNamedArtists: true,
+    fetchFutureAttending: true,
   },
   {
     areaId: 20,
@@ -233,8 +359,9 @@ export const DEFAULT_RA_AREAS: ResidentAdvisorAreaConfig[] = [
     lng: 2.1686,
     currency: '€',
     pageSize: 60,
-    maxEvents: 40,
+    maxEvents: 100,
     requireNamedArtists: true,
+    fetchFutureAttending: true,
   },
   {
     areaId: 41,
@@ -244,8 +371,9 @@ export const DEFAULT_RA_AREAS: ResidentAdvisorAreaConfig[] = [
     lng: -3.7038,
     currency: '€',
     pageSize: 60,
-    maxEvents: 40,
+    maxEvents: 100,
     requireNamedArtists: true,
+    fetchFutureAttending: true,
   },
   {
     areaId: 44,
@@ -255,8 +383,9 @@ export const DEFAULT_RA_AREAS: ResidentAdvisorAreaConfig[] = [
     lng: 2.3522,
     currency: '€',
     pageSize: 60,
-    maxEvents: 40,
+    maxEvents: 100,
     requireNamedArtists: true,
+    fetchFutureAttending: true,
   },
   {
     areaId: 16,
@@ -266,8 +395,9 @@ export const DEFAULT_RA_AREAS: ResidentAdvisorAreaConfig[] = [
     lng: -2.2426,
     currency: '£',
     pageSize: 60,
-    maxEvents: 35,
+    maxEvents: 80,
     requireNamedArtists: true,
+    fetchFutureAttending: true,
     subcityMatcher: (venue, title) => {
       const haystack = `${venue?.name ?? ''} ${venue?.address ?? ''} ${title}`;
       for (const candidate of UK_NORTH_SUBCITIES) {
@@ -292,7 +422,7 @@ export const DEFAULT_RA_AREAS: ResidentAdvisorAreaConfig[] = [
     lng: -2.935,
     currency: '€',
     pageSize: 50,
-    maxEvents: 50,
+    maxEvents: 60,
     requireNamedArtists: false,
   },
   {
@@ -303,7 +433,7 @@ export const DEFAULT_RA_AREAS: ResidentAdvisorAreaConfig[] = [
     lng: -1.9812,
     currency: '€',
     pageSize: 60,
-    maxEvents: 50,
+    maxEvents: 60,
     requireNamedArtists: false,
     subcityMatcher: (venue, title) => {
       const haystack = `${venue?.name ?? ''} ${venue?.address ?? ''} ${title}`;
@@ -511,15 +641,45 @@ export function mapResidentAdvisorListings(
     const rawVenueName = decodeHtmlEntities(
       (rawEvent.venue?.name ?? '').replace(/\s+/g, ' ').trim()
     );
-    const venueDisplayName =
-      !rawVenueName || /^tba$/i.test(rawVenueName)
-        ? `${resolvedCity} (TBA)`
-        : rawVenueName;
 
     const country = localizeCountryName(
       rawEvent.venue?.area?.country?.urlCode,
       rawEvent.venue?.area?.country?.name ?? area.country
     );
+
+    // Guard against cross-country promoted destination festivals (e.g. Croatia's Dimensions
+    // listed inside London's RA feed) getting stamped with London city/coordinates.
+    const isCrossCountryPromoted =
+      !area.subcityMatcher &&
+      Boolean(rawEvent.venue?.area?.country?.urlCode) &&
+      normalizeText(country) !== normalizeText(area.country);
+    if (isCrossCountryPromoted) {
+      const venueAreaNorm = normalizeText(rawEvent.venue?.area?.name ?? '');
+      const venueNameNorm = normalizeText(rawVenueName);
+      const areaHit =
+        DESTINATION_AREA_COORDS[venueAreaNorm] ??
+        (venueNameNorm.includes('tisno') ? DESTINATION_AREA_COORDS.tisno : undefined);
+      const code = (rawEvent.venue?.area?.country?.urlCode ?? '').trim().toUpperCase();
+      const countryHit = DESTINATION_COUNTRY_COORDS[code];
+      if (areaHit) {
+        resolvedCity = areaHit.city;
+        resolvedLat = areaHit.lat;
+        resolvedLng = areaHit.lng;
+      } else if (countryHit) {
+        resolvedCity = localizeCityName(rawEvent.venue?.area?.name) || countryHit.defaultCity;
+        resolvedLat = countryHit.lat;
+        resolvedLng = countryHit.lng;
+      } else {
+        // Unknown non-European or unmapped destination promoted in this hub -> skip
+        continue;
+      }
+    }
+
+    const venueDisplayName =
+      !rawVenueName || /^tba$/i.test(rawVenueName)
+        ? `${resolvedCity} (TBA)`
+        : rawVenueName;
+
     const city =
       localizeCityName(resolvedCity) ||
       localizeCityName(rawEvent.venue?.area?.name) ||
@@ -643,23 +803,16 @@ export class ResidentAdvisorEventsProvider implements EventsProvider {
     this.endpoint = options?.endpoint ?? RA_GRAPHQL_ENDPOINT;
   }
 
-  private async fetchAreaListings(
-    area: ResidentAdvisorAreaConfig,
-    now: Date
+  private async fetchListingWindow(
+    windowQuery: RaListingWindowQuery
   ): Promise<RawResidentAdvisorListing[]> {
-    const todayIso = `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
     const body = JSON.stringify({
       operationName: 'GET_EVENT_LISTINGS',
       variables: {
-        filters: {
-          areas: { eq: area.areaId },
-          listingDate: { gte: todayIso },
-        },
-        pageSize: area.pageSize,
+        filters: windowQuery.filters,
+        pageSize: windowQuery.pageSize,
         page: 1,
-        sort: {
-          score: { order: 'DESCENDING' },
-        },
+        sort: windowQuery.sort,
       },
       query: RA_EVENT_LISTINGS_QUERY,
     });
@@ -674,17 +827,45 @@ export class ResidentAdvisorEventsProvider implements EventsProvider {
     });
 
     if (!response.ok) {
-      throw new Error(`RA GraphQL HTTP ${response.status} (area ${area.areaId})`);
+      throw new Error(`RA GraphQL HTTP ${response.status} (${windowQuery.label})`);
     }
 
     const payload = (await response.json()) as RawResidentAdvisorResponse;
     if (payload.errors && payload.errors.length > 0 && !payload.data?.eventListings) {
       throw new Error(
-        `RA GraphQL error (area ${area.areaId}): ${payload.errors[0].message ?? 'unknown'}`
+        `RA GraphQL error (${windowQuery.label}): ${payload.errors[0].message ?? 'unknown'}`
       );
     }
 
     return payload.data?.eventListings?.data ?? [];
+  }
+
+  private async fetchAreaListings(
+    area: ResidentAdvisorAreaConfig,
+    now: Date
+  ): Promise<RawResidentAdvisorListing[]> {
+    const windows = buildRaAreaListingQueries(area, now);
+    const combined: RawResidentAdvisorListing[] = [];
+    let succeededWindows = 0;
+    let firstWindowError: unknown = null;
+
+    await runSequentially(windows, this.delayBetweenAreasMs, async (win) => {
+      try {
+        const rows = await this.fetchListingWindow(win);
+        succeededWindows += 1;
+        combined.push(...rows);
+      } catch (err) {
+        if (!firstWindowError) firstWindowError = err;
+      }
+    });
+
+    if (succeededWindows === 0) {
+      throw firstWindowError instanceof Error
+        ? firstWindowError
+        : new Error(`RA GraphQL failed for area ${area.areaId}`);
+    }
+
+    return combined;
   }
 
   async fetchUpcomingEvents(query?: EventsQuery): Promise<EventsProviderResult> {

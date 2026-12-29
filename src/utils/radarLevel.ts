@@ -377,10 +377,10 @@ export function computeRadarLevel(input: {
       id: 'sonic_core',
       title: 'Núcleo sonoro',
       icon: 'pulse',
-      unlocked: positiveCount >= 8,
-      progress: ratioProgress(positiveCount, 8),
+      unlocked: positiveCount >= 6,
+      progress: ratioProgress(positiveCount, 6),
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 8 - positiveCount), label: 'artistas 👍/❤️' },
+        { left: Math.max(0, 6 - positiveCount), label: 'artistas 👍/❤️' },
       ]),
       summary:
         topCoreTags.length > 0
@@ -392,11 +392,11 @@ export function computeRadarLevel(input: {
       id: 'anti_noise',
       title: 'Frontera anti-ruido',
       icon: 'shield-checkmark',
-      unlocked: ratedArtists >= 18 && mutedCount >= 4,
+      unlocked: ratedArtists >= 10 && mutedCount >= 4,
       progress:
-        (ratioProgress(ratedArtists, 18) + ratioProgress(mutedCount, 4)) / 2,
+        (ratioProgress(ratedArtists, 10) + ratioProgress(mutedCount, 4)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 18 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 10 - ratedArtists), label: 'valoraciones' },
         { left: Math.max(0, 4 - mutedCount), label: 'descartes 👎' },
       ]),
       summary:
@@ -411,12 +411,12 @@ export function computeRadarLevel(input: {
       id: 'dual_poles',
       title: 'Doble vertiente',
       icon: 'git-branch',
-      unlocked: ratedArtists >= 35 && positiveCount >= 18,
+      unlocked: ratedArtists >= 22 && positiveCount >= 14,
       progress:
-        (ratioProgress(ratedArtists, 35) + ratioProgress(positiveCount, 18)) / 2,
+        (ratioProgress(ratedArtists, 22) + ratioProgress(positiveCount, 14)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 35 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 18 - positiveCount), label: 'artistas 👍/❤️' },
+        { left: Math.max(0, 22 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 14 - positiveCount), label: 'artistas 👍/❤️' },
       ]),
       summary:
         primaryScene && secondaryScene
@@ -432,12 +432,12 @@ export function computeRadarLevel(input: {
       id: 'niche_signature',
       title: 'Firma de nicho',
       icon: 'diamond',
-      unlocked: ratedArtists >= 55 && positiveCount >= 30,
+      unlocked: ratedArtists >= 40 && positiveCount >= 24,
       progress:
-        (ratioProgress(ratedArtists, 55) + ratioProgress(positiveCount, 30)) / 2,
+        (ratioProgress(ratedArtists, 40) + ratioProgress(positiveCount, 24)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 55 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 30 - positiveCount), label: 'artistas 👍/❤️' },
+        { left: Math.max(0, 40 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 24 - positiveCount), label: 'artistas 👍/❤️' },
       ]),
       summary:
         topNicheTags.length > 0
@@ -451,13 +451,13 @@ export function computeRadarLevel(input: {
       id: 'live_territory',
       title: 'Territorio de directo',
       icon: 'compass',
-      unlocked: ratedArtists >= 80 || (ratedArtists >= 45 && totalPlans >= 3),
+      unlocked: ratedArtists >= 65 || (ratedArtists >= 38 && totalPlans >= 3),
       progress: Math.max(
-        ratioProgress(ratedArtists, 80),
-        (ratioProgress(ratedArtists, 45) + ratioProgress(totalPlans, 3)) / 2
+        ratioProgress(ratedArtists, 65),
+        (ratioProgress(ratedArtists, 38) + ratioProgress(totalPlans, 3)) / 2
       ),
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 80 - ratedArtists), label: 'valoraciones (o 3 planes)' },
+        { left: Math.max(0, 65 - ratedArtists), label: 'valoraciones (o 3 planes)' },
       ]),
       summary:
         travelPlans >= 2
@@ -477,12 +477,12 @@ export function computeRadarLevel(input: {
       id: 'fine_compass',
       title: 'Brújula de matices',
       icon: 'options',
-      unlocked: ratedArtists >= 110 && mutedCount >= 18,
+      unlocked: ratedArtists >= 95 && mutedCount >= 15,
       progress:
-        (ratioProgress(ratedArtists, 110) + ratioProgress(mutedCount, 18)) / 2,
+        (ratioProgress(ratedArtists, 95) + ratioProgress(mutedCount, 15)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 110 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 18 - mutedCount), label: 'descartes 👎' },
+        { left: Math.max(0, 95 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 15 - mutedCount), label: 'descartes 👎' },
       ]),
       summary:
         mutedRatioPct >= 30
@@ -494,11 +494,11 @@ export function computeRadarLevel(input: {
       id: 'anchor_constellation',
       title: 'Constelación ancla',
       icon: 'planet',
-      unlocked: ratedArtists >= 150 && loveCount >= 15,
+      unlocked: ratedArtists >= 135 && loveCount >= 15,
       progress:
-        (ratioProgress(ratedArtists, 150) + ratioProgress(loveCount, 15)) / 2,
+        (ratioProgress(ratedArtists, 135) + ratioProgress(loveCount, 15)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 150 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 135 - ratedArtists), label: 'valoraciones' },
         { left: Math.max(0, 15 - loveCount), label: 'imprescindibles ❤️' },
       ]),
       summary:
@@ -513,12 +513,12 @@ export function computeRadarLevel(input: {
       id: 'festival_dna',
       title: 'ADN de festival',
       icon: 'musical-notes',
-      unlocked: ratedArtists >= 210 && loveCount >= 25,
+      unlocked: ratedArtists >= 190 && loveCount >= 24,
       progress:
-        (ratioProgress(ratedArtists, 210) + ratioProgress(loveCount, 25)) / 2,
+        (ratioProgress(ratedArtists, 190) + ratioProgress(loveCount, 24)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 210 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 25 - loveCount), label: 'imprescindibles ❤️' },
+        { left: Math.max(0, 190 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 24 - loveCount), label: 'imprescindibles ❤️' },
       ]),
       summary:
         topFestivalMatches.length > 0
@@ -532,12 +532,12 @@ export function computeRadarLevel(input: {
       id: 'scene_balance',
       title: 'Escena local y global',
       icon: 'globe',
-      unlocked: ratedArtists >= 280 && mutedCount >= 40,
+      unlocked: ratedArtists >= 260 && mutedCount >= 38,
       progress:
-        (ratioProgress(ratedArtists, 280) + ratioProgress(mutedCount, 40)) / 2,
+        (ratioProgress(ratedArtists, 260) + ratioProgress(mutedCount, 38)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 280 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 40 - mutedCount), label: 'descartes 👎' },
+        { left: Math.max(0, 260 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 38 - mutedCount), label: 'descartes 👎' },
       ]),
       summary:
         localRatio >= 0.25
@@ -549,11 +549,11 @@ export function computeRadarLevel(input: {
       id: 'curator_range',
       title: 'Amplitud de curador',
       icon: 'layers',
-      unlocked: ratedArtists >= 370 && loveCount >= 45,
+      unlocked: ratedArtists >= 350 && loveCount >= 45,
       progress:
-        (ratioProgress(ratedArtists, 370) + ratioProgress(loveCount, 45)) / 2,
+        (ratioProgress(ratedArtists, 350) + ratioProgress(loveCount, 45)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 370 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 350 - ratedArtists), label: 'valoraciones' },
         { left: Math.max(0, 45 - loveCount), label: 'imprescindibles ❤️' },
       ]),
       summary:
@@ -566,12 +566,12 @@ export function computeRadarLevel(input: {
       id: 'long_range_radar',
       title: 'Radar de largo alcance',
       icon: 'radio',
-      unlocked: ratedArtists >= 480 && mutedCount >= 70,
+      unlocked: ratedArtists >= 460 && mutedCount >= 68,
       progress:
-        (ratioProgress(ratedArtists, 480) + ratioProgress(mutedCount, 70)) / 2,
+        (ratioProgress(ratedArtists, 460) + ratioProgress(mutedCount, 68)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 480 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 70 - mutedCount), label: 'descartes 👎' },
+        { left: Math.max(0, 460 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 68 - mutedCount), label: 'descartes 👎' },
       ]),
       summary: `Con ${ratedArtists} artistas calibrados, tu radar distingue matices sutiles incluso en giras emergentes y carteles pequeños.`,
     },
@@ -580,11 +580,11 @@ export function computeRadarLevel(input: {
       id: 'live_oracle',
       title: 'Oráculo del directo',
       icon: 'sparkles',
-      unlocked: ratedArtists >= 620 && loveCount >= 70,
+      unlocked: ratedArtists >= 600 && loveCount >= 70,
       progress:
-        (ratioProgress(ratedArtists, 620) + ratioProgress(loveCount, 70)) / 2,
+        (ratioProgress(ratedArtists, 600) + ratioProgress(loveCount, 70)) / 2,
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 620 - ratedArtists), label: 'valoraciones' },
+        { left: Math.max(0, 600 - ratedArtists), label: 'valoraciones' },
         { left: Math.max(0, 70 - loveCount), label: 'imprescindibles ❤️' },
       ]),
       summary: `Retrato musical maestro completado: ${loveCount} imprescindibles, ${likeCount} favoritos y ${mutedCount} filtros trazan tu identidad de directo al milímetro.`,

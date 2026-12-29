@@ -16,8 +16,10 @@ import React, {
   useState,
 } from 'react';
 import {
+  Animated,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -28,7 +30,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArtistPreviewButton } from '../components/ArtistPreviewControls';
 import { ArtistStatusBar } from '../components/ArtistStatusBar';
 import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
-import { MicroSparkBurst, PopScale } from '../components/GamificationEffects';
+import {
+  CardFoilSheen,
+  FlickerFlame,
+  FloatingScoreChip,
+  MicroSparkBurst,
+  PopScale,
+} from '../components/GamificationEffects';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import {
   getEventDateKeys,
@@ -63,6 +71,20 @@ import {
   isDirectTicketUrl,
   parseTicketInfo,
 } from '../utils/format';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return COLORS.surface;
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+    return COLORS.surface;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 type DetailRoute = RouteProp<RootStackParamList, 'EventDetail'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -147,64 +169,171 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
     const liveArtist = useArtistById(row.artist.id) ?? row.artist;
     const { role, days, contributionPoints } = row;
     const isMuted = liveArtist.status === 'muted';
+
+    const cardScale = useRef(new Animated.Value(1)).current;
+    const cardTilt = useRef(new Animated.Value(0)).current;
+    const [sheenState, setSheenState] = useState<{ key: number; color: string }>({
+      key: 0,
+      color: COLORS.like,
+    });
+    const [chipPopup, setChipPopup] = useState<{
+      key: number;
+      label: string;
+      color: string;
+      tiltDeg: number;
+    }>({ key: 0, label: '', color: COLORS.like, tiltDeg: -4 });
+    const prevStatusRef = useRef<ArtistStatus>(liveArtist.status);
+
+    useEffect(() => {
+      const prev = prevStatusRef.current;
+      prevStatusRef.current = liveArtist.status;
+
+      let popup: { label: string; color: string; tiltDeg: number; boost: number } | null =
+        null;
+      if (liveArtist.status === 'love' && prev !== 'love') {
+        popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.032 };
+      } else if (liveArtist.status === 'like' && prev !== 'like') {
+        popup = { label: '👍 +55', color: COLORS.like, tiltDeg: -4, boost: 1.022 };
+      }
+
+      if (!popup) return;
+
+      const tiltDir = popup.tiltDeg >= 0 ? 1 : -1;
+      setSheenState((s) => ({ key: s.key + 1, color: popup!.color }));
+      setChipPopup((c) => ({
+        key: c.key + 1,
+        label: popup!.label,
+        color: popup!.color,
+        tiltDeg: popup!.tiltDeg,
+      }));
+      cardScale.stopAnimation();
+      cardTilt.stopAnimation();
+      Animated.sequence([
+        Animated.parallel([
+          Animated.timing(cardScale, {
+            toValue: popup.boost,
+            duration: 75,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(cardTilt, {
+            toValue: tiltDir,
+            duration: 75,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+        Animated.parallel([
+          Animated.spring(cardScale, {
+            toValue: 1,
+            friction: 5.2,
+            tension: 260,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.spring(cardTilt, {
+            toValue: 0,
+            friction: 5.2,
+            tension: 240,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+      ]).start();
+    }, [liveArtist.status, cardScale, cardTilt]);
+
+    const cardRotate = cardTilt.interpolate({
+      inputRange: [-1, 1],
+      outputRange: ['-1.4deg', '1.4deg'],
+    });
+
+    const activeAccentColor =
+      liveArtist.status === 'love'
+        ? COLORS.love
+        : liveArtist.status === 'like'
+        ? COLORS.like
+        : null;
+
     return (
-      <View style={[styles.artistCard, isMuted && styles.artistCardMuted]}>
-        <Pressable
-          onPress={() => onPressArtist(liveArtist.id)}
-          style={({ pressed }) => [styles.artistCardTop, pressed && styles.pressed]}
-        >
-          <View style={styles.artistInfo}>
-            <View style={styles.artistNameRow}>
-              <Text style={styles.artistName}>{liveArtist.name}</Text>
-              {showRoleBadge && role === 'headliner' && (
-                <View style={styles.rolePill}>
-                  <Text style={styles.rolePillText}>Headliner</Text>
-                </View>
-              )}
-              {showDays && days.length > 0 && (
-                <View style={styles.daySmallPill}>
-                  <Text style={styles.daySmallPillText}>
-                    {days.map(formatShortDateKey).join(' · ')}
-                  </Text>
-                </View>
+      <Animated.View
+        style={[
+          styles.artistCard,
+          activeAccentColor && {
+            borderColor: hexToRgba(activeAccentColor, 0.48),
+            backgroundColor: hexToRgba(activeAccentColor, 0.06),
+          },
+          isMuted && styles.artistCardMuted,
+          { transform: [{ scale: cardScale }, { rotate: cardRotate }] },
+        ]}
+      >
+        <CardFoilSheen
+          enabled={sheenState.key > 0}
+          replayKey={sheenState.key}
+          tintColor={sheenState.color}
+        />
+        <FloatingScoreChip
+          triggerKey={chipPopup.key}
+          label={chipPopup.label}
+          color={chipPopup.color}
+          tiltDeg={chipPopup.tiltDeg}
+        />
+        <View style={styles.artistCardTop}>
+          <ArtistPreviewButton artistName={liveArtist.name} size="sm" />
+          <Pressable
+            onPress={() => onPressArtist(liveArtist.id)}
+            style={({ pressed }) => [
+              styles.artistCardPressArea,
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.artistInfo}>
+              <View style={styles.artistNameRow}>
+                <Text style={styles.artistName}>{liveArtist.name}</Text>
+                {showRoleBadge && role === 'headliner' && (
+                  <View style={styles.rolePill}>
+                    <Text style={styles.rolePillText}>Headliner</Text>
+                  </View>
+                )}
+                {showDays && days.length > 0 && (
+                  <View style={styles.daySmallPill}>
+                    <Text style={styles.daySmallPillText}>
+                      {days.map(formatShortDateKey).join(' · ')}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {liveArtist.tags.length > 0 && (
+                <Text style={styles.artistTags} numberOfLines={1}>
+                  {liveArtist.tags.slice(0, 4).join(' · ')}
+                </Text>
               )}
             </View>
 
-            {liveArtist.tags.length > 0 && (
-              <Text style={styles.artistTags} numberOfLines={1}>
-                {liveArtist.tags.slice(0, 4).join(' · ')}
-              </Text>
-            )}
-          </View>
-
-          <View style={styles.artistRight}>
-            {typeof contributionPoints === 'number' &&
-              contributionPoints !== 0 &&
-              !isMuted && (
-                <Text
-                  style={[
-                    styles.contribText,
-                    contributionPoints < 0 && styles.contribTextNeg,
-                  ]}
-                >
-                  {formatSignedPoints(contributionPoints)}
-                </Text>
-              )}
-            <ArtistPreviewButton artistName={liveArtist.name} size="sm" />
-            <Ionicons
-              name="chevron-forward"
-              size={15}
-              color={COLORS.textSubtle}
-            />
-          </View>
-        </Pressable>
+            <View style={styles.artistRight}>
+              {typeof contributionPoints === 'number' &&
+                contributionPoints !== 0 &&
+                !isMuted && (
+                  <Text
+                    style={[
+                      styles.contribText,
+                      contributionPoints < 0 && styles.contribTextNeg,
+                    ]}
+                  >
+                    {formatSignedPoints(contributionPoints)}
+                  </Text>
+                )}
+              <Ionicons
+                name="chevron-forward"
+                size={15}
+                color={COLORS.textSubtle}
+              />
+            </View>
+          </Pressable>
+        </View>
 
         <ArtistStatusBar
           compact
           status={liveArtist.status}
           onChange={(nextStatus) => onChangeStatus(liveArtist.id, nextStatus)}
         />
-      </View>
+      </Animated.View>
     );
   },
   areLineupCardPropsEqual
@@ -351,8 +480,8 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
                     breakdown.similarMutedArtists.length > 0
                       ? `Muy similar a ${breakdown.similarMutedArtists
                           .slice(0, 3)
-                          .join(', ')} (👎)`
-                      : 'Coincidencia con varios artistas marcados como 👎'}
+                          .join(', ')}`
+                      : 'Coincidencia con varios artistas descartados'}
                   </Text>
                 </View>
                 <Text style={[styles.bkRowPts, styles.ptsNegative]}>
@@ -673,7 +802,25 @@ export const EventDetailScreen: React.FC = () => {
   const [imageError, setImageError] = useState(false);
   const [scoreModalVisible, setScoreModalVisible] = useState(false);
   const [cuadraBurstKey, setCuadraBurstKey] = useState(0);
+  const [heroSheenState, setHeroSheenState] = useState<{
+    key: number;
+    color: string;
+  }>({ key: 0, color: COLORS.going });
+  const [scoreDeltaChip, setScoreDeltaChip] = useState<{
+    key: number;
+    label: string;
+    color: string;
+  }>({ key: 0, label: '', color: COLORS.like });
+  const [flameIgniteKey, setFlameIgniteKey] = useState(0);
+  const heroScale = useRef(new Animated.Value(1)).current;
+  const heroTilt = useRef(new Animated.Value(0)).current;
+  const scoreBoxScale = useRef(new Animated.Value(1)).current;
+  const scoreBoxTilt = useRef(new Animated.Value(0)).current;
   const prevIntentRef = useRef(event?.intent);
+  const prevScoreRef = useRef<{ eventId?: string; score?: number }>({
+    eventId: event?.id,
+    score: scored?.score,
+  });
 
   useEffect(() => {
     setImageError(false);
@@ -686,9 +833,108 @@ export const EventDetailScreen: React.FC = () => {
       prevIntentRef.current !== intent
     ) {
       setCuadraBurstKey((k) => k + 1);
+      setHeroSheenState((s) => ({
+        key: s.key + 1,
+        color: intent === 'attended' ? COLORS.wouldGo : COLORS.going,
+      }));
+      setFlameIgniteKey((k) => k + 1);
+      heroScale.stopAnimation();
+      heroTilt.stopAnimation();
+      Animated.sequence([
+        Animated.parallel([
+          Animated.timing(heroScale, {
+            toValue: 1.02,
+            duration: 75,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(heroTilt, {
+            toValue: -1,
+            duration: 75,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+        Animated.parallel([
+          Animated.spring(heroScale, {
+            toValue: 1,
+            friction: 5.5,
+            tension: 250,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.spring(heroTilt, {
+            toValue: 0,
+            friction: 5.5,
+            tension: 240,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+      ]).start();
     }
     prevIntentRef.current = intent;
-  }, [event?.intent]);
+  }, [event?.intent, heroScale, heroTilt]);
+
+  // Balatro punch on scoreBox & heroCard whenever the event score changes (e.g. rating an artist inside the lineup)
+  useEffect(() => {
+    const nextScore = scored?.score;
+    const prev = prevScoreRef.current;
+    prevScoreRef.current = { eventId: event?.id, score: nextScore };
+
+    if (
+      prev.eventId !== event?.id ||
+      typeof prev.score !== 'number' ||
+      typeof nextScore !== 'number' ||
+      nextScore === prev.score
+    ) {
+      return;
+    }
+
+    const delta = nextScore - prev.score;
+    const isIncrease = delta > 0;
+    const nextHeatColor =
+      nextScore > 0
+        ? heatIntensityToColor(normalizeHeatIntensity(nextScore), true)
+        : COLORS.muted;
+
+    if (isIncrease) {
+      setScoreDeltaChip((c) => ({
+        key: c.key + 1,
+        label: `+${delta}`,
+        color: nextScore >= 85 ? nextHeatColor : COLORS.like,
+      }));
+      setHeroSheenState((s) => ({ key: s.key + 1, color: nextHeatColor }));
+      setFlameIgniteKey((k) => k + 1);
+    }
+
+    scoreBoxScale.stopAnimation();
+    scoreBoxTilt.stopAnimation();
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(scoreBoxScale, {
+          toValue: isIncrease ? 1.16 : 0.92,
+          duration: 80,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(scoreBoxTilt, {
+          toValue: isIncrease ? 1 : -1,
+          duration: 80,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.spring(scoreBoxScale, {
+          toValue: 1,
+          friction: 4.8,
+          tension: 280,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(scoreBoxTilt, {
+          toValue: 0,
+          friction: 5,
+          tension: 250,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]),
+    ]).start();
+  }, [event?.id, scored?.score, scoreBoxScale, scoreBoxTilt]);
 
   const frozenLineupOrderRef = useRef<{ key: string; ids: string[] } | null>(
     null
@@ -828,15 +1074,22 @@ export const EventDetailScreen: React.FC = () => {
     scored?.distanceKm ?? haversineDistanceKm(selectorInput.homeLocation, venue);
   const score = scored?.score;
   const breakdown = scored?.breakdown;
-  const scoreColor =
-    typeof score === 'number'
-      ? heatIntensityToColor(normalizeHeatIntensity(score), score > 0)
-      : COLORS.border;
+  const hasPositiveScore = typeof score === 'number' && score > 0;
+  const heatIntensity =
+    typeof score === 'number' ? normalizeHeatIntensity(score) : 0;
+  const scoreColor = hasPositiveScore
+    ? heatIntensityToColor(heatIntensity, true)
+    : COLORS.border;
   const sourceLabel = getSourceLabel(event.source);
   const startDateKey = event.startsAt.slice(0, 10);
   const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
   const todayKey = getTodayDateKey();
   const isPast = Boolean(endDateKey && endDateKey < todayKey);
+  const isHighAffinity = Boolean(
+    !isPast &&
+      typeof score === 'number' &&
+      (score >= 85 || ((scored?.loveArtists.length ?? 0) > 0 && score >= 65))
+  );
   const eventYear =
     event.editionYear ?? Number.parseInt(startDateKey.slice(0, 4), 10);
   const isMultiDay = Boolean(event.endsAt && endDateKey > startDateKey);
@@ -849,38 +1102,82 @@ export const EventDetailScreen: React.FC = () => {
   const ticketInfo = parseTicketInfo(event.priceLabel, event.soldOut);
   const hasTicketUrl = Boolean(isDirectTicketUrl(event.url) && event.url);
 
+  const heroRotate = heroTilt.interpolate({
+    inputRange: [-1, 1],
+    outputRange: ['-1.1deg', '1.1deg'],
+  });
+  const scoreBoxRotate = scoreBoxTilt.interpolate({
+    inputRange: [-1, 1],
+    outputRange: ['-4.5deg', '4.5deg'],
+  });
+
+  const headerAmbientBg = COLORS.bg;
+  const heroCardTintBg =
+    hasPositiveScore && !isPast
+      ? hexToRgba(scoreColor, 0.03 + heatIntensity * 0.045)
+      : COLORS.surface;
+  const heroCardBorderColor =
+    hasPositiveScore && !isPast
+      ? hexToRgba(scoreColor, isHighAffinity ? 0.45 : 0.22)
+      : COLORS.border;
+  const scoreBoxTintBg =
+    hasPositiveScore && !isPast
+      ? hexToRgba(scoreColor, 0.14 + heatIntensity * 0.12)
+      : COLORS.surfaceElevated;
+
   const renderScoreButton = (tall = false) => {
     if (typeof score !== 'number') return null;
     const canInspect = Boolean(breakdown);
     return (
-      <Pressable
-        onPress={canInspect ? () => setScoreModalVisible(true) : undefined}
-        disabled={!canInspect}
-        style={({ pressed }) => [
-          styles.scoreBox,
-          tall && styles.scoreBoxTall,
-          { borderColor: scoreColor },
-          pressed && canInspect && styles.pressed,
-        ]}
-        accessibilityRole={canInspect ? 'button' : undefined}
-        accessibilityLabel={
-          canInspect ? `${score} puntos. Ver desglose` : `${score} puntos`
-        }
+      <Animated.View
+        style={{
+          transform: [{ scale: scoreBoxScale }, { rotate: scoreBoxRotate }],
+        }}
       >
-        <Text style={[styles.scoreValue, tall && styles.scoreValueTall]}>
-          {score}
-        </Text>
-        <View style={styles.scoreSubRow}>
-          <Text style={styles.scoreLabel}>pts</Text>
-          {canInspect && (
-            <Ionicons
-              name="information-circle-outline"
-              size={11}
-              color={COLORS.textMuted}
+        <Pressable
+          onPress={canInspect ? () => setScoreModalVisible(true) : undefined}
+          disabled={!canInspect}
+          style={({ pressed }) => [
+            styles.scoreBox,
+            tall && styles.scoreBoxTall,
+            { borderColor: scoreColor, backgroundColor: scoreBoxTintBg },
+            pressed && canInspect && styles.pressed,
+          ]}
+          accessibilityRole={canInspect ? 'button' : undefined}
+          accessibilityLabel={
+            canInspect ? `${score} puntos. Ver desglose` : `${score} puntos`
+          }
+        >
+          {isHighAffinity && (
+            <FlickerFlame
+              size={12}
+              color={scoreColor}
+              igniteKey={flameIgniteKey}
+              style={styles.scoreBoxFlame}
             />
           )}
-        </View>
-      </Pressable>
+          <Text style={[styles.scoreValue, tall && styles.scoreValueTall]}>
+            {score}
+          </Text>
+          <View style={styles.scoreSubRow}>
+            <Text style={styles.scoreLabel}>pts</Text>
+            {canInspect && (
+              <Ionicons
+                name="information-circle-outline"
+                size={11}
+                color={COLORS.textMuted}
+              />
+            )}
+          </View>
+        </Pressable>
+        <FloatingScoreChip
+          triggerKey={scoreDeltaChip.key}
+          label={scoreDeltaChip.label}
+          color={scoreDeltaChip.color}
+          tiltDeg={5}
+          style={styles.scoreDeltaChip}
+        />
+      </Animated.View>
     );
   };
 
@@ -955,8 +1252,31 @@ export const EventDetailScreen: React.FC = () => {
   // Abajo: sección con scroll independiente para el 1..N artistas
   return (
     <View style={styles.container}>
-      <View style={styles.fixedHeader}>
-        <View style={styles.heroCard}>
+      <View
+        style={[
+          styles.fixedHeader,
+          { backgroundColor: headerAmbientBg },
+          hasPositiveScore &&
+            !isPast && { borderBottomColor: hexToRgba(scoreColor, 0.28) },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.heroCard,
+            {
+              backgroundColor: heroCardTintBg,
+              borderColor: heroCardBorderColor,
+              borderLeftColor:
+                hasPositiveScore && !isPast ? scoreColor : COLORS.border,
+              transform: [{ scale: heroScale }, { rotate: heroRotate }],
+            },
+          ]}
+        >
+          <CardFoilSheen
+            enabled={isHighAffinity || heroSheenState.key > 0}
+            replayKey={heroSheenState.key}
+            tintColor={heroSheenState.key > 0 ? heroSheenState.color : scoreColor}
+          />
           {showImage && event.imageUrl ? (
             <>
               {/* Fila 1: Foto (~4/5) + Puntuación clicable (~1/5) */}
@@ -1051,6 +1371,13 @@ export const EventDetailScreen: React.FC = () => {
                   burstKey={cuadraBurstKey}
                   color={COLORS.going}
                 />
+                <FloatingScoreChip
+                  triggerKey={cuadraBurstKey}
+                  label="¡ME CUADRA!"
+                  color={COLORS.going}
+                  tiltDeg={-4}
+                  style={styles.detailFloatingChip}
+                />
                 <Text
                   style={[
                     styles.intentText,
@@ -1085,7 +1412,7 @@ export const EventDetailScreen: React.FC = () => {
                   <Ionicons
                     name="open-outline"
                     size={14}
-                    color={ticketInfo.soldOut ? COLORS.muted : '#D8CEFF'}
+                    color={ticketInfo.soldOut ? COLORS.textMuted : '#D8CEFF'}
                   />
                   <Text
                     style={[
@@ -1100,7 +1427,7 @@ export const EventDetailScreen: React.FC = () => {
               )}
             </View>
           )}
-        </View>
+        </Animated.View>
 
         {dayTabs.length > 0 && (
           <ScrollView
@@ -1256,6 +1583,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
+    borderLeftWidth: 4,
     padding: 10,
     gap: 8,
   },
@@ -1289,6 +1617,13 @@ const styles = StyleSheet.create({
   scoreBoxTall: {
     width: 66,
     height: 92,
+  },
+  scoreBoxFlame: {
+    marginBottom: 1,
+  },
+  scoreDeltaChip: {
+    top: -14,
+    right: -4,
   },
   scoreValue: {
     fontSize: 18,
@@ -1412,6 +1747,10 @@ const styles = StyleSheet.create({
   intentBtnPass: {
     flex: 0.85,
   },
+  detailFloatingChip: {
+    top: -16,
+    right: 8,
+  },
   intentText: {
     fontSize: 12.5,
     fontWeight: '600',
@@ -1436,11 +1775,11 @@ const styles = StyleSheet.create({
     color: '#D8CEFF',
   },
   webBtnSoldOut: {
-    borderColor: COLORS.muted,
-    backgroundColor: COLORS.mutedSoft,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceElevated,
   },
   webBtnTextSoldOut: {
-    color: COLORS.muted,
+    color: COLORS.textMuted,
   },
   dayTabsRow: {
     gap: 6,
@@ -1516,8 +1855,15 @@ const styles = StyleSheet.create({
   artistCardTop: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  artistCardPressArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.sm,
+    minWidth: 0,
   },
   artistInfo: {
     flex: 1,

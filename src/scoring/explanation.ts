@@ -237,6 +237,8 @@ export function explainArtistScore(
   }
 
   let effectivePositiveTagPoints = positiveTagPoints;
+  let effectiveCoBillingPoints = coBillingPoints;
+  let effectiveSimilarPoints = similar.similarPoints;
   let ambientCombinedCapped = false;
   if (positiveTagPoints + coBillingPoints > weights.maxCombinedAmbientAffinity) {
     ambientCombinedCapped = true;
@@ -244,6 +246,27 @@ export function explainArtistScore(
       0,
       weights.maxCombinedAmbientAffinity - coBillingPoints
     );
+  }
+
+  // Keep total inferred discovery signals for a neutral artist strictly below explicit `artistLike`
+  // so rating an artist 👍 Me gusta always increases their score (never neutral > like).
+  const maxNeutralDiscovery = Math.max(0, weights.artistLike - 5);
+  if (artist.status === 'neutral') {
+    const budgetAfterSuggested = Math.max(0, maxNeutralDiscovery - explicitPoints);
+    if (effectiveSimilarPoints > budgetAfterSuggested) {
+      effectiveSimilarPoints = budgetAfterSuggested;
+      ambientCombinedCapped = true;
+    }
+    const remAfterSimilar = Math.max(0, budgetAfterSuggested - effectiveSimilarPoints);
+    if (effectiveCoBillingPoints > remAfterSimilar) {
+      effectiveCoBillingPoints = remAfterSimilar;
+      ambientCombinedCapped = true;
+    }
+    const remAfterCoBilling = Math.max(0, remAfterSimilar - effectiveCoBillingPoints);
+    if (effectivePositiveTagPoints > remAfterCoBilling) {
+      effectivePositiveTagPoints = remAfterCoBilling;
+      ambientCombinedCapped = true;
+    }
   }
 
   // Local (0 km) and travel (500 km) intent calibration signals
@@ -276,10 +299,10 @@ export function explainArtistScore(
     artist.status === 'muted'
       ? 0
       : explicitPoints +
-        similar.similarPoints +
+        effectiveSimilarPoints +
         similar.similarNegativePoints +
         effectivePositiveTagPoints +
-        coBillingPoints +
+        effectiveCoBillingPoints +
         negativeTagPoints +
         localIntent.intentPoints;
 
@@ -300,12 +323,12 @@ export function explainArtistScore(
     negativeTagPoints,
     negativeTagUncapped,
     tagDetails,
-    similarPoints: similar.similarPoints,
+    similarPoints: effectiveSimilarPoints,
     similarNegativePoints: similar.similarNegativePoints,
     similarMatchedArtists: similar.matchedArtists,
     similarDegree: similar.degree,
     similarMutedArtists: similar.mutedArtists,
-    coBillingPoints,
+    coBillingPoints: effectiveCoBillingPoints,
     coBillingUncapped,
     coBillingRelatedArtists,
     ambientCombinedCapped,

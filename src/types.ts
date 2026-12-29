@@ -428,6 +428,8 @@ export interface RadarPreferences {
   format: FormatPreference;
 }
 
+export type TagPreferenceOverride = 'neutral' | 'muted';
+
 /**
  * Only user mutations are persisted in AsyncStorage so edits to mock seeds
  * (or future remote `events.json` syncs) are always visible and never masked.
@@ -443,6 +445,8 @@ export interface PersistedUserOverrides {
   tunerRoundIndex: number;
   lastLocation?: UserLocation;
   radarPreferences?: RadarPreferences;
+  /** Optional per-tag overrides from Profile ("neutral" = ignore learned boost/penalty, "muted" = force penalize) */
+  tagOverrides?: Record<string, TagPreferenceOverride>;
   /** True once the brief 3-step Radar UI tour after onboarding has been seen/dismissed */
   radarTourSeen?: boolean;
 }

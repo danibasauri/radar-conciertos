@@ -42,7 +42,10 @@ import {
 import { extractJsonFromText } from './lib/geminiGrounding';
 import { fetchWithRetry, RADAR_BOT_USER_AGENT } from './lib/http';
 import {
+  computeFeedDiff,
   computeFeedQualityMetrics,
+  formatFeedDiffMarkdown,
+  formatFeedDiffReport,
   formatQualityReport,
   validateEventsFeedPayload,
 } from './lib/quality';
@@ -58,10 +61,21 @@ import {
 } from './lib/sources/basqueVenues';
 import { mapWatchlistFestivalsToEvents } from './lib/sources/festivalsWatchlist';
 import {
+  buildRaAreaListingQueries,
   DEFAULT_RA_AREAS,
   mapResidentAdvisorListings,
   type RawResidentAdvisorResponse,
 } from './lib/sources/residentAdvisor';
+import {
+  mapBilbaoClubsCacheEvents,
+  parseAtabalAgendaHtml,
+  parseFeverBilbaoHtml,
+  parseJimmyJazzWpPosts,
+  parseNoizAgendaHtml,
+  parsePlanomatoVenueHtml,
+  parseWhanClubEventsJson,
+  parseZentralAgendaHtml,
+} from './lib/sources/regionalClubs';
 import {
   mapSkiddleEvents,
   SkiddleEventsProvider,
@@ -2434,4 +2448,399 @@ test('dedupe merges same-venue same-time showcase title duplicates and drops pla
   assert.ok(lineupNames.includes('Radiobleach'));
   assert.ok(lineupNames.includes('Black Hole Jam'));
   assert.equal(grunge!.url, 'https://jfpromotickets.es/events/festival-grunge');
+});
+
+test('dedupe merges short Basque artist names with trailing Taldea suffix at the same venue and time', () => {
+  assert.equal(areArtistLabelsEquivalent('UR', 'UR Taldea'), true);
+  assert.equal(areArtistLabelsEquivalent('La', 'La Banda'), false);
+
+  const coliseoVenue: Venue = {
+    id: 'v-live-teatro-coliseo-eibar',
+    name: 'Teatro Coliseo',
+    city: 'Eibar',
+    country: 'España',
+    lat: 43.184,
+    lng: -2.473,
+    followed: false,
+  };
+
+  const assembled = assembleEventsFeed(
+    [
+      {
+        sourceId: 'kulturklik',
+        venues: [coliseoVenue],
+        events: [
+          {
+            id: 'kk-ur-short',
+            title: 'UR',
+            kind: 'concert',
+            venueId: coliseoVenue.id,
+            venueName: coliseoVenue.name,
+            municipality: coliseoVenue.city,
+            startsAt: '2027-02-19T19:00:00+01:00',
+            lineup: [{ artistId: 'a-live-ur', artistName: 'UR', role: 'headliner' }],
+            source: 'kulturklik',
+          },
+        ],
+      },
+      {
+        sourceId: 'ultrasonicos',
+        venues: [coliseoVenue],
+        events: [
+          {
+            id: 'us-ur-taldea',
+            title: 'UR Taldea',
+            kind: 'concert',
+            venueId: coliseoVenue.id,
+            venueName: coliseoVenue.name,
+            municipality: coliseoVenue.city,
+            startsAt: '2027-02-19T19:00:00+01:00',
+            lineup: [
+              {
+                artistId: 'a-live-ur-taldea',
+                artistName: 'UR Taldea',
+                role: 'headliner',
+              },
+            ],
+            source: 'ultrasonicos',
+          },
+        ],
+      },
+    ],
+    { now: new Date('2027-01-01T10:00:00+01:00') }
+  );
+
+  assert.equal(assembled.payload.events.length, 1);
+  assert.equal(assembled.payload.events[0].lineup.length, 1);
+});
+
+test('RA v2 builds 3 time-windowed queries for European hubs and localizes cross-country destination events', () => {
+  const london = DEFAULT_RA_AREAS.find((a) => a.areaId === 13)!;
+  const bilbao = DEFAULT_RA_AREAS.find((a) => a.areaId === 612)!;
+  const now = new Date('2026-12-29T12:00:00Z');
+
+  const londonWindows = buildRaAreaListingQueries(london, now);
+  assert.equal(londonWindows.length, 3);
+  assert.ok('score' in londonWindows[0].sort);
+  assert.ok('attending' in londonWindows[1].sort);
+  assert.ok('attending' in londonWindows[2].sort);
+
+  const bilbaoWindows = buildRaAreaListingQueries(bilbao, now);
+  assert.equal(bilbaoWindows.length, 1);
+
+  const mapped = mapResidentAdvisorListings(
+    [
+      {
+        id: 'row-bicep',
+        listingDate: '2027-08-01T00:00:00.000',
+        event: {
+          id: '2500001',
+          title: 'Bicep Live on the Thames Added Date (1st August)',
+          date: '2027-08-01T00:00:00.000',
+          startTime: '2027-08-01T14:00:00.000',
+          endTime: '2027-08-01T22:30:00.000',
+          contentUrl: '/events/2500001',
+          attending: 509,
+          venue: {
+            id: '101',
+            name: 'Old Royal Naval College',
+            area: { id: '13', name: 'London', country: { name: 'United Kingdom', urlCode: 'GB' } },
+          },
+          artists: [{ id: '1', name: 'Bicep' }],
+          genres: [{ id: '1', name: 'Electronic' }],
+        },
+      },
+      {
+        id: 'row-dimensions',
+        listingDate: '2027-08-26T00:00:00.000',
+        event: {
+          id: '2500002',
+          title: 'Dimensions Festival 2027',
+          date: '2027-08-26T00:00:00.000',
+          startTime: '2027-08-26T12:00:00.000',
+          endTime: '2027-08-31T06:00:00.000',
+          contentUrl: '/events/2500002',
+          attending: 2516,
+          venue: {
+            id: '202',
+            name: 'The Garden Tisno',
+            area: { id: '99', name: 'Croatia', country: { name: 'Croatia', urlCode: 'HR' } },
+          },
+          artists: [{ id: '2', name: 'A Guy Called Gerald' }],
+          genres: [{ id: '2', name: 'Techno' }],
+        },
+      },
+    ],
+    london,
+    now
+  );
+
+  const bicep = mapped.events.find((e) => e.id === 'ra-2500001');
+  assert.ok(bicep);
+  assert.equal(bicep.municipality, 'Londres');
+  assert.equal(bicep.venueName, 'Old Royal Naval College');
+  assert.equal(bicep.lineup[0].artistName, 'Bicep');
+
+  const dimensions = mapped.events.find((e) => e.id === 'ra-2500002');
+  assert.ok(dimensions);
+  assert.equal(dimensions.municipality, 'Tisno');
+  assert.ok(Math.abs((dimensions.venueLat ?? 0) - 43.7972) < 0.05);
+});
+
+test('Festivals watchlist includes Boomtown, Best Kept Secret, and Lost Village 2027', () => {
+  const wlPath = path.resolve(process.cwd(), 'data/festivals-watchlist.json');
+  const wl = JSON.parse(fs.readFileSync(wlPath, 'utf8'));
+  const mapped = mapWatchlistFestivalsToEvents(
+    wl.festivals,
+    new Date('2026-12-29T12:00:00Z')
+  );
+
+  for (const id of ['wl-fest-boomtown-2027', 'wl-fest-best-kept-secret-2027', 'wl-fest-lost-village-2027']) {
+    const ev = mapped.events.find((e) => e.id === id);
+    assert.ok(ev, `Expected festival ${id} in watchlist output`);
+    assert.equal(ev.kind, 'festival');
+    assert.ok(ev.lineup.length >= 15, `Expected full lineup for ${id}`);
+  }
+});
+
+test('WHAN Lumiere, Planomato, Fever, Jimmy Jazz WP, Zentral, Atabal, Noiz, and Bilbao clubs parsers extract structured events', () => {
+  const now = new Date('2026-12-29T16:00:00+01:00');
+
+  // 1. WHAN Lumiere DJs + concerts
+  const whan = parseWhanClubEventsJson(
+    {
+      included: [
+        {
+          type: 'club-events',
+          id: 'event_dj1',
+          attributes: {
+            name: 'DJ Mediocre + Deu',
+            startDateTime: '2027-01-16T23:00:00+01:00',
+            endDateTime: '2027-01-17T05:00:00+01:00',
+            slug: 'dj-mediocre-deu-2027-01-16',
+            saleSummary: { tickets: { state: 'available', fromPrice: 10.6, isFree: false } },
+          },
+        },
+        {
+          type: 'club-events',
+          id: 'event_live1',
+          attributes: {
+            name: 'Gēre',
+            startDateTime: '2027-01-21T20:15:00+01:00',
+            endDateTime: '2027-01-21T22:00:00+01:00',
+            slug: 'gere-2027-01-21',
+            saleSummary: { tickets: { state: 'available', fromPrice: 8, isFree: false } },
+          },
+        },
+      ],
+    },
+    { venueName: 'Lumiere', municipality: 'Bilbao', clubSlug: 'lumiere' },
+    now
+  );
+  assert.equal(whan.events.length, 2);
+  assert.equal(whan.events[0].kind, 'club');
+  assert.deepEqual(whan.events[0].lineup.map((l) => l.artistName), ['DJ Mediocre', 'Deu']);
+  assert.equal(whan.events[0].priceLabel, '10,60 €');
+  assert.equal(whan.events[1].kind, 'concert');
+
+  // 2. Planomato Sala Sonora
+  const pmHtml = `prefix \\"lastEvents\\":[{\\"id\\":1307229,\\"name\\":\\"Gonçalo M - Sala Sonora\\",\\"event_location\\":\\"Sala Sonora (Erandio)\\",\\"event_date\\":\\"$D2026-12-31T23:00:00.000Z\\",\\"start_time\\":\\"22:00:00\\",\\"summary\\":\\"Noche de techno underground\\",\\"link\\":\\"https://www.bandsintown.com/es/a/704381-goncalo-m\\",\\"activity_type\\":31}] suffix`;
+  const pm = parsePlanomatoVenueHtml(
+    pmHtml,
+    { venueName: 'Sala Sonora', municipality: 'Erandio', defaultClub: true },
+    now
+  );
+  assert.equal(pm.events.length, 1);
+  assert.equal(pm.events[0].venueId, 'v-sala-sonora');
+  assert.equal(pm.events[0].startsAt.slice(0, 10), '2027-01-01');
+  assert.equal(pm.events[0].kind, 'club');
+
+  // 3. Fever Bilbao
+  const feverHtml = `<article class="wk-content clearfix"><a href="https://site.fourvenues.com/es/guc/events/guc-fever-29-01-2027-3914" target="_top"><img src="/images/guc.png" alt="GUC" /></a><strong style="color: #e60003;">V28 ENERO</strong><br /><strong>GLOBAL UNDERGROUND CONNECTION</strong> <p>Sala Blue</p> <p>Apertura: 23:59</p> <p>- Anticipada desde: 8€ (+ gastos)</p></article>`;
+  const fv = parseFeverBilbaoHtml(feverHtml, now);
+  assert.equal(fv.events.length, 1);
+  assert.equal(fv.events[0].venueId, 'v-santana-27');
+  assert.equal(fv.events[0].startsAt.slice(0, 10), '2027-01-29');
+  assert.equal(fv.events[0].kind, 'club');
+  assert.equal(fv.events[0].priceLabel, '8 €');
+
+  // 4. Jimmy Jazz WP API (JJ Klub + Concert)
+  const jj = parseJimmyJazzWpPosts(
+    [
+      {
+        id: 121255,
+        link: 'https://jimmyjazzgasteiz.com/jimmy-jazz-klub/',
+        categories: [1336, 5],
+        title: { rendered: 'Jimmy Jazz KLUB' },
+        excerpt: { rendered: '&gt; MARIO BOSS &gt; MDM &gt; SVNCH Sábado 2 Enero' },
+      },
+      {
+        id: 120361,
+        link: 'https://jimmyjazzgasteiz.com/la-txama/',
+        categories: [1336, 30],
+        title: { rendered: 'La Txama' },
+        excerpt: { rendered: '+ Sedientos de Cumbia Sábado 2 Enero' },
+        _embedded: {
+          'wp:featuredmedia': [
+            { source_url: 'https://jimmyjazzgasteiz.com/wp-content/uploads/2026/09/La-Txama-agortuta-2027.jpg' },
+          ],
+        },
+      },
+    ],
+    now
+  );
+  assert.equal(jj.events.length, 2);
+  assert.equal(jj.events[0].kind, 'club');
+  assert.deepEqual(jj.events[0].lineup.map((l) => l.artistName), ['Mario Boss', 'MDM', 'Svnch']);
+  assert.equal(jj.events[1].kind, 'concert');
+  assert.equal(jj.events[1].soldOut, true);
+
+  // 5. Zentral Pamplona
+  const zentralHtml = `<div class="col col-xs-12 col-lg-4"><div class="views-field views-field-field-imagen"><img src="/sites/default/files/club.jpg" /></div><div class="views-field views-field-field-categoria"><ul><li>Club</li></ul></div><div class="views-field views-field-field-tickets"><a href="https://entradas.zentralpamplona.com/1">Entrada gratuita</a></div><div class="views-field views-field-title"><h2><a href="/es/agenda/zentral-club-02-ene">ZENTRAL CLUB 02 ENE</a></h2></div><div class="views-field views-field-field-fecha-evento-1"><div class="field-content">Sábado 02 Ene. 00:30h.</div></div><div class="views-field views-field-edit-node"></div></div>`;
+  const z = parseZentralAgendaHtml(zentralHtml, now);
+  assert.equal(z.events.length, 1);
+  assert.equal(z.events[0].kind, 'club');
+  assert.equal(z.events[0].municipality, 'Pamplona');
+  assert.equal(z.events[0].priceLabel, 'Gratis');
+
+  // 6. Atabal Biarritz
+  const atabalHtml = `<div id=mosaique-item-22701><img src="https://i0.wp.com/www.atabal-biarritz.fr/svinkels.jpg"><h3>SVINKELS</h3><h4>Family &amp; Friends<br>Voizins Vigilants</h4><h5>15.01.27</h5><a class=dih_link href=https://www.atabal-biarritz.fr/agenda/concerts/svinkels/></a></div></article>`;
+  const at = parseAtabalAgendaHtml(atabalHtml, now);
+  assert.equal(at.events.length, 1);
+  assert.equal(at.events[0].venueId, 'v-atabal');
+  assert.equal(at.events[0].municipality, 'Biarritz');
+  assert.equal(at.events[0].startsAt.slice(0, 10), '2027-01-15');
+  assert.equal(at.events[0].lineup.length, 3);
+
+  // 7. Noiz Agenda (Pájaro Peligro canonical venue resolution)
+  const noizHtml = `<span itemprop="name" content="Mausoleo + Rata Negra"></span><div class="agenda-item-title"><a itemprop="url" href="https://noizagenda.com/agenda/99001/mausoleo">Mausoleo</a></div><span itemprop="startDate" content="2027-01-18CET20:30:00">20:30h.</span><span itemprop="location" itemscope itemtype="http://schema.org/Place"><span itemprop="name">El Nido del Pájaro Peligro</span></span>`;
+  const nz = parseNoizAgendaHtml(noizHtml, now);
+  assert.equal(nz.events.length, 1);
+  assert.equal(nz.events[0].venueId, 'v-pajaro-peligro');
+  assert.equal(nz.events[0].municipality, 'Bilbao');
+
+  // 8. Bilbao clubs cache
+  const bc = mapBilbaoClubsCacheEvents(
+    [
+      {
+        venueName: 'Sala Sonora',
+        municipality: 'Erandio',
+        date: '2027-03-28',
+        time: '23:59',
+        title: 'Andrés Campo',
+        artists: ['Andrés Campo'],
+        kind: 'club',
+        tags: ['electronic', 'techno', 'club'],
+      },
+    ],
+    now
+  );
+  assert.equal(bc.events.length, 1);
+  assert.equal(bc.events[0].venueId, 'v-sala-sonora');
+});
+
+test('computeFeedDiff tracks new, expired, and dropped events per provider and venues_json sub-source without false churn', () => {
+  const now = new Date('2026-12-29T16:00:00+01:00');
+  const prevPayload: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2026-12-28T05:23:00.000Z',
+    sources: ['resident_advisor', 'venues_json'],
+    venues: [],
+    artists: [],
+    events: [
+      {
+        id: 'ra-past',
+        title: 'Past Club Night',
+        kind: 'club',
+        venueId: 'v-ra-1',
+        venueName: 'Fabric',
+        municipality: 'Londres',
+        startsAt: '2026-12-27T23:00:00Z',
+        lineup: [{ artistId: 'a-1', artistName: 'DJ Past', role: 'headliner' }],
+        source: 'resident_advisor',
+      },
+      {
+        id: 'vn-lumiere-2027-01-14-tu-k',
+        title: 'Tu-K',
+        kind: 'concert',
+        venueId: 'v-lumiere',
+        venueName: 'Lumiere',
+        municipality: 'Bilbao',
+        startsAt: '2027-01-14T20:15:00+01:00',
+        lineup: [{ artistId: 'a-tuk', artistName: 'Tu-K', role: 'headliner' }],
+        source: 'venues_json',
+      },
+    ],
+  };
+
+  const nextPayload: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2026-12-29T05:23:00.000Z',
+    sources: ['resident_advisor', 'venues_json'],
+    venues: [],
+    artists: [],
+    events: [
+      // Same event as prev Tu-K under a different winning sub-source id -> must NOT count as new/dropped
+      {
+        id: 'vn-planomato-1335507',
+        title: 'Tu-K',
+        kind: 'concert',
+        venueId: 'v-lumiere',
+        venueName: 'Lumiere',
+        municipality: 'Bilbao',
+        startsAt: '2027-01-14T20:15:00+01:00',
+        lineup: [{ artistId: 'a-tuk', artistName: 'Tu-K', role: 'headliner' }],
+        source: 'venues_json',
+      },
+      {
+        id: 'ra-bicep-2027',
+        title: 'Bicep Live on the Thames',
+        kind: 'club',
+        venueId: 'v-ra-99',
+        venueName: 'Old Royal Naval College',
+        municipality: 'Londres',
+        startsAt: '2027-08-01T14:00:00Z',
+        lineup: [{ artistId: 'a-bicep', artistName: 'Bicep', role: 'headliner' }],
+        source: 'resident_advisor',
+      },
+      {
+        id: 'vn-whan-lumiere-dj1',
+        title: 'Alva DJ',
+        kind: 'club',
+        venueId: 'v-lumiere',
+        venueName: 'Lumiere',
+        municipality: 'Bilbao',
+        startsAt: '2027-01-09T23:00:00+01:00',
+        lineup: [{ artistId: 'a-alva', artistName: 'Alva DJ', role: 'headliner' }],
+        source: 'venues_json',
+      },
+    ],
+  };
+
+  const diff = computeFeedDiff({
+    previousPayload: prevPayload,
+    nextPayload,
+    baselineLabel: 'public/events.json',
+    now,
+  });
+
+  assert.equal(diff.prevTotal, 2);
+  assert.equal(diff.nextTotal, 3);
+  assert.equal(diff.addedTotal, 2);
+  assert.equal(diff.removedPastTotal, 1);
+  assert.equal(diff.removedUpcomingTotal, 0);
+
+  const raBucket = diff.byProvider.find((b) => b.key === 'resident_advisor')!;
+  assert.equal(raBucket.addedCount, 1);
+  assert.equal(raBucket.removedPastCount, 1);
+
+  const whanBucket = diff.byVenuesSubsource.find((b) => b.key === 'whan-lumiere')!;
+  assert.equal(whanBucket.addedCount, 1);
+
+  const textReport = formatFeedDiffReport(diff, { verbose: true });
+  assert.ok(textReport.includes('Daily Feed Diff'));
+  assert.ok(textReport.includes('Bicep Live on the Thames'));
+  const mdReport = formatFeedDiffMarkdown(diff);
+  assert.ok(mdReport.includes('| `resident_advisor` |'));
+  assert.ok(mdReport.includes('`whan-lumiere`'));
 });

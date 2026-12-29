@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
+import { recommendTunerMode } from '../components/tuner/tunerShared';
 import { getBundledPastFestivalSeries } from '../data/pastFestivals';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { findCalibrationCandidates } from '../scoring';
@@ -41,13 +42,14 @@ import { getTodayDateKey } from '../utils/format';
 import { clearArtistPreviewCache } from '../utils/musicPreview';
 import { computeRadarLevel } from '../utils/radarLevel';
 import { MusicalPortraitModal } from './profile/MusicalPortraitModal';
+import { ProfileArtistsTab } from './profile/ProfileArtistsTab';
 import { ProfileEventsTab } from './profile/ProfileEventsTab';
 import { ProfileSettingsTab } from './profile/ProfileSettingsTab';
 import { profileSharedStyles } from './profile/profileSharedStyles';
 import { ProfileTastesTab } from './profile/ProfileTastesTab';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
-type ProfileTab = 'tastes' | 'events' | 'settings';
+type ProfileTab = 'tastes' | 'artists' | 'events';
 
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
@@ -59,6 +61,7 @@ export const ProfileScreen: React.FC = () => {
     toggleArtistStatus,
     toggleEventIntent,
     setRadarPreferences,
+    setTagOverride,
     switchProfileSlot,
     openTuner,
     refreshLocation,
@@ -77,6 +80,7 @@ export const ProfileScreen: React.FC = () => {
 
   const [profileTab, setProfileTab] = useState<ProfileTab>('tastes');
   const [portraitModalVisible, setPortraitModalVisible] = useState(false);
+  const [settingsModalVisible, setSettingsModalVisible] = useState(false);
 
   const [exportingDebug, setExportingDebug] = useState(false);
   const [debugStatusMessage, setDebugStatusMessage] = useState<string | null>(
@@ -88,6 +92,31 @@ export const ProfileScreen: React.FC = () => {
 
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
   const isSandboxProfile = activeProfileSlot === 'sandbox';
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      title: isSandboxProfile ? 'Radar · Pruebas' : 'Mi Radar',
+      headerRight: () => (
+        <Pressable
+          onPress={() => setSettingsModalVisible(true)}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.headerSettingsBtn,
+            pressed && profileSharedStyles.pressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir ajustes"
+        >
+          <Ionicons
+            name="options-outline"
+            size={16}
+            color={COLORS.text}
+          />
+          <Text style={styles.headerSettingsLabel}>Ajustes</Text>
+        </Pressable>
+      ),
+    });
+  }, [navigation, isSandboxProfile]);
 
   const interestedEvents = useMemo(
     () => selectInterestedEvents(selectorInput, todayKey),
@@ -131,6 +160,12 @@ export const ProfileScreen: React.FC = () => {
     return { love, like, muted };
   }, [selectorInput.artistsById, selectorInput.ratedArtistIds]);
 
+  const totalArtistsCount =
+    artistBuckets.love.length +
+    artistBuckets.like.length +
+    artistBuckets.muted.length;
+  const totalEventsCount = interestedEvents.length + attendedEvents.length;
+
   const radarLevel = useMemo(
     () =>
       computeRadarLevel({
@@ -148,7 +183,7 @@ export const ProfileScreen: React.FC = () => {
     [selectorInput, store]
   );
 
-  // Live agenda counts for `Resolver dudas` and `Limpiar ruido` (only computed when `Mis gustos` is visible)
+  // Live agenda counts for the smart calibration recommendation (only when `Mi ADN` is visible)
   const calibrationCounts = useMemo(() => {
     if (pausedForModal || profileTab !== 'tastes') {
       return { mixed: 0, noise: 0 };
@@ -168,6 +203,24 @@ export const ProfileScreen: React.FC = () => {
     }).length;
     return { mixed, noise };
   }, [pausedForModal, profileTab, selectorInput, todayKey]);
+
+  const recommendation = useMemo(
+    () =>
+      recommendTunerMode({
+        loveCount: artistBuckets.love.length,
+        likeCount: artistBuckets.like.length,
+        mutedCount: artistBuckets.muted.length,
+        mixedCount: calibrationCounts.mixed,
+        noiseCount: calibrationCounts.noise,
+      }),
+    [
+      artistBuckets.love.length,
+      artistBuckets.like.length,
+      artistBuckets.muted.length,
+      calibrationCounts.mixed,
+      calibrationCounts.noise,
+    ]
+  );
 
   const festivalArchiveSeries = useMemo(() => {
     return getBundledPastFestivalSeries();
@@ -194,6 +247,28 @@ export const ProfileScreen: React.FC = () => {
     [navigation]
   );
 
+  const handleOpenTunerChooser = useCallback(() => {
+    openTuner();
+  }, [openTuner]);
+
+  const handleSwitchProfileSlotFromSettings = useCallback(
+    async (
+      slot: 'main' | 'sandbox',
+      options?: { openOnboardingIfEmpty?: boolean }
+    ) => {
+      if (options?.openOnboardingIfEmpty) {
+        setSettingsModalVisible(false);
+      }
+      await switchProfileSlot(slot, options);
+    },
+    [switchProfileSlot]
+  );
+
+  const handleCloseSettingsModal = useCallback(() => {
+    setDebugModalVisible(false);
+    setSettingsModalVisible(false);
+  }, []);
+
   const handleConfirmReset = useCallback(() => {
     const label = isSandboxProfile ? 'perfil de pruebas' : 'perfil principal';
     confirmAction(
@@ -203,6 +278,7 @@ export const ProfileScreen: React.FC = () => {
         : 'Se borrarán todos tus artistas guardados (love, like, silenciados), preferencias e intenciones de tu perfil principal.',
       'Reiniciar',
       () => {
+        setSettingsModalVisible(false);
         void resetUserOverrides({ reopenOnboarding: true });
       }
     );
@@ -246,32 +322,21 @@ export const ProfileScreen: React.FC = () => {
     );
   }, []);
 
+  const listBottomPadding =
+    Math.max(insets.bottom, SPACING.lg) +
+    (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0);
+
   return (
-    <View style={styles.safeArea}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: SPACING.md,
-            paddingBottom:
-              Math.max(insets.bottom, SPACING.xl) +
-              (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
-          },
-        ]}
-      >
-        {/* Banner visible cuando el perfil de pruebas (sandbox) está activo */}
+    <View style={styles.container}>
+      {/* Cabecera fija compacta (misma filosofía que ArtistDetail / VenueDetail) */}
+      <View style={styles.fixedHeader}>
         {isSandboxProfile && (
           <View style={styles.sandboxBanner}>
             <View style={styles.sandboxBannerLeft}>
-              <Ionicons name="flask" size={16} color={COLORS.wouldGo} />
-              <View style={styles.sandboxBannerTextCol}>
-                <Text style={styles.sandboxBannerTitle}>
-                  Modo perfil de pruebas
-                </Text>
-                <Text style={styles.sandboxBannerSub}>
-                  Tu perfil principal está a salvo sin tocar.
-                </Text>
-              </View>
+              <Ionicons name="flask" size={15} color={COLORS.wouldGo} />
+              <Text style={styles.sandboxBannerTitle} numberOfLines={1}>
+                Modo pruebas · tu radar real está a salvo
+              </Text>
             </View>
             <Pressable
               onPress={() => {
@@ -289,62 +354,64 @@ export const ProfileScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Resumen compacto */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.subtitle}>
-              ❤️ {artistBuckets.love.length} · 👍 {artistBuckets.like.length} ·
-              👎 {artistBuckets.muted.length} · {interestedEvents.length}{' '}
-              {interestedEvents.length === 1 ? 'plan' : 'planes'}
-              {attendedEvents.length > 0
-                ? ` · ${attendedEvents.length} fui`
-                : ''}
-            </Text>
-          </View>
-          <View style={styles.levelCompactBadge}>
-            <Ionicons name="sparkles" size={11} color="#D8CEFF" />
-            <Text style={styles.levelCompactBadgeText}>
-              Nv. {radarLevel.level}/{radarLevel.maxLevel}
-            </Text>
-          </View>
-        </View>
-
-        {/* Navegación principal del perfil en 3 bloques claros */}
+        {/* Navegación principal en 3 pestañas equilibradas */}
         <View style={styles.profileTabsBar}>
           <ProfileTabButton
-            label="Mis gustos"
+            label="Mi ADN"
             icon="sparkles"
             active={profileTab === 'tastes'}
             onPress={() => setProfileTab('tastes')}
           />
           <ProfileTabButton
             label={
-              interestedEvents.length > 0
-                ? `Mis eventos (${interestedEvents.length})`
-                : 'Mis eventos'
+              totalArtistsCount > 0
+                ? `Artistas (${totalArtistsCount})`
+                : 'Artistas'
+            }
+            icon="musical-notes"
+            active={profileTab === 'artists'}
+            onPress={() => setProfileTab('artists')}
+          />
+          <ProfileTabButton
+            label={
+              totalEventsCount > 0
+                ? `Eventos (${totalEventsCount})`
+                : 'Eventos'
             }
             icon="calendar-outline"
             active={profileTab === 'events'}
             onPress={() => setProfileTab('events')}
           />
-          <ProfileTabButton
-            label="Ajustes"
-            icon="options-outline"
-            active={profileTab === 'settings'}
-            onPress={() => setProfileTab('settings')}
-          />
         </View>
+      </View>
 
+      {/* Zona inferior independiente con scroll propio por pestaña */}
+      <View style={styles.body}>
         {profileTab === 'tastes' && (
           <ProfileTastesTab
             radarLevel={radarLevel}
+            stats={{
+              love: artistBuckets.love.length,
+              like: artistBuckets.like.length,
+              muted: artistBuckets.muted.length,
+              interested: interestedEvents.length,
+              attended: attendedEvents.length,
+            }}
             isGeminiProvider={isGeminiProvider}
             onboardingCompleted={onboardingCompleted}
-            calibrationCounts={calibrationCounts}
+            recommendation={recommendation}
             learnedTags={learnedTags}
-            artistBuckets={artistBuckets}
+            bottomPadding={listBottomPadding}
             onOpenPortraitModal={() => setPortraitModalVisible(true)}
-            onOpenTuner={openTuner}
+            onOpenTuner={handleOpenTunerChooser}
+            onSetTagOverride={setTagOverride}
+          />
+        )}
+
+        {profileTab === 'artists' && (
+          <ProfileArtistsTab
+            artistBuckets={artistBuckets}
+            bottomPadding={listBottomPadding}
             onOpenArtist={handleOpenArtist}
             onToggleArtistStatus={toggleArtistStatus}
           />
@@ -358,6 +425,7 @@ export const ProfileScreen: React.FC = () => {
             festivalArchiveSeries={festivalArchiveSeries}
             eventsById={selectorInput.eventsById}
             homeCity={selectorInput.homeLocation.city}
+            bottomPadding={listBottomPadding}
             onOpenEvent={handleOpenEvent}
             onOpenArtist={handleOpenArtist}
             onOpenVenue={handleOpenVenue}
@@ -365,26 +433,7 @@ export const ProfileScreen: React.FC = () => {
             onToggleEventIntent={toggleEventIntent}
           />
         )}
-
-        {profileTab === 'settings' && (
-          <ProfileSettingsTab
-            isSandboxProfile={isSandboxProfile}
-            radarPreferences={radarPreferences}
-            homeCity={selectorInput.homeLocation.city}
-            locationSource={locationSource}
-            exportingDebug={exportingDebug}
-            debugStatusMessage={debugStatusMessage}
-            lastDebugJson={lastDebugJson}
-            onSwitchProfileSlot={switchProfileSlot}
-            onChangeRadarPreferences={setRadarPreferences}
-            onRefreshLocation={refreshLocation}
-            onExportDebugJson={handleExportDebugJson}
-            onClearPreviewCache={handleClearPreviewCache}
-            onOpenDebugModal={() => setDebugModalVisible(true)}
-            onConfirmReset={handleConfirmReset}
-          />
-        )}
-      </ScrollView>
+      </View>
 
       {/* Modal: Tu Retrato Musical Completo */}
       <MusicalPortraitModal
@@ -395,44 +444,103 @@ export const ProfileScreen: React.FC = () => {
         onClose={() => setPortraitModalVisible(false)}
       />
 
-      {/* Modal: Debug JSON */}
+      {/* Modal: Ajustes (accesible desde la cabecera sin saturar las pestañas) */}
       <Modal
-        visible={debugModalVisible}
-        transparent
+        visible={settingsModalVisible}
         animationType="slide"
-        onRequestClose={() => setDebugModalVisible(false)}
+        presentationStyle="pageSheet"
+        onRequestClose={() => {
+          if (debugModalVisible) {
+            setDebugModalVisible(false);
+          } else {
+            handleCloseSettingsModal();
+          }
+        }}
       >
-        <View style={styles.debugModalBackdrop}>
-          <View
-            style={[
-              styles.debugModalSheet,
-              { paddingBottom: Math.max(insets.bottom, SPACING.md) },
-            ]}
-          >
-            <View style={styles.debugModalHeader}>
-              <Text style={styles.debugModalTitle}>JSON de diagnóstico</Text>
-              <Pressable
-                onPress={() => setDebugModalVisible(false)}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  pressed && profileSharedStyles.pressed,
-                ]}
-              >
-                <Ionicons name="close" size={20} color={COLORS.textMuted} />
-              </Pressable>
+        <View
+          style={[
+            styles.settingsModalRoot,
+            { paddingTop: Math.max(insets.top, SPACING.md) },
+          ]}
+        >
+          <View style={styles.settingsModalHeader}>
+            <View style={styles.settingsModalHeaderLeft}>
+              {debugModalVisible ? (
+                <Pressable
+                  onPress={() => setDebugModalVisible(false)}
+                  style={profileSharedStyles.iconBtn}
+                  accessibilityLabel="Volver a ajustes"
+                >
+                  <Ionicons
+                    name="chevron-back"
+                    size={18}
+                    color={COLORS.textMuted}
+                  />
+                </Pressable>
+              ) : (
+                <Ionicons
+                  name="options-outline"
+                  size={18}
+                  color="#D8CEFF"
+                />
+              )}
+              <Text style={styles.settingsModalTitle}>
+                {debugModalVisible ? 'JSON de diagnóstico' : 'Ajustes del Radar'}
+              </Text>
             </View>
-            <Text style={styles.debugModalHint}>
-              Mantén pulsado sobre el texto para seleccionar todo y copiarlo.
-            </Text>
-            <TextInput
-              value={lastDebugJson ?? ''}
-              multiline
-              editable={false}
-              selectTextOnFocus
-              scrollEnabled
-              style={styles.debugModalInput}
-            />
+            <Pressable
+              onPress={handleCloseSettingsModal}
+              style={profileSharedStyles.iconBtn}
+              accessibilityLabel="Cerrar ajustes"
+            >
+              <Ionicons name="close" size={20} color={COLORS.textMuted} />
+            </Pressable>
           </View>
+
+          {debugModalVisible ? (
+            <View
+              style={[
+                styles.debugInlineBody,
+                { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
+              ]}
+            >
+              <Text style={styles.debugModalHint}>
+                Mantén pulsado sobre el texto para seleccionar todo y copiarlo.
+              </Text>
+              <TextInput
+                value={lastDebugJson ?? ''}
+                multiline
+                editable={false}
+                selectTextOnFocus
+                scrollEnabled
+                style={styles.debugModalInput}
+              />
+            </View>
+          ) : (
+            <ScrollView
+              contentContainerStyle={[
+                styles.settingsModalScroll,
+                { paddingBottom: Math.max(insets.bottom, SPACING.xl) },
+              ]}
+            >
+              <ProfileSettingsTab
+                isSandboxProfile={isSandboxProfile}
+                radarPreferences={radarPreferences}
+                homeCity={selectorInput.homeLocation.city}
+                locationSource={locationSource}
+                exportingDebug={exportingDebug}
+                debugStatusMessage={debugStatusMessage}
+                lastDebugJson={lastDebugJson}
+                onSwitchProfileSlot={handleSwitchProfileSlotFromSettings}
+                onChangeRadarPreferences={setRadarPreferences}
+                onRefreshLocation={refreshLocation}
+                onExportDebugJson={handleExportDebugJson}
+                onClearPreviewCache={handleClearPreviewCache}
+                onOpenDebugModal={() => setDebugModalVisible(true)}
+                onConfirmReset={handleConfirmReset}
+              />
+            </ScrollView>
+          )}
         </View>
       </Modal>
     </View>
@@ -477,13 +585,37 @@ const ProfileTabButton: React.FC<ProfileTabButtonProps> = ({
 );
 
 const styles = StyleSheet.create({
-  safeArea: {
+  container: {
     flex: 1,
     backgroundColor: COLORS.bg,
   },
-  scrollContent: {
-    paddingHorizontal: SPACING.lg,
-    gap: SPACING.md,
+  headerSettingsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  headerSettingsLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  fixedHeader: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.xs,
+    gap: SPACING.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  body: {
+    flex: 1,
   },
   sandboxBanner: {
     flexDirection: 'row',
@@ -494,70 +626,33 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.wouldGo,
     borderRadius: RADIUS.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
   },
   sandboxBannerLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-  },
-  sandboxBannerTextCol: {
-    flex: 1,
-    gap: 1,
+    gap: 7,
   },
   sandboxBannerTitle: {
-    fontSize: 13,
-    fontWeight: '800',
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
     color: COLORS.wouldGo,
   },
-  sandboxBannerSub: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-  },
   sandboxSwitchBtn: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.wouldGo,
   },
   sandboxSwitchBtnText: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
     color: COLORS.wouldGo,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    fontWeight: '600',
-  },
-  levelCompactBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accentSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.4)',
-  },
-  levelCompactBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#D8CEFF',
   },
   profileTabsBar: {
     flexDirection: 'row',
@@ -574,7 +669,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 9,
+    paddingVertical: 8,
     paddingHorizontal: 6,
     borderRadius: RADIUS.sm,
   },
@@ -592,43 +687,51 @@ const styles = StyleSheet.create({
     color: '#EDE7FF',
     fontWeight: '700',
   },
-  debugModalBackdrop: {
+  settingsModalRoot: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    justifyContent: 'flex-end',
+    backgroundColor: COLORS.bg,
   },
-  debugModalSheet: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
-    padding: SPACING.lg,
-    gap: SPACING.sm,
-    maxHeight: '82%',
-  },
-  debugModalHeader: {
+  settingsModalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  debugModalTitle: {
-    fontSize: 16,
+  settingsModalHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  settingsModalTitle: {
+    fontSize: 18,
     fontWeight: '800',
     color: COLORS.text,
+  },
+  settingsModalScroll: {
+    padding: SPACING.lg,
+    gap: SPACING.md,
+  },
+  debugInlineBody: {
+    flex: 1,
+    padding: SPACING.lg,
+    gap: SPACING.sm,
   },
   debugModalHint: {
     fontSize: 12,
     color: COLORS.textMuted,
   },
   debugModalInput: {
-    backgroundColor: COLORS.bg,
+    flex: 1,
+    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: SPACING.md,
     color: COLORS.text,
     fontSize: 11,
-    minHeight: 260,
-    maxHeight: 420,
     textAlignVertical: 'top',
   },
 });

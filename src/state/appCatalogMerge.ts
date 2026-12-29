@@ -14,6 +14,7 @@ import type {
   OnboardingProfile,
   PersistedUserOverrides,
   ProfileSlot,
+  TagPreferenceOverride,
   Venue,
 } from '../types';
 import { getTodayDateKey } from '../utils/format';
@@ -56,6 +57,7 @@ export function createEmptyOverrides(): PersistedUserOverrides {
     onboardingProfile: createEmptyOnboardingProfile(),
     tunerRoundIndex: 0,
     radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
+    tagOverrides: {},
     radarTourSeen: false,
   };
 }
@@ -754,7 +756,8 @@ export function mergeSeedWithOverridesAndIndices(
         existing.status,
         statusOverride ?? addedArtist.status
       );
-      const nextTags = mergeArtistTags(existing.tags, addedArtist.tags);
+      const nextTags =
+        existing.tags.length > 0 ? existing.tags : addedArtist.tags;
       const nextSimilar =
         existing.similarArtists && existing.similarArtists.length > 0
           ? existing.similarArtists
@@ -910,6 +913,15 @@ export function hydrateOverridesPayload(
     }
   }
 
+  const hydratedTagOverrides: Record<string, TagPreferenceOverride> = {};
+  if (parsed.tagOverrides && typeof parsed.tagOverrides === 'object') {
+    for (const [key, val] of Object.entries(parsed.tagOverrides)) {
+      if (val === 'neutral' || val === 'muted') {
+        hydratedTagOverrides[key] = val;
+      }
+    }
+  }
+
   return {
     schemaVersion: OVERRIDES_SCHEMA_VERSION,
     artistStatuses: parsed.artistStatuses ?? base.artistStatuses,
@@ -940,6 +952,7 @@ export function hydrateOverridesPayload(
           ...parsed.radarPreferences,
         }
       : { ...DEFAULT_RADAR_PREFERENCES },
+    tagOverrides: hydratedTagOverrides,
     // Existing already-onboarded profiles skip the first-time tour; fresh profiles see it after onboarding
     radarTourSeen:
       typeof parsed.radarTourSeen === 'boolean'

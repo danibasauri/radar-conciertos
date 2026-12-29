@@ -21,14 +21,23 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
   onChange,
   compact = false,
 }) => {
-  const [loveBurstKey, setLoveBurstKey] = useState(0);
+  const [sparkState, setSparkState] = useState<{ key: number; color: string }>({
+    key: 0,
+    color: COLORS.love,
+  });
+  const [popTriggerKey, setPopTriggerKey] = useState(0);
   const prevStatusRef = useRef<ArtistStatus>(status);
 
   useEffect(() => {
-    if (status === 'love' && prevStatusRef.current !== 'love') {
-      setLoveBurstKey((k) => k + 1);
-    }
+    const prev = prevStatusRef.current;
     prevStatusRef.current = status;
+    if (status === 'love' && prev !== 'love') {
+      setSparkState((s) => ({ key: s.key + 1, color: COLORS.love }));
+      setPopTriggerKey((k) => k + 1);
+    } else if (status === 'like' && prev !== 'like') {
+      setSparkState((s) => ({ key: s.key + 1, color: COLORS.like }));
+      setPopTriggerKey((k) => k + 1);
+    }
   }, [status]);
 
   const isMuted = status === 'muted';
@@ -122,14 +131,14 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
             : 'Me gusta'
         }
       >
-        <PopScale active={isPositive}>
+        <PopScale active={isPositive} triggerKey={popTriggerKey}>
           <Ionicons
             name={positiveIcon}
             size={compact ? 14 : 16}
             color={positiveColor}
           />
         </PopScale>
-        <MicroSparkBurst burstKey={loveBurstKey} color={COLORS.love} />
+        <MicroSparkBurst burstKey={sparkState.key} color={sparkState.color} />
         <Text
           style={[
             styles.label,

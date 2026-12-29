@@ -14,9 +14,12 @@ import {
   type ArtistEnrichmentStats,
 } from './lib/enrichment/enrichArtists';
 import { loadLocalEnv } from './lib/env';
-import { RADAR_BOT_USER_AGENT } from './lib/http';
+import { fetchWithRetry, RADAR_BOT_USER_AGENT } from './lib/http';
 import {
+  computeFeedDiff,
   computeFeedQualityMetrics,
+  formatFeedDiffMarkdown,
+  formatFeedDiffReport,
   formatQualityReport,
   validateEventsFeedPayload,
   type ProviderRunSummary,
@@ -38,6 +41,7 @@ interface CliOptions {
   fullSimilar: boolean;
   sourceFilter: Set<string> | null;
   reportPath: string | null;
+  compareUrl: string | null;
 }
 
 function parseCliArgs(argv: string[]): CliOptions {
@@ -53,6 +57,7 @@ function parseCliArgs(argv: string[]): CliOptions {
     fullSimilar: false,
     sourceFilter: null,
     reportPath: null,
+    compareUrl: null,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -78,6 +83,9 @@ function parseCliArgs(argv: string[]): CliOptions {
       i += 1;
     } else if (arg === '--report' && argv[i + 1]) {
       options.reportPath = path.resolve(process.cwd(), argv[i + 1]);
+      i += 1;
+    } else if (arg === '--compare-url' && argv[i + 1]) {
+      options.compareUrl = argv[i + 1].trim();
       i += 1;
     } else if (arg === '--sources' && argv[i + 1]) {
       options.sourceFilter = new Set(
@@ -205,10 +213,55 @@ async function runProviders(
   return { snapshots, summaries };
 }
 
+async function loadBaselineFeed(options: CliOptions): Promise<{
+  payload: EventsFeedPayload;
+  label: string;
+} | null> {
+  if (options.compareUrl && /^https?:\/\//i.test(options.compareUrl)) {
+    try {
+      const response = await fetchWithRetry(options.compareUrl, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        userAgent: RADAR_BOT_USER_AGENT,
+        timeoutMs: 12_000,
+        maxRetries: 1,
+      });
+      if (response.ok) {
+        const remote = (await response.json()) as EventsFeedPayload;
+        if (remote && Array.isArray(remote.events) && remote.events.length > 0) {
+          return { payload: remote, label: options.compareUrl };
+        }
+      }
+    } catch {
+      // Fall back to local file on disk
+    }
+  }
+
+  if (fs.existsSync(options.outputPath)) {
+    try {
+      const local = JSON.parse(
+        fs.readFileSync(options.outputPath, 'utf8')
+      ) as EventsFeedPayload;
+      if (local && Array.isArray(local.events)) {
+        return {
+          payload: local,
+          label: path.relative(process.cwd(), options.outputPath) || options.outputPath,
+        };
+      }
+    } catch {
+      // Ignore unreadable previous feed file
+    }
+  }
+
+  return null;
+}
+
 async function main(): Promise<void> {
   loadLocalEnv();
   const options = parseCliArgs(process.argv.slice(2));
   const now = new Date();
+
+  const baseline = await loadBaselineFeed(options);
 
   const providers = createConfiguredProviders(options);
   const { snapshots, summaries } = await runProviders(
@@ -231,24 +284,17 @@ async function main(): Promise<void> {
   // Preserve still-upcoming events from the previous feed for any provider or venues_json
   // sub-source that failed, was skipped (e.g. missing CI secret), or got WAF-blocked.
   let effectiveSnapshots = snapshots;
-  if (!options.sourceFilter && fs.existsSync(options.outputPath)) {
-    try {
-      const previousPayload = JSON.parse(
-        fs.readFileSync(options.outputPath, 'utf8')
-      ) as EventsFeedPayload;
-      const fallback = applyPreviousFeedFallback({
-        freshSnapshots: snapshots,
-        previousPayload,
-        now,
-      });
-      effectiveSnapshots = fallback.snapshots;
-      for (const [key, count] of Object.entries(fallback.preservedByKey)) {
-        console.warn(
-          `[build-feed] [fallback] Preserved ${count} upcoming event(s) from previous feed for "${key}" (returned 0 in this run).`
-        );
-      }
-    } catch {
-      // Ignore unreadable previous feed file
+  if (!options.sourceFilter && baseline) {
+    const fallback = applyPreviousFeedFallback({
+      freshSnapshots: snapshots,
+      previousPayload: baseline.payload,
+      now,
+    });
+    effectiveSnapshots = fallback.snapshots;
+    for (const [key, count] of Object.entries(fallback.preservedByKey)) {
+      console.warn(
+        `[build-feed] [fallback] Preserved ${count} upcoming event(s) from previous feed for "${key}" (returned 0 in this run).`
+      );
     }
   }
 
@@ -298,6 +344,24 @@ async function main(): Promise<void> {
         `${enrichmentStats.artistsWithSimilarAfter}/${enrichmentStats.totalArtists} with similar graph ` +
         `(cache hits=${enrichmentStats.cacheHits}, skiddle=${enrichmentStats.skiddleHarvested}, itunes=${enrichmentStats.itunesMatches}, deezer=${enrichmentStats.deezerMatches}, gemini=${enrichmentStats.geminiEnriched}, similarDeezer=${enrichmentStats.similarDeezerEnriched}, similarGemini=${enrichmentStats.similarGeminiEnriched}, cache size=${enrichmentStats.cacheTotalEntries}, ${enrichmentStats.durationMs}ms)`
     );
+  }
+
+  if (baseline) {
+    const diff = computeFeedDiff({
+      previousPayload: baseline.payload,
+      nextPayload: finalPayload,
+      baselineLabel: baseline.label,
+      now,
+    });
+    console.log(formatFeedDiffReport(diff, { verbose: options.verbose }));
+    const summaryFile = process.env.GITHUB_STEP_SUMMARY?.trim();
+    if (summaryFile) {
+      try {
+        fs.appendFileSync(summaryFile, `${formatFeedDiffMarkdown(diff)}\n`, 'utf8');
+      } catch {
+        // Non-fatal if CI summary path is not writable
+      }
+    }
   }
 
   if (!validation.valid) {

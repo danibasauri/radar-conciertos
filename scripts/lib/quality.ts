@@ -2,7 +2,10 @@ import {
   areArtistLabelsEquivalent,
   type DeduplicationResult,
 } from '../../src/adapters/shared/deduplication';
-import { normalizeText } from '../../src/adapters/shared/normalization';
+import {
+  isUpcomingOrToday,
+  normalizeText,
+} from '../../src/adapters/shared/normalization';
 import type {
   Event,
   EventKind,
@@ -545,6 +548,296 @@ export function formatQualityReport(
   }
 
   lines.push('==============================================');
+  lines.push('');
+  return lines.join('\n');
+}
+
+export interface FeedDiffSampleEvent {
+  id: string;
+  dateKey: string;
+  title: string;
+  venueName: string;
+  municipality: string;
+  kind: EventKind;
+}
+
+export interface FeedDiffBucket {
+  key: string;
+  prevCount: number;
+  nextCount: number;
+  addedCount: number;
+  removedPastCount: number;
+  removedUpcomingCount: number;
+  sampleAdded: FeedDiffSampleEvent[];
+}
+
+export interface FeedDiffSummary {
+  baselineLabel: string;
+  baselineGeneratedAt: string | null;
+  nextGeneratedAt: string;
+  prevTotal: number;
+  nextTotal: number;
+  addedTotal: number;
+  removedPastTotal: number;
+  removedUpcomingTotal: number;
+  byProvider: FeedDiffBucket[];
+  byVenuesSubsource: FeedDiffBucket[];
+}
+
+const VENUE_SUBSOURCE_LABELS: Array<{ prefix: string; label: string }> = [
+  { prefix: 'vn-kafe-antzokia-', label: 'kafe-antzokia' },
+  { prefix: 'vn-stereorocks-', label: 'stereorocks' },
+  { prefix: 'vn-santana27-', label: 'santana27' },
+  { prefix: 'vn-fever-', label: 'fever' },
+  { prefix: 'vn-dabadaba-', label: 'dabadaba' },
+  { prefix: 'vn-jimmyjazz-', label: 'jimmyjazz' },
+  { prefix: 'vn-zentral-', label: 'zentral' },
+  { prefix: 'vn-atabal-', label: 'atabal' },
+  { prefix: 'vn-whan-', label: 'whan-lumiere' },
+  { prefix: 'vn-planomato-', label: 'planomato' },
+  { prefix: 'vn-noiz-', label: 'noiz-agenda' },
+  { prefix: 'vn-club-', label: 'bilbao-clubs' },
+  { prefix: 'vn-lumiere-', label: 'lumiere-cache' },
+  { prefix: 'vn-dantz-', label: 'dantz' },
+  { prefix: 'vn-lasttour-', label: 'lasttour' },
+  { prefix: 'vn-primaveratours-', label: 'primaveratours' },
+];
+
+function getVenuesSubsourceKey(event: Event): string | null {
+  if (event.source !== 'venues_json') return null;
+  for (const item of VENUE_SUBSOURCE_LABELS) {
+    if (event.id.startsWith(item.prefix)) return item.label;
+  }
+  return 'other-venues';
+}
+
+function eventSemanticKey(event: Event): string {
+  const dateKey = event.startsAt.slice(0, 10);
+  const primary = normalizeText(event.lineup[0]?.artistName ?? event.title);
+  return `${dateKey}::${event.venueId}::${primary}`;
+}
+
+function toSampleEvent(event: Event): FeedDiffSampleEvent {
+  return {
+    id: event.id,
+    dateKey: event.startsAt.slice(0, 10),
+    title: event.title,
+    venueName: event.venueName ?? event.venueId,
+    municipality: event.municipality ?? '',
+    kind: event.kind,
+  };
+}
+
+/**
+ * Computes a daily per-provider (and per-`venues_json` sub-source) diff between
+ * the previous feed and the newly generated feed, matching events by ID or
+ * semantic identity (`date + venueId + primaryArtist`) to avoid false churn.
+ */
+export function computeFeedDiff(params: {
+  previousPayload: EventsFeedPayload;
+  nextPayload: EventsFeedPayload;
+  baselineLabel: string;
+  now?: Date;
+}): FeedDiffSummary {
+  const { previousPayload, nextPayload, baselineLabel } = params;
+  const now = params.now ?? new Date();
+  const prevEvents = previousPayload.events ?? [];
+  const nextEvents = nextPayload.events ?? [];
+
+  const prevIds = new Set(prevEvents.map((e) => e.id));
+  const prevSemanticKeys = new Set(prevEvents.map(eventSemanticKey));
+  const nextIds = new Set(nextEvents.map((e) => e.id));
+  const nextSemanticKeys = new Set(nextEvents.map(eventSemanticKey));
+
+  const providerMap = new Map<string, FeedDiffBucket>();
+  const subsourceMap = new Map<string, FeedDiffBucket>();
+
+  const getBucket = (map: Map<string, FeedDiffBucket>, key: string): FeedDiffBucket => {
+    let bucket = map.get(key);
+    if (!bucket) {
+      bucket = {
+        key,
+        prevCount: 0,
+        nextCount: 0,
+        addedCount: 0,
+        removedPastCount: 0,
+        removedUpcomingCount: 0,
+        sampleAdded: [],
+      };
+      map.set(key, bucket);
+    }
+    return bucket;
+  };
+
+  let removedPastTotal = 0;
+  let removedUpcomingTotal = 0;
+
+  for (const prev of prevEvents) {
+    const pBucket = getBucket(providerMap, prev.source);
+    pBucket.prevCount += 1;
+    const subKey = getVenuesSubsourceKey(prev);
+    const sBucket = subKey ? getBucket(subsourceMap, subKey) : null;
+    if (sBucket) sBucket.prevCount += 1;
+
+    const stillPresent =
+      nextIds.has(prev.id) || nextSemanticKeys.has(eventSemanticKey(prev));
+    if (!stillPresent) {
+      const isPast = !isUpcomingOrToday(prev.endsAt ?? prev.startsAt, now);
+      if (isPast) {
+        removedPastTotal += 1;
+        pBucket.removedPastCount += 1;
+        if (sBucket) sBucket.removedPastCount += 1;
+      } else {
+        removedUpcomingTotal += 1;
+        pBucket.removedUpcomingCount += 1;
+        if (sBucket) sBucket.removedUpcomingCount += 1;
+      }
+    }
+  }
+
+  let addedTotal = 0;
+  for (const next of nextEvents) {
+    const pBucket = getBucket(providerMap, next.source);
+    pBucket.nextCount += 1;
+    const subKey = getVenuesSubsourceKey(next);
+    const sBucket = subKey ? getBucket(subsourceMap, subKey) : null;
+    if (sBucket) sBucket.nextCount += 1;
+
+    const wasPresent =
+      prevIds.has(next.id) || prevSemanticKeys.has(eventSemanticKey(next));
+    if (!wasPresent) {
+      addedTotal += 1;
+      pBucket.addedCount += 1;
+      if (pBucket.sampleAdded.length < 5) {
+        pBucket.sampleAdded.push(toSampleEvent(next));
+      }
+      if (sBucket) {
+        sBucket.addedCount += 1;
+        if (sBucket.sampleAdded.length < 3) {
+          sBucket.sampleAdded.push(toSampleEvent(next));
+        }
+      }
+    }
+  }
+
+  const sortBuckets = (a: FeedDiffBucket, b: FeedDiffBucket) =>
+    b.addedCount - a.addedCount || b.nextCount - a.nextCount || a.key.localeCompare(b.key);
+
+  return {
+    baselineLabel,
+    baselineGeneratedAt: previousPayload.generatedAt ?? null,
+    nextGeneratedAt: nextPayload.generatedAt,
+    prevTotal: prevEvents.length,
+    nextTotal: nextEvents.length,
+    addedTotal,
+    removedPastTotal,
+    removedUpcomingTotal,
+    byProvider: Array.from(providerMap.values()).sort(sortBuckets),
+    byVenuesSubsource: Array.from(subsourceMap.values()).sort(sortBuckets),
+  };
+}
+
+export function formatFeedDiffReport(
+  diff: FeedDiffSummary,
+  options?: { verbose?: boolean }
+): string {
+  const lines: string[] = [];
+  const netDelta = diff.nextTotal - diff.prevTotal;
+  const netStr = netDelta >= 0 ? `+${netDelta}` : String(netDelta);
+  const baselineDate = diff.baselineGeneratedAt
+    ? diff.baselineGeneratedAt.slice(0, 16).replace('T', ' ') + 'Z'
+    : 'unknown';
+
+  lines.push('=== Daily Feed Diff ===');
+  lines.push(`Baseline : ${diff.baselineLabel} (${baselineDate})`);
+  lines.push(
+    `Total    : ${diff.prevTotal} -> ${diff.nextTotal} (${netStr}) | +${diff.addedTotal} nuevos, -${diff.removedPastTotal} pasados, -${diff.removedUpcomingTotal} retirados`
+  );
+  lines.push('');
+  lines.push('Por provider:');
+  for (const b of diff.byProvider) {
+    lines.push(
+      `  - ${b.key.padEnd(16)} ${String(b.prevCount).padStart(4)} -> ${String(b.nextCount).padStart(4)} | +${String(b.addedCount).padStart(3)} nuevos | -${b.removedPastCount} pasados, -${b.removedUpcomingCount} retirados`
+    );
+  }
+
+  const activeSubs = diff.byVenuesSubsource.filter(
+    (s) => s.addedCount > 0 || s.removedUpcomingCount > 0 || s.nextCount > 0
+  );
+  if (activeSubs.length > 0) {
+    lines.push('');
+    lines.push('Desglose venues_json:');
+    for (const s of activeSubs) {
+      lines.push(
+        `  - ${s.key.padEnd(16)} ${String(s.prevCount).padStart(4)} -> ${String(s.nextCount).padStart(4)} | +${String(s.addedCount).padStart(3)} nuevos`
+      );
+    }
+  }
+
+  if (options?.verbose && diff.addedTotal > 0) {
+    lines.push('');
+    lines.push('Muestra de novedades:');
+    for (const b of diff.byProvider) {
+      if (b.sampleAdded.length === 0) continue;
+      lines.push(`  [${b.key}] (+${b.addedCount})`);
+      for (const s of b.sampleAdded.slice(0, 4)) {
+        const place = s.municipality ? `${s.venueName} (${s.municipality})` : s.venueName;
+        lines.push(`    + ${s.dateKey} · ${s.title} @ ${place}`);
+      }
+    }
+  }
+
+  lines.push('=======================');
+  lines.push('');
+  return lines.join('\n');
+}
+
+export function formatFeedDiffMarkdown(diff: FeedDiffSummary): string {
+  const netDelta = diff.nextTotal - diff.prevTotal;
+  const netStr = netDelta >= 0 ? `+${netDelta}` : String(netDelta);
+  const lines: string[] = [];
+
+  lines.push('## Radar Conciertos · Daily Feed Diff');
+  lines.push('');
+  lines.push(
+    `**Total:** ${diff.prevTotal} → **${diff.nextTotal}** (${netStr}) · **+${diff.addedTotal}** nuevos · -${diff.removedPastTotal} pasados · -${diff.removedUpcomingTotal} retirados`
+  );
+  lines.push(
+    `_Baseline: ${diff.baselineLabel}${diff.baselineGeneratedAt ? ` (${diff.baselineGeneratedAt.slice(0, 16).replace('T', ' ')}Z)` : ''}_`
+  );
+  lines.push('');
+  lines.push('| Provider | Antes | Ahora | +Nuevos | -Pasados | -Retirados |');
+  lines.push('| --- | ---: | ---: | ---: | ---: | ---: |');
+  for (const b of diff.byProvider) {
+    lines.push(
+      `| \`${b.key}\` | ${b.prevCount} | ${b.nextCount} | **+${b.addedCount}** | ${b.removedPastCount} | ${b.removedUpcomingCount} |`
+    );
+  }
+
+  const changedSubs = diff.byVenuesSubsource.filter((s) => s.addedCount > 0 || s.nextCount > 0);
+  if (changedSubs.length > 0) {
+    lines.push('');
+    lines.push('### Desglose `venues_json`');
+    lines.push('| Fuente | Antes | Ahora | +Nuevos |');
+    lines.push('| --- | ---: | ---: | ---: |');
+    for (const s of changedSubs) {
+      lines.push(`| \`${s.key}\` | ${s.prevCount} | ${s.nextCount} | **+${s.addedCount}** |`);
+    }
+  }
+
+  const withSamples = diff.byProvider.filter((b) => b.sampleAdded.length > 0);
+  if (withSamples.length > 0) {
+    lines.push('');
+    lines.push('### Muestra de novedades');
+    for (const b of withSamples) {
+      lines.push(`- **${b.key}** (+${b.addedCount}):`);
+      for (const s of b.sampleAdded.slice(0, 4)) {
+        const place = s.municipality ? `${s.venueName} (${s.municipality})` : s.venueName;
+        lines.push(`  - \`${s.dateKey}\` **${s.title}** @ ${place}`);
+      }
+    }
+  }
+
   lines.push('');
   return lines.join('\n');
 }

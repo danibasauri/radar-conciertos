@@ -21,6 +21,7 @@ import type {
   ProfileSlot,
   RadarPreferences,
   ScoringWeights,
+  TagPreferenceOverride,
   TunerLaunchMode,
   UserLocation,
   Venue,
@@ -31,7 +32,10 @@ import {
   saveLocalSimilarCache,
 } from '../utils/deezerSimilar';
 import {
+  consumeFirstActionToast,
   hydrateFeedbackPreferences,
+  seedFirstActionToasts,
+  showMilestoneBanner,
   triggerInteractionFeedback,
   triggerLevelUpCelebration,
 } from '../utils/feedback';
@@ -165,6 +169,11 @@ export const AppStateProvider: React.FC<{
 
   // Milestone toast level tracker
   const lastKnownRadarLevelRef = useRef<number | null>(null);
+  const lastKnownCountsRef = useRef<{
+    love: number;
+    like: number;
+    muted: number;
+  } | null>(null);
   const levelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Background Deezer /related enrichment refs
@@ -374,8 +383,30 @@ export const AppStateProvider: React.FC<{
         });
         if (lastKnownRadarLevelRef.current === null) {
           lastKnownRadarLevelRef.current = info.level;
+          lastKnownCountsRef.current = {
+            love: info.stats.loveCount,
+            like: info.stats.likeCount,
+            muted: info.stats.mutedCount,
+          };
+          seedFirstActionToasts({
+            like: info.stats.likeCount > 0 || info.stats.loveCount > 0,
+            love: info.stats.loveCount > 0,
+            muted: info.stats.mutedCount > 0,
+            play: curUser.onboardingCompleted,
+          });
           return;
         }
+        const prevCounts = lastKnownCountsRef.current ?? {
+          love: info.stats.loveCount,
+          like: info.stats.likeCount,
+          muted: info.stats.mutedCount,
+        };
+        lastKnownCountsRef.current = {
+          love: info.stats.loveCount,
+          like: info.stats.likeCount,
+          muted: info.stats.mutedCount,
+        };
+
         if (info.level > lastKnownRadarLevelRef.current) {
           lastKnownRadarLevelRef.current = info.level;
           triggerLevelUpCelebration(
@@ -383,8 +414,46 @@ export const AppStateProvider: React.FC<{
             info.title,
             info.latestUnlockedTrait?.summary
           );
-        } else if (info.level < lastKnownRadarLevelRef.current) {
-          lastKnownRadarLevelRef.current = info.level;
+        } else {
+          if (info.level < lastKnownRadarLevelRef.current) {
+            lastKnownRadarLevelRef.current = info.level;
+          }
+          // Once-only educational toasts for 1st 👍, 1st ❤️, and 1st 👎 (never repeat on untoggle/retoggle)
+          if (
+            prevCounts.love === 0 &&
+            info.stats.loveCount >= 1 &&
+            consumeFirstActionToast('love')
+          ) {
+            showMilestoneBanner(
+              '¡Primer ❤️ Love!',
+              'Peso máximo: destacará arriba del todo, incluso en festivales o conciertos lejanos',
+              'love',
+              { size: 'compact', durationMs: 4_000 }
+            );
+          } else if (
+            prevCounts.muted === 0 &&
+            info.stats.mutedCount >= 1 &&
+            consumeFirstActionToast('muted')
+          ) {
+            showMilestoneBanner(
+              '¡Primer 👎 Descarte!',
+              'Ocultamos a este artista y aprendemos qué escenas apartar de tu agenda',
+              'accent',
+              { size: 'compact', durationMs: 3_800 }
+            );
+          } else if (
+            prevCounts.like === 0 &&
+            prevCounts.love === 0 &&
+            info.stats.likeCount >= 1 &&
+            consumeFirstActionToast('like')
+          ) {
+            showMilestoneBanner(
+              '¡Primer 👍 Like!',
+              'Sus conciertos y artistas afines subirán más arriba en tu Radar',
+              'going',
+              { size: 'compact', durationMs: 3_800 }
+            );
+          }
         }
       }, 40);
     };
@@ -692,6 +761,7 @@ export const AppStateProvider: React.FC<{
       // Reset change-tracking refs so switching profiles never fires fake toasts or writes
       lastPersistedOverridesRef.current = targetOverrides;
       lastKnownRadarLevelRef.current = null;
+      lastKnownCountsRef.current = null;
 
       if (lastBundleRef.current) {
         store.dispatch({
@@ -713,6 +783,13 @@ export const AppStateProvider: React.FC<{
     [store]
   );
 
+  const setTagOverride = useCallback(
+    (tag: string, override: TagPreferenceOverride | null) => {
+      store.dispatch({ type: 'SET_TAG_OVERRIDE', tag, override });
+    },
+    [store]
+  );
+
   const setTunerRoundIndex = useCallback(
     (roundIndex: number) => {
       store.dispatch({ type: 'SET_TUNER_ROUND', roundIndex });
@@ -725,7 +802,7 @@ export const AppStateProvider: React.FC<{
       store.dispatch({
         type: 'SET_TUNER_VISIBLE',
         visible: true,
-        mode: mode ?? 'affinity',
+        mode,
       });
     },
     [store]
@@ -760,6 +837,8 @@ export const AppStateProvider: React.FC<{
         ]);
       }
       lastKnownRadarLevelRef.current = 0;
+      lastKnownCountsRef.current = { love: 0, like: 0, muted: 0 };
+      seedFirstActionToasts({ like: false, love: false, muted: false, play: false });
       if (lastBundleRef.current) {
         store.dispatch({
           type: 'RESET_OVERRIDES',
@@ -783,6 +862,7 @@ export const AppStateProvider: React.FC<{
       setRadarPreferences,
       switchProfileSlot,
       toggleDislikedStyleTag,
+      setTagOverride,
       setTunerRoundIndex,
       openTuner,
       closeTuner,
@@ -803,6 +883,7 @@ export const AppStateProvider: React.FC<{
       setRadarPreferences,
       switchProfileSlot,
       toggleDislikedStyleTag,
+      setTagOverride,
       setTunerRoundIndex,
       openTuner,
       closeTuner,

@@ -42,7 +42,11 @@ export const MilestoneToast: React.FC<MilestoneToastProps> = ({
     anim.setValue(0);
 
     const isLarge = banner.size === 'large';
-    const holdMs = isLarge ? 4_200 : 2_000;
+    const holdMs = banner.durationMs
+      ? Math.max(1_200, banner.durationMs - 400)
+      : isLarge
+      ? 4_200
+      : 2_200;
 
     const sequence = Animated.sequence([
       Animated.spring(anim, {
@@ -146,7 +150,7 @@ export const MilestoneToast: React.FC<MilestoneToastProps> = ({
             {banner.subtitle && (
               <Text
                 style={isLarge ? styles.subtitleLarge : styles.subtitleCompact}
-                numberOfLines={isLarge ? 3 : 2}
+                numberOfLines={3}
               >
                 {banner.subtitle}
               </Text>

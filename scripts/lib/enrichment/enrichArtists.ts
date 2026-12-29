@@ -907,14 +907,23 @@ export async function enrichFeedArtists(
         cache.updatedAt = nowIso;
         writeArtistsCache(cachePath, cache);
         cacheDirty = false;
+      }
+
+      if (processedSimilar % 250 === 0 && processedSimilar < cappedSimilar.length) {
         options?.onProgress?.(
-          `[similar] checkpoint ${idx + 1}/${cappedSimilar.length} (deezerHits=${similarDeezerEnriched})`
+          `[similar] progress ${idx + 1}/${cappedSimilar.length} (deezerHits=${similarDeezerEnriched})`
         );
       }
 
       if (idx + 1 < cappedSimilar.length && similarDelayMs > 0) {
         await new Promise((resolve) => setTimeout(resolve, similarDelayMs));
       }
+    }
+
+    if (processedSimilar > 0) {
+      options?.onProgress?.(
+        `[similar] Finished Deezer /related pass: checked=${processedSimilar}/${cappedSimilar.length}, deezerHits=${similarDeezerEnriched}`
+      );
     }
   }
 

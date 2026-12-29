@@ -10,6 +10,7 @@ import type {
   ProfileSlot,
   RadarPreferences,
   ScoringWeights,
+  TagPreferenceOverride,
   TunerLaunchMode,
   TunerSeedOption,
   UserLocation,
@@ -60,7 +61,7 @@ export interface AppDerivedIndices {
 export interface AppUiSnapshot {
   readonly ready: boolean;
   readonly tunerModalVisible: boolean;
-  readonly tunerInitialMode: TunerLaunchMode;
+  readonly tunerInitialMode: TunerLaunchMode | null;
   readonly locationLoading: boolean;
 }
 
@@ -86,6 +87,7 @@ export interface AppUserSnapshot {
   readonly locationSource: 'gps' | 'fallback';
   readonly radarPreferences: RadarPreferences;
   readonly scoringWeights: ScoringWeights;
+  readonly tagOverrides: Record<string, TagPreferenceOverride>;
   readonly onboardingCompleted: boolean;
   readonly radarTourSeen: boolean;
   readonly selectedSeeds: string[];
@@ -109,12 +111,13 @@ export interface AppState {
   activeProfileSlot: ProfileSlot;
   radarPreferences: RadarPreferences;
   scoringWeights: ScoringWeights;
+  tagOverrides: Record<string, TagPreferenceOverride>;
   onboardingCompleted: boolean;
   radarTourSeen: boolean;
   selectedSeeds: string[];
   onboardingProfile: OnboardingProfile;
   tunerRoundIndex: number;
-  tunerInitialMode: TunerLaunchMode;
+  tunerInitialMode: TunerLaunchMode | null;
   tunerModalVisible: boolean;
   overrides: PersistedUserOverrides;
 }
@@ -164,6 +167,7 @@ export interface AppActions {
     options?: { openOnboardingIfEmpty?: boolean }
   ) => Promise<void>;
   toggleDislikedStyleTag: (tag: string) => void;
+  setTagOverride: (tag: string, override: TagPreferenceOverride | null) => void;
   setTunerRoundIndex: (roundIndex: number) => void;
   openTuner: (mode?: TunerLaunchMode) => void;
   closeTuner: () => void;
@@ -208,6 +212,11 @@ export type AppAction =
   | { type: 'TOGGLE_EVENT_INTENT'; eventId: string; intent: EventIntent }
   | { type: 'SET_ONBOARDING_PROFILE'; profile: OnboardingProfile }
   | { type: 'TOGGLE_DISLIKED_STYLE_TAG'; tag: string }
+  | {
+      type: 'SET_TAG_OVERRIDE';
+      tag: string;
+      override: TagPreferenceOverride | null;
+    }
   | { type: 'SET_TUNER_ROUND'; roundIndex: number }
   | { type: 'SET_TUNER_VISIBLE'; visible: boolean; mode?: TunerLaunchMode }
   | { type: 'REFRESH_FEED'; bundle: RawSeedBundle; todayKey?: string }

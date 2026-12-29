@@ -22,6 +22,30 @@ import {
   isSearchGroundingEnabled,
 } from '../geminiGrounding';
 import { fetchWithRetry, sleep } from '../http';
+import {
+  ATABAL_CONCERTS_URL,
+  DEFAULT_BILBAO_CLUBS_CACHE_PATH,
+  FEVER_BILBAO_URL,
+  JIMMY_JAZZ_WP_API_URL,
+  mapBilbaoClubsCacheEvents,
+  NOIZ_MUSIKA_BASE_URL,
+  parseAtabalAgendaHtml,
+  parseFeverBilbaoHtml,
+  parseJimmyJazzWpPosts,
+  parseNoizAgendaHtml,
+  parsePlanomatoVenueHtml,
+  parseWhanClubEventsJson,
+  parseZentralAgendaHtml,
+  PLANOMATO_BILBAO_VENUE_SLUGS,
+  readBilbaoClubsCache,
+  refreshBilbaoClubsViaGrounding,
+  WHAN_LUMIERE_API_URL,
+  ZENTRAL_AGENDA_URL,
+  type BilbaoClubsCacheFile,
+  type CachedBilbaoClubEvent,
+  type RawJimmyJazzWpPost,
+  type RawWhanClubPayload,
+} from './regionalClubs';
 import { normalizeGenreTags } from './shared';
 
 export const STEREOROCKS_URL = 'https://www.stereorocks.eus/';
@@ -716,6 +740,9 @@ export interface BasqueKeyVenuesProviderOptions {
   timeoutMs?: number;
   lumiereCachePath?: string;
   lumiereCacheTtlHours?: number;
+  bilbaoClubsCachePath?: string;
+  bilbaoClubsCacheTtlHours?: number;
+  noizDaysAhead?: number;
   skipGrounding?: boolean;
 }
 
@@ -1654,12 +1681,20 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
   private readonly timeoutMs: number;
   private readonly lumiereCachePath: string;
   private readonly lumiereCacheTtlMs: number;
+  private readonly bilbaoClubsCachePath: string;
+  private readonly bilbaoClubsCacheTtlMs: number;
+  private readonly noizDaysAhead: number;
   private readonly skipGrounding: boolean;
 
   constructor(options?: BasqueKeyVenuesProviderOptions) {
     this.timeoutMs = options?.timeoutMs ?? 12_000;
     this.lumiereCachePath = options?.lumiereCachePath ?? DEFAULT_LUMIERE_CACHE_PATH;
-    this.lumiereCacheTtlMs = (options?.lumiereCacheTtlHours ?? 72) * 60 * 60 * 1000;
+    this.lumiereCacheTtlMs = (options?.lumiereCacheTtlHours ?? 48) * 60 * 60 * 1000;
+    this.bilbaoClubsCachePath =
+      options?.bilbaoClubsCachePath ?? DEFAULT_BILBAO_CLUBS_CACHE_PATH;
+    this.bilbaoClubsCacheTtlMs =
+      (options?.bilbaoClubsCacheTtlHours ?? 48) * 60 * 60 * 1000;
+    this.noizDaysAhead = options?.noizDaysAhead ?? 21;
     this.skipGrounding = options?.skipGrounding ?? false;
   }
 
@@ -1676,6 +1711,71 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
     } catch {
       return null;
     }
+  }
+
+  private async fetchJson<T>(url: string): Promise<T | null> {
+    try {
+      const response = await fetchWithRetry(url, {
+        method: 'GET',
+        headers: {
+          ...BROWSER_HEADERS,
+          Accept: 'application/json',
+        },
+        timeoutMs: this.timeoutMs,
+        maxRetries: 1,
+      });
+      if (!response.ok) return null;
+      return (await response.json()) as T;
+    } catch {
+      return null;
+    }
+  }
+
+  private async loadBilbaoClubsEvents(now: Date): Promise<EventsProviderResult> {
+    const cache = readBilbaoClubsCache(this.bilbaoClubsCachePath);
+    const lastMs = cache.lastVerifiedAt ? Date.parse(cache.lastVerifiedAt) : Number.NaN;
+    const isStale =
+      Number.isNaN(lastMs) || now.getTime() - lastMs >= this.bilbaoClubsCacheTtlMs;
+
+    let currentEvents = cache.events;
+
+    if (
+      isStale &&
+      !this.skipGrounding &&
+      isSearchGroundingEnabled() &&
+      getGeminiApiKey()
+    ) {
+      try {
+        const fresh = await refreshBilbaoClubsViaGrounding(now);
+        if (fresh.length > 0 || cache.events.length === 0) {
+          const mergedByKey = new Map<string, CachedBilbaoClubEvent>();
+          for (const item of [...cache.events, ...fresh]) {
+            if (!isUpcomingOrToday(`${item.date}T23:59:00+01:00`, now)) continue;
+            mergedByKey.set(
+              `${item.date}::${slugify(item.venueName)}::${slugify(item.title)}`,
+              item
+            );
+          }
+          currentEvents = Array.from(mergedByKey.values()).sort((a, b) =>
+            a.date.localeCompare(b.date)
+          );
+          const nextCache: BilbaoClubsCacheFile = {
+            lastVerifiedAt: now.toISOString(),
+            events: currentEvents,
+          };
+          fs.mkdirSync(path.dirname(this.bilbaoClubsCachePath), { recursive: true });
+          fs.writeFileSync(
+            this.bilbaoClubsCachePath,
+            `${JSON.stringify(nextCache, null, 2)}\n`,
+            'utf8'
+          );
+        }
+      } catch {
+        // Non-fatal: keep cached club events
+      }
+    }
+
+    return mapBilbaoClubsCacheEvents(currentEvents, now);
   }
 
   private async loadLumiereEvents(now: Date): Promise<EventsProviderResult> {
@@ -1793,8 +1893,86 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
       mergeResult(parseDantzAgendaHtml(dantzHtml, now));
     }
 
-    // 7. Bar Lumière Bilbao (cached Gemini grounding)
+    // 7. Bar Lumière Bilbao (cached Gemini grounding + live WHAN public JSON:API for DJs & concerts)
     mergeResult(await this.loadLumiereEvents(now));
+    await sleep(200);
+    const whanLumiereJson = await this.fetchJson<RawWhanClubPayload>(WHAN_LUMIERE_API_URL);
+    if (whanLumiereJson) {
+      mergeResult(
+        parseWhanClubEventsJson(
+          whanLumiereJson,
+          { venueName: 'Lumiere', municipality: 'Bilbao', clubSlug: 'lumiere' },
+          now
+        )
+      );
+    }
+
+    // 8. Planomato Bilbao club & underground venue pages (Lumière, Sala Sonora, Fever, Kremlin)
+    for (const target of PLANOMATO_BILBAO_VENUE_SLUGS) {
+      await sleep(200);
+      const pmHtml = await this.fetchHtml(
+        `https://www.planomato.com/es/bilbao/v/${target.slug}`
+      );
+      if (pmHtml) {
+        mergeResult(
+          parsePlanomatoVenueHtml(
+            pmHtml,
+            {
+              venueName: target.venueName,
+              municipality: target.municipality,
+              defaultClub: target.defaultClub,
+            },
+            now
+          )
+        );
+      }
+    }
+
+    // 9. Fever Bilbao / Santana 27 Club (Sala Blue, Gold, Pink)
+    await sleep(200);
+    const feverHtml = await this.fetchHtml(FEVER_BILBAO_URL);
+    if (feverHtml) {
+      mergeResult(parseFeverBilbaoHtml(feverHtml, now));
+    }
+
+    // 10. Jimmy Jazz Gasteiz + JJ Klub DJ sessions (WordPress REST API)
+    await sleep(200);
+    const jimmyPosts = await this.fetchJson<RawJimmyJazzWpPost[]>(JIMMY_JAZZ_WP_API_URL);
+    if (Array.isArray(jimmyPosts)) {
+      mergeResult(parseJimmyJazzWpPosts(jimmyPosts, now));
+    }
+
+    // 11. Zentral Pamplona + Zentral Club (Drupal Views paginated agenda)
+    for (let page = 0; page <= 3; page += 1) {
+      await sleep(200);
+      const url = page === 0 ? ZENTRAL_AGENDA_URL : `${ZENTRAL_AGENDA_URL}?page=${page}`;
+      const zentralHtml = await this.fetchHtml(url);
+      if (!zentralHtml) break;
+      const parsedPage = parseZentralAgendaHtml(zentralHtml, now);
+      if (parsedPage.events.length === 0) break;
+      mergeResult(parsedPage);
+    }
+
+    // 12. Atabal Biarritz (Iparralde concerts & electronic nights)
+    await sleep(200);
+    const atabalHtml = await this.fetchHtml(ATABAL_CONCERTS_URL);
+    if (atabalHtml) {
+      mergeResult(parseAtabalAgendaHtml(atabalHtml, now));
+    }
+
+    // 13. Noiz Agenda Musika (underground Bizkaia/Euskadi — Pájaro Peligro, Kremlin, collectives)
+    for (let dayOffset = 0; dayOffset < this.noizDaysAhead; dayOffset += 1) {
+      const dt = new Date(now.getTime() + dayOffset * 24 * 60 * 60 * 1000);
+      const dateKey = dt.toISOString().slice(0, 10);
+      await sleep(120);
+      const noizHtml = await this.fetchHtml(`${NOIZ_MUSIKA_BASE_URL}&d=${dateKey}`);
+      if (noizHtml) {
+        mergeResult(parseNoizAgendaHtml(noizHtml, now));
+      }
+    }
+
+    // 14. Bilbao electronic & underground clubs cache (Sala Sonora, Pájaro Peligro, Kremlin)
+    mergeResult(await this.loadBilbaoClubsEvents(now));
 
     const filteredEvents = filterEventsByQuery(allEvents, venuesById, query);
     return {

@@ -48,11 +48,13 @@ export interface AssembleFeedResult {
 const LOCAL_CANONICAL_CITIES = new Set([
   'bilbao',
   'barakaldo',
+  'erandio',
   'donostia',
   'vitoria-gasteiz',
   'pamplona',
   'getxo',
   'basauri',
+  'biarritz',
 ]);
 
 function isLocalCanonicalVenue(venue: Venue): boolean {
@@ -160,6 +162,14 @@ export const VENUES_JSON_FALLBACK_PREFIXES = [
   'vn-stereorocks-',
   'vn-dantz-',
   'vn-lumiere-',
+  'vn-whan-',
+  'vn-planomato-',
+  'vn-fever-',
+  'vn-jimmyjazz-',
+  'vn-zentral-',
+  'vn-atabal-',
+  'vn-noiz-',
+  'vn-club-',
 ] as const;
 
 const PARTIAL_OUTAGE_RATIO_THRESHOLD = 0.35;
