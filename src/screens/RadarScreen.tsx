@@ -254,8 +254,13 @@ export const RadarScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
-  const { state, toggleArtistStatus, toggleEventIntent, openTuner } =
-    useAppState();
+  const {
+    state,
+    toggleArtistStatus,
+    toggleEventIntent,
+    openTuner,
+    markRadarTourSeen,
+  } = useAppState();
 
   const pagerRef = useRef<FlatList<RadarDaySection> | null>(null);
   const selectedDateRef = useRef<string | null>(null);
@@ -276,6 +281,13 @@ export const RadarScreen: React.FC = () => {
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [distanceMenuOpen, setDistanceMenuOpen] = useState(false);
+  const [tourStep, setTourStep] = useState<0 | 1 | 2>(0);
+
+  const showRadarTour =
+    state.ready &&
+    state.onboardingCompleted &&
+    !state.tunerModalVisible &&
+    !state.radarTourSeen;
 
   selectedDateRef.current = selectedDateKey;
   maxDistanceKmRef.current = maxDistanceKm;
@@ -679,6 +691,7 @@ export const RadarScreen: React.FC = () => {
             onPress={() => setCalendarOpen(true)}
             style={({ pressed }) => [
               styles.dateTrigger,
+              showRadarTour && tourStep === 0 && styles.tourHighlightPill,
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
@@ -717,11 +730,19 @@ export const RadarScreen: React.FC = () => {
 
           <View style={styles.islandDivider} />
 
-          <DistanceRadarButton
-            rings={distanceRings}
-            maxDistanceKm={maxDistanceKm}
-            onPress={() => setDistanceMenuOpen(true)}
-          />
+          <View
+            style={
+              showRadarTour && tourStep === 1
+                ? styles.tourHighlightCircle
+                : undefined
+            }
+          >
+            <DistanceRadarButton
+              rings={distanceRings}
+              maxDistanceKm={maxDistanceKm}
+              onPress={() => setDistanceMenuOpen(true)}
+            />
+          </View>
         </View>
 
         {/* Isla derecha: Buscar (tap) / Mi Perfil (pulsación larga) */}
@@ -731,6 +752,7 @@ export const RadarScreen: React.FC = () => {
           delayLongPress={420}
           style={({ pressed }) => [
             styles.searchIsland,
+            showRadarTour && tourStep === 2 && styles.tourHighlightSearch,
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"
@@ -740,6 +762,76 @@ export const RadarScreen: React.FC = () => {
           <Ionicons name="search" size={24} color={COLORS.text} />
         </Pressable>
       </View>
+
+      {/* Mini guía rápida de 3 pasos la primera vez que llegas al Radar tras el tutorial */}
+      {showRadarTour && (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.tourOverlayHost,
+            { bottom: dockBottomInset + FLOATING_DOCK_HEIGHT + 16 },
+          ]}
+        >
+          <View style={styles.tourCard}>
+            <View style={styles.tourHeader}>
+              <View style={styles.tourBadge}>
+                <Text style={styles.tourBadgeText}>
+                  Guía rápida · {tourStep + 1}/3
+                </Text>
+              </View>
+              <Pressable onPress={markRadarTourSeen} hitSlop={8}>
+                <Text style={styles.tourSkipText}>Saltar</Text>
+              </Pressable>
+            </View>
+
+            <Text style={styles.tourTitle}>
+              {tourStep === 0
+                ? 'Calendario y mapa de calor'
+                : tourStep === 1
+                ? 'Radar de distancia'
+                : 'Buscador y Mi Perfil'}
+            </Text>
+            <Text style={styles.tourBody}>
+              {tourStep === 0
+                ? 'Toca la fecha de abajo para ver todo el mes por afinidad y saltar a los mejores días (o desliza a los lados).'
+                : tourStep === 1
+                ? 'Toca el icono de radar para alternar entre conciertos en tu ciudad, Euskadi o viajes por Europa.'
+                : 'Toca la lupa para buscar artistas, salas o festivales. Mantén pulsada la lupa para abrir tu Perfil y tu Retrato Musical.'}
+            </Text>
+
+            <View style={styles.tourFooter}>
+              <View style={styles.tourDotsRow}>
+                {[0, 1, 2].map((idx) => (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.tourDot,
+                      idx === tourStep && styles.tourDotActive,
+                    ]}
+                  />
+                ))}
+              </View>
+              <Pressable
+                onPress={() => {
+                  if (tourStep < 2) {
+                    setTourStep((s) => (s + 1) as 0 | 1 | 2);
+                  } else {
+                    markRadarTourSeen();
+                  }
+                }}
+                style={({ pressed }) => [
+                  styles.tourNextBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.tourNextBtnText}>
+                  {tourStep < 2 ? 'Siguiente' : '¡Entendido!'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
 
       {/* Popover flotante de anillos de distancia */}
       <DistanceRadarPopover
@@ -954,5 +1046,102 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.72,
+  },
+  tourHighlightPill: {
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accentSoft,
+  },
+  tourHighlightCircle: {
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accentSoft,
+  },
+  tourHighlightSearch: {
+    borderColor: COLORS.accent,
+    borderWidth: 2,
+  },
+  tourOverlayHost: {
+    position: 'absolute',
+    left: SPACING.lg,
+    right: SPACING.lg,
+    zIndex: 40,
+  },
+  tourCard: {
+    backgroundColor: 'rgba(18, 22, 34, 0.97)',
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
+    padding: SPACING.md,
+    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.45,
+    shadowRadius: 18,
+    elevation: 14,
+  },
+  tourHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  tourBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accentSoft,
+  },
+  tourBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#D8CEFF',
+  },
+  tourSkipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  tourTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  tourBody: {
+    fontSize: 12.5,
+    color: COLORS.textMuted,
+    lineHeight: 18,
+  },
+  tourFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  tourDotsRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  tourDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.border,
+  },
+  tourDotActive: {
+    width: 18,
+    backgroundColor: COLORS.accent,
+  },
+  tourNextBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accent,
+  },
+  tourNextBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

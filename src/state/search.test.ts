@@ -9,7 +9,17 @@ import {
   scoreEvent,
 } from '../scoring';
 import type { Artist, Event, PastFestivalsArchiveFile, Venue } from '../types';
-import { mapPastFestivalsArchiveToBundle } from '../data/pastFestivals';
+import {
+  getBundledPastFestivalsArchive,
+  mapPastFestivalsArchiveToBundle,
+} from '../data/pastFestivals';
+import {
+  buildFinalVerificationRound,
+  getAvailableOnboardingFestivals,
+  pickRelevantArtistsForFestival,
+  suggestOppositeFestivals,
+} from '../utils/festivalOnboarding';
+import { computeRadarLevel } from '../utils/radarLevel';
 import {
   buildSearchIndex,
   executeGlobalSearch,
@@ -562,4 +572,152 @@ test('mapPastFestivalsArchiveToBundle consolidates artist spelling typos and for
   // 2023 edition should not list Red Hot Chili Peppers twice
   const ed2023 = bundle.events.find((e) => e.editionYear === 2023);
   assert.equal(ed2023?.lineup.length, 3);
+});
+
+test('festival onboarding catalog excludes Primavera Porto, ranks relevant festival acts, and suggests opposite contrasts', () => {
+  const archiveBundle = getBundledPastFestivalsArchive();
+  const artistsMap: Record<string, Artist> = {};
+  for (const a of archiveBundle.artists) artistsMap[a.id] = a;
+  const eventsMap: Record<string, Event> = {};
+  for (const e of archiveBundle.events) eventsMap[e.id] = e;
+
+  const festivals = getAvailableOnboardingFestivals(eventsMap);
+  const festIds = new Set(festivals.map((f) => f.id));
+  assert.ok(festivals.length >= 20, `expected >= 20 festivals, got ${festivals.length}`);
+  assert.ok(!festIds.has('fest-primavera-porto'), 'Primavera Porto must not clutter festival onboarding');
+  assert.ok(festIds.has('fest-azkena-rock'));
+  assert.ok(festIds.has('fest-sonar-barcelona'));
+  assert.ok(festIds.has('fest-kappa-futur'));
+  assert.ok(festIds.has('fest-dekmantel'));
+  assert.ok(festIds.has('fest-sonorama-ribera'));
+
+  // Relevant acts for Sónar should return 16 distinct acts with bundled similarArtists
+  const sonarActs = pickRelevantArtistsForFestival('fest-sonar-barcelona', {
+    artistsById: artistsMap,
+    eventsById: eventsMap,
+    limit: 16,
+  });
+  assert.equal(sonarActs.length, 16);
+  const withSimilar = sonarActs.filter(
+    (c) => (c.artist.similarArtists?.length ?? 0) > 0
+  );
+  assert.ok(
+    withSimilar.length >= 8,
+    `expected >= 8 top Sónar acts to carry bundled similarArtists, got ${withSimilar.length}`
+  );
+
+  // Opposite festival suggestions for electronic + post-punk profile should surface contrasting Spanish festivals
+  const opposites = suggestOppositeFestivals({
+    likedFestivalIds: ['fest-sonar-barcelona', 'fest-dekmantel', 'fest-kappa-futur'],
+    artistsById: artistsMap,
+    allFestivals: festivals,
+    limit: 4,
+  });
+  assert.equal(opposites.length, 4);
+  const oppIds = opposites.map((o) => o.festival.id);
+  assert.ok(
+    oppIds.some((id) =>
+      ['fest-sonorama-ribera', 'fest-arenal-sound', 'fest-vina-rock', 'fest-resurrection-fest'].includes(
+        id
+      )
+    ),
+    `expected contrasting Spanish festival in opposites, got ${oppIds.join(', ')}`
+  );
+
+  // Marking a few artists from Sónar as love should immediately produce local graph affinities in final check
+  const ratedArtistsMap: Record<string, Artist> = { ...artistsMap };
+  for (const cand of sonarActs.slice(0, 4)) {
+    ratedArtistsMap[cand.artist.id] = { ...cand.artist, status: 'love' };
+  }
+  const finalCheck = buildFinalVerificationRound({
+    artistsById: ratedArtistsMap,
+    venuesById: {},
+    allEvents: [],
+    homeLocation: BILBAO_HOME_LOCATION,
+  });
+  assert.ok(
+    finalCheck.affinities.length >= 3,
+    `expected >= 3 instant graph affinities in final check, got ${finalCheck.affinities.length}`
+  );
+});
+
+test('trait-based radar levels unlock 1-2 levels in tutorial and keep ample ceiling for 178-artist power users', () => {
+  // Tutorial profile: 12 positive + 6 muted = 18 rated -> Level 2 ("Frontera anti-ruido")
+  const tutorialArtists: Record<string, Artist> = {};
+  for (let i = 0; i < 6; i += 1) {
+    tutorialArtists[`love-${i}`] = {
+      id: `love-${i}`,
+      name: `Electronic Act ${i}`,
+      status: 'love',
+      source: 'manual',
+      tags: ['electronic', 'uk-garage'],
+    };
+  }
+  for (let i = 0; i < 6; i += 1) {
+    tutorialArtists[`like-${i}`] = {
+      id: `like-${i}`,
+      name: `Post Punk Act ${i}`,
+      status: 'like',
+      source: 'manual',
+      tags: ['post-punk', 'indie-rock'],
+    };
+  }
+  for (let i = 0; i < 6; i += 1) {
+    tutorialArtists[`muted-${i}`] = {
+      id: `muted-${i}`,
+      name: `Pop Comercial Act ${i}`,
+      status: 'muted',
+      source: 'manual',
+      tags: ['pop-comercial', 'reggaeton'],
+    };
+  }
+
+  const tutLevel = computeRadarLevel({
+    artistsById: tutorialArtists,
+    eventsById: {},
+  });
+  assert.equal(tutLevel.level, 2);
+  assert.equal(tutLevel.maxLevel, 12);
+  assert.equal(tutLevel.unlockedCount, 2);
+  assert.ok(tutLevel.fullDescription.length > 40);
+  assert.ok(tutLevel.nextTraitTitle && tutLevel.nextUnlockHint);
+
+  // Power-user profile: 37 love + 85 like + 56 muted = 178 rated -> Level 7/12 (room to grow!)
+  const powerArtists: Record<string, Artist> = {};
+  for (let i = 0; i < 37; i += 1) {
+    powerArtists[`p-love-${i}`] = {
+      id: `p-love-${i}`,
+      name: `Power Love ${i}`,
+      status: 'love',
+      source: 'manual',
+      tags: i % 2 === 0 ? ['electronic', 'uk-garage'] : ['post-punk', 'shoegaze'],
+      similarArtists: ['Four Tet', 'Bicep', 'Overmono'],
+    };
+  }
+  for (let i = 0; i < 85; i += 1) {
+    powerArtists[`p-like-${i}`] = {
+      id: `p-like-${i}`,
+      name: `Power Like ${i}`,
+      status: 'like',
+      source: 'manual',
+      tags: ['indie-rock', 'experimental'],
+    };
+  }
+  for (let i = 0; i < 56; i += 1) {
+    powerArtists[`p-muted-${i}`] = {
+      id: `p-muted-${i}`,
+      name: `Power Muted ${i}`,
+      status: 'muted',
+      source: 'manual',
+      tags: ['indie-espanol', 'pop-comercial'],
+    };
+  }
+
+  const powerLevel = computeRadarLevel({
+    artistsById: powerArtists,
+    eventsById: {},
+  });
+  assert.equal(powerLevel.level, 7);
+  assert.ok(powerLevel.level < powerLevel.maxLevel, 'power user must still have headroom');
+  assert.equal(powerLevel.unlockedCount, 7);
 });

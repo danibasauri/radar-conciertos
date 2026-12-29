@@ -1109,6 +1109,10 @@ export interface EnrichArtistNamesOptions {
   skipGemini?: boolean;
   /** Delay between Gemini batches in ms (default 350) */
   delayBetweenBatchesMs?: number;
+  /** Max Deezer `/related` lookups to run for priority names missing `similarArtists` (default 0) */
+  maxSimilarLookups?: number;
+  /** Delay between Deezer `/related` lookups in ms (default 220) */
+  similarDelayMs?: number;
   /** Progress logger */
   onProgress?: (msg: string) => void;
 }
@@ -1116,22 +1120,27 @@ export interface EnrichArtistNamesOptions {
 /**
  * Enriches an arbitrary list of artist names (e.g. historical festival lineups)
  * reusing the shared persistent `data/artists-cache.json` and the exact same Gemini
- * genre vocabulary as `enrichFeedArtists`. Returns a compact `normName -> tags[]` map.
+ * genre vocabulary + Deezer `/related` graph as `enrichFeedArtists`.
  */
 export async function enrichArtistNamesIntoCache(
   artistNames: string[],
   options?: EnrichArtistNamesOptions
 ): Promise<{
   artistTags: Record<string, string[]>;
+  artistSimilar: Record<string, string[]>;
   totalUnique: number;
   taggedCount: number;
+  similarCount: number;
   cacheHits: number;
   geminiEnriched: number;
+  similarDeezerEnriched: number;
 }> {
   const cachePath = options?.cachePath ?? DEFAULT_ARTISTS_CACHE_PATH;
   const maxGeminiBatches = options?.maxGeminiBatches ?? 40;
   const geminiBatchSize = options?.geminiBatchSize ?? 30;
   const delayMs = options?.delayBetweenBatchesMs ?? 4_200;
+  const maxSimilarLookups = options?.maxSimilarLookups ?? 0;
+  const similarDelayMs = options?.similarDelayMs ?? 220;
   const nowIso = new Date().toISOString();
 
   const cache = readArtistsCache(cachePath);
@@ -1145,6 +1154,7 @@ export async function enrichArtistNamesIntoCache(
 
   let cacheHits = 0;
   let geminiEnriched = 0;
+  let similarDeezerEnriched = 0;
   let cacheDirty = false;
   const seedMap = options?.seedTagsByNormName ?? {};
 
@@ -1305,25 +1315,131 @@ export async function enrichArtistNamesIntoCache(
     if (cacheDirty) {
       cache.updatedAt = nowIso;
       writeArtistsCache(cachePath, cache);
+      cacheDirty = false;
+    }
+  }
+
+  // Optional Deezer `/related` pass for priority archive artists missing `similarArtists`
+  if (maxSimilarLookups > 0) {
+    const similarQueue: Array<{ key: string; name: string }> = [];
+    for (const [key, name] of uniqueByNorm.entries()) {
+      if (!isLookupEligibleArtist(name)) continue;
+      const entry = cache.artists[key];
+      const alreadyChecked = Boolean(
+        entry?.similarCheckedAt ||
+          (entry?.similarArtists && entry.similarArtists.length > 0)
+      );
+      if (!alreadyChecked) {
+        similarQueue.push({ key, name });
+      }
+    }
+
+    const cappedSimilar = Number.isFinite(maxSimilarLookups)
+      ? similarQueue.slice(0, maxSimilarLookups)
+      : similarQueue;
+
+    if (cappedSimilar.length > 0) {
+      options?.onProgress?.(
+        `[similar] Fetching Deezer /related for ${cappedSimilar.length}/${similarQueue.length} priority archive artists...`
+      );
+    }
+
+    let consecutiveQuotaErrors = 0;
+    let processedSimilar = 0;
+
+    for (let idx = 0; idx < cappedSimilar.length; idx += 1) {
+      const item = cappedSimilar[idx];
+      const existing = cache.artists[item.key];
+      const res = await lookupDeezerSimilar(item.name, existing?.deezerId);
+
+      if (res.quotaLimited) {
+        consecutiveQuotaErrors += 1;
+        options?.onProgress?.(
+          `[similar] Deezer quota limit at ${idx + 1}/${cappedSimilar.length} (consecutive=${consecutiveQuotaErrors})`
+        );
+        if (consecutiveQuotaErrors >= 4) {
+          options?.onProgress?.(
+            `[similar] Stopping Deezer /related pass early to respect quota (progress saved).`
+          );
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 4_000));
+        continue;
+      }
+
+      consecutiveQuotaErrors = 0;
+      processedSimilar += 1;
+
+      const hasSimilar = res.similarArtists.length > 0;
+      const mergedSources = mergeSources(
+        existing?.sources ?? [],
+        hasSimilar ? ['deezer'] : []
+      );
+      cache.artists[item.key] = {
+        name: existing?.name ?? item.name,
+        tags: existing?.tags ?? [],
+        sources: mergedSources.length > 0 ? mergedSources : ['catalog'],
+        deezerId: res.deezerId ?? existing?.deezerId,
+        spotifyId: existing?.spotifyId,
+        similarArtists: hasSimilar
+          ? res.similarArtists
+          : existing?.similarArtists,
+        similarSource: hasSimilar
+          ? 'deezer'
+          : existing?.similarSource ?? 'none',
+        similarCheckedAt: nowIso,
+        updatedAt: nowIso,
+      };
+      cacheDirty = true;
+
+      if (hasSimilar) {
+        similarDeezerEnriched += 1;
+      }
+
+      if (processedSimilar % 40 === 0 && cacheDirty) {
+        cache.updatedAt = nowIso;
+        writeArtistsCache(cachePath, cache);
+        cacheDirty = false;
+        options?.onProgress?.(
+          `[similar] checkpoint ${idx + 1}/${cappedSimilar.length} (deezerHits=${similarDeezerEnriched})`
+        );
+      }
+
+      if (idx + 1 < cappedSimilar.length && similarDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, similarDelayMs));
+      }
+    }
+
+    if (cacheDirty) {
+      cache.updatedAt = nowIso;
+      writeArtistsCache(cachePath, cache);
+      cacheDirty = false;
     }
   }
 
   const artistTags: Record<string, string[]> = {};
+  const artistSimilar: Record<string, string[]> = {};
   const sortedKeys = Array.from(uniqueByNorm.keys()).sort((a, b) =>
     a.localeCompare(b)
   );
   for (const key of sortedKeys) {
-    const tags = cache.artists[key]?.tags;
-    if (tags && tags.length > 0) {
-      artistTags[key] = tags.slice(0, 4);
+    const entry = cache.artists[key];
+    if (entry?.tags && entry.tags.length > 0) {
+      artistTags[key] = entry.tags.slice(0, 4);
+    }
+    if (entry?.similarArtists && entry.similarArtists.length > 0) {
+      artistSimilar[key] = entry.similarArtists.slice(0, 8);
     }
   }
 
   return {
     artistTags,
+    artistSimilar,
     totalUnique: uniqueByNorm.size,
     taggedCount: Object.keys(artistTags).length,
+    similarCount: Object.keys(artistSimilar).length,
     cacheHits,
     geminiEnriched,
+    similarDeezerEnriched,
   };
 }

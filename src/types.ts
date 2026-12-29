@@ -192,6 +192,9 @@ export interface ScoringWeights {
   distantNoiseMinDistanceKm: number;
   distantNoiseMinScore: number;
 
+  // Optional subtle format modifier (applied when user sets format preference)
+  clubScoreDelta?: number;
+
   // Monthly heatmap normalization bounds
   heatmapMinScore: number;
   heatmapMaxScore: number;
@@ -328,6 +331,7 @@ export interface OnboardingProfile {
 }
 
 export type TunerMode = 'affinity' | 'mixed' | 'noise';
+export type TunerLaunchMode = TunerMode | 'festivals';
 
 export interface TunerRoundSummary {
   loveNames: string[];
@@ -406,6 +410,22 @@ export interface PastFestivalsArchiveFile {
   festivals: PastFestivalSeries[];
   /** Compact normalized-artist-name -> style tags map shared across all historical editions */
   artistTags?: Record<string, string[]>;
+  /** Compact normalized-artist-name -> ordered similar artist names map for instant graph calibration */
+  artistSimilar?: Record<string, string[]>;
+}
+
+export type ProfileSlot = 'main' | 'sandbox';
+
+export type MobilityPreference = 'local_only' | 'regional' | 'traveler';
+export type WeekdayPreference = 'weekend_only' | 'balanced' | 'any_day';
+export type DiscoveryPreference = 'safe' | 'balanced' | 'explorer';
+export type FormatPreference = 'all' | 'concerts_festivals' | 'club_friendly';
+
+export interface RadarPreferences {
+  mobility: MobilityPreference;
+  weekdays: WeekdayPreference;
+  discovery: DiscoveryPreference;
+  format: FormatPreference;
 }
 
 /**
@@ -422,4 +442,7 @@ export interface PersistedUserOverrides {
   onboardingProfile: OnboardingProfile;
   tunerRoundIndex: number;
   lastLocation?: UserLocation;
+  radarPreferences?: RadarPreferences;
+  /** True once the brief 3-step Radar UI tour after onboarding has been seen/dismissed */
+  radarTourSeen?: boolean;
 }

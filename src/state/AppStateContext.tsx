@@ -18,6 +18,8 @@ import {
 } from '../adapters/shared/artistCanonicalization';
 import { getBundledPastFestivalsArchive } from '../data/pastFestivals';
 import {
+  applyRadarPreferencesToWeights,
+  DEFAULT_RADAR_PREFERENCES,
   DEFAULT_SCORING_WEIGHTS,
   normalizeArtistGraphKey,
   normalizeTag,
@@ -46,7 +48,10 @@ import type {
   EventsFeedPayload,
   OnboardingProfile,
   PersistedUserOverrides,
+  ProfileSlot,
+  RadarPreferences,
   ScoringWeights,
+  TunerLaunchMode,
   TunerMode,
   TunerSeedOption,
   UserLocation,
@@ -55,7 +60,13 @@ import type {
 
 const STORAGE_KEY = 'radar-conciertos:user-overrides:v3';
 const LEGACY_STORAGE_KEY_V2 = 'radar-conciertos:user-overrides:v2';
+const SANDBOX_STORAGE_KEY = 'radar-conciertos:user-overrides:sandbox:v1';
+const ACTIVE_PROFILE_SLOT_KEY = 'radar-conciertos:active-profile-slot:v1';
 const OVERRIDES_SCHEMA_VERSION = 3;
+
+function getStorageKeyForSlot(slot: ProfileSlot): string {
+  return slot === 'sandbox' ? SANDBOX_STORAGE_KEY : STORAGE_KEY;
+}
 
 function createEmptyOnboardingProfile(): OnboardingProfile {
   return {
@@ -77,6 +88,8 @@ function createEmptyOverrides(): PersistedUserOverrides {
     selectedSeeds: [],
     onboardingProfile: createEmptyOnboardingProfile(),
     tunerRoundIndex: 0,
+    radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
+    radarTourSeen: false,
   };
 }
 
@@ -156,12 +169,15 @@ export interface AppState {
   homeLocation: UserLocation;
   locationSource: 'gps' | 'fallback';
   locationLoading: boolean;
+  activeProfileSlot: ProfileSlot;
+  radarPreferences: RadarPreferences;
   scoringWeights: ScoringWeights;
   onboardingCompleted: boolean;
+  radarTourSeen: boolean;
   selectedSeeds: string[];
   onboardingProfile: OnboardingProfile;
   tunerRoundIndex: number;
-  tunerInitialMode: TunerMode;
+  tunerInitialMode: TunerLaunchMode;
   tunerModalVisible: boolean;
   overrides: PersistedUserOverrides;
 }
@@ -197,9 +213,10 @@ function mergeSeedWithOverrides(
       observations.push({ name: added.name, weight: 1 });
     }
   }
-  for (const event of [...bundle.feed.events, ...archiveBundle.events]) {
+  const seenFeedArtistIds = new Set(bundle.feed.artists.map((a) => a.id));
+  for (const event of bundle.feed.events) {
     for (const entry of event.lineup) {
-      if (entry.artistName?.trim()) {
+      if (entry.artistName?.trim() && !seenFeedArtistIds.has(entry.artistId)) {
         observations.push({ name: entry.artistName, weight: 1 });
       }
     }
@@ -433,7 +450,16 @@ type Action =
       type: 'HYDRATE';
       bundle: RawSeedBundle;
       overrides: PersistedUserOverrides;
+      slot: ProfileSlot;
     }
+  | {
+      type: 'SWITCH_PROFILE_SLOT';
+      bundle: RawSeedBundle;
+      overrides: PersistedUserOverrides;
+      slot: ProfileSlot;
+      openOnboardingIfEmpty?: boolean;
+    }
+  | { type: 'SET_RADAR_PREFERENCES'; patch: Partial<RadarPreferences> }
   | { type: 'SET_ARTIST_STATUS'; artistId: string; status: ArtistStatus }
   | {
       type: 'TOGGLE_ARTIST_STATUS';
@@ -448,9 +474,10 @@ type Action =
   | { type: 'SET_ONBOARDING_PROFILE'; profile: OnboardingProfile }
   | { type: 'TOGGLE_DISLIKED_STYLE_TAG'; tag: string }
   | { type: 'SET_TUNER_ROUND'; roundIndex: number }
-  | { type: 'SET_TUNER_VISIBLE'; visible: boolean; mode?: TunerMode }
+  | { type: 'SET_TUNER_VISIBLE'; visible: boolean; mode?: TunerLaunchMode }
   | { type: 'REFRESH_FEED'; bundle: RawSeedBundle }
   | { type: 'COMPLETE_ONBOARDING' }
+  | { type: 'MARK_RADAR_TOUR_SEEN' }
   | {
       type: 'SET_LOCATION_LOADING';
       loading: boolean;
@@ -478,8 +505,11 @@ function createInitialState(): AppState {
     homeLocation: BASAURI_HOME_LOCATION,
     locationSource: 'fallback',
     locationLoading: false,
+    activeProfileSlot: 'main',
+    radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
     scoringWeights: DEFAULT_SCORING_WEIGHTS,
     onboardingCompleted: false,
+    radarTourSeen: false,
     selectedSeeds: overrides.selectedSeeds,
     onboardingProfile: overrides.onboardingProfile,
     tunerRoundIndex: 0,
@@ -493,20 +523,78 @@ function appReducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'HYDRATE': {
       const merged = mergeSeedWithOverrides(action.bundle, action.overrides);
+      const prefs: RadarPreferences = {
+        ...DEFAULT_RADAR_PREFERENCES,
+        ...(action.overrides.radarPreferences ?? {}),
+      };
       return {
         ...state,
         ready: true,
         ...merged,
+        activeProfileSlot: action.slot,
+        radarPreferences: prefs,
+        scoringWeights: applyRadarPreferencesToWeights(
+          DEFAULT_SCORING_WEIGHTS,
+          prefs
+        ),
         feedGeneratedAt: action.bundle.feed.generatedAt,
         onboardingSeedOptions: action.bundle.seedOptions,
         homeLocation: action.overrides.lastLocation ?? BASAURI_HOME_LOCATION,
         locationSource: action.overrides.lastLocation ? 'gps' : 'fallback',
         onboardingCompleted: action.overrides.onboardingCompleted,
+        radarTourSeen: Boolean(action.overrides.radarTourSeen),
         selectedSeeds: action.overrides.selectedSeeds,
         onboardingProfile: action.overrides.onboardingProfile,
         tunerRoundIndex: action.overrides.tunerRoundIndex,
         tunerModalVisible: !action.overrides.onboardingCompleted,
         overrides: action.overrides,
+      };
+    }
+
+    case 'SWITCH_PROFILE_SLOT': {
+      const merged = mergeSeedWithOverrides(action.bundle, action.overrides);
+      const prefs: RadarPreferences = {
+        ...DEFAULT_RADAR_PREFERENCES,
+        ...(action.overrides.radarPreferences ?? {}),
+      };
+      const shouldOpenOnboarding = Boolean(
+        action.openOnboardingIfEmpty && !action.overrides.onboardingCompleted
+      );
+      return {
+        ...state,
+        ...merged,
+        activeProfileSlot: action.slot,
+        radarPreferences: prefs,
+        scoringWeights: applyRadarPreferencesToWeights(
+          DEFAULT_SCORING_WEIGHTS,
+          prefs
+        ),
+        onboardingCompleted: action.overrides.onboardingCompleted,
+        radarTourSeen: Boolean(action.overrides.radarTourSeen),
+        selectedSeeds: action.overrides.selectedSeeds,
+        onboardingProfile: action.overrides.onboardingProfile,
+        tunerRoundIndex: action.overrides.tunerRoundIndex,
+        tunerModalVisible: shouldOpenOnboarding,
+        overrides: action.overrides,
+      };
+    }
+
+    case 'SET_RADAR_PREFERENCES': {
+      const nextPrefs: RadarPreferences = {
+        ...state.radarPreferences,
+        ...action.patch,
+      };
+      return {
+        ...state,
+        radarPreferences: nextPrefs,
+        scoringWeights: applyRadarPreferencesToWeights(
+          DEFAULT_SCORING_WEIGHTS,
+          nextPrefs
+        ),
+        overrides: {
+          ...state.overrides,
+          radarPreferences: nextPrefs,
+        },
       };
     }
 
@@ -782,6 +870,19 @@ function appReducer(state: AppState, action: Action): AppState {
       };
     }
 
+    case 'MARK_RADAR_TOUR_SEEN': {
+      if (state.radarTourSeen) return state;
+      const overrides: PersistedUserOverrides = {
+        ...state.overrides,
+        radarTourSeen: true,
+      };
+      return {
+        ...state,
+        radarTourSeen: true,
+        overrides,
+      };
+    }
+
     case 'SET_LOCATION_LOADING':
       if (state.locationLoading === action.loading) return state;
       return {
@@ -827,9 +928,12 @@ function appReducer(state: AppState, action: Action): AppState {
         feedGeneratedAt: action.bundle.feed.generatedAt,
         onboardingSeedOptions: action.bundle.seedOptions,
         onboardingCompleted: false,
+        radarTourSeen: false,
         selectedSeeds: empty.selectedSeeds,
         onboardingProfile: empty.onboardingProfile,
         tunerRoundIndex: 0,
+        radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
+        scoringWeights: DEFAULT_SCORING_WEIGHTS,
         tunerModalVisible: action.reopenOnboarding,
         overrides: empty,
       };
@@ -852,11 +956,17 @@ export interface AppContextValue {
   saveNormalizedSeedArtists: (artists: Artist[]) => void;
   toggleEventIntent: (eventId: string, intent: EventIntent) => void;
   setOnboardingProfile: (profile: OnboardingProfile) => void;
+  setRadarPreferences: (patch: Partial<RadarPreferences>) => void;
+  switchProfileSlot: (
+    slot: ProfileSlot,
+    options?: { openOnboardingIfEmpty?: boolean }
+  ) => Promise<void>;
   toggleDislikedStyleTag: (tag: string) => void;
   setTunerRoundIndex: (roundIndex: number) => void;
-  openTuner: (mode?: TunerMode) => void;
+  openTuner: (mode?: TunerLaunchMode) => void;
   closeTuner: () => void;
   completeOnboarding: () => void;
+  markRadarTourSeen: () => void;
   refreshLocation: () => Promise<void>;
   refreshFeed: () => Promise<void>;
   resetUserOverrides: (options?: { reopenOnboarding?: boolean }) => Promise<void>;
@@ -914,24 +1024,49 @@ function hydrateOverridesPayload(
       typeof parsed.lastLocation.lng === 'number'
         ? parsed.lastLocation
         : undefined,
+    radarPreferences: parsed.radarPreferences
+      ? {
+          ...DEFAULT_RADAR_PREFERENCES,
+          ...parsed.radarPreferences,
+        }
+      : { ...DEFAULT_RADAR_PREFERENCES },
+    // Existing already-onboarded profiles skip the first-time tour; fresh profiles see it after onboarding
+    radarTourSeen:
+      typeof parsed.radarTourSeen === 'boolean'
+        ? parsed.radarTourSeen
+        : Boolean(parsed.onboardingCompleted),
   };
 }
 
-async function loadPersistedOverrides(): Promise<PersistedUserOverrides> {
+async function loadActiveProfileSlot(): Promise<ProfileSlot> {
   try {
-    const rawV3 = await AsyncStorage.getItem(STORAGE_KEY);
-    if (rawV3) {
-      const parsed = JSON.parse(rawV3) as Partial<PersistedUserOverrides>;
+    const raw = await AsyncStorage.getItem(ACTIVE_PROFILE_SLOT_KEY);
+    return raw === 'sandbox' ? 'sandbox' : 'main';
+  } catch {
+    return 'main';
+  }
+}
+
+async function loadPersistedOverrides(
+  slot: ProfileSlot = 'main'
+): Promise<PersistedUserOverrides> {
+  try {
+    const storageKey = getStorageKeyForSlot(slot);
+    const rawCurrent = await AsyncStorage.getItem(storageKey);
+    if (rawCurrent) {
+      const parsed = JSON.parse(rawCurrent) as Partial<PersistedUserOverrides>;
       if (parsed.schemaVersion === OVERRIDES_SCHEMA_VERSION) {
         return hydrateOverridesPayload(parsed);
       }
     }
 
-    // Seamless migration from v2 (`going` / `would_go` -> `interested`)
-    const rawV2 = await AsyncStorage.getItem(LEGACY_STORAGE_KEY_V2);
-    if (rawV2) {
-      const parsedV2 = JSON.parse(rawV2) as Partial<PersistedUserOverrides>;
-      return hydrateOverridesPayload(parsedV2);
+    // Seamless migration from v2 (`going` / `would_go` -> `interested`) for main slot only
+    if (slot === 'main') {
+      const rawV2 = await AsyncStorage.getItem(LEGACY_STORAGE_KEY_V2);
+      if (rawV2) {
+        const parsedV2 = JSON.parse(rawV2) as Partial<PersistedUserOverrides>;
+        return hydrateOverridesPayload(parsedV2);
+      }
     }
 
     return createEmptyOverrides();
@@ -987,6 +1122,7 @@ export const AppStateProvider: React.FC<{
   useEffect(() => {
     let active = true;
     async function hydrate() {
+      const activeSlot = await loadActiveProfileSlot();
       const [seedArtists, seedOptions, cachedFeed, overrides] =
         await Promise.all([
           adapters.artistSeedProvider.getSeedArtists(),
@@ -994,7 +1130,7 @@ export const AppStateProvider: React.FC<{
           adapters.eventsRepository.getCachedFeed
             ? adapters.eventsRepository.getCachedFeed().catch(() => null)
             : Promise.resolve(null),
-          loadPersistedOverrides(),
+          loadPersistedOverrides(activeSlot),
         ]);
 
       if (!active) return;
@@ -1007,7 +1143,7 @@ export const AppStateProvider: React.FC<{
           feed: cachedFeed,
         };
         lastBundleRef.current = bundle;
-        dispatch({ type: 'HYDRATE', bundle, overrides });
+        dispatch({ type: 'HYDRATE', bundle, overrides, slot: activeSlot });
         void refreshFeed();
         return;
       }
@@ -1021,7 +1157,7 @@ export const AppStateProvider: React.FC<{
         feed,
       };
       lastBundleRef.current = bundle;
-      dispatch({ type: 'HYDRATE', bundle, overrides });
+      dispatch({ type: 'HYDRATE', bundle, overrides, slot: activeSlot });
     }
     hydrate();
     return () => {
@@ -1029,8 +1165,11 @@ export const AppStateProvider: React.FC<{
     };
   }, [adapters, refreshFeed]);
 
-  // Debounced persistence of user overrides (flushed immediately on background/unmount)
-  const pendingOverridesRef = useRef<PersistedUserOverrides | null>(null);
+  // Debounced persistence of user overrides (flushed immediately on background/unmount/profile switch)
+  const pendingOverridesRef = useRef<{
+    slot: ProfileSlot;
+    overrides: PersistedUserOverrides;
+  } | null>(null);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPersistedOverridesRef = useRef<PersistedUserOverrides | null>(null);
 
@@ -1042,15 +1181,18 @@ export const AppStateProvider: React.FC<{
     const pending = pendingOverridesRef.current;
     if (!pending) return;
     pendingOverridesRef.current = null;
-    lastPersistedOverridesRef.current = pending;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(pending)).catch(() => {
+    lastPersistedOverridesRef.current = pending.overrides;
+    AsyncStorage.setItem(
+      getStorageKeyForSlot(pending.slot),
+      JSON.stringify(pending.overrides)
+    ).catch(() => {
       // Non-fatal in memory-only / restricted storage environments
     });
   }, []);
 
   useEffect(() => {
     if (!state.ready) return;
-    // Skip redundant write immediately after initial hydration
+    // Skip redundant write immediately after initial hydration / slot switch
     if (lastPersistedOverridesRef.current === null) {
       lastPersistedOverridesRef.current = state.overrides;
       return;
@@ -1058,12 +1200,20 @@ export const AppStateProvider: React.FC<{
     if (lastPersistedOverridesRef.current === state.overrides) {
       return;
     }
-    pendingOverridesRef.current = state.overrides;
+    pendingOverridesRef.current = {
+      slot: state.activeProfileSlot,
+      overrides: state.overrides,
+    };
     if (persistTimerRef.current !== null) {
       clearTimeout(persistTimerRef.current);
     }
     persistTimerRef.current = setTimeout(flushPersistedOverrides, 500);
-  }, [state.ready, state.overrides, flushPersistedOverrides]);
+  }, [
+    state.ready,
+    state.activeProfileSlot,
+    state.overrides,
+    flushPersistedOverrides,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -1081,21 +1231,22 @@ export const AppStateProvider: React.FC<{
   const ratedMissingSimilarSignature = useMemo(() => {
     if (!state.ready) return '';
     const keys: string[] = [];
-    for (const artist of Object.values(state.artistsById)) {
-      if (
-        artist.status !== 'love' &&
-        artist.status !== 'like' &&
-        artist.status !== 'muted'
-      ) {
+    for (const [artistId, status] of Object.entries(
+      state.overrides.artistStatuses
+    )) {
+      if (status !== 'love' && status !== 'like' && status !== 'muted') {
         continue;
       }
-      if (artist.similarArtists && artist.similarArtists.length > 0) continue;
+      const artist = state.artistsById[artistId];
+      if (!artist || (artist.similarArtists && artist.similarArtists.length > 0)) {
+        continue;
+      }
       const key = normalizeArtistGraphKey(artist.name);
       if (key) keys.push(key);
     }
     keys.sort();
     return keys.join('|');
-  }, [state.ready, state.artistsById]);
+  }, [state.ready, state.overrides.artistStatuses, state.artistsById]);
 
   useEffect(() => {
     if (!state.ready) return;
@@ -1287,24 +1438,38 @@ export const AppStateProvider: React.FC<{
     []
   );
 
-  // Celebrate discreetly when user crosses a Radar calibration level threshold
+  // Celebrate with a trait unlock banner when user crosses a Radar calibration level threshold.
+  // Deferred by 40ms so the tap's color/haptic animation renders immediately on the first frame.
   const lastKnownRadarLevelRef = useRef<number | null>(null);
   useEffect(() => {
     if (!state.ready) return;
-    const info = computeRadarLevel({
-      artistsById: state.artistsById,
-      eventsById: state.eventsById,
-    });
-    if (lastKnownRadarLevelRef.current === null) {
-      lastKnownRadarLevelRef.current = info.level;
-      return;
-    }
-    if (info.level > lastKnownRadarLevelRef.current) {
-      lastKnownRadarLevelRef.current = info.level;
-      triggerLevelUpCelebration(info.level, info.title);
-    } else if (info.level < lastKnownRadarLevelRef.current) {
-      lastKnownRadarLevelRef.current = info.level;
-    }
+    const timer = setTimeout(() => {
+      const current = stateRef.current;
+      const info = computeRadarLevel({
+        artistsById: current.artistsById,
+        eventsById: current.eventsById,
+        venuesById: current.venuesById,
+        homeLocation: current.homeLocation,
+        dislikedStyles: current.onboardingProfile.dislikedStyles,
+      });
+      if (lastKnownRadarLevelRef.current === null) {
+        lastKnownRadarLevelRef.current = info.level;
+        return;
+      }
+      if (info.level > lastKnownRadarLevelRef.current) {
+        lastKnownRadarLevelRef.current = info.level;
+        triggerLevelUpCelebration(
+          info.level,
+          info.title,
+          info.latestUnlockedTrait?.summary
+        );
+      } else if (info.level < lastKnownRadarLevelRef.current) {
+        lastKnownRadarLevelRef.current = info.level;
+      }
+    }, 40);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [
     state.ready,
     state.overrides.artistStatuses,
@@ -1315,6 +1480,47 @@ export const AppStateProvider: React.FC<{
     dispatch({ type: 'SET_ONBOARDING_PROFILE', profile });
   }, []);
 
+  const setRadarPreferences = useCallback((patch: Partial<RadarPreferences>) => {
+    dispatch({ type: 'SET_RADAR_PREFERENCES', patch });
+  }, []);
+
+  const switchProfileSlot = useCallback(
+    async (
+      targetSlot: ProfileSlot,
+      options?: { openOnboardingIfEmpty?: boolean }
+    ) => {
+      if (targetSlot === stateRef.current.activeProfileSlot) return;
+      flushPersistedOverrides();
+      // Ensure current slot's latest overrides are flushed cleanly before switching
+      const currentSlot = stateRef.current.activeProfileSlot;
+      const currentOverrides = stateRef.current.overrides;
+      await AsyncStorage.setItem(
+        getStorageKeyForSlot(currentSlot),
+        JSON.stringify(currentOverrides)
+      ).catch(() => {});
+
+      const targetOverrides = await loadPersistedOverrides(targetSlot);
+      await AsyncStorage.setItem(ACTIVE_PROFILE_SLOT_KEY, targetSlot).catch(
+        () => {}
+      );
+
+      // Reset change-tracking refs so switching profiles never fires fake toasts or writes
+      lastPersistedOverridesRef.current = targetOverrides;
+      lastKnownRadarLevelRef.current = null;
+
+      if (lastBundleRef.current) {
+        dispatch({
+          type: 'SWITCH_PROFILE_SLOT',
+          bundle: lastBundleRef.current,
+          overrides: targetOverrides,
+          slot: targetSlot,
+          openOnboardingIfEmpty: options?.openOnboardingIfEmpty ?? true,
+        });
+      }
+    },
+    [flushPersistedOverrides]
+  );
+
   const toggleDislikedStyleTag = useCallback((tag: string) => {
     dispatch({ type: 'TOGGLE_DISLIKED_STYLE_TAG', tag });
   }, []);
@@ -1323,7 +1529,7 @@ export const AppStateProvider: React.FC<{
     dispatch({ type: 'SET_TUNER_ROUND', roundIndex });
   }, []);
 
-  const openTuner = useCallback((mode?: TunerMode) => {
+  const openTuner = useCallback((mode?: TunerLaunchMode) => {
     dispatch({
       type: 'SET_TUNER_VISIBLE',
       visible: true,
@@ -1387,6 +1593,10 @@ export const AppStateProvider: React.FC<{
     dispatch({ type: 'COMPLETE_ONBOARDING' });
   }, []);
 
+  const markRadarTourSeen = useCallback(() => {
+    dispatch({ type: 'MARK_RADAR_TOUR_SEEN' });
+  }, []);
+
   const resetUserOverrides = useCallback(
     async (options?: { reopenOnboarding?: boolean }) => {
       if (persistTimerRef.current !== null) {
@@ -1394,10 +1604,16 @@ export const AppStateProvider: React.FC<{
         persistTimerRef.current = null;
       }
       pendingOverridesRef.current = null;
-      await Promise.all([
-        AsyncStorage.removeItem(STORAGE_KEY).catch(() => {}),
-        AsyncStorage.removeItem(LEGACY_STORAGE_KEY_V2).catch(() => {}),
-      ]);
+      const slot = stateRef.current.activeProfileSlot;
+      if (slot === 'sandbox') {
+        await AsyncStorage.removeItem(SANDBOX_STORAGE_KEY).catch(() => {});
+      } else {
+        await Promise.all([
+          AsyncStorage.removeItem(STORAGE_KEY).catch(() => {}),
+          AsyncStorage.removeItem(LEGACY_STORAGE_KEY_V2).catch(() => {}),
+        ]);
+      }
+      lastKnownRadarLevelRef.current = 0;
       if (lastBundleRef.current) {
         dispatch({
           type: 'RESET_OVERRIDES',
@@ -1419,11 +1635,14 @@ export const AppStateProvider: React.FC<{
       saveNormalizedSeedArtists,
       toggleEventIntent,
       setOnboardingProfile,
+      setRadarPreferences,
+      switchProfileSlot,
       toggleDislikedStyleTag,
       setTunerRoundIndex,
       openTuner,
       closeTuner,
       completeOnboarding,
+      markRadarTourSeen,
       refreshLocation,
       refreshFeed,
       resetUserOverrides,
@@ -1437,11 +1656,14 @@ export const AppStateProvider: React.FC<{
       saveNormalizedSeedArtists,
       toggleEventIntent,
       setOnboardingProfile,
+      setRadarPreferences,
+      switchProfileSlot,
       toggleDislikedStyleTag,
       setTunerRoundIndex,
       openTuner,
       closeTuner,
       completeOnboarding,
+      markRadarTourSeen,
       refreshLocation,
       refreshFeed,
       resetUserOverrides,

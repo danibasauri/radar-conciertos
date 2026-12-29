@@ -43,10 +43,16 @@ interface FestivalArchiveTarget {
   officialUrl: string;
   defaultTags: string[];
   firstYear: number;
+  /** Optional final active year for discontinued festivals (e.g. BIME Live 2019) */
+  lastYear?: number;
+  /** Optional known hiatus/cancelled years beyond standard 2020/2021 COVID years */
+  skipYears?: number[];
   wikiPages: WikiPageSpec[];
   /** Optional fallback if Wikipedia lacks edition lineups (uses Gemini Search Grounding) */
   allowGroundingFallback?: boolean;
 }
+
+const DEFAULT_COVID_SKIP_YEARS = new Set([2020, 2021]);
 
 const ARCHIVE_TARGETS: FestivalArchiveTarget[] = [
   {
@@ -81,6 +87,7 @@ const ARCHIVE_TARGETS: FestivalArchiveTarget[] = [
       { lang: 'es', title: 'Azkena_Rock_Festival' },
       { lang: 'en', title: 'Azkena_Rock_Festival' },
     ],
+    allowGroundingFallback: true,
   },
   {
     id: 'fest-primavera-sound-bcn',
@@ -103,6 +110,7 @@ const ARCHIVE_TARGETS: FestivalArchiveTarget[] = [
       { lang: 'en', title: 'Primavera_Sound_2025' },
       { lang: 'en', title: 'Primavera_Sound_2026' },
     ],
+    allowGroundingFallback: true,
   },
   {
     id: 'fest-sonar-barcelona',
@@ -121,149 +129,25 @@ const ARCHIVE_TARGETS: FestivalArchiveTarget[] = [
       { lang: 'ca', title: 'Sónar' },
       { lang: 'fr', title: 'Sónar' },
     ],
+    allowGroundingFallback: true,
   },
   {
-    id: 'fest-fib-benicassim',
-    name: 'FIB Benicàssim',
-    city: 'Benicàssim',
-    country: 'España',
-    venueName: 'Recinto de Festivales',
-    lat: 40.0566,
-    lng: 0.0631,
-    officialUrl: 'https://fiberfib.com',
-    defaultTags: ['indie', 'indie-rock', 'electronic', 'alternative'],
-    firstYear: 1995,
-    wikiPages: [
-      { lang: 'en', title: 'Festival_Internacional_de_Benicàssim' },
-      { lang: 'es', title: 'Festival_Internacional_de_Benicàssim' },
-    ],
-  },
-  {
-    id: 'fest-mad-cool',
-    name: 'Mad Cool Festival',
-    city: 'Madrid',
-    country: 'España',
-    venueName: 'Iberdrola Music / Villaverde',
-    lat: 40.3413,
-    lng: -3.7117,
-    officialUrl: 'https://madcoolfestival.es',
-    defaultTags: ['indie', 'rock', 'alternative', 'electronic'],
-    firstYear: 2016,
-    wikiPages: [
-      { lang: 'es', title: 'Mad_Cool' },
-      { lang: 'en', title: 'Mad_Cool' },
-    ],
-  },
-  {
-    id: 'fest-nos-alive',
-    name: 'NOS Alive',
-    city: 'Lisboa',
-    country: 'Portugal',
-    venueName: 'Passeio Marítimo de Algés',
-    lat: 38.6989,
-    lng: -9.2301,
-    officialUrl: 'https://nosalive.com',
-    defaultTags: ['indie', 'indie-rock', 'electronic', 'alternative'],
-    firstYear: 2007,
-    wikiPages: [
-      { lang: 'en', title: 'NOS_Alive_line-ups' },
-      { lang: 'en', title: 'NOS_Alive' },
-    ],
-  },
-  {
-    id: 'fest-primavera-porto',
-    name: 'Primavera Sound Porto',
-    city: 'Oporto',
-    country: 'Portugal',
-    venueName: 'Parque da Cidade',
-    lat: 41.1687,
-    lng: -8.6801,
-    officialUrl: 'https://www.primaverasound.com/es/porto',
-    defaultTags: ['indie', 'indie-rock', 'post-punk', 'electronic'],
+    id: 'fest-kappa-futur',
+    name: 'Kappa FuturFestival',
+    city: 'Turín',
+    country: 'Italia',
+    venueId: 'v-parco-dora',
+    venueName: 'Parco Dora',
+    lat: 45.0897,
+    lng: 7.6694,
+    officialUrl: 'https://www.kappafuturfestival.it',
+    defaultTags: ['electronic', 'techno', 'house', 'club'],
     firstYear: 2012,
     wikiPages: [
-      { lang: 'pt', title: 'Primavera_Sound_Porto' },
-      { lang: 'en', title: 'Primavera_Sound_Porto' },
-      { lang: 'pt', title: 'NOS_Primavera_Sound' },
+      { lang: 'it', title: 'Kappa_FuturFestival' },
+      { lang: 'en', title: 'Kappa_FuturFestival' },
     ],
-  },
-  {
-    id: 'fest-paredes-de-coura',
-    name: 'Vodafone Paredes de Coura',
-    city: 'Paredes de Coura',
-    country: 'Portugal',
-    venueName: 'Praia Fluvial do Taboão',
-    lat: 41.9087,
-    lng: -8.5673,
-    officialUrl: 'https://www.paredesdecoura.com',
-    defaultTags: ['indie-rock', 'post-punk', 'electronic', 'indie'],
-    firstYear: 1993,
-    wikiPages: [
-      { lang: 'pt', title: 'Festival_de_Paredes_de_Coura' },
-      { lang: 'en', title: 'Festival_de_Paredes_de_Coura' },
-    ],
-  },
-  {
-    id: 'fest-resurrection-fest',
-    name: 'Resurrection Fest',
-    city: 'Viveiro',
-    country: 'España',
-    venueName: 'Campo de Fútbol de Celeiro',
-    lat: 43.6797,
-    lng: -7.5896,
-    officialUrl: 'https://www.resurrectionfest.es',
-    defaultTags: ['metal', 'punk', 'hardcore', 'rock'],
-    firstYear: 2006,
-    wikiPages: [
-      { lang: 'es', title: 'Resurrection_Fest' },
-      { lang: 'en', title: 'Resurrection_Fest' },
-    ],
-  },
-  {
-    id: 'fest-sonorama-ribera',
-    name: 'Sonorama Ribera',
-    city: 'Aranda de Duero',
-    country: 'España',
-    venueName: 'El Picón',
-    lat: 41.6704,
-    lng: -3.6892,
-    officialUrl: 'https://sonoramaribera.com',
-    defaultTags: ['indie', 'indie-pop', 'rock', 'indie-espanol'],
-    firstYear: 1998,
-    wikiPages: [{ lang: 'es', title: 'Sonorama_Ribera' }],
-  },
-  {
-    id: 'fest-cruilla',
-    name: 'Festival Cruïlla',
-    city: 'Barcelona',
-    country: 'España',
-    venueId: 'v-parc-del-forum',
-    venueName: 'Parc del Fòrum',
-    lat: 41.4106,
-    lng: 2.2248,
-    officialUrl: 'https://www.cruillabarcelona.com',
-    defaultTags: ['indie', 'pop', 'rock', 'electronic'],
-    firstYear: 2008,
-    wikiPages: [
-      { lang: 'ca', title: 'Festival_Cruïlla' },
-      { lang: 'es', title: 'Festival_Cruïlla' },
-    ],
-  },
-  {
-    id: 'fest-bime-live',
-    name: 'BIME Live',
-    city: 'Barakaldo',
-    country: 'España',
-    venueName: 'Bilbao Exhibition Centre (BEC)',
-    lat: 43.2873,
-    lng: -2.9901,
-    officialUrl: 'https://bime.org',
-    defaultTags: ['indie', 'electronic', 'post-punk', 'euskal-scene'],
-    firstYear: 2013,
-    wikiPages: [
-      { lang: 'es', title: 'BIME_Live' },
-      { lang: 'es', title: 'BIME' },
-    ],
+    allowGroundingFallback: true,
   },
   {
     id: 'fest-dekmantel',
@@ -296,6 +180,232 @@ const ARCHIVE_TARGETS: FestivalArchiveTarget[] = [
     defaultTags: ['electronic', 'techno', 'house', 'club', 'experimental', 'euskal-scene'],
     firstYear: 2017,
     wikiPages: [{ lang: 'es', title: 'Dantz_Festival' }],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-monegros',
+    name: 'Monegros Desert Festival',
+    city: 'Fraga',
+    country: 'España',
+    venueName: 'Desierto de los Monegros',
+    lat: 41.522,
+    lng: 0.3514,
+    officialUrl: 'https://monegrosfestival.com',
+    defaultTags: ['techno', 'hard-techno', 'electronic', 'rave', 'club'],
+    firstYear: 1994,
+    skipYears: [2015, 2016, 2017, 2018, 2019, 2020, 2021],
+    wikiPages: [
+      { lang: 'es', title: 'Monegros_Desert_Festival' },
+      { lang: 'en', title: 'Monegros_Desert_Festival' },
+    ],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-fib-benicassim',
+    name: 'FIB Benicàssim',
+    city: 'Benicàssim',
+    country: 'España',
+    venueName: 'Recinto de Festivales',
+    lat: 40.0566,
+    lng: 0.0631,
+    officialUrl: 'https://fiberfib.com',
+    defaultTags: ['indie', 'indie-rock', 'electronic', 'alternative'],
+    firstYear: 1995,
+    wikiPages: [
+      { lang: 'en', title: 'Festival_Internacional_de_Benicàssim' },
+      { lang: 'es', title: 'Festival_Internacional_de_Benicàssim' },
+    ],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-mad-cool',
+    name: 'Mad Cool Festival',
+    city: 'Madrid',
+    country: 'España',
+    venueName: 'Iberdrola Music / Villaverde',
+    lat: 40.3413,
+    lng: -3.7117,
+    officialUrl: 'https://madcoolfestival.es',
+    defaultTags: ['indie', 'rock', 'alternative', 'electronic'],
+    firstYear: 2016,
+    wikiPages: [
+      { lang: 'es', title: 'Mad_Cool' },
+      { lang: 'en', title: 'Mad_Cool' },
+    ],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-nos-alive',
+    name: 'NOS Alive',
+    city: 'Lisboa',
+    country: 'Portugal',
+    venueName: 'Passeio Marítimo de Algés',
+    lat: 38.6989,
+    lng: -9.2301,
+    officialUrl: 'https://nosalive.com',
+    defaultTags: ['indie', 'indie-rock', 'electronic', 'alternative'],
+    firstYear: 2007,
+    wikiPages: [
+      { lang: 'en', title: 'NOS_Alive_line-ups' },
+      { lang: 'en', title: 'NOS_Alive' },
+    ],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-paredes-de-coura',
+    name: 'Vodafone Paredes de Coura',
+    city: 'Paredes de Coura',
+    country: 'Portugal',
+    venueName: 'Praia Fluvial do Taboão',
+    lat: 41.9087,
+    lng: -8.5673,
+    officialUrl: 'https://www.paredesdecoura.com',
+    defaultTags: ['indie-rock', 'post-punk', 'electronic', 'indie'],
+    firstYear: 1993,
+    wikiPages: [
+      { lang: 'pt', title: 'Festival_de_Paredes_de_Coura' },
+      { lang: 'en', title: 'Festival_de_Paredes_de_Coura' },
+    ],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-canelaparty',
+    name: 'CanelaParty',
+    city: 'Torremolinos',
+    country: 'España',
+    venueName: 'Recinto Ferial de Torremolinos',
+    lat: 36.6219,
+    lng: -4.4998,
+    officialUrl: 'https://canelaparty.com',
+    defaultTags: ['indie-rock', 'post-punk', 'garage-rock', 'punk', 'alternative'],
+    firstYear: 2007,
+    wikiPages: [{ lang: 'es', title: 'CanelaParty' }],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-tomavistas',
+    name: 'Tomavistas',
+    city: 'Madrid',
+    country: 'España',
+    venueName: 'Caja Mágica / Parque Enrique Tierno Galván',
+    lat: 40.369,
+    lng: -3.6844,
+    officialUrl: 'https://tomavistasfestival.com',
+    defaultTags: ['indie', 'indie-rock', 'post-punk', 'electronic', 'alternative'],
+    firstYear: 2014,
+    wikiPages: [{ lang: 'es', title: 'Tomavistas' }],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-resurrection-fest',
+    name: 'Resurrection Fest',
+    city: 'Viveiro',
+    country: 'España',
+    venueName: 'Campo de Fútbol de Celeiro',
+    lat: 43.6797,
+    lng: -7.5896,
+    officialUrl: 'https://www.resurrectionfest.es',
+    defaultTags: ['metal', 'punk', 'hardcore', 'rock'],
+    firstYear: 2006,
+    wikiPages: [
+      { lang: 'es', title: 'Resurrection_Fest' },
+      { lang: 'en', title: 'Resurrection_Fest' },
+    ],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-vina-rock',
+    name: 'Viña Rock',
+    city: 'Villarrobledo',
+    country: 'España',
+    venueName: 'Recinto Ferial de Villarrobledo',
+    lat: 39.2699,
+    lng: -2.6042,
+    officialUrl: 'https://www.vina-rock.com',
+    defaultTags: ['rock', 'punk', 'rap', 'ska', 'rock-estatal'],
+    firstYear: 1996,
+    wikiPages: [{ lang: 'es', title: 'Viña_Rock' }],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-ehz',
+    name: 'EHZ - Euskal Herria Zuzenean',
+    city: 'Euskal Herria',
+    country: 'Francia',
+    venueName: 'Irisarri / Arberatze',
+    lat: 43.2575,
+    lng: -1.2333,
+    officialUrl: 'https://ehz.eus',
+    defaultTags: ['euskal-scene', 'rock', 'punk', 'folk', 'electronic'],
+    firstYear: 1996,
+    wikiPages: [
+      { lang: 'es', title: 'Euskal_Herria_Zuzenean' },
+      { lang: 'en', title: 'Euskal_Herria_Zuzenean' },
+    ],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-sonorama-ribera',
+    name: 'Sonorama Ribera',
+    city: 'Aranda de Duero',
+    country: 'España',
+    venueName: 'El Picón',
+    lat: 41.6704,
+    lng: -3.6892,
+    officialUrl: 'https://sonoramaribera.com',
+    defaultTags: ['indie', 'indie-pop', 'rock', 'indie-espanol'],
+    firstYear: 1998,
+    wikiPages: [{ lang: 'es', title: 'Sonorama_Ribera' }],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-arenal-sound',
+    name: 'Arenal Sound',
+    city: 'Burriana',
+    country: 'España',
+    venueName: 'Playa El Arenal',
+    lat: 39.8788,
+    lng: -0.0686,
+    officialUrl: 'https://www.arenalsound.com',
+    defaultTags: ['pop', 'indie-pop', 'urban', 'reggaeton', 'edm'],
+    firstYear: 2010,
+    wikiPages: [{ lang: 'es', title: 'Arenal_Sound_Festival' }],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-cruilla',
+    name: 'Festival Cruïlla',
+    city: 'Barcelona',
+    country: 'España',
+    venueId: 'v-parc-del-forum',
+    venueName: 'Parc del Fòrum',
+    lat: 41.4106,
+    lng: 2.2248,
+    officialUrl: 'https://www.cruillabarcelona.com',
+    defaultTags: ['indie', 'pop', 'rock', 'electronic'],
+    firstYear: 2008,
+    wikiPages: [
+      { lang: 'ca', title: 'Festival_Cruïlla' },
+      { lang: 'es', title: 'Festival_Cruïlla' },
+    ],
+    allowGroundingFallback: true,
+  },
+  {
+    id: 'fest-bime-live',
+    name: 'BIME Live',
+    city: 'Barakaldo',
+    country: 'España',
+    venueName: 'Bilbao Exhibition Centre (BEC)',
+    lat: 43.2873,
+    lng: -2.9901,
+    officialUrl: 'https://bime.org',
+    defaultTags: ['indie', 'electronic', 'post-punk', 'euskal-scene'],
+    firstYear: 2013,
+    lastYear: 2019,
+    wikiPages: [
+      { lang: 'es', title: 'BIME_Live' },
+      { lang: 'es', title: 'BIME' },
+    ],
     allowGroundingFallback: true,
   },
   {
@@ -726,8 +836,7 @@ interface SingleEditionGroundedPayload {
 }
 
 /**
- * Enriches an incomplete past festival edition (e.g. BBK Live 2021–2026 where Wikipedia
- * only mentioned 3–5 headliners) using Gemini + Google Search Grounding.
+ * Enriches an incomplete OR missing past festival edition using Gemini + Google Search Grounding.
  */
 async function enrichSingleShortEditionWithGrounding(
   target: FestivalArchiveTarget,
@@ -735,9 +844,11 @@ async function enrichSingleShortEditionWithGrounding(
   todayKey: string
 ): Promise<PastFestivalEdition | null> {
   const existingHint = edition.lineup.slice(0, 12).join(', ');
+  const hintLine = existingHint
+    ? `Algunos artistas ya conocidos de esa edición: ${existingHint}.\n`
+    : '';
   const prompt = `Usa Google Search para obtener las fechas exactas y el cartel completo confirmado de la edición ${edition.year} del festival "${target.name}" (${target.city}, ${target.country}, web: ${target.officialUrl}).
-Algunos artistas ya conocidos de esa edición: ${existingHint}.
-
+${hintLine}
 Devuelve ÚNICAMENTE JSON válido con este esquema:
 {
   "startDate": "${edition.year}-07-10",
@@ -748,6 +859,7 @@ Devuelve ÚNICAMENTE JSON válido con este esquema:
 Reglas estrictas:
 - Incluye SOLO artistas reales que actuaron o estuvieron confirmados oficialmente en "${target.name} ${edition.year}" (entre 25 y 60 artistas, empezando por cabezas de cartel y luego el resto del cartel).
 - NO mezcles artistas de otros años ni inventes nombres.
+- Si "${target.name}" NO se celebró en ${edition.year} (cancelado o año de pausa), devuelve {"lineup": []}.
 - Si el cartel completo de ${edition.year} no está disponible en fuentes fiables, incluye solo los artistas realmente verificados.`;
 
   try {
@@ -756,7 +868,8 @@ Reglas estrictas:
       temperature: 0,
     });
     const groundedLineup = sanitizeLineupList(res?.lineup, undefined, 70);
-    if (groundedLineup.length <= edition.lineup.length) {
+    const minRequired = edition.lineup.length === 0 ? 5 : edition.lineup.length + 1;
+    if (groundedLineup.length < minRequired) {
       return null;
     }
 
@@ -821,22 +934,40 @@ function loadFeedSeedArtistTags(): Record<string, string[]> {
 }
 
 function collectAllArchiveArtistNames(festivals: PastFestivalSeries[]): string[] {
-  // Prioritize most recent editions first (2026 -> 2025 -> ... -> older) so recent festivals
-  // always achieve near-100% style tag coverage first even under free-tier quotas.
-  const editionsWithNames: Array<{ year: number; lineup: string[] }> = [];
+  // Prioritize billing rank across recent editions (2022+ headliners of ALL festivals first,
+  // then 2016-2021 headliners, then deeper slots) so every festival's key onboarding artists
+  // get 100% tags + Deezer similarArtists coverage even under capped lookup budgets.
+  const recentEditions: PastFestivalEdition[] = [];
+  const midEditions: PastFestivalEdition[] = [];
+  const olderEditions: PastFestivalEdition[] = [];
+
   for (const series of festivals) {
     for (const edition of series.editions) {
-      editionsWithNames.push({ year: edition.year, lineup: edition.lineup });
+      if (edition.year >= 2022) recentEditions.push(edition);
+      else if (edition.year >= 2016) midEditions.push(edition);
+      else olderEditions.push(edition);
     }
   }
-  editionsWithNames.sort((a, b) => b.year - a.year);
-  const names: string[] = [];
-  for (const ed of editionsWithNames) {
-    for (const name of ed.lineup) {
-      names.push(name);
+
+  const interleaveBySlot = (editions: PastFestivalEdition[]): string[] => {
+    const sorted = [...editions].sort((a, b) => b.year - a.year);
+    const maxLen = sorted.reduce((m, e) => Math.max(m, e.lineup.length), 0);
+    const out: string[] = [];
+    for (let slot = 0; slot < maxLen; slot += 1) {
+      for (const ed of sorted) {
+        if (slot < ed.lineup.length) {
+          out.push(ed.lineup[slot]);
+        }
+      }
     }
-  }
-  return names;
+    return out;
+  };
+
+  return [
+    ...interleaveBySlot(recentEditions),
+    ...interleaveBySlot(midEditions),
+    ...interleaveBySlot(olderEditions),
+  ];
 }
 
 function readExistingArchive(): PastFestivalsArchiveFile {
@@ -939,12 +1070,48 @@ export function canonicalizePastFestivalsArchive(
     sortedArtistTags[key] = nextArtistTags[key];
   }
 
+  // Re-key and merge artistSimilar under canonical normalized names
+  const nextArtistSimilar: Record<string, string[]> = {};
+  for (const [rawKey, simList] of Object.entries(archive.artistSimilar ?? {})) {
+    if (!Array.isArray(simList) || simList.length === 0) continue;
+    const cKey = canonicalArtistKey(rawKey);
+    const clusterKey = (cKey && canonMap.keyToCanonicalKey.get(cKey)) || cKey;
+    const canonicalName = clusterKey
+      ? canonMap.canonicalNameByKey.get(clusterKey)
+      : undefined;
+    const targetKey = canonicalName ? normalizeText(canonicalName) : rawKey;
+    if (!targetKey) continue;
+
+    const existing = nextArtistSimilar[targetKey] ?? [];
+    const seen = new Set(existing.map(normalizeText));
+    const merged = [...existing];
+    for (const sim of simList) {
+      const clean = typeof sim === 'string' ? sim.trim() : '';
+      const sk = normalizeText(clean);
+      if (!sk || seen.has(sk)) continue;
+      seen.add(sk);
+      merged.push(clean);
+      if (merged.length >= 8) break;
+    }
+    if (merged.length > 0) {
+      nextArtistSimilar[targetKey] = merged;
+    }
+  }
+
+  const sortedArtistSimilar: Record<string, string[]> = {};
+  for (const key of Object.keys(nextArtistSimilar).sort((a, b) => a.localeCompare(b))) {
+    sortedArtistSimilar[key] = nextArtistSimilar[key];
+  }
+
   return {
     archive: {
       ...archive,
       festivals,
       ...(Object.keys(sortedArtistTags).length > 0
         ? { artistTags: sortedArtistTags }
+        : {}),
+      ...(Object.keys(sortedArtistSimilar).length > 0
+        ? { artistSimilar: sortedArtistSimilar }
         : {}),
     },
     replacedSlots,
@@ -962,9 +1129,23 @@ async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const force = argv.includes('--force');
   const fillShort = argv.includes('--fill-short');
+  const fillMissingYears = argv.includes('--fill-missing-years');
+  const fillSimilar = argv.includes('--fill-similar');
   const tagsOnly = argv.includes('--tags-only');
   const skipTags = argv.includes('--skip-tags');
+  const skipGemini = argv.includes('--skip-gemini');
   const cleanOnly = argv.includes('--clean-only');
+  const minYearIdx = argv.indexOf('--min-year');
+  const minYearOverride =
+    minYearIdx >= 0 && argv[minYearIdx + 1]
+      ? Number.parseInt(argv[minYearIdx + 1], 10)
+      : Number.NaN;
+  const maxSimilarIdx = argv.indexOf('--max-similar');
+  const maxSimilarLookups = fillSimilar
+    ? maxSimilarIdx >= 0 && argv[maxSimilarIdx + 1]
+      ? Math.max(1, Number.parseInt(argv[maxSimilarIdx + 1], 10) || 400)
+      : 400
+    : 0;
   const onlyIdx = argv.indexOf('--only');
   const onlyIds =
     onlyIdx >= 0 && argv[onlyIdx + 1]
@@ -978,7 +1159,12 @@ async function main(): Promise<void> {
 
   if (cleanOnly) {
     const existingArchive = readExistingArchive();
-    const cleaned = canonicalizePastFestivalsArchive(existingArchive);
+    const allowedIds = new Set(ARCHIVE_TARGETS.map((t) => t.id));
+    const filtered: PastFestivalsArchiveFile = {
+      ...existingArchive,
+      festivals: existingArchive.festivals.filter((f) => allowedIds.has(f.id)),
+    };
+    const cleaned = canonicalizePastFestivalsArchive(filtered);
     writeArchive({
       ...cleaned.archive,
       generatedAt: new Date().toISOString(),
@@ -992,7 +1178,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (!getGeminiApiKey()) {
+  if (!getGeminiApiKey() && !tagsOnly) {
     console.error(
       '[build-past-festivals] Missing GEMINI_API_KEY / EXPO_PUBLIC_GEMINI_API_KEY.'
     );
@@ -1001,8 +1187,16 @@ async function main(): Promise<void> {
   }
 
   const todayKey = new Date().toISOString().slice(0, 10);
+  const currentMaxYear = Number.parseInt(todayKey.slice(0, 4), 10);
+  const shortMinYear = Number.isInteger(minYearOverride)
+    ? minYearOverride
+    : SHORT_EDITION_MIN_YEAR;
+  const missingMinYear = Number.isInteger(minYearOverride)
+    ? minYearOverride
+    : 2018;
   const existingArchive = readExistingArchive();
   const existingArtistTags = existingArchive.artistTags ?? {};
+  const existingArtistSimilar = existingArchive.artistSimilar ?? {};
   const bySeriesId = new Map<string, PastFestivalSeries>(
     existingArchive.festivals.map((f) => [f.id, f])
   );
@@ -1011,7 +1205,10 @@ async function main(): Promise<void> {
     ? ARCHIVE_TARGETS.filter((t) => onlyIds.has(t.id))
     : ARCHIVE_TARGETS;
 
-  const saveIncremental = (artistTagsMap = existingArtistTags) => {
+  const saveIncremental = (
+    artistTagsMap = existingArtistTags,
+    artistSimilarMap = existingArtistSimilar
+  ) => {
     const ordered = ARCHIVE_TARGETS.map((t) => bySeriesId.get(t.id)).filter(
       (s): s is PastFestivalSeries => Boolean(s && s.editions.length > 0)
     );
@@ -1021,6 +1218,9 @@ async function main(): Promise<void> {
       festivals: ordered,
       ...(Object.keys(artistTagsMap).length > 0
         ? { artistTags: artistTagsMap }
+        : {}),
+      ...(Object.keys(artistSimilarMap).length > 0
+        ? { artistSimilar: artistSimilarMap }
         : {}),
     });
   };
@@ -1065,17 +1265,58 @@ async function main(): Promise<void> {
           console.log(`    -> grounded ${grounded.length} editions`);
           collected = mergeEditions(collected, grounded);
         }
-      } else if (!fillShort) {
+      } else if (!fillShort && !fillMissingYears) {
         console.log(
           `[skip] ${target.name} already cached (${existingSeries.editions.length} editions)`
         );
       }
 
-      // Enrich incomplete recent editions (< 15 artists since 2021) via Search Grounding
+      // Fill completely missing recent years via Search Grounding when `--fill-missing-years` is passed
+      if (fillMissingYears && target.allowGroundingFallback) {
+        const existingYearSet = new Set(collected.map((e) => e.year));
+        const customSkip = new Set(target.skipYears ?? []);
+        const startY = Math.max(target.firstYear, missingMinYear);
+        const endY = Math.min(currentMaxYear, target.lastYear ?? currentMaxYear);
+        const missingYears: number[] = [];
+        for (let y = endY; y >= startY; y -= 1) {
+          if (existingYearSet.has(y)) continue;
+          if (DEFAULT_COVID_SKIP_YEARS.has(y) || customSkip.has(y)) continue;
+          missingYears.push(y);
+        }
+
+        if (missingYears.length > 0) {
+          console.log(
+            `[fill-missing] ${target.name}: fetching ${missingYears.length} missing edition(s) (${missingYears.join(', ')})...`
+          );
+          for (const year of missingYears) {
+            const enriched = await enrichSingleShortEditionWithGrounding(
+              target,
+              {
+                year,
+                startDate: `${year}-07-01`,
+                lineup: [],
+                sourceUrl: target.officialUrl,
+              },
+              todayKey
+            );
+            if (enriched) {
+              console.log(
+                `    -> ${target.name} ${year}: +${enriched.lineup.length} artists (${enriched.startDate})`
+              );
+              collected = mergeEditions(collected, [enriched]);
+            } else {
+              console.log(`    -> ${target.name} ${year}: not found / not held`);
+            }
+            await sleep(750);
+          }
+        }
+      }
+
+      // Enrich incomplete recent editions (< 15 artists since shortMinYear) via Search Grounding
       if ((fillShort || needsWikiFetch) && collected.length > 0) {
         const shortEditions = collected.filter(
           (ed) =>
-            ed.year >= SHORT_EDITION_MIN_YEAR &&
+            ed.year >= shortMinYear &&
             ed.lineup.length < SHORT_EDITION_MIN_ARTISTS
         );
         if (shortEditions.length > 0) {
@@ -1129,13 +1370,13 @@ async function main(): Promise<void> {
     }
   }
 
-  // Enrich artist genre/style tags across all past festival editions into shared cache + archive.artistTags
+  // Enrich artist genre/style tags + optional similarArtists across all past festival editions
   if (!skipTags) {
     const currentArchive = readExistingArchive();
     const allNames = collectAllArchiveArtistNames(currentArchive.festivals);
     const seedTagsByNormName = loadFeedSeedArtistTags();
     console.log(
-      `[enrich-tags] Checking style tags for historical festival artists...`
+      `[enrich-tags] Checking style tags${fillSimilar ? ' + Deezer similarArtists' : ''} for historical festival artists...`
     );
     const maxBatchesIdx = argv.indexOf('--max-batches');
     const maxGeminiBatches =
@@ -1147,21 +1388,31 @@ async function main(): Promise<void> {
       maxGeminiBatches,
       geminiBatchSize: 30,
       delayBetweenBatchesMs: 4_200,
+      skipGemini,
+      maxSimilarLookups,
+      similarDelayMs: 220,
       onProgress: (msg) => console.log(`[enrich-tags] ${msg}`),
     });
     console.log(
-      `[enrich-tags] Tagged ${tagRes.taggedCount}/${tagRes.totalUnique} unique past-festival artists (cache hits=${tagRes.cacheHits}, gemini=${tagRes.geminiEnriched})`
+      `[enrich-tags] Tagged ${tagRes.taggedCount}/${tagRes.totalUnique} unique past-festival artists (cache hits=${tagRes.cacheHits}, gemini=${tagRes.geminiEnriched}, similar=${tagRes.similarCount} [+${tagRes.similarDeezerEnriched} deezer])`
     );
     writeArchive({
       ...currentArchive,
       generatedAt: new Date().toISOString(),
       artistTags: tagRes.artistTags,
+      ...(Object.keys(tagRes.artistSimilar).length > 0
+        ? { artistSimilar: tagRes.artistSimilar }
+        : {}),
     });
   }
 
   const finalArchiveRaw = readExistingArchive();
+  const allowedIds = new Set(ARCHIVE_TARGETS.map((t) => t.id));
   const { archive: finalArchive, mergedClustersCount, replacedSlots } =
-    canonicalizePastFestivalsArchive(finalArchiveRaw);
+    canonicalizePastFestivalsArchive({
+      ...finalArchiveRaw,
+      festivals: finalArchiveRaw.festivals.filter((f) => allowedIds.has(f.id)),
+    });
   writeArchive({
     ...finalArchive,
     generatedAt: new Date().toISOString(),
@@ -1171,8 +1422,9 @@ async function main(): Promise<void> {
     0
   );
   const taggedArtistCount = Object.keys(finalArchive.artistTags ?? {}).length;
+  const similarArtistCount = Object.keys(finalArchive.artistSimilar ?? {}).length;
   console.log(
-    `[done] Saved ${finalArchive.festivals.length} festivals / ${totalEditions} historical editions / ${taggedArtistCount} tagged artists (${mergedClustersCount} variant clusters, ${replacedSlots} normalized slots) to ${path.relative(
+    `[done] Saved ${finalArchive.festivals.length} festivals / ${totalEditions} historical editions / ${taggedArtistCount} tagged / ${similarArtistCount} similar artists (${mergedClustersCount} variant clusters, ${replacedSlots} normalized slots) to ${path.relative(
       process.cwd(),
       ARCHIVE_PATH
     )}`

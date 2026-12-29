@@ -9,6 +9,7 @@ import type {
   Artist,
   Event,
   EventLineupEntry,
+  PastFestivalSeries,
   PastFestivalsArchiveFile,
   Venue,
 } from '../types';
@@ -29,44 +30,80 @@ const CANONICAL_VENUES_BY_ID = new Map<string, Venue>(
  * `Event`, `Venue`, and neutral `Artist` records ready to merge into `AppState`.
  */
 export function mapPastFestivalsArchiveToBundle(
-  archive: PastFestivalsArchiveFile
+  archive: PastFestivalsArchiveFile,
+  options?: { skipCanonicalization?: boolean }
 ): PastFestivalsArchiveBundle {
   const venuesById = new Map<string, Venue>();
   const artistsById = new Map<string, Artist>();
   const events: Event[] = [];
   const archiveArtistTags = archive.artistTags ?? {};
+  const archiveArtistSimilar = archive.artistSimilar ?? {};
 
-  // Pre-build canonical artist map across all editions so Wikipedia typos & variants
-  // (e.g. "Red Hot Chilli Peppers" vs "Red Hot Chili Peppers", "2 Many DJ's" vs "2manydjs")
-  // collapse into a single canonical artist record.
-  const observations: ArtistNameObservation[] = [];
-  for (const series of archive.festivals ?? []) {
-    for (const edition of series?.editions ?? []) {
-      for (const rawName of edition?.lineup ?? []) {
-        const cleaned = rawName.trim();
-        if (cleaned) observations.push({ name: cleaned, weight: 1 });
+  // Pre-build canonical artist map across all editions unless the archive was already
+  // canonicalized offline at build time (`scripts/build-past-festivals.ts`).
+  let canonMap: ReturnType<typeof buildArtistCanonicalMap> | null = null;
+  if (!options?.skipCanonicalization) {
+    const observations: ArtistNameObservation[] = [];
+    for (const series of archive.festivals ?? []) {
+      for (const edition of series?.editions ?? []) {
+        for (const rawName of edition?.lineup ?? []) {
+          const cleaned = rawName.trim();
+          if (cleaned) observations.push({ name: cleaned, weight: 1 });
+        }
       }
     }
+    canonMap = buildArtistCanonicalMap(observations);
   }
-  const canonMap = buildArtistCanonicalMap(observations);
 
   // Merge archiveArtistTags by canonical cluster key so tags from any variant carry over
   const tagsByCanonicalKey = new Map<string, string[]>();
-  for (const [normKey, rawTags] of Object.entries(archiveArtistTags)) {
-    if (!Array.isArray(rawTags) || rawTags.length === 0) continue;
-    const rawCanon = canonicalArtistKey(normKey);
-    const clusterKey = (rawCanon && canonMap.keyToCanonicalKey.get(rawCanon)) || rawCanon || normKey;
-    const prev = tagsByCanonicalKey.get(clusterKey) ?? [];
-    const seen = new Set(prev.map(normalizeText));
-    const merged = [...prev];
-    for (const t of rawTags) {
-      const k = normalizeText(t);
-      if (!k || seen.has(k)) continue;
-      seen.add(k);
-      merged.push(t);
-      if (merged.length >= 5) break;
+  if (canonMap) {
+    for (const [normKey, rawTags] of Object.entries(archiveArtistTags)) {
+      if (!Array.isArray(rawTags) || rawTags.length === 0) continue;
+      const rawCanon = canonicalArtistKey(normKey);
+      const clusterKey =
+        (rawCanon && canonMap.keyToCanonicalKey.get(rawCanon)) ||
+        rawCanon ||
+        normKey;
+      const prev = tagsByCanonicalKey.get(clusterKey) ?? [];
+      const seen = new Set(prev.map(normalizeText));
+      const merged = [...prev];
+      for (const t of rawTags) {
+        const k = normalizeText(t);
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        merged.push(t);
+        if (merged.length >= 5) break;
+      }
+      tagsByCanonicalKey.set(clusterKey, merged);
     }
-    tagsByCanonicalKey.set(clusterKey, merged);
+  }
+
+  // Merge archiveArtistSimilar by canonical cluster key so graph neighbors carry over
+  const similarByCanonicalKey = new Map<string, string[]>();
+  if (canonMap) {
+    for (const [normKey, rawSimilar] of Object.entries(archiveArtistSimilar)) {
+      if (!Array.isArray(rawSimilar) || rawSimilar.length === 0) continue;
+      const rawCanon = canonicalArtistKey(normKey);
+      const clusterKey =
+        (rawCanon && canonMap.keyToCanonicalKey.get(rawCanon)) ||
+        rawCanon ||
+        normKey;
+      const prev = similarByCanonicalKey.get(clusterKey) ?? [];
+      const seen = new Set(prev.map(normalizeText));
+      const merged = [...prev];
+      for (const s of rawSimilar) {
+        const clean = typeof s === 'string' ? s.trim() : '';
+        const k = normalizeText(clean);
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        merged.push(clean);
+        if (merged.length >= 10) break;
+      }
+      if (merged.length > 0) {
+        similarByCanonicalKey.set(clusterKey, merged);
+      }
+    }
   }
 
   for (const series of archive.festivals ?? []) {
@@ -117,11 +154,16 @@ export function mapPastFestivalsArchiveToBundle(
       edition.lineup.forEach((rawName, idx) => {
         const trimmedName = rawName.trim();
         if (!trimmedName) return;
-        const rawCanon = canonicalArtistKey(trimmedName);
-        const clusterKey =
-          (rawCanon && canonMap.keyToCanonicalKey.get(rawCanon)) || rawCanon;
-        const cleanName =
-          (clusterKey && canonMap.canonicalNameByKey.get(clusterKey)) || trimmedName;
+        let clusterKey = '';
+        let cleanName = trimmedName;
+        if (canonMap) {
+          const rawCanon = canonicalArtistKey(trimmedName);
+          clusterKey =
+            (rawCanon && canonMap.keyToCanonicalKey.get(rawCanon)) || rawCanon;
+          cleanName =
+            (clusterKey && canonMap.canonicalNameByKey.get(clusterKey)) ||
+            trimmedName;
+        }
         const slug = slugify(cleanName);
         if (!slug) return;
         const artistId = `a-live-${slug}`;
@@ -135,12 +177,20 @@ export function mapPastFestivalsArchiveToBundle(
             (Array.isArray(archiveArtistTags[normKey])
               ? archiveArtistTags[normKey].slice(0, 5)
               : []);
+          const resolvedSimilar =
+            (clusterKey ? similarByCanonicalKey.get(clusterKey) : undefined) ??
+            (Array.isArray(archiveArtistSimilar[normKey])
+              ? archiveArtistSimilar[normKey].slice(0, 10)
+              : undefined);
           artistsById.set(artistId, {
             id: artistId,
             name: cleanName,
             status: 'neutral',
             source: 'manual',
             tags: resolvedTags,
+            ...(resolvedSimilar && resolvedSimilar.length > 0
+              ? { similarArtists: resolvedSimilar }
+              : {}),
           });
         }
 
@@ -190,8 +240,18 @@ let cachedBundle: PastFestivalsArchiveBundle | null = null;
 export function getBundledPastFestivalsArchive(): PastFestivalsArchiveBundle {
   if (!cachedBundle) {
     cachedBundle = mapPastFestivalsArchiveToBundle(
-      rawPastFestivals as PastFestivalsArchiveFile
+      rawPastFestivals as PastFestivalsArchiveFile,
+      { skipCanonicalization: true }
     );
   }
   return cachedBundle;
+}
+
+/**
+ * Returns the raw historical festival series list (metadata + yearly lineups)
+ * for the festival-driven onboarding flow and festival archive browser.
+ */
+export function getBundledPastFestivalSeries(): PastFestivalSeries[] {
+  const file = rawPastFestivals as PastFestivalsArchiveFile;
+  return Array.isArray(file.festivals) ? file.festivals : [];
 }

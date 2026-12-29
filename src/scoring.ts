@@ -7,6 +7,7 @@ import type {
   MonthHeatmapDay,
   RadarDayEventItem,
   RadarDaySection,
+  RadarPreferences,
   ScoreBreakdown,
   ScoredEvent,
   ScoringWeights,
@@ -77,6 +78,74 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
   heatmapMinScore: 15,
   heatmapMaxScore: 115,
 };
+
+export const DEFAULT_RADAR_PREFERENCES: RadarPreferences = {
+  mobility: 'regional',
+  weekdays: 'balanced',
+  discovery: 'balanced',
+  format: 'all',
+};
+
+/**
+ * Derives effective `ScoringWeights` from user-configurable Radar context preferences.
+ * When all preferences are at their defaults, returns `base` unchanged.
+ */
+export function applyRadarPreferencesToWeights(
+  base: ScoringWeights,
+  prefs?: Partial<RadarPreferences>
+): ScoringWeights {
+  if (!prefs) return base;
+  const mobility = prefs.mobility ?? DEFAULT_RADAR_PREFERENCES.mobility;
+  const weekdays = prefs.weekdays ?? DEFAULT_RADAR_PREFERENCES.weekdays;
+  const discovery = prefs.discovery ?? DEFAULT_RADAR_PREFERENCES.discovery;
+  const format = prefs.format ?? DEFAULT_RADAR_PREFERENCES.format;
+
+  const next: ScoringWeights = { ...base };
+
+  if (mobility === 'local_only') {
+    next.distanceNearMaxPenalty = 64;
+    next.distanceMidMaxPenalty = 78;
+    next.distanceFarMaxPenalty = 92;
+    next.distanceAbsoluteMaxPenalty = 98;
+    next.ambientWeekendCutoffKm = 35;
+  } else if (mobility === 'traveler') {
+    next.distanceNearMaxPenalty = 36;
+    next.distanceMidMaxPenalty = 48;
+    next.distanceFarMaxPenalty = 62;
+    next.distanceAbsoluteMaxPenalty = 68;
+    next.distantNoiseMinScore = 15;
+  }
+
+  if (weekdays === 'weekend_only') {
+    next.weekdayExtraDistancePenalty = 36;
+    next.ambientWeekdayCutoffKm = 20;
+  } else if (weekdays === 'any_day') {
+    next.weekdayExtraDistancePenalty = 0;
+    next.ambientWeekdayCutoffKm = 65;
+  }
+
+  if (discovery === 'safe') {
+    next.maxPositiveTagAffinity = 8;
+    next.maxCoBillingAffinity = 18;
+    next.maxCombinedAmbientAffinity = 22;
+    next.maxSimilarSecondDegreeAffinity = 10;
+  } else if (discovery === 'explorer') {
+    next.maxPositiveTagAffinity = 20;
+    next.maxCoBillingAffinity = 38;
+    next.maxCombinedAmbientAffinity = 46;
+    next.maxSimilarSecondDegreeAffinity = 24;
+  }
+
+  if (format === 'concerts_festivals') {
+    next.clubScoreDelta = -10;
+  } else if (format === 'club_friendly') {
+    next.clubScoreDelta = 8;
+  } else {
+    next.clubScoreDelta = 0;
+  }
+
+  return next;
+}
 
 export interface PreparedSignalEvent {
   id: string;
@@ -756,6 +825,30 @@ const FESTIVAL_SERIES_TITLE_MATCHERS: Array<{
   {
     seriesId: 'fest-glastonbury',
     test: (t) => t.includes('glastonbury'),
+  },
+  {
+    seriesId: 'fest-monegros',
+    test: (t) => t.includes('monegros'),
+  },
+  {
+    seriesId: 'fest-canelaparty',
+    test: (t) => t.includes('canelaparty') || t.includes('canela party'),
+  },
+  {
+    seriesId: 'fest-tomavistas',
+    test: (t) => t.includes('tomavistas'),
+  },
+  {
+    seriesId: 'fest-vina-rock',
+    test: (t) => t.includes('vina rock'),
+  },
+  {
+    seriesId: 'fest-arenal-sound',
+    test: (t) => t.includes('arenal sound'),
+  },
+  {
+    seriesId: 'fest-ehz',
+    test: (t) => t.includes('euskal herria zuzenean') || /\behz\b/.test(t),
   },
 ];
 
@@ -1967,11 +2060,15 @@ export function scoreEvent(
     weights
   );
 
+  const formatDelta =
+    event.kind === 'club' && weights.clubScoreDelta ? weights.clubScoreDelta : 0;
+
   const total =
     musicScore +
     attendedFestivalPoints +
     distancePenaltyPoints +
-    weekdayDistancePenaltyPoints;
+    weekdayDistancePenaltyPoints +
+    formatDelta;
 
   // Distant noise cutoff: keep the agenda clean of irrelevant far-away events
   // unless the user already marked the event as `interested` or `attended`.
@@ -2896,6 +2993,63 @@ export interface ArtistScoreExplanation {
     maxCoBillingAffinity: number;
     maxCombinedAmbientAffinity: number;
     maxNegativeTagPenalty: number;
+  };
+}
+
+export interface FastNeutralArtistEvaluation {
+  similarPoints: number;
+  similarNegativePoints: number;
+  similarMatchedArtists: string[];
+  similarDegree?: 1 | 2;
+  similarMutedArtists: string[];
+  coBillingPoints: number;
+  coBillingRelatedArtists: string[];
+  positiveTagPoints: number;
+  negativeTagPoints: number;
+  matchedTags: string[];
+  penalizedTags: string[];
+}
+
+const EMPTY_EVENT_FOR_FAST_TAGS: Pick<Event, 'lineup' | 'inferredTags'> = {
+  lineup: [],
+  inferredTags: undefined,
+};
+
+/**
+ * O(1) standalone affinity evaluation for a neutral artist against `prepared` indices
+ * (no `allEvents` scan). Ideal for fast batch mining in onboarding & local affinity rounds.
+ */
+export function evaluateNeutralArtistFast(
+  artist: Artist,
+  prepared: PreparedScoringData,
+  weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+): FastNeutralArtistEvaluation {
+  const similar = computeArtistSimilarAffinity(artist, prepared, weights);
+  const tagRes = computeArtistTagAffinity(
+    artist,
+    EMPTY_EVENT_FOR_FAST_TAGS as Event,
+    prepared.tagProfile,
+    weights
+  );
+  const coBilling = computeArtistCoBillingAffinity(
+    artist,
+    '__fast_eval__',
+    prepared,
+    weights
+  );
+
+  return {
+    similarPoints: similar.similarPoints,
+    similarNegativePoints: similar.similarNegativePoints,
+    similarMatchedArtists: similar.matchedArtists,
+    similarDegree: similar.degree,
+    similarMutedArtists: similar.mutedArtists,
+    coBillingPoints: coBilling.coBillingPoints,
+    coBillingRelatedArtists: coBilling.relatedArtists,
+    positiveTagPoints: tagRes.positiveTagPoints,
+    negativeTagPoints: tagRes.negativeTagPoints,
+    matchedTags: tagRes.matchedTags,
+    penalizedTags: tagRes.penalizedTags,
   };
 }
 

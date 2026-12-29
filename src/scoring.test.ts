@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  applyRadarPreferencesToWeights,
   BILBAO_HOME_LOCATION,
   buildMonthlyHeatmap,
   computeAmbientDistanceFactor,
   computeDistancePenalty,
   computeWeekdayDistancePenalty,
+  DEFAULT_RADAR_PREFERENCES,
   DEFAULT_SCORING_WEIGHTS,
   explainArtistScore,
   filterDaySectionsByDistance,
@@ -1531,4 +1533,37 @@ test('artist similarity graph drives discovery bidirectionally, supports 2nd-deg
   const foundDoubt = mixedDoubts.find((s) => s.artist.id === 'singleMutedDoubt');
   assert.ok(foundDoubt, 'expected graph conflict artist to surface in mixed doubts');
   assert.ok(foundDoubt.negativeSignal?.includes('Orquesta Panorama'));
+});
+
+test('applyRadarPreferencesToWeights preserves defaults and tunes mobility, weekdays, discovery, and format', () => {
+  const defaultOut = applyRadarPreferencesToWeights(
+    DEFAULT_SCORING_WEIGHTS,
+    DEFAULT_RADAR_PREFERENCES
+  );
+  assert.equal(defaultOut.distanceFarMaxPenalty, DEFAULT_SCORING_WEIGHTS.distanceFarMaxPenalty);
+  assert.equal(defaultOut.weekdayExtraDistancePenalty, DEFAULT_SCORING_WEIGHTS.weekdayExtraDistancePenalty);
+  assert.equal(defaultOut.maxCombinedAmbientAffinity, DEFAULT_SCORING_WEIGHTS.maxCombinedAmbientAffinity);
+  assert.equal(defaultOut.clubScoreDelta, 0);
+
+  const localSafe = applyRadarPreferencesToWeights(DEFAULT_SCORING_WEIGHTS, {
+    mobility: 'local_only',
+    weekdays: 'weekend_only',
+    discovery: 'safe',
+    format: 'concerts_festivals',
+  });
+  assert.ok(localSafe.distanceNearMaxPenalty > DEFAULT_SCORING_WEIGHTS.distanceNearMaxPenalty);
+  assert.ok(localSafe.weekdayExtraDistancePenalty > DEFAULT_SCORING_WEIGHTS.weekdayExtraDistancePenalty);
+  assert.ok(localSafe.maxCombinedAmbientAffinity < DEFAULT_SCORING_WEIGHTS.maxCombinedAmbientAffinity);
+  assert.equal(localSafe.clubScoreDelta, -10);
+
+  const travelerExplorer = applyRadarPreferencesToWeights(DEFAULT_SCORING_WEIGHTS, {
+    mobility: 'traveler',
+    weekdays: 'any_day',
+    discovery: 'explorer',
+    format: 'club_friendly',
+  });
+  assert.ok(travelerExplorer.distanceFarMaxPenalty < DEFAULT_SCORING_WEIGHTS.distanceFarMaxPenalty);
+  assert.equal(travelerExplorer.weekdayExtraDistancePenalty, 0);
+  assert.ok(travelerExplorer.maxCombinedAmbientAffinity > DEFAULT_SCORING_WEIGHTS.maxCombinedAmbientAffinity);
+  assert.equal(travelerExplorer.clubScoreDelta, 8);
 });

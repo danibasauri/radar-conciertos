@@ -1,37 +1,60 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppState } from '../state/AppStateContext';
 import { COLORS, RADIUS, SPACING } from '../theme';
-import { useMilestoneBanner } from '../utils/feedback';
+import {
+  dismissMilestoneBanner,
+  useMilestoneBanner,
+} from '../utils/feedback';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
+interface MilestoneToastProps {
+  /** Set true when mounted inside a React Native `<Modal>` so toasts render above modal windows. */
+  insideModal?: boolean;
+}
+
 /**
- * Discreet floating top pill for streaks (x5, x10) and Radar level-ups.
+ * Floating top toast for streaks (compact) and Radar trait / level unlocks (large rich card).
  * Renders null when idle (0 views, 0 GPU overhead).
  */
-export const MilestoneToast: React.FC = () => {
+export const MilestoneToast: React.FC<MilestoneToastProps> = ({
+  insideModal = false,
+}) => {
+  const { state } = useAppState();
   const banner = useMilestoneBanner();
   const insets = useSafeAreaInsets();
   const anim = useRef(new Animated.Value(0)).current;
+  const suppressedByModal = !insideModal && state.tunerModalVisible;
 
   useEffect(() => {
-    if (!banner) return;
+    if (!banner || suppressedByModal) return;
     anim.stopAnimation();
     anim.setValue(0);
+
+    const isLarge = banner.size === 'large';
+    const holdMs = isLarge ? 4_200 : 2_000;
 
     const sequence = Animated.sequence([
       Animated.spring(anim, {
         toValue: 1,
         friction: 7,
-        tension: 140,
+        tension: 120,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
-      Animated.delay(1_800),
+      Animated.delay(holdMs),
       Animated.timing(anim, {
         toValue: 0,
-        duration: 240,
+        duration: 280,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]);
@@ -40,16 +63,23 @@ export const MilestoneToast: React.FC = () => {
     return () => {
       sequence.stop();
     };
-  }, [banner, anim]);
+  }, [banner, suppressedByModal, anim]);
 
-  if (!banner) return null;
+  if (!banner || suppressedByModal) return null;
 
+  const isLarge = banner.size === 'large';
   const accentColor =
     banner.tone === 'love'
       ? COLORS.love
       : banner.tone === 'going'
       ? COLORS.going
       : COLORS.accent;
+  const softAccentBg =
+    banner.tone === 'love'
+      ? COLORS.loveSoft
+      : banner.tone === 'going'
+      ? COLORS.goingSoft
+      : COLORS.accentSoft;
   const iconName: keyof typeof Ionicons.glyphMap =
     banner.tone === 'love'
       ? 'sparkles'
@@ -59,35 +89,70 @@ export const MilestoneToast: React.FC = () => {
 
   const translateY = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [-18, 0],
+    outputRange: [-26, 0],
+  });
+  const scale = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.95, 1],
   });
 
   return (
     <View
-      pointerEvents="none"
+      pointerEvents="box-none"
       style={[styles.host, { top: insets.top + SPACING.sm }]}
     >
       <Animated.View
         style={[
-          styles.pill,
+          isLarge ? styles.cardLarge : styles.pillCompact,
           {
             borderColor: accentColor,
             opacity: anim,
-            transform: [{ translateY }],
+            transform: [{ translateY }, { scale }],
           },
         ]}
       >
-        <Ionicons name={iconName} size={15} color={accentColor} />
-        <View style={styles.textCol}>
-          <Text style={styles.title} numberOfLines={1}>
-            {banner.title}
-          </Text>
-          {banner.subtitle && (
-            <Text style={styles.subtitle} numberOfLines={1}>
-              {banner.subtitle}
+        <Pressable
+          onPress={dismissMilestoneBanner}
+          style={isLarge ? styles.cardLargeInner : styles.pillCompactInner}
+        >
+          <View
+            style={[
+              isLarge ? styles.iconCircleLarge : styles.iconCircleCompact,
+              { backgroundColor: softAccentBg },
+            ]}
+          >
+            <Ionicons
+              name={iconName}
+              size={isLarge ? 22 : 16}
+              color={accentColor}
+            />
+          </View>
+
+          <View style={isLarge ? styles.textColLarge : styles.textColCompact}>
+            {banner.badge && (
+              <Text
+                style={[styles.badgeText, { color: accentColor }]}
+                numberOfLines={1}
+              >
+                {banner.badge}
+              </Text>
+            )}
+            <Text
+              style={isLarge ? styles.titleLarge : styles.titleCompact}
+              numberOfLines={isLarge ? 2 : 1}
+            >
+              {banner.title}
             </Text>
-          )}
-        </View>
+            {banner.subtitle && (
+              <Text
+                style={isLarge ? styles.subtitleLarge : styles.subtitleCompact}
+                numberOfLines={isLarge ? 3 : 2}
+              >
+                {banner.subtitle}
+              </Text>
+            )}
+          </View>
+        </Pressable>
       </Animated.View>
     </View>
   );
@@ -96,33 +161,97 @@ export const MilestoneToast: React.FC = () => {
 const styles = StyleSheet.create({
   host: {
     position: 'absolute',
-    left: SPACING.lg,
-    right: SPACING.lg,
+    left: SPACING.md,
+    right: SPACING.md,
     alignItems: 'center',
     zIndex: 999,
   },
-  pill: {
+  pillCompact: {
+    borderRadius: RADIUS.lg,
+    backgroundColor: 'rgba(18, 22, 34, 0.97)',
+    borderWidth: 1.5,
+    maxWidth: '95%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  pillCompactInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(20, 24, 36, 0.96)',
-    borderWidth: 1,
-    maxWidth: '92%',
+    paddingVertical: 10,
   },
-  textCol: {
+  cardLarge: {
+    width: '100%',
+    maxWidth: 440,
+    borderRadius: RADIUS.lg,
+    backgroundColor: 'rgba(17, 21, 34, 0.98)',
+    borderWidth: 1.5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.45,
+    shadowRadius: 18,
+    elevation: 14,
+  },
+  cardLargeInner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  iconCircleCompact: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCircleLarge: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  textColLarge: {
+    flex: 1,
+    gap: 2,
+  },
+  textColCompact: {
     flexShrink: 1,
+    gap: 2,
   },
-  title: {
-    fontSize: 12.5,
+  badgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  titleCompact: {
+    fontSize: 13.5,
     fontWeight: '800',
     color: COLORS.text,
   },
-  subtitle: {
-    fontSize: 10.5,
+  titleLarge: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.text,
+    lineHeight: 20,
+  },
+  subtitleCompact: {
+    fontSize: 11.5,
     color: COLORS.textMuted,
     fontWeight: '500',
+  },
+  subtitleLarge: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    lineHeight: 18,
+    fontWeight: '500',
+    marginTop: 2,
   },
 });

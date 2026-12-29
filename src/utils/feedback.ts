@@ -19,7 +19,9 @@ export interface MilestoneBannerEvent {
   id: number;
   title: string;
   subtitle?: string;
+  badge?: string;
   tone: 'accent' | 'going' | 'love';
+  size?: 'compact' | 'large';
 }
 
 const PREFS_STORAGE_KEY = 'radar-conciertos:feedback-prefs:v1';
@@ -112,22 +114,43 @@ export function useMilestoneBanner(): MilestoneBannerEvent | null {
   );
 }
 
+export function dismissMilestoneBanner(): void {
+  if (milestoneClearTimer !== null) {
+    clearTimeout(milestoneClearTimer);
+    milestoneClearTimer = null;
+  }
+  if (currentMilestone !== null) {
+    currentMilestone = null;
+    notifyMilestone();
+  }
+}
+
 export function showMilestoneBanner(
   title: string,
   subtitle?: string,
-  tone: MilestoneBannerEvent['tone'] = 'accent'
+  tone: MilestoneBannerEvent['tone'] = 'accent',
+  options?: { badge?: string; size?: 'compact' | 'large'; durationMs?: number }
 ): void {
   if (milestoneClearTimer !== null) {
     clearTimeout(milestoneClearTimer);
   }
+  const size = options?.size ?? 'compact';
+  const durationMs = options?.durationMs ?? (size === 'large' ? 4_800 : 2_600);
   milestoneSeq += 1;
-  currentMilestone = { id: milestoneSeq, title, subtitle, tone };
+  currentMilestone = {
+    id: milestoneSeq,
+    title,
+    subtitle,
+    badge: options?.badge,
+    tone,
+    size,
+  };
   notifyMilestone();
   milestoneClearTimer = setTimeout(() => {
     milestoneClearTimer = null;
     currentMilestone = null;
     notifyMilestone();
-  }, 2_400);
+  }, durationMs);
 }
 
 function triggerHaptic(kind: FeedbackKind): void {
@@ -190,26 +213,26 @@ export function triggerInteractionFeedback(
     }
   }
 
-  triggerHaptic(hitStreakMilestone ? 'milestone' : kind);
-
-  if (hitStreakMilestone) {
-    showMilestoneBanner(
-      `Racha x${streakCount}`,
-      'Tu radar está afinando rápido',
-      'accent'
-    );
-    return { streakCount, hitStreakMilestone: true };
-  }
+  triggerHaptic(kind);
 
   return { streakCount, hitStreakMilestone: false };
 }
 
-export function triggerLevelUpCelebration(level: number, title: string): void {
+export function triggerLevelUpCelebration(
+  level: number,
+  title: string,
+  traitSummary?: string
+): void {
   hydrateFeedbackPreferences();
   triggerHaptic('milestone');
   showMilestoneBanner(
-    `Nivel ${level} · ${title}`,
-    'Tu radar conoce mejor tus gustos',
-    'love'
+    title,
+    traitSummary || 'Nuevo rasgo desbloqueado en tu retrato musical',
+    'love',
+    {
+      badge: `RASGO DESBLOQUEADO · NIVEL ${level}`,
+      size: 'large',
+      durationMs: 5_000,
+    }
   );
 }

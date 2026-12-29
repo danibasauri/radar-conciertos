@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T11:29:28.273Z",
+  "generatedAt": "2026-12-29T07:08:43.940Z",
   "festivals": [
     {
       "id": "fest-bilbao-bbk-live",
@@ -56,7 +56,7 @@
             "Zaz",
             "Donato Dozzy",
             "DJ Nobu",
-            "Horsegiirl",
+            "horsegiirL",
             "BB Trickz",
             "Queralt Lahoz",
             "Paris Paloma",
@@ -205,7 +205,7 @@
             "Chalk",
             "Dharmacide",
             "Ezezez",
-            "Aiko el Grupo",
+            "Aiko El Grupo",
             "Karavana",
             "Mezerg",
             "El Buen Hijo",
@@ -272,7 +272,7 @@
             "HAAi",
             "Job Jobse",
             "John Talabot",
-            "Sherelle",
+            "SHERELLE",
             "Young Marco",
             "Anz",
             "Baiuca",
@@ -687,7 +687,7 @@
             "Bilbadino DJ",
             "Four Tet",
             "Erol Alkan",
-            "âMe",
+            "Âme",
             "Floating Points",
             "Tim Sweeney",
             "Red Axes",
@@ -836,7 +836,7 @@
             "Headbirds",
             "Pional",
             "Cardupuser",
-            "El Txef_A"
+            "El Txef A"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Bilbao_BBK_Live"
         },
@@ -879,7 +879,7 @@
             "Miss Caffeina",
             "Spector",
             "The Bots",
-            "L. A.",
+            "L.A.",
             "Birdy Nam Nam",
             "Syberia",
             "Arcane Roots",
@@ -1372,6 +1372,82 @@
           "sourceUrl": "https://azkenarockfestival.com"
         },
         {
+          "year": 2023,
+          "startDate": "2023-06-15",
+          "endDate": "2023-06-17",
+          "lineup": [
+            "Iggy Pop",
+            "The Pretenders",
+            "Rancid",
+            "Lucinda Williams",
+            "Incubus",
+            "Melvins",
+            "Alter Bridge",
+            "El Drogas",
+            "Steve Earle",
+            "Monster Magnet",
+            "Calexico",
+            "The Undertones",
+            "Gwar",
+            "Os Mutantes",
+            "Earthless",
+            "The Soundtrack of Our Lives",
+            "Amanda Shires",
+            "Ana Popovic",
+            "Cordovas",
+            "The Guapos",
+            "Liher",
+            "Ezpalak",
+            "Nat Simons",
+            "Lucero",
+            "Jim Jones All Stars",
+            "The Nude Party",
+            "The Fuzillis",
+            "Los Tiki Phantoms",
+            "The Reverend Peyton's Big Damn Band",
+            "Chuck Prophet & The Mission Express"
+          ],
+          "sourceUrl": "https://azkenarockfestival.com"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-06-16",
+          "endDate": "2022-06-18",
+          "lineup": [
+            "Patti Smith",
+            "The Offspring",
+            "Social Distortion",
+            "Emmylou Harris",
+            "Suzi Quatro",
+            "Drive-By Truckers",
+            "The Afghan Whigs",
+            "Jerry Cantrell",
+            "Fu Manchu",
+            "The Toy Dolls",
+            "Michael Monroe",
+            "Morgan",
+            "Ilegales",
+            "Soziedad Alkoholika",
+            "Delirium Tremens",
+            "Life of Agony",
+            "Black Mountain",
+            "Ryley Walker",
+            "Israel Nash",
+            "DeWolff",
+            "Adia Victoria",
+            "Mad Sin",
+            "Daniel Romano's Outfit",
+            "Vulk",
+            "Joseba Irazoki eta Lagunak",
+            "Surfbort",
+            "Chuck Prophet & The Mission Express",
+            "Messer Chups",
+            "La Perra Blanco",
+            "Tiburona"
+          ],
+          "sourceUrl": "https://azkenarockfestival.com"
+        },
+        {
           "year": 2019,
           "startDate": "2019-06-21",
           "endDate": "2019-06-22",
@@ -1661,7 +1737,7 @@
             "The Mars Volta",
             "Rich Robinson Band",
             "Lisabö",
-            "Willis Drumoond",
+            "Willis Drummond",
             "Dropkick Murphys",
             "Pentagram",
             "Status Quo",
@@ -2117,7 +2193,7 @@
             "De La Soul",
             "Ninajirachi",
             "Ravyn Lenae",
-            "Aiko el Grupo",
+            "Aiko El Grupo",
             "Ethel Cain",
             "NewDad",
             "Big Thief",
@@ -2575,7 +2651,55 @@
             "Run The Jewels",
             "Solange",
             "Jarvis Cocker",
-            "Steve Mackey"
+            "Steve Mackey",
+            "Mac DeMarco",
+            "Metronomy",
+            "King Gizzard & the Lizard Wizard",
+            "Flying Lotus",
+            "Bicep",
+            "King Krule",
+            "Mitski",
+            "Cigarettes After Sex",
+            "Death Grips",
+            "Swans",
+            "Angel Olsen",
+            "The Afghan Whigs",
+            "Badbadnotgood",
+            "Ben UFO",
+            "Dixon",
+            "Fatima Yamaha",
+            "Glass Animals",
+            "Gojira",
+            "John Talabot",
+            "Joy Orbison",
+            "Kelly Lee Owens",
+            "Kevin Morby",
+            "KiNK",
+            "Local Natives",
+            "Pond",
+            "Preoccupations",
+            "Rosalía",
+            "Saint Etienne",
+            "Skepta",
+            "Teenage Fanclub",
+            "Tycho",
+            "Weyes Blood",
+            "Wild Beasts",
+            "Belako",
+            "Broken Social Scene",
+            "Converge",
+            "The Damned",
+            "Descendents",
+            "Front 242",
+            "Gas",
+            "Grandaddy",
+            "The Growlers",
+            "Japandroids",
+            "Julia Jacklin",
+            "The Magnetic Fields",
+            "Mishima",
+            "Recondite",
+            "!!!"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/Primavera_Sound"
         },
@@ -2601,7 +2725,54 @@
             "Suede",
             "The Avalanches",
             "Sophie",
-            "Todd Terje"
+            "Todd Terje",
+            "Animal Collective",
+            "Action Bronson",
+            "Dinosaur Jr.",
+            "Floating Points",
+            "John Carpenter",
+            "Julia Holter",
+            "Julien Baker",
+            "Kamasi Washington",
+            "Kiasmos",
+            "DJ Koze",
+            "Maceo Plex",
+            "Parquet Courts",
+            "Protomartyr",
+            "Savages",
+            "Shellac",
+            "Osees",
+            "Ty Segall",
+            "Alex G",
+            "Algiers",
+            "Battles",
+            "BEAK>",
+            "Black Lips",
+            "Car Seat Headrest",
+            "Cass McCombs",
+            "Chairlift",
+            "Current 93",
+            "DâM-FunK",
+            "Daughter",
+            "Destroyer",
+            "Drive Like Jehu",
+            "Dungen",
+            "El Último Vecino",
+            "Empress Of",
+            "Freddie Gibbs",
+            "Goat",
+            "Holly Herndon",
+            "Hudson Mohawke",
+            "Los Chichos",
+            "Manel",
+            "Mudhoney",
+            "OMD",
+            "Psychic TV",
+            "Richard Hawley",
+            "Ryan Adams",
+            "Saint Etienne",
+            "Titus Andronicus",
+            "Wooden Shjips"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/Primavera_Sound"
         },
@@ -3464,6 +3635,283 @@
       ],
       "editions": [
         {
+          "year": 2026,
+          "startDate": "2026-06-18",
+          "endDate": "2026-06-20",
+          "lineup": [
+            "The Prodigy",
+            "Charlotte de Witte",
+            "Skepta",
+            "Amelie Lens",
+            "Sara Landry",
+            "Modeselektor",
+            "Kelis",
+            "Nia Archives",
+            "Dom Dolla",
+            "Boys Noize",
+            "Sammy Virji",
+            "MK",
+            "TSHA",
+            "Speedy J",
+            "Gerd Janson",
+            "Marcel Dettmann",
+            "FJAAK",
+            "Kittin",
+            "Goldie",
+            "Doc Scott",
+            "Joy Orbison",
+            "Daniel Avery",
+            "Two Shell",
+            "KETTAMA",
+            "Chris Stussy",
+            "Cabaret Voltaire",
+            "Luke Slater",
+            "Dasha Rush",
+            "KiNK",
+            "Reeko",
+            ".VRIL",
+            "Colin Benders",
+            "Nene H"
+          ],
+          "sourceUrl": "https://sonar.es"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-06-12",
+          "endDate": "2025-06-14",
+          "lineup": [
+            "Plastikman",
+            "Nathy Peluso",
+            "Arca",
+            "Peggy Gou",
+            "Bicep",
+            "Four Tet",
+            "Mochakk",
+            "Honey Dijon",
+            "Eric Prydz",
+            "Skrillex",
+            "Armin van Buuren",
+            "Indira Paganotto",
+            "Overmono",
+            "Polo & Pan",
+            "Actress",
+            "Suzanne Ciani",
+            "Alva Noto",
+            "Fennesz",
+            "Bronquio",
+            "María Arnal",
+            "Matthew Herbert",
+            "Blawan",
+            "Helena Hauff",
+            "Elkka",
+            "Daito Manabe",
+            "Samantha Hudson",
+            "Mushka",
+            "Pa Salieu",
+            "Alizzz",
+            "Yerai Cortés"
+          ],
+          "sourceUrl": "https://sonar.es"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-06-13",
+          "endDate": "2024-06-15",
+          "lineup": [
+            "Air",
+            "Kaytranada",
+            "Charlotte de Witte",
+            "Paul Kalkbrenner",
+            "Sevdaliza",
+            "Laurent Garnier",
+            "Vince Staples",
+            "Jessie Ware",
+            "Ben Böhmer",
+            "Floating Points",
+            "The Martinez Brothers",
+            "Folamour",
+            "Richie Hawtin",
+            "Adriatique",
+            "VTSS",
+            "Kerri Chandler",
+            "KI/KI",
+            "Eliza Rose",
+            "horsegiirL",
+            "Olof Dreijer",
+            "Judeline",
+            "Tommy Cash"
+          ],
+          "sourceUrl": "https://sonar.es"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-06-15",
+          "endDate": "2023-06-17",
+          "lineup": [
+            "Aphex Twin",
+            "Eric Prydz",
+            "Bicep",
+            "Bad Gyal",
+            "Peggy Gou",
+            "Solomun",
+            "Fever Ray",
+            "Richie Hawtin",
+            "Amelie Lens",
+            "Honey Dijon",
+            "The Blessed Madonna",
+            "Laurent Garnier",
+            "Black Coffee",
+            "Little Simz",
+            "Oneohtrix Point Never",
+            "Shygirl",
+            "Âme",
+            "Marcel Dettmann",
+            "DJ EZ",
+            "SHERELLE",
+            "Kode9",
+            "Ryoji Ikeda",
+            "Marina Herlop",
+            "Ralphie Choo",
+            "Mochakk"
+          ],
+          "sourceUrl": "https://sonar.es"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-06-16",
+          "endDate": "2022-06-18",
+          "lineup": [
+            "The Chemical Brothers",
+            "C. Tangana",
+            "Richie Hawtin",
+            "Moderat",
+            "Charlotte de Witte",
+            "Eric Prydz",
+            "Arca",
+            "Bonobo",
+            "Nathy Peluso",
+            "The Blaze",
+            "Anfisa Letyago",
+            "Reinier Zonneveld",
+            "Headie One",
+            "AJ Tracey",
+            "Morad",
+            "Overmono",
+            "Helena Hauff",
+            "Joy Orbison",
+            "Folamour",
+            "The Blessed Madonna",
+            "Polo & Pan",
+            "Samantha Hudson"
+          ],
+          "sourceUrl": "https://sonar.es"
+        },
+        {
+          "year": 2019,
+          "startDate": "2019-07-18",
+          "endDate": "2019-07-20",
+          "lineup": [
+            "A$AP Rocky",
+            "Bad Bunny",
+            "Disclosure",
+            "Underworld",
+            "Skepta",
+            "Paul Kalkbrenner",
+            "Lil Uzi Vert",
+            "Kaytranada",
+            "Arca",
+            "Four Tet",
+            "Floating Points",
+            "Amelie Lens",
+            "Vince Staples",
+            "DJ Koze",
+            "Sevdaliza",
+            "Holly Herndon",
+            "Bad Gyal",
+            "Dellafuente"
+          ],
+          "sourceUrl": "https://sonar.es"
+        },
+        {
+          "year": 2018,
+          "startDate": "2018-06-14",
+          "endDate": "2018-06-16",
+          "lineup": [
+            "Gorillaz",
+            "LCD Soundsystem",
+            "Thom Yorke",
+            "Diplo",
+            "Bonobo",
+            "Richie Hawtin",
+            "Alva Noto",
+            "Ryuichi Sakamoto",
+            "Laurent Garnier",
+            "Black Coffee",
+            "Bicep",
+            "Charlotte de Witte",
+            "Helena Hauff",
+            "2manydjs",
+            "Rosalía",
+            "John Talabot"
+          ],
+          "sourceUrl": "https://sonar.es"
+        },
+        {
+          "year": 2017,
+          "startDate": "2017-06-15",
+          "endDate": "2017-06-17",
+          "lineup": [
+            "Björk",
+            "Justice",
+            "Nicolas Jaar",
+            "Moderat",
+            "Eric Prydz",
+            "Soulwax",
+            "DJ Shadow",
+            "Anderson .Paak",
+            "Arca",
+            "Nina Kraviz",
+            "De La Soul",
+            "Fat Freddy's Drop",
+            "Thundercat",
+            "Masters At Work",
+            "Carl Craig",
+            "The Blessed Madonna",
+            "Seth Troxler",
+            "Tiga",
+            "Little Dragon",
+            "C. Tangana"
+          ],
+          "sourceUrl": "https://sonar.es"
+        },
+        {
+          "year": 2016,
+          "startDate": "2016-06-16",
+          "endDate": "2016-06-18",
+          "lineup": [
+            "Jean-Michel Jarre",
+            "New Order",
+            "ANOHNI",
+            "Fatboy Slim",
+            "James Blake",
+            "Flume",
+            "Four Tet",
+            "Laurent Garnier",
+            "Santigold",
+            "Skepta",
+            "Stormzy",
+            "Kaytranada",
+            "Richie Hawtin",
+            "Roots Manuva",
+            "John Talabot",
+            "Kode9",
+            "Underground Resistance",
+            "Oneohtrix Point Never",
+            "Hudson Mohawke"
+          ],
+          "sourceUrl": "https://sonar.es"
+        },
+        {
           "year": 2015,
           "startDate": "2015-06-01",
           "lineup": [
@@ -3621,6 +4069,870 @@
             "Nando Discontrol"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/S%C3%B3nar"
+        }
+      ]
+    },
+    {
+      "id": "fest-kappa-futur",
+      "name": "Kappa FuturFestival",
+      "city": "Turín",
+      "country": "Italia",
+      "venueId": "v-parco-dora",
+      "venueName": "Parco Dora",
+      "lat": 45.0897,
+      "lng": 7.6694,
+      "officialUrl": "https://www.kappafuturfestival.it",
+      "defaultTags": [
+        "electronic",
+        "techno",
+        "house",
+        "club"
+      ],
+      "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-07-03",
+          "endDate": "2026-07-05",
+          "lineup": [
+            "Armin van Buuren",
+            "Skrillex",
+            "Disclosure",
+            "Solomun",
+            "Charlotte de Witte",
+            "Amelie Lens",
+            "Richie Hawtin",
+            "Peggy Gou",
+            "Jamie Jones",
+            "Paco Osuna",
+            "Ben Klock",
+            "Marcel Dettmann",
+            "Four Tet",
+            "Floating Points",
+            "Joseph Capriati",
+            "Massano",
+            "Mochakk"
+          ],
+          "sourceUrl": "https://www.kappafuturfestival.it"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-07-04",
+          "endDate": "2025-07-06",
+          "lineup": [
+            "Charlotte de Witte",
+            "Carl Cox",
+            "Adam Beyer",
+            "Anyma",
+            "Solomun",
+            "Peggy Gou",
+            "Boris Brejcha",
+            "Diplo",
+            "ARTBAT",
+            "Maceo Plex",
+            "Joseph Capriati",
+            "Nina Kraviz",
+            "Mathame",
+            "Vintage Culture",
+            "Miss Monique",
+            "PAWSA",
+            "ANOTR"
+          ],
+          "sourceUrl": "https://www.kappafuturfestival.it"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-07-05",
+          "endDate": "2024-07-07",
+          "lineup": [
+            "Skrillex",
+            "Blawan",
+            "Tiësto",
+            "Anyma",
+            "Bonobo",
+            "Four Tet",
+            "Floating Points",
+            "Carl Cox",
+            "Adam Beyer",
+            "Solomun",
+            "Jeff Mills",
+            "The Blessed Madonna",
+            "Honey Dijon",
+            "Nina Kraviz",
+            "Paul Kalkbrenner",
+            "Purple Disco Machine",
+            "Miss Monique",
+            "Marco Carola"
+          ],
+          "sourceUrl": "https://www.kappafuturfestival.it"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-06-30",
+          "endDate": "2023-07-02",
+          "lineup": [
+            "Swedish House Mafia",
+            "Major Lazer",
+            "Carl Cox",
+            "Black Coffee",
+            "Tale Of Us",
+            "The Blessed Madonna",
+            "Fatboy Slim",
+            "Diplo",
+            "Maceo Plex",
+            "Peggy Gou",
+            "Nina Kraviz",
+            "Ricardo Villalobos",
+            "Indira Paganotto",
+            "Michael Bibi",
+            "Folamour",
+            "Stephan Bodzin"
+          ],
+          "sourceUrl": "https://www.kappafuturfestival.it"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-07-01",
+          "endDate": "2022-07-03",
+          "lineup": [
+            "Carl Cox",
+            "Diplo",
+            "Four Tet",
+            "Amelie Lens",
+            "Peggy Gou",
+            "Tale Of Us",
+            "Solomun",
+            "CamelPhat",
+            "Maceo Plex",
+            "Nina Kraviz",
+            "Ricardo Villalobos",
+            "Sven Väth",
+            "Jamie Jones",
+            "The Martinez Brothers",
+            "Ben Böhmer",
+            "Boris Brejcha",
+            "Honey Dijon",
+            "The Blessed Madonna",
+            "Enrico Sangiuliano"
+          ],
+          "sourceUrl": "https://www.kappafuturfestival.it"
+        },
+        {
+          "year": 2019,
+          "startDate": "2019-07-06",
+          "endDate": "2019-07-07",
+          "lineup": [
+            "Carl Cox",
+            "Solomun",
+            "Richie Hawtin",
+            "Amelie Lens",
+            "Charlotte de Witte",
+            "Peggy Gou",
+            "Nina Kraviz",
+            "Ricardo Villalobos",
+            "Modeselektor",
+            "Vitalic",
+            "Boys Noize",
+            "Boris Brejcha",
+            "Jamie Jones",
+            "Seth Troxler",
+            "The Blessed Madonna",
+            "DJ Nobu",
+            "Derrick May",
+            "Dubfire",
+            "HAAi",
+            "Len Faki",
+            "Luciano",
+            "Motor City Drum Ensemble",
+            "Gerd Janson",
+            "Red Axes",
+            "Enrico Sangiuliano",
+            "Denis Sulta",
+            "Apollonia",
+            "Patrick Topping"
+          ],
+          "sourceUrl": "https://www.kappafuturfestival.it"
+        },
+        {
+          "year": 2018,
+          "startDate": "2018-07-07",
+          "endDate": "2018-07-08",
+          "lineup": [
+            "Eric Prydz",
+            "Solomun",
+            "Fatboy Slim",
+            "Adam Beyer",
+            "Amelie Lens",
+            "Peggy Gou",
+            "Marco Carola",
+            "Jamie Jones",
+            "Joseph Capriati",
+            "The Martinez Brothers",
+            "Seth Troxler",
+            "Apparat",
+            "KiNK",
+            "Larry Heard",
+            "Robert Hood",
+            "Rødhåd",
+            "Derrick May",
+            "Motor City Drum Ensemble",
+            "Adriatique",
+            "DJ Tennis",
+            "Kölsch",
+            "Luciano",
+            "Paco Osuna",
+            "Pan-Pot",
+            "Sam Paganini",
+            "Hot Since 82",
+            "Eats Everything",
+            "Patrick Topping"
+          ],
+          "sourceUrl": "https://www.kappafuturfestival.it"
+        },
+        {
+          "year": 2017,
+          "startDate": "2017-07-08",
+          "endDate": "2017-07-09",
+          "lineup": [
+            "Carl Cox",
+            "Fatboy Slim",
+            "Paul Kalkbrenner",
+            "Sven Väth",
+            "Nina Kraviz",
+            "Tale Of Us",
+            "Maceo Plex",
+            "Dixon",
+            "Âme",
+            "Marcel Dettmann",
+            "Honey Dijon",
+            "The Blessed Madonna",
+            "Jamie Jones",
+            "Joseph Capriati",
+            "Seth Troxler",
+            "The Martinez Brothers",
+            "Masters At Work",
+            "Sasha",
+            "John Digweed",
+            "Kölsch",
+            "Mano Le Tough",
+            "Ilario Alicante",
+            "Jackmaster"
+          ],
+          "sourceUrl": "https://www.kappafuturfestival.it"
+        },
+        {
+          "year": 2016,
+          "startDate": "2016-07-09",
+          "endDate": "2016-07-10",
+          "lineup": [
+            "Carl Cox",
+            "Solomun",
+            "Sven Väth",
+            "Ricardo Villalobos",
+            "Marco Carola",
+            "Nina Kraviz",
+            "Chris Liebing",
+            "Ben Klock",
+            "Ellen Alien",
+            "Kerri Chandler",
+            "Danny Tenaglia",
+            "Sam Paganini",
+            "Monika Kruse",
+            "Nastia",
+            "Raresh",
+            "Margaret Dygas",
+            "Apollonia",
+            "Davide Squillace",
+            "Nicole Moudaber"
+          ],
+          "sourceUrl": "https://www.kappafuturfestival.it"
+        }
+      ]
+    },
+    {
+      "id": "fest-dekmantel",
+      "name": "Dekmantel Festival",
+      "city": "Ámsterdam",
+      "country": "Países Bajos",
+      "venueId": "v-amsterdamse-bos",
+      "venueName": "Amsterdamse Bos",
+      "lat": 52.3136,
+      "lng": 4.8303,
+      "officialUrl": "https://dekmantelfestival.com",
+      "defaultTags": [
+        "electronic",
+        "techno",
+        "house",
+        "club",
+        "uk-garage",
+        "experimental"
+      ],
+      "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-07-29",
+          "endDate": "2026-08-02",
+          "lineup": [
+            "Underground Resistance",
+            "Death in Vegas",
+            "Darkside",
+            "Juan Atkins",
+            "The Black Dog",
+            "A Guy Called Gerald",
+            "Skrillex",
+            "Ricardo Villalobos",
+            "SHERELLE",
+            "Skin On Skin",
+            "Job Jobse",
+            "Palms Trax",
+            "Eris Drew",
+            "Octo Octa",
+            "Shanti Celeste",
+            "Speedy J",
+            "Dasha Rush",
+            "Oscar Mulero",
+            "DJ Nobu",
+            "Wata Igarashi",
+            "DVS1",
+            "Marcel Dettmann",
+            "Helena Hauff",
+            "Kode9"
+          ],
+          "sourceUrl": "https://dekmantelfestival.com"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-07-30",
+          "endDate": "2025-08-03",
+          "lineup": [
+            "Four Tet",
+            "Floating Points",
+            "Richie Hawtin",
+            "Jeff Mills",
+            "Leftfield",
+            "The Orb",
+            "Honey Dijon",
+            "Avalon Emerson",
+            "Skee Mask",
+            "Blawan",
+            "Oscar Mulero",
+            "Moritz von Oswald",
+            "British Murder Boys",
+            "Jlin",
+            "James Holden",
+            "Sega Bodega",
+            "Anz",
+            "Pearson Sound",
+            "DJ Nobu",
+            "Shanti Celeste",
+            "Simo Cell",
+            "Verraco"
+          ],
+          "sourceUrl": "https://dekmantelfestival.com"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-07-26",
+          "endDate": "2024-08-04",
+          "lineup": [
+            "Bicep",
+            "Jeff Mills",
+            "Joy Orbison",
+            "Ben UFO",
+            "Helena Hauff",
+            "Oscar Mulero",
+            "DVS1",
+            "Eris Drew",
+            "Goldie",
+            "DJ Python",
+            "Marcel Dettmann",
+            "SHERELLE",
+            "VTSS",
+            "Pangaea",
+            "Shanti Celeste",
+            "Aurora Halal",
+            "Peter Hook and The Light",
+            "Actress",
+            "Alabaster DePlume",
+            "Midori Takada",
+            "James Holden",
+            "Ron Trent"
+          ],
+          "sourceUrl": "https://dekmantelfestival.com"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-08-02",
+          "endDate": "2023-08-06",
+          "lineup": [
+            "Jeff Mills",
+            "Gary Numan",
+            "Shygirl",
+            "Blawan",
+            "Avalon Emerson",
+            "Ben UFO",
+            "Helena Hauff",
+            "Skee Mask",
+            "Djrum",
+            "Donato Dozzy",
+            "Young Marco",
+            "VTSS",
+            "Hudson Mohawke",
+            "Voices From The Lake",
+            "Lucrecia Dalt",
+            "William Basinski",
+            "Cymande",
+            "D.Dan",
+            "Freddy K",
+            "Carista",
+            "Omar-S",
+            "Shanti Celeste",
+            "Anz",
+            "Special Request",
+            "JakoJako"
+          ],
+          "sourceUrl": "https://dekmantelfestival.com"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-08-03",
+          "endDate": "2022-08-07",
+          "lineup": [
+            "Squarepusher",
+            "Jon Hopkins",
+            "Overmono",
+            "Joy Orbison",
+            "Helena Hauff",
+            "Ben UFO",
+            "Pearson Sound",
+            "Pangaea",
+            "Marcel Dettmann",
+            "Robert Hood",
+            "Palms Trax",
+            "Octo Octa",
+            "Eris Drew",
+            "SHERELLE",
+            "DJ Stingray 313",
+            "Anz",
+            "Jayda G",
+            "DJ EZ",
+            "Antal",
+            "Hunee",
+            "Erika de Casier",
+            "Legowelt",
+            "Dopplereffekt",
+            "Giant Swan",
+            "Seun Kuti",
+            "JASSS"
+          ],
+          "sourceUrl": "https://dekmantelfestival.com"
+        },
+        {
+          "year": 2019,
+          "startDate": "2019-07-31",
+          "endDate": "2019-08-04",
+          "lineup": [
+            "Cybotron",
+            "Róisín Murphy",
+            "Sunn O)))",
+            "Jon Hopkins",
+            "John Talabot",
+            "Pharoah Sanders",
+            "The comet is coming",
+            "Nitzer Ebb",
+            "Mulatu Astatke",
+            "Jeff Mills",
+            "Ben UFO",
+            "Marcel Dettmann",
+            "Motor City Drum Ensemble",
+            "Blawan",
+            "Donato Dozzy",
+            "Palms Trax",
+            "Helena Hauff",
+            "Octo Octa",
+            "Eris Drew",
+            "Objekt",
+            "Andrew Weatherall",
+            "Shanti Celeste",
+            "Afrodeutsche"
+          ],
+          "sourceUrl": "https://dekmantelfestival.com"
+        },
+        {
+          "year": 2018,
+          "startDate": "2018-08-01",
+          "endDate": "2018-08-05",
+          "lineup": [
+            "Four Tet",
+            "Jamie xx",
+            "Orbital",
+            "Carl Craig",
+            "Modeselektor",
+            "Tangerine Dream",
+            "Thundercat",
+            "James Holden",
+            "Ricardo Villalobos",
+            "Helena Hauff",
+            "Shanti Celeste",
+            "Daphni",
+            "Donato Dozzy",
+            "DâM-FunK",
+            "DJ Stingray 313",
+            "Objekt",
+            "Rødhåd",
+            "Lena Willikens",
+            "Oscar Mulero",
+            "DVS1",
+            "DJ Bone",
+            "Sassy J"
+          ],
+          "sourceUrl": "https://dekmantelfestival.com"
+        },
+        {
+          "year": 2017,
+          "startDate": "2017-08-02",
+          "endDate": "2017-08-06",
+          "lineup": [
+            "Jeff Mills",
+            "Tony Allen",
+            "Larry Heard",
+            "Masters At Work",
+            "British Murder Boys",
+            "Arca",
+            "Bicep",
+            "Robert Glasper",
+            "Gas",
+            "Nina Kraviz",
+            "Marcel Dettmann",
+            "Robert Hood",
+            "Floating Points",
+            "Jon Hopkins",
+            "Helena Hauff",
+            "Shanti Celeste",
+            "Lena Willikens",
+            "Antal",
+            "Hunee",
+            "Objekt",
+            "Call Super",
+            "Overmono",
+            "Sun Ra Arkestra"
+          ],
+          "sourceUrl": "https://dekmantelfestival.com"
+        },
+        {
+          "year": 2016,
+          "startDate": "2016-08-04",
+          "endDate": "2016-08-07",
+          "lineup": [
+            "Ricardo Villalobos",
+            "Jeff Mills",
+            "Dixon",
+            "Moodymann",
+            "James Holden",
+            "Lee 'Scratch' Perry",
+            "ESG",
+            "Tony Allen",
+            "Digital Mystikz",
+            "The Blessed Madonna",
+            "Nina Kraviz",
+            "Tale Of Us",
+            "Ben Klock",
+            "Marcel Dettmann",
+            "Ben UFO",
+            "Joy Orbison",
+            "Donato Dozzy",
+            "Helena Hauff",
+            "DJ Stingray 313",
+            "Rødhåd",
+            "Robert Hood",
+            "DJ Harvey",
+            "DJ Koze",
+            "Motor City Drum Ensemble"
+          ],
+          "sourceUrl": "https://dekmantelfestival.com"
+        }
+      ]
+    },
+    {
+      "id": "fest-dantz-festival",
+      "name": "Dantz Festival",
+      "city": "Donostia",
+      "country": "España",
+      "venueId": "v-dantz-donostia",
+      "venueName": "Miramon / Recinto Dantz",
+      "lat": 43.2896,
+      "lng": -1.9854,
+      "officialUrl": "https://dantz.eu/festival",
+      "defaultTags": [
+        "electronic",
+        "techno",
+        "house",
+        "club",
+        "experimental",
+        "euskal-scene"
+      ],
+      "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-08-24",
+          "endDate": "2026-08-29",
+          "lineup": [
+            "Röyksopp",
+            "Ben Sims",
+            "Tiga",
+            "Nastia",
+            "Mark Broom",
+            "Satoshi Tomiie",
+            "Anthony Rother",
+            "Kangding Ray",
+            "Adiel",
+            "Lis Sarroca",
+            "Yahaira",
+            "Divorce From New York",
+            "Ope Loeb",
+            "P3z",
+            "Bihotza"
+          ],
+          "sourceUrl": "https://dantz.eu/festival"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-08-29",
+          "endDate": "2025-08-30",
+          "lineup": [
+            "Helena Hauff",
+            "DJ Hell",
+            "KiNK",
+            "Surgeon",
+            "Octave One",
+            "Sama' Abdulhadi",
+            "Baldman"
+          ],
+          "sourceUrl": "https://dantz.eu/festival"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-07-15",
+          "endDate": "2024-07-20",
+          "lineup": [
+            "Apparat",
+            "Avalon Emerson",
+            "Call Super",
+            "Courtesy",
+            "Dekmantel Soundsystem",
+            "Hunee",
+            "Ian Pooley",
+            "Javier Carballo",
+            "Kittin",
+            "Palms Trax",
+            "Pional",
+            "Topanga Kiddo",
+            "Ke Lepo",
+            "Telmo Trenor"
+          ],
+          "sourceUrl": "https://dantz.eu/festival"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-08-21",
+          "endDate": "2023-08-26",
+          "lineup": [
+            "Jeff Mills",
+            "Blawan",
+            "John Talabot",
+            "DVS1",
+            "Dr. Rubinstein",
+            "Lena Willikens",
+            "Rene Wise",
+            "DJ Python",
+            "Baiuca",
+            "Interstellar Funk",
+            "Error Etica",
+            "Bihotza",
+            "Ope Loeb"
+          ],
+          "sourceUrl": "https://dantz.eu/festival"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-09-08",
+          "endDate": "2022-09-10",
+          "lineup": [
+            "Nina Kraviz",
+            "Red Axes",
+            "FJAAK",
+            "Chloé Robinson",
+            "Facta",
+            "El Txef A",
+            "Skygaze",
+            "Enrique Del Castillo",
+            "Akazie"
+          ],
+          "sourceUrl": "https://dantz.eu/festival"
+        }
+      ]
+    },
+    {
+      "id": "fest-monegros",
+      "name": "Monegros Desert Festival",
+      "city": "Fraga",
+      "country": "España",
+      "venueName": "Desierto de los Monegros",
+      "lat": 41.522,
+      "lng": 0.3514,
+      "officialUrl": "https://monegrosfestival.com",
+      "defaultTags": [
+        "techno",
+        "hard-techno",
+        "electronic",
+        "rave",
+        "club"
+      ],
+      "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-07-25",
+          "lineup": [
+            "Richie Hawtin",
+            "Amelie Lens",
+            "Paco Osuna",
+            "Joseph Capriati",
+            "Len Faki",
+            "Chris Liebing",
+            "Speedy J",
+            "Ben Klock",
+            "SHDW",
+            "Adriana Lopez",
+            "Ben Sims",
+            "Dax J",
+            "Daria Kolosova",
+            "Klangkuenstler",
+            "Brutalismus 3000",
+            "Indira Paganotto",
+            "Héctor Oaks",
+            "Fatima Hajji",
+            "Kobosil",
+            "Astrix",
+            "Marco Faraone",
+            "Seth Troxler",
+            "Clara Cuvé",
+            "Andrés Campo",
+            "Azyr"
+          ],
+          "sourceUrl": "https://monegrosfestival.com"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-07-26",
+          "lineup": [
+            "Pendulum",
+            "Rudimental",
+            "Richie Hawtin",
+            "Laurent Garnier",
+            "Paco Osuna",
+            "Adam Beyer",
+            "Ilario Alicante",
+            "Indira Paganotto",
+            "I Hate Models",
+            "Nico Moreno",
+            "Blawan",
+            "SHDW",
+            "Anetha",
+            "Amelie Lens",
+            "Boris Brejcha",
+            "Joseph Capriati",
+            "Héctor Oaks",
+            "Fatima Hajji",
+            "Mathame",
+            "Mind Against",
+            "Miss Monique",
+            "Andrés Campo",
+            "Foyone",
+            "Protoje",
+            "Shy FX"
+          ],
+          "sourceUrl": "https://monegrosfestival.com"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-07-27",
+          "lineup": [
+            "Method Man & Redman",
+            "Chase & Status",
+            "Vitalic",
+            "Brutalismus 3000",
+            "999999999",
+            "Charlotte de Witte",
+            "Adam Beyer",
+            "Sara Landry",
+            "Indira Paganotto",
+            "Klangkuenstler",
+            "Paco Osuna",
+            "Seth Troxler",
+            "Andrés Campo",
+            "Fatima Hajji",
+            "DJ Tennis",
+            "Eats Everything",
+            "Astrix",
+            "L'Entourloop",
+            "Natos y Waor",
+            "Hard GZ"
+          ],
+          "sourceUrl": "https://monegrosfestival.com"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-07-29",
+          "lineup": [
+            "Wu-Tang Clan",
+            "Pendulum",
+            "Richie Hawtin",
+            "Amelie Lens",
+            "Adam Beyer",
+            "Joseph Capriati",
+            "Paco Osuna",
+            "Marco Faraone",
+            "Folamour",
+            "999999999",
+            "Sam Paganini",
+            "Paula Temple",
+            "Nico Moreno",
+            "Charlie Sparks",
+            "SNTS",
+            "Andrés Campo",
+            "Fernandocosta",
+            "Iseo & Dodosound"
+          ],
+          "sourceUrl": "https://monegrosfestival.com"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-07-30",
+          "lineup": [
+            "Paul Kalkbrenner",
+            "Vitalic",
+            "Chase & Status",
+            "999999999",
+            "SFDK",
+            "Adam Beyer",
+            "Amelie Lens",
+            "Richie Hawtin",
+            "Charlotte de Witte",
+            "Laurent Garnier",
+            "Paco Osuna",
+            "Joseph Capriati",
+            "Oscar Mulero",
+            "Maceo Plex",
+            "Andrés Campo",
+            "Paula Temple",
+            "Héctor Oaks",
+            "I Hate Models",
+            "Kobosil",
+            "Sama' Abdulhadi",
+            "Enrico Sangiuliano",
+            "Pan-Pot",
+            "Reinier Zonneveld"
+          ],
+          "sourceUrl": "https://monegrosfestival.com"
         }
       ]
     },
@@ -4300,7 +5612,12 @@
             "Wolf Alice",
             "Teddy Swims",
             "Halsey",
-            "David Byrne"
+            "David Byrne",
+            "The Last Dinner Party",
+            "Interpol",
+            "The Blaze",
+            "Charlie Puth",
+            "Zara Larsson"
           ],
           "sourceUrl": "https://en.wikipedia.org/wiki/Mad_Cool"
         },
@@ -4332,7 +5649,14 @@
             "Tanner Adell",
             "Natalia Lacunza",
             "almost monday",
-            "Kingfishr"
+            "Kingfishr",
+            "Foster the People",
+            "Girl in Red",
+            "Kaiser Chiefs",
+            "The Wombats",
+            "Jet",
+            "Bloc Party",
+            "Finneas"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Mad_Cool"
         },
@@ -4350,7 +5674,15 @@
             "Greta Van Fleet",
             "Bring Me the Horizon",
             "Sum 41",
-            "Keane"
+            "Keane",
+            "Janelle Monáe",
+            "Garbage",
+            "Rema",
+            "Tom Morello",
+            "The Gaslight Anthem",
+            "Arlo Parks",
+            "Bomba Estéreo",
+            "Michael Kiwanuka"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Mad_Cool"
         },
@@ -5849,138 +7181,6 @@
       ]
     },
     {
-      "id": "fest-primavera-porto",
-      "name": "Primavera Sound Porto",
-      "city": "Oporto",
-      "country": "Portugal",
-      "venueName": "Parque da Cidade",
-      "lat": 41.1687,
-      "lng": -8.6801,
-      "officialUrl": "https://www.primaverasound.com/es/porto",
-      "defaultTags": [
-        "indie",
-        "indie-rock",
-        "post-punk",
-        "electronic"
-      ],
-      "editions": [
-        {
-          "year": 2016,
-          "startDate": "2016-06-09",
-          "endDate": "2016-06-11",
-          "lineup": [
-            "Air",
-            "PJ Harvey",
-            "Sigur Rós",
-            "Brian Wilson",
-            "Beach House",
-            "Animal Collective",
-            "Explosions in the Sky",
-            "Moderat",
-            "Deerhunter",
-            "Ty Segall and The Muggers",
-            "Julia Holter",
-            "Drive Like Jehu",
-            "Dinosaur Jr.",
-            "Tortoise",
-            "Mudhoney",
-            "Unsane",
-            "Loop",
-            "Shellac",
-            "Freddie Gibbs",
-            "Savages",
-            "Chairlift",
-            "Titus Andronicus",
-            "Destroyer",
-            "Kiasmos",
-            "Parquet Courts",
-            "Holly Herndon",
-            "Floating Points",
-            "Algiers",
-            "Autolux",
-            "Bardo Pond",
-            "Battles",
-            "BEAK>",
-            "The Black Madonna",
-            "Car Seat Headrest",
-            "Cass McCombs",
-            "Empress Of",
-            "Fort Romeau",
-            "Linda Martini",
-            "Manel",
-            "Mueran Humanos",
-            "Neil Michael Hagerty & the Howling Hex",
-            "Protomartyr",
-            "Roosevelt",
-            "Royal Headache",
-            "Sensible Soccers",
-            "U.S. Girls",
-            "Insane",
-            "White Haus",
-            "Wild Nothing"
-          ],
-          "sourceUrl": "https://pt.wikipedia.org/wiki/Primavera_Sound_(Portugal)"
-        },
-        {
-          "year": 2015,
-          "startDate": "2015-06-04",
-          "endDate": "2015-06-06",
-          "lineup": [
-            "Patti Smith",
-            "The Replacements",
-            "Run The Jewels",
-            "Interpol",
-            "Antony and the Johnsons",
-            "Clã",
-            "B Fachada",
-            "Noiserv"
-          ],
-          "sourceUrl": "https://pt.wikipedia.org/wiki/Primavera_Sound_(Portugal)"
-        },
-        {
-          "year": 2014,
-          "startDate": "2014-06-01",
-          "lineup": [
-            "Kendrick Lamar",
-            "Caetano Veloso",
-            "Pixies",
-            "Slowdive",
-            "Neutral Milk Hotel",
-            "The National",
-            "Mogwai"
-          ],
-          "sourceUrl": "https://pt.wikipedia.org/wiki/Primavera_Sound_(Portugal)"
-        },
-        {
-          "year": 2013,
-          "startDate": "2013-05-30",
-          "endDate": "2013-06-01",
-          "lineup": [
-            "Nick Cave and the Bad Seeds",
-            "Blur",
-            "James Blake",
-            "The Breeders",
-            "Local Natives",
-            "Grizzly Bear"
-          ],
-          "sourceUrl": "https://pt.wikipedia.org/wiki/Primavera_Sound_(Portugal)"
-        },
-        {
-          "year": 2012,
-          "startDate": "2012-06-07",
-          "endDate": "2012-06-10",
-          "lineup": [
-            "Suede",
-            "The Flaming Lips",
-            "Rufus Wainwright",
-            "Wilco",
-            "Yo La Tengo"
-          ],
-          "sourceUrl": "https://pt.wikipedia.org/wiki/Primavera_Sound_(Portugal)"
-        }
-      ]
-    },
-    {
       "id": "fest-paredes-de-coura",
       "name": "Vodafone Paredes de Coura",
       "city": "Paredes de Coura",
@@ -6203,7 +7403,7 @@
             "Deus",
             "Kasabian",
             "Ornatos Violeta",
-            "Stephen Malkmus and the Jicks",
+            "Stephen Malkmus & The Jicks",
             "Anna Calvi",
             "Digitalism",
             "Patrick Watson",
@@ -6368,7 +7568,7 @@
             "Korn",
             "Puddle of Mudd",
             "Gotan Project",
-            "Lee \"Scratch\" Perry",
+            "Lee 'Scratch' Perry",
             "Incubus",
             "Counting Crows",
             "Cousteau",
@@ -6470,6 +7670,369 @@
       ]
     },
     {
+      "id": "fest-canelaparty",
+      "name": "CanelaParty",
+      "city": "Torremolinos",
+      "country": "España",
+      "venueName": "Recinto Ferial de Torremolinos",
+      "lat": 36.6219,
+      "lng": -4.4998,
+      "officialUrl": "https://canelaparty.com",
+      "defaultTags": [
+        "indie-rock",
+        "post-punk",
+        "garage-rock",
+        "punk",
+        "alternative"
+      ],
+      "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-08-27",
+          "endDate": "2026-08-29",
+          "lineup": [
+            "Unknown Mortal Orchestra",
+            "Deafheaven",
+            "Melody's Echo Chamber",
+            "Nation of Language",
+            "Mannequin Pussy",
+            "Basement",
+            "High Vis",
+            "Wavves",
+            "Upchuck",
+            "Geordie Greep",
+            "Chalk",
+            "Getdown Services",
+            "Man/Woman/Chainsaw",
+            "Maruja",
+            "Speed",
+            "The Rapture",
+            "Carolina Durante",
+            "Baiuca",
+            "Alcalá Norte",
+            "La Paloma",
+            "Rufus T. Firefly",
+            "Sandré",
+            "Gurriers",
+            "Ángeles Toledano",
+            "Las Petunias",
+            "Gazella"
+          ],
+          "sourceUrl": "https://canelaparty.com"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-08-20",
+          "endDate": "2025-08-23",
+          "lineup": [
+            "Blonde Redhead",
+            "DIIV",
+            "The Get Up Kids",
+            "Les Savy Fav",
+            "Amenra",
+            "Tropical Fuck Storm",
+            "Fat Dog",
+            "Frankie and the Witch Fingers",
+            "Joyce Manor",
+            "bar italia",
+            "Lambrini Girls",
+            "MJ Lenderman",
+            "Maruja",
+            "Ducks Ltd.",
+            "Derby Motoreta's Burrito Kachimba",
+            "Depresión Sonora",
+            "Biznaga",
+            "Axolotes Mexicanos",
+            "Parquesvr",
+            "Grande Amore",
+            "Aiko El Grupo",
+            "Shego",
+            "Kokoshca",
+            "Mourn",
+            "Tatxers",
+            "Somos la Herencia"
+          ],
+          "sourceUrl": "https://canelaparty.com"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-08-21",
+          "endDate": "2024-08-24",
+          "lineup": [
+            "Big Thief",
+            "The Lemon Twigs",
+            "Superchunk",
+            "Protomartyr",
+            "bar italia",
+            "SLIFT",
+            "Gilla Band",
+            "Model/Actriz",
+            "Shannon and the Clams",
+            "Sheer Mag",
+            "Show Me The Body",
+            "Wednesday",
+            "White Reaper",
+            "Joyce Manor",
+            "Crack Cloud",
+            "Deeper",
+            "The Tubs",
+            "Militarie Gun",
+            "Cloud Nothings",
+            "Ibibio Sound Machine",
+            "Snõõper",
+            "Triángulo de Amor Bizarro",
+            "Los Punsetes",
+            "Standstill",
+            "Cala Vento",
+            "Viva Belgrado",
+            "Lisabö",
+            "VVV [Trippin' You]",
+            "Curtis Harding",
+            "La Plata",
+            "Dame Area",
+            "Margarita Quebrada"
+          ],
+          "sourceUrl": "https://canelaparty.com"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-08-23",
+          "endDate": "2023-08-26",
+          "lineup": [
+            "King Gizzard & the Lizard Wizard",
+            "Osees",
+            "Panda Bear",
+            "Sonic Boom",
+            "Black Midi",
+            "Shame",
+            "Dry Cleaning",
+            "Les Savy Fav",
+            "Squid",
+            "Porridge Radio",
+            "The Notwist",
+            "Carpenter Brut",
+            "Nick Waterhouse",
+            "Snail Mail",
+            "Karate",
+            "Noga Erez",
+            "Jonathan Bree",
+            "Nilüfer Yanya",
+            "Cave In",
+            "Crack Cloud",
+            "Sorry",
+            "Lime Garden",
+            "Vulk",
+            "Triángulo de Amor Bizarro",
+            "Mujeres",
+            "Biznaga",
+            "Pony Bravo",
+            "Rocío Márquez",
+            "Bronquio",
+            "Bala",
+            "Las Ligas Menores",
+            "La Paloma",
+            "Pinpilinpussies",
+            "Repión"
+          ],
+          "sourceUrl": "https://canelaparty.com"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-08-24",
+          "endDate": "2022-08-27",
+          "lineup": [
+            "King Gizzard & the Lizard Wizard",
+            "Ty Segall",
+            "Dinosaur Jr.",
+            "Sleaford Mods",
+            "Viagra Boys",
+            "METZ",
+            "Battles",
+            "Dan Deacon",
+            "Deerhoof",
+            "Preoccupations",
+            "The Soft Moon",
+            "Christian Löffler",
+            "Omni",
+            "Carolina Durante",
+            "Derby Motoreta's Burrito Kachimba",
+            "Califato ¾",
+            "Baiuca",
+            "Airbag",
+            "Perro",
+            "Bronquio",
+            "Los Estanques",
+            "Camellos",
+            "Mujeres",
+            "Melenas",
+            "Chaqueta de Chándal",
+            "Aiko El Grupo",
+            "Tiburona"
+          ],
+          "sourceUrl": "https://canelaparty.com"
+        }
+      ]
+    },
+    {
+      "id": "fest-tomavistas",
+      "name": "Tomavistas",
+      "city": "Madrid",
+      "country": "España",
+      "venueName": "Caja Mágica / Parque Enrique Tierno Galván",
+      "lat": 40.369,
+      "lng": -3.6844,
+      "officialUrl": "https://tomavistasfestival.com",
+      "defaultTags": [
+        "indie",
+        "indie-rock",
+        "post-punk",
+        "electronic",
+        "alternative"
+      ],
+      "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-05-28",
+          "endDate": "2026-05-30",
+          "lineup": [
+            "Mogwai",
+            "Slowdive",
+            "Los Planetas",
+            "Alvvays"
+          ],
+          "sourceUrl": "https://tomavistasfestival.com"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-05-29",
+          "endDate": "2025-05-31",
+          "lineup": [
+            "Caribou",
+            "Romy",
+            "Mogwai",
+            "Kiasmos",
+            "Kelly Lee Owens",
+            "Bombay Bicycle Club",
+            "Love of Lesbian",
+            "Doves",
+            "Amaia",
+            "Mala Rodríguez",
+            "Judeline",
+            "María José Llergo",
+            "Yard Act",
+            "Depresión Sonora",
+            "Biznaga",
+            "La Élite",
+            "Camellos",
+            "Parquesvr",
+            "Viva Belgrado",
+            "Maika Makovski",
+            "Carlangas",
+            "Jimena Amarillo",
+            "Carlos Ares"
+          ],
+          "sourceUrl": "https://tomavistasfestival.com"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-05-24",
+          "endDate": "2024-05-25",
+          "lineup": [
+            "The Blaze",
+            "Phoenix",
+            "Editors",
+            "Los Planetas",
+            "Belle & Sebastian",
+            "The Jesus and Mary Chain",
+            "Dinosaur Jr.",
+            "Dry Cleaning",
+            "Joe Goddard",
+            "Standstill",
+            "Baiuca",
+            "Alizzz",
+            "Cariño",
+            "Derby Motoreta's Burrito Kachimba",
+            "Villagers",
+            "Hinds",
+            "Bodega",
+            "La Luz",
+            "Repión",
+            "Melenas",
+            "Hurray for the Riff Raff",
+            "Georgia",
+            "Los Estanques",
+            "Aiko El Grupo"
+          ],
+          "sourceUrl": "https://tomavistasfestival.com"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-06-22",
+          "endDate": "2023-06-24",
+          "lineup": [
+            "Metronomy",
+            "The Vaccines",
+            "La Femme",
+            "Ladytron",
+            "La Casa Azul",
+            "Triángulo de Amor Bizarro",
+            "Sidonie",
+            "Allah-Las",
+            "La Bien Querida",
+            "Los Punsetes",
+            "Cala Vento",
+            "Ginebras",
+            "La La Love You",
+            "Depresión Sonora",
+            "Carlangas",
+            "Niña Polaca",
+            "Judeline",
+            "Queralt Lahoz",
+            "Mujeres",
+            "Perro",
+            "Parquesvr",
+            "La Élite",
+            "La Paloma",
+            "Margarita Quebrada",
+            "Pip Blom"
+          ],
+          "sourceUrl": "https://tomavistasfestival.com"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-05-19",
+          "endDate": "2022-05-21",
+          "lineup": [
+            "Suede",
+            "Slowdive",
+            "Jungle",
+            "Jarvis Cocker",
+            "Kings of Convenience",
+            "Sen Senra",
+            "Rigoberta Bandini",
+            "Alizzz",
+            "Kevin Morby",
+            "Carolina Durante",
+            "Shame",
+            "The Marías",
+            "Confidence Man",
+            "Rolling Blackouts Coastal Fever",
+            "Goat Girl",
+            "La Luz",
+            "Biznaga",
+            "Cariño",
+            "Cupido",
+            "Las Ligas Menores",
+            "Camellos",
+            "Kokoshca",
+            "La Plata",
+            "Yawners"
+          ],
+          "sourceUrl": "https://tomavistasfestival.com"
+        }
+      ]
+    },
+    {
       "id": "fest-resurrection-fest",
       "name": "Resurrection Fest",
       "city": "Viveiro",
@@ -6485,6 +8048,107 @@
         "rock"
       ],
       "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-07-01",
+          "endDate": "2026-07-04",
+          "lineup": [
+            "Iron Maiden",
+            "Limp Bizkit",
+            "Marilyn Manson",
+            "Sabaton",
+            "Mastodon",
+            "Anthrax",
+            "Trivium",
+            "A Day To Remember",
+            "Testament",
+            "Cavalera Conspiracy",
+            "Converge",
+            "P.O.D.",
+            "Caliban",
+            "Angelus Apatrida",
+            "Bleed from Within",
+            "The Rasmus",
+            "Blood Incantation",
+            "Imminence",
+            "Feuerschwanz"
+          ],
+          "sourceUrl": "https://www.resurrectionfest.es"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-06-25",
+          "endDate": "2025-06-28",
+          "lineup": [
+            "Slipknot",
+            "Korn",
+            "Judas Priest",
+            "Till Lindemann",
+            "Falling In Reverse",
+            "Sepultura",
+            "Jinjer",
+            "Tesseract",
+            "Emperor",
+            "Abbath",
+            "Angelus Apatrida",
+            "Municipal Waste",
+            "Soen",
+            "Skindred",
+            "Crossfaith",
+            "Walls of Jericho",
+            "Ignite",
+            "Stick to Your Guns",
+            "Derby Motoreta's Burrito Kachimba"
+          ],
+          "sourceUrl": "https://www.resurrectionfest.es"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-06-26",
+          "endDate": "2024-06-29",
+          "lineup": [
+            "Avenged Sevenfold",
+            "Bring Me the Horizon",
+            "Alice Cooper",
+            "The Offspring",
+            "Machine Head",
+            "Sum 41",
+            "Megadeth",
+            "Bad Omens",
+            "Bruce Dickinson",
+            "Corey Taylor",
+            "BABYMETAL",
+            "Electric Callboy",
+            "Slaughter to Prevail",
+            "Accept",
+            "Fear Factory",
+            "Kerry King"
+          ],
+          "sourceUrl": "https://www.resurrectionfest.es"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-06-28",
+          "endDate": "2023-07-01",
+          "lineup": [
+            "Ghost",
+            "Slipknot",
+            "Pantera",
+            "Parkway Drive",
+            "Architects",
+            "Alter Bridge",
+            "Powerwolf",
+            "Behemoth",
+            "Papa Roach",
+            "Meshuggah",
+            "Lacuna Coil",
+            "Hatebreed",
+            "Amaranthe",
+            "Soulfly",
+            "The Ghost Inside"
+          ],
+          "sourceUrl": "https://www.resurrectionfest.es"
+        },
         {
           "year": 2022,
           "startDate": "2022-06-29",
@@ -7031,7 +8695,7 @@
             "GBH",
             "A Wilhelm Scream",
             "Vildhjarta",
-            "Segismundo Toxicomano",
+            "Segismundo Toxicómano",
             "Born From Pain",
             "Looking for an Answer",
             "Angelus Apatrida",
@@ -7391,6 +9055,279 @@
       ]
     },
     {
+      "id": "fest-vina-rock",
+      "name": "Viña Rock",
+      "city": "Villarrobledo",
+      "country": "España",
+      "venueName": "Recinto Ferial de Villarrobledo",
+      "lat": 39.2699,
+      "lng": -2.6042,
+      "officialUrl": "https://www.vina-rock.com",
+      "defaultTags": [
+        "rock",
+        "punk",
+        "rap",
+        "ska",
+        "rock-estatal"
+      ],
+      "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-04-30",
+          "endDate": "2026-05-02",
+          "lineup": [
+            "Sex Pistols",
+            "Turbonegro",
+            "Skindred",
+            "Mägo de Oz",
+            "Celtas Cortos",
+            "Medina Azahara",
+            "Barón Rojo",
+            "Mojinos Escozíos",
+            "Kiko Veneno",
+            "La Cabra Mecánica",
+            "Seguridad Social",
+            "Sexy Zebras",
+            "Leo Jiménez",
+            "O'Funk'illo",
+            "Huecco",
+            "Amparanoia",
+            "La Sra. Tomasa",
+            "Ptazeta",
+            "Foyone",
+            "Kulto Kultibo"
+          ],
+          "sourceUrl": "https://www.vina-rock.com"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-05-01",
+          "endDate": "2025-05-03",
+          "lineup": [
+            "Fermin Muguruza",
+            "La Raíz",
+            "Mägo de Oz",
+            "Lendakaris Muertos",
+            "Talco",
+            "Rulo y la Contrabanda",
+            "Boikot",
+            "Riot Propaganda",
+            "Reincidentes",
+            "Porretas",
+            "Los de Marras",
+            "Kaotiko",
+            "El Canijo de Jerez",
+            "Derby Motoreta's Burrito Kachimba",
+            "En Tol Sarmiento",
+            "Lágrimas de Sangre",
+            "ToteKing",
+            "Green Valley",
+            "Iseo & Dodosound",
+            "Non Servium",
+            "El Último Ke Zierre"
+          ],
+          "sourceUrl": "https://www.vina-rock.com"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-05-02",
+          "endDate": "2024-05-04",
+          "lineup": [
+            "Soziedad Alkoholika",
+            "Zoo",
+            "Mägo de Oz",
+            "Boikot",
+            "La Pegatina",
+            "Lendakaris Muertos",
+            "Lágrimas de Sangre",
+            "Segismundo Toxicómano",
+            "Narco",
+            "The Baboon Show",
+            "Sôber",
+            "Koma",
+            "El Canijo de Jerez",
+            "La Fuga",
+            "Reincidentes",
+            "Green Valley",
+            "Chambao",
+            "ToteKing",
+            "Sho-Hai",
+            "Kaze"
+          ],
+          "sourceUrl": "https://www.vina-rock.com"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-04-28",
+          "endDate": "2023-04-30",
+          "lineup": [
+            "Ska-P",
+            "Desakato",
+            "Narco",
+            "Boikot",
+            "Celtas Cortos",
+            "Tanxugueiras",
+            "La Pegatina",
+            "Talco",
+            "La M.O.D.A.",
+            "Ayax y Prok",
+            "Delaossa",
+            "Barón Rojo",
+            "Mojinos Escozíos",
+            "Los de Marras",
+            "La Fuga",
+            "Sínkope",
+            "Porretas",
+            "Iseo & Dodosound",
+            "Fyahbwoy",
+            "Hard GZ"
+          ],
+          "sourceUrl": "https://www.vina-rock.com"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-04-28",
+          "endDate": "2022-04-30",
+          "lineup": [
+            "Kase-O",
+            "SFDK",
+            "Mägo de Oz",
+            "La Pegatina",
+            "Boikot",
+            "Zoo",
+            "Desakato",
+            "La M.O.D.A.",
+            "El Drogas",
+            "Talco",
+            "Lendakaris Muertos",
+            "Los Chikos del Maíz",
+            "ToteKing",
+            "Reincidentes",
+            "Sôber",
+            "Porretas",
+            "Angelus Apatrida",
+            "Green Valley",
+            "Morodo",
+            "Rulo y la Contrabanda"
+          ],
+          "sourceUrl": "https://www.vina-rock.com"
+        }
+      ]
+    },
+    {
+      "id": "fest-ehz",
+      "name": "EHZ - Euskal Herria Zuzenean",
+      "city": "Euskal Herria",
+      "country": "Francia",
+      "venueName": "Irisarri / Arberatze",
+      "lat": 43.2575,
+      "lng": -1.2333,
+      "officialUrl": "https://ehz.eus",
+      "defaultTags": [
+        "euskal-scene",
+        "rock",
+        "punk",
+        "folk",
+        "electronic"
+      ],
+      "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-06-26",
+          "endDate": "2026-06-28",
+          "lineup": [
+            "Anestesia",
+            "Merina Gris",
+            "Niña Coyote eta Chico Tornado",
+            "L'Entourloop",
+            "Snapped Ankles",
+            "Niko Etxart",
+            "Imarhan",
+            "Moonlight Benjamin",
+            "Silitia",
+            "Skabidean",
+            "Ketekalles",
+            "Ixabe",
+            "DAM",
+            "RTZ Kolektiboa",
+            "Dena"
+          ],
+          "sourceUrl": "https://ehz.eus"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-06-28",
+          "endDate": "2024-06-30",
+          "lineup": [
+            "Gorka Urbizu",
+            "Belako",
+            "Su Ta Gar",
+            "Anari",
+            "Janus Lester",
+            "Süne",
+            "Nakar",
+            "Pelax",
+            "Ezezez",
+            "Libe",
+            "Lysistrata",
+            "Vox Low",
+            "Tshegue",
+            "Meule",
+            "Cocanha",
+            "Broken Brothers Brass Band",
+            "RTZ Kolektiboa"
+          ],
+          "sourceUrl": "https://ehz.eus"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-06-30",
+          "endDate": "2023-07-02",
+          "lineup": [
+            "Belako",
+            "Willis Drummond",
+            "Zetak",
+            "Gatibu",
+            "Liher",
+            "J Martina",
+            "Soulfly",
+            "FM Belfast",
+            "MICE",
+            "Ada Oda",
+            "Arima",
+            "Nize",
+            "Krav Boca",
+            "Sofa",
+            "Kolinga",
+            "Afrika Bibang"
+          ],
+          "sourceUrl": "https://ehz.eus"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-07-01",
+          "endDate": "2022-07-03",
+          "lineup": [
+            "Sepultura",
+            "Delirium Tremens",
+            "Merina Gris",
+            "Ezpalak",
+            "Vulk",
+            "Ibil Bedi",
+            "Amorante",
+            "Lumi",
+            "Pasadena",
+            "Joseba Tapia",
+            "Joseba Irazoki eta Lagunak",
+            "Niko Etxart",
+            "Sofa",
+            "ØDEI"
+          ],
+          "sourceUrl": "https://ehz.eus"
+        }
+      ]
+    },
+    {
       "id": "fest-sonorama-ribera",
       "name": "Sonorama Ribera",
       "city": "Aranda de Duero",
@@ -7406,6 +9343,202 @@
         "indie-espanol"
       ],
       "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-08-05",
+          "endDate": "2026-08-09",
+          "lineup": [
+            "Leiva",
+            "Love of Lesbian",
+            "Guitarricadelafuente",
+            "Iván Ferreiro",
+            "Rigoberta Bandini",
+            "Crystal Fighters",
+            "Xoel López",
+            "La M.O.D.A.",
+            "Él Mató a un Policía Motorizado",
+            "Belén Aguilera",
+            "Ojete Calor",
+            "Rusowsky",
+            "Niña Polaca",
+            "Valeria Castro",
+            "Funambulista"
+          ],
+          "sourceUrl": "https://sonoramaribera.com"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-08-06",
+          "endDate": "2025-08-10",
+          "lineup": [
+            "Franz Ferdinand",
+            "Supergrass",
+            "Arde Bogotá",
+            "Amaia",
+            "Viva Suecia",
+            "Carolina Durante",
+            "La Raíz",
+            "Dorian",
+            "Zahara",
+            "Duncan Dhu",
+            "Café Quijano",
+            "Nil Moliner",
+            "Fernandocosta",
+            "Alizzz",
+            "Ginebras",
+            "Fermin Muguruza"
+          ],
+          "sourceUrl": "https://sonoramaribera.com"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-08-07",
+          "endDate": "2024-08-11",
+          "lineup": [
+            "Hombres G",
+            "Mikel Izal",
+            "Rozalén",
+            "Los Planetas",
+            "Luz Casal",
+            "Coque Malla",
+            "Dani Fernández",
+            "Sen Senra",
+            "Shinova",
+            "YSY A",
+            "Natos y Waor",
+            "La Casa Azul",
+            "Sidecars",
+            "SFDK",
+            "Valeria Castro"
+          ],
+          "sourceUrl": "https://sonoramaribera.com"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-08-09",
+          "endDate": "2023-08-13",
+          "lineup": [
+            "Amaral",
+            "Wilco",
+            "Vetusta Morla",
+            "Jorge Drexler",
+            "Viva Suecia",
+            "Arde Bogotá",
+            "Carolina Durante",
+            "Lori Meyers",
+            "León Benavente",
+            "Iván Ferreiro",
+            "Alizzz",
+            "Trueno",
+            "Dillom",
+            "Ayax y Prok",
+            "Ginebras"
+          ],
+          "sourceUrl": "https://sonoramaribera.com"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-08-10",
+          "endDate": "2022-08-14",
+          "lineup": [
+            "C. Tangana",
+            "Izal",
+            "Rozalén",
+            "Loquillo",
+            "Amaia",
+            "La M.O.D.A.",
+            "Coque Malla",
+            "Los Secretos",
+            "Dorian",
+            "Rayden",
+            "Fuel Fandango",
+            "La Casa Azul",
+            "Celtas Cortos",
+            "Future Islands",
+            "Jeanette",
+            "Kodaline"
+          ],
+          "sourceUrl": "https://sonoramaribera.com"
+        },
+        {
+          "year": 2019,
+          "startDate": "2019-08-07",
+          "endDate": "2019-08-11",
+          "lineup": [
+            "Love of Lesbian",
+            "Crystal Fighters",
+            "The Vaccines",
+            "Berri Txarrak",
+            "Miss Caffeina",
+            "Taburete",
+            "Fangoria",
+            "Shinova",
+            "Second",
+            "Carlos Sadness",
+            "Tequila",
+            "Zahara",
+            "Fuel Fandango",
+            "Cupido",
+            "Juancho Marqués",
+            "Depedro",
+            "Nacho Cano"
+          ],
+          "sourceUrl": "https://sonoramaribera.com"
+        },
+        {
+          "year": 2018,
+          "startDate": "2018-08-08",
+          "endDate": "2018-08-12",
+          "lineup": [
+            "Liam Gallagher",
+            "Bunbury",
+            "Izal",
+            "Morcheeba",
+            "La M.O.D.A.",
+            "Rozalén",
+            "Nada Surf",
+            "Dorian",
+            "Sidecars",
+            "Xoel López",
+            "Viva Suecia",
+            "Mikel Erentxun",
+            "La Pegatina",
+            "Los Punsetes",
+            "Sexy Zebras",
+            "Vintage Trouble",
+            "Ángel Stanich",
+            "Rayden",
+            "Soleá Morente"
+          ],
+          "sourceUrl": "https://sonoramaribera.com"
+        },
+        {
+          "year": 2017,
+          "startDate": "2017-08-09",
+          "endDate": "2017-08-14",
+          "lineup": [
+            "Amaral",
+            "Leiva",
+            "Coque Malla",
+            "Iván Ferreiro",
+            "Lori Meyers",
+            "Loquillo",
+            "Nacho Vegas",
+            "Dorian",
+            "Sidecars",
+            "Fangoria",
+            "Camela",
+            "La Casa Azul",
+            "Anni B Sweet",
+            "Shinova",
+            "Second",
+            "Viva Suecia",
+            "Rufus T. Firefly",
+            "Delafé",
+            "Lagartija Nick"
+          ],
+          "sourceUrl": "https://sonoramaribera.com"
+        },
         {
           "year": 2016,
           "startDate": "2016-08-01",
@@ -7464,6 +9597,152 @@
             "Digital 21"
           ],
           "sourceUrl": "https://es.wikipedia.org/wiki/Sonorama_Ribera"
+        }
+      ]
+    },
+    {
+      "id": "fest-arenal-sound",
+      "name": "Arenal Sound",
+      "city": "Burriana",
+      "country": "España",
+      "venueName": "Playa El Arenal",
+      "lat": 39.8788,
+      "lng": -0.0686,
+      "officialUrl": "https://www.arenalsound.com",
+      "defaultTags": [
+        "pop",
+        "indie-pop",
+        "urban",
+        "reggaeton",
+        "edm"
+      ],
+      "editions": [
+        {
+          "year": 2026,
+          "startDate": "2026-07-30",
+          "endDate": "2026-08-02",
+          "lineup": [
+            "Myke Towers",
+            "María Becerra",
+            "Dimitri Vegas",
+            "Ana Mena",
+            "Omar Montes",
+            "Delaossa",
+            "JC Reyes",
+            "RVFV",
+            "Pignoise",
+            "Leire Martínez",
+            "Juan Magán",
+            "Nil Moliner",
+            "Cali y El Dandee",
+            "Fran Perea",
+            "Metrika"
+          ],
+          "sourceUrl": "https://www.arenalsound.com"
+        },
+        {
+          "year": 2025,
+          "startDate": "2025-07-30",
+          "endDate": "2025-08-03",
+          "lineup": [
+            "Jhayco",
+            "Rels B",
+            "Melendi",
+            "Bad Gyal",
+            "Steve Aoki",
+            "Afrojack",
+            "Trueno",
+            "Juan Magán",
+            "Omar Montes",
+            "Omar Courtz",
+            "Beret",
+            "Chanel",
+            "Belén Aguilera",
+            "Ovy On The Drums",
+            "L-Gante",
+            "Pole",
+            "Despistaos",
+            "Marlon"
+          ],
+          "sourceUrl": "https://www.arenalsound.com"
+        },
+        {
+          "year": 2024,
+          "startDate": "2024-07-30",
+          "endDate": "2024-08-04",
+          "lineup": [
+            "Aitana",
+            "Louis Tomlinson",
+            "Yandel",
+            "Lola Índigo",
+            "Morad",
+            "Juan Magán",
+            "Cali y El Dandee",
+            "RVFV",
+            "Maikel Delacalle",
+            "Funzo & Baby Loud",
+            "Nil Moliner",
+            "La Zowi",
+            "Soto Asa",
+            "Pedro Capó",
+            "Gente de Zona",
+            "La Pegatina"
+          ],
+          "sourceUrl": "https://www.arenalsound.com"
+        },
+        {
+          "year": 2023,
+          "startDate": "2023-08-01",
+          "endDate": "2023-08-06",
+          "lineup": [
+            "Anuel AA",
+            "Nicky Jam",
+            "Quevedo",
+            "Jhayco",
+            "Mora",
+            "Danna Paola",
+            "Ana Mena",
+            "Eladio Carrión",
+            "Saiko",
+            "Young Miko",
+            "Ptazeta",
+            "Morad",
+            "Fernandocosta",
+            "Recycled J",
+            "JC Reyes",
+            "Taburete",
+            "Álvaro de Luna",
+            "Dani Fernández",
+            "Pignoise"
+          ],
+          "sourceUrl": "https://www.arenalsound.com"
+        },
+        {
+          "year": 2022,
+          "startDate": "2022-08-02",
+          "endDate": "2022-08-07",
+          "lineup": [
+            "C. Tangana",
+            "Bizarrap",
+            "Myke Towers",
+            "Duki",
+            "Eladio Carrión",
+            "Lola Índigo",
+            "Omar Montes",
+            "Bad Gyal",
+            "Rels B",
+            "Ñengo Flow",
+            "Cali y El Dandee",
+            "La Oreja de Van Gogh",
+            "Carlos Sadness",
+            "Nil Moliner",
+            "La La Love You",
+            "Dani Fernández",
+            "Afrojack",
+            "DVBBS",
+            "Nervo"
+          ],
+          "sourceUrl": "https://www.arenalsound.com"
         }
       ]
     },
@@ -7611,6 +9890,159 @@
       ]
     },
     {
+      "id": "fest-bime-live",
+      "name": "BIME Live",
+      "city": "Barakaldo",
+      "country": "España",
+      "venueName": "Bilbao Exhibition Centre (BEC)",
+      "lat": 43.2873,
+      "lng": -2.9901,
+      "officialUrl": "https://bime.org",
+      "defaultTags": [
+        "indie",
+        "electronic",
+        "post-punk",
+        "euskal-scene"
+      ],
+      "editions": [
+        {
+          "year": 2019,
+          "startDate": "2019-11-01",
+          "endDate": "2019-11-02",
+          "lineup": [
+            "Jamiroquai",
+            "Foals",
+            "Kraftwerk",
+            "Brittany Howard",
+            "Róisín Murphy",
+            "Michael Kiwanuka",
+            "Mark Lanegan Band",
+            "Floating Points",
+            "The Divine Comedy",
+            "Amaia",
+            "Carolina Durante",
+            "Röyksopp",
+            "Daphni",
+            "Helena Hauff",
+            "Glen Hansard",
+            "Kaydy Cain",
+            "Pional",
+            "Branko"
+          ],
+          "sourceUrl": "https://bime.org"
+        },
+        {
+          "year": 2018,
+          "startDate": "2018-10-26",
+          "endDate": "2018-10-27",
+          "lineup": [
+            "Aphex Twin",
+            "MGMT",
+            "Editors",
+            "Slowdive",
+            "Jon Hopkins",
+            "Stephen Malkmus & The Jicks",
+            "José González",
+            "Unknown Mortal Orchestra",
+            "Belako",
+            "Kurt Vile",
+            "GusGus",
+            "Four Tet",
+            "Nina Kraviz",
+            "Daniel Avery",
+            "Damien Jurado",
+            "Sun Kil Moon",
+            "Rolling Blackouts Coastal Fever",
+            "Yung Beef",
+            "ionnalee"
+          ],
+          "sourceUrl": "https://bime.org"
+        },
+        {
+          "year": 2017,
+          "startDate": "2017-10-27",
+          "endDate": "2017-10-28",
+          "lineup": [
+            "The Prodigy",
+            "Franz Ferdinand",
+            "Royal Blood",
+            "Metronomy",
+            "Orbital",
+            "Ride",
+            "Einstürzende Neubauten",
+            "Vitalic",
+            "Kiasmos",
+            "Bill Callahan",
+            "BNQT",
+            "Delorean",
+            "Exquirla",
+            "Idles",
+            "Meute",
+            "Pablo Und Destruktion",
+            "Rural Zombies",
+            "Las Bistecs",
+            "Jackmaster",
+            "Mano Le Tough"
+          ],
+          "sourceUrl": "https://bime.org"
+        },
+        {
+          "year": 2016,
+          "startDate": "2016-10-28",
+          "endDate": "2016-10-29",
+          "lineup": [
+            "The Chemical Brothers",
+            "PJ Harvey",
+            "Suede",
+            "Moderat",
+            "The Horrors",
+            "Wild Beasts",
+            "The Divine Comedy",
+            "James Vincent McMorrow",
+            "Lambchop",
+            "Belako",
+            "Toundra",
+            "Nacho Vegas",
+            "Edwyn Collins",
+            "Toy",
+            "Carlos Sadness",
+            "Javiera Mena",
+            "Shinova",
+            "Erol Alkan",
+            "Axel Boman"
+          ],
+          "sourceUrl": "https://bime.org"
+        },
+        {
+          "year": 2015,
+          "startDate": "2015-10-30",
+          "endDate": "2015-10-31",
+          "lineup": [
+            "Imagine Dragons",
+            "Crystal Fighters",
+            "Richard Ashcroft",
+            "Stereophonics",
+            "Los Planetas",
+            "Supersubmarina",
+            "!!!",
+            "Everything Everything",
+            "Michael Kiwanuka",
+            "Iron & Wine",
+            "Benjamin Clementine",
+            "Savages",
+            "Kakkmaddafakka",
+            "Zola Jesus",
+            "Matthew E. White",
+            "The Go! Team",
+            "Villagers",
+            "Nudozurdo",
+            "Nathan Fake"
+          ],
+          "sourceUrl": "https://bime.org"
+        }
+      ]
+    },
+    {
       "id": "fest-glastonbury",
       "name": "Glastonbury Festival",
       "city": "Pilton",
@@ -7695,7 +10127,7 @@
             "Overmono",
             "Parcels",
             "The Brian Jonestown Massacre",
-            "GOAT",
+            "Goat",
             "Black Uhuru",
             "Cymande",
             "Abel Selaocoe and the Bantu Ensemble",
@@ -9782,6 +12214,12 @@
       "post-hardcore",
       "alternative-rock"
     ],
+    ".vril": [
+      "electronic",
+      "club",
+      "techno",
+      "house"
+    ],
     "070 shake": [
       "rap",
       "electronic",
@@ -9800,7 +12238,6 @@
     "2manydjs": [
       "electronic",
       "club",
-      "mashup",
       "house",
       "techno"
     ],
@@ -9808,6 +12245,11 @@
       "electronic",
       "reggae",
       "experimental"
+    ],
+    "a guy called gerald": [
+      "electronic",
+      "techno",
+      "electro"
     ],
     "a. g. cook": [
       "electronic",
@@ -9859,10 +12301,31 @@
       "folk",
       "experimental"
     ],
+    "adiel": [
+      "electronic",
+      "techno",
+      "uk-garage",
+      "tech-house"
+    ],
+    "adriana lopez": [
+      "electronic",
+      "club",
+      "techno",
+      "house"
+    ],
+    "adriatique": [
+      "house",
+      "electronic",
+      "minimal"
+    ],
     "adrift": [
       "metal",
       "sludge",
       "spanish-indie"
+    ],
+    "afrodeutsche": [
+      "electronic",
+      "club"
     ],
     "aiko el grupo": [
       "punk",
@@ -10036,6 +12499,14 @@
       "death-metal",
       "experimental"
     ],
+    "alva noto": [
+      "ambient",
+      "experimental"
+    ],
+    "alvaro de luna": [
+      "pop",
+      "spanish-indie"
+    ],
     "alvvays": [
       "indie",
       "indie-pop",
@@ -10100,8 +12571,7 @@
     ],
     "amyl and the sniffers": [
       "punk",
-      "garage-rock",
-      "rock"
+      "garage-rock"
     ],
     "ana curra": [
       "spanish-indie",
@@ -10132,6 +12602,10 @@
       "euskal-scene",
       "rap",
       "electronic"
+    ],
+    "anfisa letyago": [
+      "electronic",
+      "club"
     ],
     "angel olsen": [
       "indie",
@@ -10176,6 +12650,12 @@
       "electronic",
       "club"
     ],
+    "antal": [
+      "electronic",
+      "club",
+      "techno",
+      "house"
+    ],
     "anteros": [
       "indie",
       "pop",
@@ -10186,6 +12666,11 @@
       "electronic",
       "house",
       "ambient"
+    ],
+    "anthony rother": [
+      "electronic",
+      "techno",
+      "electro"
     ],
     "anthrax": [
       "metal"
@@ -10203,11 +12688,6 @@
       "spanish-indie",
       "pop"
     ],
-    "antony and the johnsons": [
-      "experimental",
-      "soul",
-      "chamber-pop"
-    ],
     "anyma": [
       "electronic",
       "techno",
@@ -10222,6 +12702,12 @@
       "rock",
       "metal",
       "spanish-indie"
+    ],
+    "apollonia": [
+      "electronic",
+      "house",
+      "techno",
+      "tech-house"
     ],
     "apparat": [
       "electronic",
@@ -10310,6 +12796,12 @@
       "indie",
       "pop",
       "electronic"
+    ],
+    "aurora halal": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
     ],
     "autechre": [
       "electronic",
@@ -10409,8 +12901,7 @@
     ],
     "banderanegra djs": [
       "electronic",
-      "club",
-      "rock"
+      "club"
     ],
     "barrington levy": [
       "reggae",
@@ -10544,6 +13035,10 @@
       "indie",
       "cantautor"
     ],
+    "ben sims": [
+      "electronic",
+      "club"
+    ],
     "ben ufo": [
       "electronic",
       "uk-garage",
@@ -10626,6 +13121,10 @@
       "indie",
       "indie-rock",
       "folk"
+    ],
+    "bihotza": [
+      "rock",
+      "euskal-scene"
     ],
     "biig piig": [
       "electronic",
@@ -10726,6 +13225,11 @@
       "electronic",
       "rock",
       "experimental"
+    ],
+    "blawan": [
+      "electronic",
+      "club",
+      "techno"
     ],
     "blaze out": [
       "metal"
@@ -10911,7 +13415,9 @@
       "experimental"
     ],
     "brigade loco": [
-      "punk"
+      "punk",
+      "euskal-scene",
+      "rock"
     ],
     "brigitte fontaine": [
       "experimental",
@@ -10921,6 +13427,11 @@
     "bristol reggae orchestra and windrush choir": [
       "reggae",
       "coral"
+    ],
+    "british murder boys": [
+      "electronic",
+      "techno",
+      "electro"
     ],
     "british sea power": [
       "indie",
@@ -11016,6 +13527,10 @@
       "indie",
       "euskal-scene"
     ],
+    "cafe quijano": [
+      "rock",
+      "pop"
+    ],
     "cala vento": [
       "spanish-indie",
       "indie-rock",
@@ -11035,6 +13550,11 @@
       "club",
       "uk-electronic",
       "ambient"
+    ],
+    "camelphat": [
+      "electronic",
+      "club",
+      "house"
     ],
     "camera obscura": [
       "indie",
@@ -11100,6 +13620,10 @@
       "club",
       "techno",
       "house"
+    ],
+    "carlangas": [
+      "coral",
+      "rock"
     ],
     "carlos ares": [
       "spanish-indie",
@@ -11280,6 +13804,12 @@
       "rap",
       "pop"
     ],
+    "chris liebing": [
+      "electronic",
+      "techno",
+      "club",
+      "experimental"
+    ],
     "chris masuak & the viveiro wave riders association": [
       "rock",
       "garage-rock",
@@ -11289,6 +13819,11 @@
       "rock",
       "folk",
       "americana"
+    ],
+    "chris stussy": [
+      "electronic",
+      "tech-house",
+      "house"
     ],
     "christian lee hutson": [
       "indie",
@@ -11399,6 +13934,10 @@
       "spanish-indie",
       "indie-pop",
       "pop"
+    ],
+    "colin benders": [
+      "electronic",
+      "club"
     ],
     "confidence man": [
       "electronic",
@@ -11570,6 +14109,12 @@
       "folk",
       "experimental"
     ],
+    "dam-funk": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
     "damiano david": [
       "rock",
       "pop"
@@ -11606,10 +14151,22 @@
       "synthpop",
       "club"
     ],
+    "danny tenaglia": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
     "danzig": [
       "metal",
       "rock",
       "punk"
+    ],
+    "daria kolosova": [
+      "electronic",
+      "techno",
+      "hard-house",
+      "hard-trance"
     ],
     "dark dj": [
       "electronic",
@@ -11622,6 +14179,11 @@
       "electronic",
       "experimental",
       "psychedelic"
+    ],
+    "dasha rush": [
+      "electronic",
+      "techno",
+      "ambient"
     ],
     "dave clarke": [
       "electronic",
@@ -11860,6 +14422,12 @@
       "rock",
       "garage-rock"
     ],
+    "diiv": [
+      "indie",
+      "pop",
+      "rap",
+      "electro"
+    ],
     "dijon": [
       "indie",
       "soul",
@@ -11899,6 +14467,9 @@
       "house",
       "club"
     ],
+    "divorce from new york": [
+      "house"
+    ],
     "dixon": [
       "electronic",
       "club",
@@ -11920,6 +14491,12 @@
     ],
     "dj harvey": [
       "electronic",
+      "club"
+    ],
+    "dj hell": [
+      "electronic",
+      "techno",
+      "house",
       "club"
     ],
     "dj mato": [
@@ -11948,6 +14525,11 @@
     "dj sta": [
       "electronic",
       "club"
+    ],
+    "dj stingray 313": [
+      "electronic",
+      "techno",
+      "tech-house"
     ],
     "dj tennis": [
       "electronic",
@@ -11987,6 +14569,10 @@
       "electronic",
       "club"
     ],
+    "doc scott": [
+      "electronic",
+      "bass"
+    ],
     "doja cat": [
       "pop",
       "rap",
@@ -11995,6 +14581,12 @@
     "dollar bill & his one man band": [
       "blues",
       "rock"
+    ],
+    "dom dolla": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
     ],
     "dominique a": [
       "french-pop",
@@ -12035,6 +14627,11 @@
       "pop",
       "experimental"
     ],
+    "dr. rubinstein": [
+      "electronic",
+      "techno",
+      "house"
+    ],
     "dreamcatcher": [
       "electronic",
       "pop"
@@ -12057,8 +14654,18 @@
       "pop",
       "electronic"
     ],
+    "dubfire": [
+      "electronic",
+      "techno"
+    ],
     "duki": [
       "rap"
+    ],
+    "dvs1": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
     ],
     "eagles of death metal": [
       "rock",
@@ -12169,9 +14776,7 @@
     "ellen alien": [
       "electronic",
       "techno",
-      "club",
-      "electro",
-      "acid"
+      "club"
     ],
     "ellen allien & apparat": [
       "electronic",
@@ -12242,6 +14847,12 @@
       "electronic",
       "ambient"
     ],
+    "eris drew": [
+      "techno",
+      "tech-house",
+      "electro-house",
+      "electronic"
+    ],
     "erol alkan": [
       "electronic",
       "club",
@@ -12265,7 +14876,8 @@
     "eskean kristo": [
       "rock",
       "garage-rock",
-      "euskal-scene"
+      "euskal-scene",
+      "americana"
     ],
     "esplendor geometrico": [
       "electronic",
@@ -12319,6 +14931,10 @@
       "electronic",
       "breakbeat",
       "experimental"
+    ],
+    "facta": [
+      "electronic",
+      "bass"
     ],
     "facta & k-lone": [
       "electronic",
@@ -12438,6 +15054,10 @@
       "blues",
       "euskal-scene"
     ],
+    "fjaak": [
+      "electronic",
+      "club"
+    ],
     "fka twigs": [
       "pop",
       "indie",
@@ -12459,9 +15079,8 @@
     ],
     "florence and the machine": [
       "indie",
-      "pop",
-      "folk",
-      "indie-rock"
+      "indie-rock",
+      "pop"
     ],
     "florence arman": [
       "pop",
@@ -12496,8 +15115,7 @@
       "post-punk",
       "indie-rock",
       "irish",
-      "pop",
-      "rock"
+      "pop"
     ],
     "foo fighters": [
       "rock",
@@ -12524,6 +15142,9 @@
       "rock",
       "math-rock"
     ],
+    "foyone": [
+      "rap"
+    ],
     "francesco farfa": [
       "electronic",
       "trance",
@@ -12545,11 +15166,16 @@
     ],
     "fred again": [
       "electronic",
-      "club",
-      "ambient"
+      "club"
     ],
     "freddie gibbs & madlib": [
       "rap"
+    ],
+    "freddy k": [
+      "electronic",
+      "techno",
+      "house",
+      "hard-house"
     ],
     "free city": [
       "punk",
@@ -12700,6 +15326,12 @@
       "synthpop",
       "pop"
     ],
+    "gerd janson": [
+      "electronic",
+      "club",
+      "techno",
+      "tech-house"
+    ],
     "ghost": [
       "rock",
       "metal"
@@ -12708,6 +15340,12 @@
       "euskal-scene",
       "indie-rock",
       "rock"
+    ],
+    "gilla band": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
     ],
     "ginebras": [
       "indie",
@@ -12786,6 +15424,12 @@
       "indie",
       "post-punk",
       "pop"
+    ],
+    "goldie": [
+      "techno",
+      "tech-house",
+      "electro-house",
+      "electronic"
     ],
     "goldie lookin' chain": [
       "rap",
@@ -13112,6 +15756,11 @@
       "funk",
       "afrobeat"
     ],
+    "ibil bedi": [
+      "euskal-scene",
+      "indie",
+      "folk"
+    ],
     "ider": [
       "indie-pop",
       "electronic",
@@ -13145,6 +15794,12 @@
       "indie-rock",
       "garage-rock"
     ],
+    "ilario alicante": [
+      "electronic",
+      "club",
+      "house",
+      "techno"
+    ],
     "ill nino": [
       "metal",
       "nu-metal"
@@ -13172,6 +15827,12 @@
       "metal",
       "indie"
     ],
+    "indira paganotto": [
+      "techno",
+      "hard-house",
+      "hard-trance",
+      "hard-dance"
+    ],
     "infinity song": [
       "folk",
       "soul",
@@ -13194,10 +15855,6 @@
     "interlinked by birmingham royal ballet": [
       "clasica",
       "experimental"
-    ],
-    "internet2": [
-      "spanish-indie",
-      "indie-pop"
     ],
     "interpol": [
       "post-punk",
@@ -13236,6 +15893,10 @@
     "j balvin": [
       "urban",
       "regula",
+      "pop"
+    ],
+    "j martina": [
+      "rap",
       "pop"
     ],
     "j mascis": [
@@ -13480,6 +16141,11 @@
       "jazz",
       "electronic"
     ],
+    "jorge drexler": [
+      "cantautor",
+      "folk",
+      "pop"
+    ],
     "jorge palma": [
       "cantautor",
       "folk"
@@ -13500,6 +16166,12 @@
       "balearic",
       "house"
     ],
+    "joseph capriati": [
+      "electronic",
+      "techno",
+      "house",
+      "tech-house"
+    ],
     "josh wink": [
       "electronic",
       "techno",
@@ -13514,6 +16186,12 @@
     "joy crookes": [
       "soul",
       "pop"
+    ],
+    "joy orbison": [
+      "pop",
+      "indie",
+      "rap",
+      "electro"
     ],
     "judas priest": [
       "metal",
@@ -13546,6 +16224,12 @@
       "pop",
       "folk",
       "cantautor"
+    ],
+    "julien baker": [
+      "indie",
+      "indie-rock",
+      "post-punk",
+      "electronic"
     ],
     "julieta": [
       "pop",
@@ -13588,6 +16272,12 @@
       "world",
       "dance"
     ],
+    "kangding ray": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
     "kaotiko": [
       "euskal-scene",
       "punk",
@@ -13624,6 +16314,12 @@
       "electronic",
       "house",
       "funk"
+    ],
+    "ke lepo": [
+      "electronic",
+      "euskal-scene",
+      "experimental",
+      "ambient"
     ],
     "keane": [
       "pop",
@@ -13666,6 +16362,10 @@
     "kero kero bonito": [
       "indie-pop",
       "electronic"
+    ],
+    "kerri chandler": [
+      "electronic",
+      "house"
     ],
     "kevin parker": [
       "indie",
@@ -13759,6 +16459,11 @@
       "metal",
       "punk"
     ],
+    "kode9": [
+      "electronic",
+      "techno",
+      "bass"
+    ],
     "koffee": [
       "dancehall",
       "reggae"
@@ -13769,11 +16474,13 @@
       "electronic"
     ],
     "kokoshca": [
-      "spanish-indie",
-      "indie-pop",
-      "post-punk",
       "euskal-scene",
-      "indie-rock"
+      "indie-rock",
+      "rock"
+    ],
+    "koma": [
+      "metal",
+      "rock"
     ],
     "kompakt sound system": [
       "electronic",
@@ -13850,6 +16557,10 @@
       "synthpop",
       "psychedelic"
     ],
+    "la fuga": [
+      "rock",
+      "spanish-indie"
+    ],
     "la habitacion roja": [
       "spanish-indie",
       "indie",
@@ -13859,6 +16570,11 @@
       "folk",
       "rock",
       "spanish-indie"
+    ],
+    "la oreja de van gogh": [
+      "euskal-scene",
+      "spanish-indie",
+      "pop"
     ],
     "la paloma": [
       "indie-rock",
@@ -14185,6 +16901,11 @@
       "blues",
       "rock"
     ],
+    "los estanques": [
+      "spanish-indie",
+      "psychedelic",
+      "pop"
+    ],
     "los hacheros": [
       "latin",
       "salsa",
@@ -14214,6 +16935,12 @@
     "los ronaldos": [
       "spanish-indie",
       "rock"
+    ],
+    "los secretos": [
+      "spanish-indie",
+      "pop",
+      "rock",
+      "coral"
     ],
     "los torontos": [
       "rock",
@@ -14291,6 +17018,12 @@
       "rock",
       "indie"
     ],
+    "lumi": [
+      "euskal-scene",
+      "electronic",
+      "indie-pop",
+      "punk"
+    ],
     "m.i.a.": [
       "electronic",
       "rap",
@@ -14320,6 +17053,12 @@
       "funk",
       "jazz",
       "soul"
+    ],
+    "maceo plex": [
+      "house",
+      "techno",
+      "electronic",
+      "club"
     ],
     "machina": [
       "rock",
@@ -14405,6 +17144,12 @@
       "experimental",
       "surf-rock"
     ],
+    "man/woman/chainsaw": [
+      "indie-rock",
+      "post-punk",
+      "electronic",
+      "indie"
+    ],
     "mando diao": [
       "rock",
       "indie-rock",
@@ -14463,6 +17208,12 @@
       "electronic",
       "house",
       "club"
+    ],
+    "marco carola": [
+      "electronic",
+      "club",
+      "house",
+      "techno"
     ],
     "margo price": [
       "americana",
@@ -14796,6 +17547,12 @@
       "americana",
       "folk"
     ],
+    "mk": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
     "mk.gee": [
       "indie",
       "experimental",
@@ -14810,6 +17567,12 @@
       "electronic",
       "ambient",
       "house"
+    ],
+    "mochakk": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
     ],
     "moderat": [
       "electronic",
@@ -14851,6 +17614,12 @@
       "spanish-indie",
       "pop",
       "synthpop"
+    ],
+    "moodymann": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
     ],
     "moonchild sanelly": [
       "electronic",
@@ -15018,6 +17787,12 @@
     "nas": [
       "rap"
     ],
+    "nastia": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
     "natalia lacunza": [
       "euskal-scene",
       "spanish-indie",
@@ -15115,6 +17890,10 @@
       "experimental",
       "club"
     ],
+    "nil moliner": [
+      "pop",
+      "spanish-indie"
+    ],
     "nile rodgers & chic": [
       "funk",
       "soul",
@@ -15135,10 +17914,10 @@
       "rock"
     ],
     "nina kraviz": [
-      "techno",
       "electronic",
-      "house",
-      "club"
+      "club",
+      "techno",
+      "house"
     ],
     "nina nastasia": [
       "folk",
@@ -15171,8 +17950,7 @@
     "noel gallagher's high flying birds": [
       "rock",
       "indie",
-      "pop",
-      "spanish-indie"
+      "pop"
     ],
     "nøgen": [
       "folk",
@@ -15182,6 +17960,9 @@
       "electronic",
       "indie",
       "rap"
+    ],
+    "non servium": [
+      "punk"
     ],
     "noname": [
       "rap",
@@ -15264,6 +18045,11 @@
       "electronic",
       "experimental"
     ],
+    "octave one": [
+      "electronic",
+      "club",
+      "techno"
+    ],
     "octo octa": [
       "techno",
       "tech-house",
@@ -15289,7 +18075,10 @@
       "dream-pop"
     ],
     "olatz salvador": [
-      "electrónica"
+      "electrónica",
+      "indie",
+      "folk",
+      "euskal-scene"
     ],
     "old crow medicine show": [
       "folk",
@@ -15396,6 +18185,10 @@
       "techno",
       "house"
     ],
+    "p3z": [
+      "disco",
+      "funk-soul"
+    ],
     "pablopablo": [
       "pop",
       "electronic",
@@ -15407,14 +18200,30 @@
       "grunge",
       "garage-rock"
     ],
+    "paco osuna": [
+      "tech-house",
+      "electronic"
+    ],
     "palace": [
       "indie",
       "indie-rock"
+    ],
+    "palms trax": [
+      "electronic",
+      "club",
+      "techno",
+      "tech-house"
     ],
     "paloma faith": [
       "pop",
       "soul",
       "jazz"
+    ],
+    "pangaea": [
+      "electronic",
+      "house",
+      "electro",
+      "techno"
     ],
     "paolo nutini": [
       "soul",
@@ -15587,6 +18396,10 @@
       "ambient",
       "experimental"
     ],
+    "pignoise": [
+      "rock",
+      "pop"
+    ],
     "pil.t": [
       "euskal-scene",
       "rock",
@@ -15595,6 +18408,12 @@
     "pinkpantheress": [
       "electronic",
       "uk-garage",
+      "pop"
+    ],
+    "pinpilinpussies": [
+      "indie-rock",
+      "post-punk",
+      "euskal-scene",
       "pop"
     ],
     "pip blom": [
@@ -15930,6 +18749,11 @@
       "folk",
       "cantautor"
     ],
+    "ricardo villalobos": [
+      "electronic",
+      "tech-house",
+      "techno"
+    ],
     "richard hawley": [
       "indie",
       "pop",
@@ -16013,6 +18837,12 @@
       "rock",
       "euskal-scene"
     ],
+    "rødhad": [
+      "techno",
+      "hard-house",
+      "hard-trance",
+      "hard-dance"
+    ],
     "rodrigo cuevas": [
       "electrónica"
     ],
@@ -16083,6 +18913,12 @@
       "synthpop",
       "ambient"
     ],
+    "rtz kolektiboa": [
+      "electronic",
+      "experimental",
+      "euskal-scene",
+      "jazz"
+    ],
     "rudiger": [
       "indie",
       "folk",
@@ -16102,6 +18938,10 @@
       "cantautor",
       "pop",
       "indie"
+    ],
+    "rulo y la contrabanda": [
+      "rock",
+      "spanish-indie"
     ],
     "rumer": [
       "pop",
@@ -16205,6 +19045,12 @@
       "electrónica",
       "soul"
     ],
+    "sasha": [
+      "electronic",
+      "house",
+      "techno",
+      "club"
+    ],
     "say she she": [
       "soul",
       "funk",
@@ -16273,12 +19119,6 @@
       "spanish-indie",
       "pop",
       "electronic"
-    ],
-    "sensible soccers": [
-      "indie-rock",
-      "post-punk",
-      "electronic",
-      "indie"
     ],
     "sepultura": [
       "metal"
@@ -16351,6 +19191,12 @@
       "pop",
       "americana"
     ],
+    "shanti celeste": [
+      "electronic",
+      "house",
+      "uk-electronic",
+      "club"
+    ],
     "sharon van etten": [
       "indie",
       "indie-rock",
@@ -16360,6 +19206,12 @@
       "indie",
       "rock",
       "folk"
+    ],
+    "shdw": [
+      "electronic",
+      "techno",
+      "house",
+      "electro"
     ],
     "sheafs": [
       "rock",
@@ -16390,10 +19242,28 @@
       "spanish-indie",
       "rock"
     ],
+    "sho-hai": [
+      "rap"
+    ],
+    "show me the body": [
+      "punk",
+      "rock"
+    ],
+    "shy fx": [
+      "electronic",
+      "club",
+      "house",
+      "uk-garage"
+    ],
     "shygirl": [
       "electronic",
       "club",
       "experimental"
+    ],
+    "sidecars": [
+      "spanish-indie",
+      "rock",
+      "pop"
     ],
     "sidonie": [
       "spanish-indie",
@@ -16419,6 +19289,12 @@
       "house",
       "deep-house"
     ],
+    "silitia": [
+      "rap",
+      "pop",
+      "punk",
+      "electrónica"
+    ],
     "simona": [
       "electronic",
       "pop",
@@ -16429,10 +19305,27 @@
       "groove-metal",
       "euskal-scene"
     ],
+    "skabidean": [
+      "jazz",
+      "rock",
+      "reggae"
+    ],
+    "skee mask": [
+      "electronic",
+      "bass",
+      "techno",
+      "house"
+    ],
     "skepta": [
       "rap",
       "electronic",
       "club"
+    ],
+    "skin on skin": [
+      "electronic",
+      "club",
+      "techno",
+      "hard-house"
     ],
     "skinny pelembe": [
       "electronic",
@@ -16454,11 +19347,6 @@
       "indie",
       "rap",
       "electro"
-    ],
-    "skunk anansie": [
-      "rock",
-      "alternative-rock",
-      "metal"
     ],
     "skunk d.f.": [
       "metal",
@@ -16486,9 +19374,8 @@
       "punk"
     ],
     "sleater-kinney": [
-      "indie",
-      "punk",
       "indie-rock",
+      "punk",
       "rock"
     ],
     "sleepytheprince": [
@@ -16512,8 +19399,6 @@
     "smog": [
       "indie",
       "folk",
-      "americana",
-      "cantautor",
       "experimental"
     ],
     "snail mail": [
@@ -16570,6 +19455,12 @@
       "garage-rock",
       "rock"
     ],
+    "solomun": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
     "soluna": [
       "electronic",
       "ambient"
@@ -16614,6 +19505,12 @@
       "electronic",
       "experimental"
     ],
+    "speedy j": [
+      "house",
+      "techno",
+      "electro",
+      "electronic"
+    ],
     "spinal tap": [
       "heavy-metal",
       "comedy-rock",
@@ -16641,9 +19538,8 @@
     ],
     "st. vincent": [
       "indie",
-      "experimental",
-      "art-pop",
       "rock",
+      "experimental",
       "pop"
     ],
     "standstill": [
@@ -16802,6 +19698,12 @@
       "indie-rock",
       "rock"
     ],
+    "suzanne ciani": [
+      "electronic",
+      "techno",
+      "house",
+      "club"
+    ],
     "sven hammond": [
       "blues",
       "soul",
@@ -16844,6 +19746,9 @@
       "country",
       "pop",
       "folk"
+    ],
+    "tanxugueiras": [
+      "jazz"
     ],
     "tarque & la asociacion del riff": [
       "rock",
@@ -17353,6 +20258,10 @@
       "rock",
       "folk"
     ],
+    "the martinez brothers": [
+      "electronic",
+      "house"
+    ],
     "the master musicians of joujouka": [
       "folk",
       "experimental"
@@ -17573,6 +20482,11 @@
       "indie",
       "indie-pop",
       "folk"
+    ],
+    "the tubs": [
+      "indie",
+      "post-punk",
+      "indie-pop"
     ],
     "the tyets": [
       "pop",
@@ -17863,6 +20777,15 @@
       "indie",
       "euskal-scene"
     ],
+    "tsha": [
+      "electronic",
+      "house"
+    ],
+    "tshegue": [
+      "electronic",
+      "electro",
+      "acid"
+    ],
     "turbokraks": [
       "electronic",
       "techno",
@@ -17931,7 +20854,6 @@
     "tyler, the creator": [
       "rap",
       "experimental",
-      "indie",
       "pop"
     ],
     "u2": [
@@ -18078,8 +21000,7 @@
       "jazz",
       "punk",
       "rock",
-      "indie",
-      "spanish-indie"
+      "indie"
     ],
     "vlada": [
       "electronic",
@@ -18130,6 +21051,11 @@
     "wasted wiltons": [
       "rock",
       "garage-rock"
+    ],
+    "wata igarashi": [
+      "electronic",
+      "techno",
+      "house"
     ],
     "water from your eyes": [
       "experimental",
@@ -18199,6 +21125,10 @@
       "indie",
       "americana",
       "folk"
+    ],
+    "william basinski": [
+      "ambient",
+      "experimental"
     ],
     "willie nelson": [
       "folk",
@@ -18283,6 +21213,11 @@
       "electronic",
       "house",
       "indie"
+    ],
+    "yahaira": [
+      "electronic",
+      "house",
+      "disco"
     ],
     "yasiin bey": [
       "rap",
@@ -18447,6 +21382,4338 @@
       "indie",
       "indie-pop",
       "synthpop"
+    ]
+  },
+  "artistSimilar": {
+    "999999999": [
+      "Jacidorex",
+      "Charlie Sparks (UK)",
+      "Nico Moreno",
+      "Kirk",
+      "Alignment",
+      "Airod",
+      "In Verruf",
+      "Fatima Hajji"
+    ],
+    "a guy called gerald": [
+      "Derrick May",
+      "808 State",
+      "Galaxy 2 Galaxy",
+      "Underworld",
+      "Cybotron",
+      "Model 500",
+      "Drexciya",
+      "Pearson Sound"
+    ],
+    "adam beyer": [
+      "Bart Skils",
+      "Victor Ruiz",
+      "Enrico Sangiuliano",
+      "Layton Giordani",
+      "Pan-Pot",
+      "Sam Paganini",
+      "Umek",
+      "Monika Kruse"
+    ],
+    "addison rae": [
+      "Charli xcx",
+      "Zara Larsson",
+      "JADE",
+      "Tate McRae",
+      "ADÉLA",
+      "Mckayla Twiggs",
+      "Absolutely",
+      "Ally Bakst"
+    ],
+    "afrojack": [
+      "Steve Aoki",
+      "Tiësto",
+      "Nicky Romero",
+      "Dimitri Vegas & Like Mike",
+      "R3HAB",
+      "Fedde Le Grand",
+      "Nervo",
+      "Armin van Buuren"
+    ],
+    "air": [
+      "Sébastien Tellier",
+      "Massive Attack",
+      "Goldfrapp",
+      "Moby",
+      "Morcheeba",
+      "Zero 7",
+      "Kid Loco",
+      "Télépopmusik"
+    ],
+    "aitana": [
+      "Lola Indigo",
+      "Abraham Mateo",
+      "Beret",
+      "Sebastian Yatra",
+      "Ana Mena",
+      "Ana Guerra",
+      "Lerica",
+      "Dvicio"
+    ],
+    "alabama shakes": [
+      "Michael Kiwanuka",
+      "Beck",
+      "Eels",
+      "Andrew Bird",
+      "Gnarls Barkley",
+      "Son Little",
+      "Valerie June",
+      "Leon Bridges"
+    ],
+    "alanis morissette": [
+      "The Cranberries",
+      "Coldplay",
+      "Sheryl Crow",
+      "U2",
+      "Snow Patrol",
+      "The Corrs",
+      "Keane",
+      "Lenny Kravitz"
+    ],
+    "alec benjamin": [
+      "Faouzia",
+      "Sara Kays",
+      "Sasha Alex Sloan",
+      "Jvke",
+      "Isak Danielson",
+      "Benson Boone",
+      "John Michael Howell",
+      "David Kushner"
+    ],
+    "alice cooper": [
+      "Deep Purple",
+      "Blue Öyster Cult",
+      "KISS",
+      "Thin Lizzy",
+      "Scorpions",
+      "Aerosmith",
+      "Uriah Heep",
+      "Whitesnake"
+    ],
+    "al·lergiques al pol·len": [
+      "Maria Jaume",
+      "Manel",
+      "OQUES GRASSES",
+      "Figa Flawas",
+      "Els Catarres",
+      "Txarango",
+      "Els Amics de les Arts",
+      "Ginesta"
+    ],
+    "alt-j": [
+      "The xx",
+      "Half Moon Run",
+      "Broken Bells",
+      "Foals",
+      "Wild Beasts",
+      "Moby",
+      "Metronomy",
+      "Son Lux"
+    ],
+    "alter bridge": [
+      "Stone Sour",
+      "Tremonti",
+      "Disturbed",
+      "Seether",
+      "Godsmack",
+      "Corey Taylor",
+      "Slash",
+      "Black Stone Cherry"
+    ],
+    "alvvays": [
+      "Snail Mail",
+      "Japanese Breakfast",
+      "Soccer Mommy",
+      "Fazerdaze",
+      "Best Coast",
+      "Jay Som",
+      "Car Seat Headrest",
+      "Stella Donnelly"
+    ],
+    "amaia": [
+      "Guitarricadelafuente",
+      "Natalia Lacunza",
+      "Rigoberta Bandini",
+      "Valeria Castro",
+      "Alba Reche",
+      "Zahara",
+      "Barry B",
+      "La Bien Querida"
+    ],
+    "amaral": [
+      "El Canto del Loco",
+      "Manolo García",
+      "Estopa",
+      "Dani Martin",
+      "Efecto Mariposa",
+      "Nena Daconte",
+      "Elefantes",
+      "M-Clan"
+    ],
+    "amelie lens": [
+      "Charlotte de Witte",
+      "Deborah de Luca",
+      "Reinier Zonneveld",
+      "Space 92",
+      "Lilly Palmer",
+      "T78",
+      "Joyhauser",
+      "Adam Beyer"
+    ],
+    "amenra": [
+      "Cult of Luna",
+      "Psychonaut",
+      "Envy",
+      "Year Of No Light",
+      "Rosetta",
+      "Dvne",
+      "Conjurer",
+      "Oathbreaker"
+    ],
+    "amyl and the sniffers": [
+      "THE BOBBY LEES",
+      "The Chats",
+      "Surfbort",
+      "Lambrini Girls",
+      "IDLES",
+      "SmirK",
+      "Thee Oh Sees",
+      "LIFE"
+    ],
+    "ana mena": [
+      "Abraham Mateo",
+      "Lerica",
+      "Lola Indigo",
+      "Vicco",
+      "Aitana",
+      "Polo Nandez",
+      "Adexe & Nau",
+      "Chanel"
+    ],
+    "anari": [
+      "Ibil Bedi",
+      "Olaia Inziarte",
+      "J Martina",
+      "Gorka Urbizu",
+      "Naxker",
+      "Izaki Gardenak",
+      "Olatz Salvador",
+      "Nakar"
+    ],
+    "andre 3000": [
+      "Nala Sinephro",
+      "Duval Timothy",
+      "The Sweet Enoughs",
+      "Sam Wilkes",
+      "Resavoir",
+      "Shabaka",
+      "_BY.ALEXANDER",
+      "Sam Gendel"
+    ],
+    "anthony rother": [
+      "Slam",
+      "The Hacker",
+      "Laurent Garnier",
+      "DJ Hell",
+      "Marc Romboy",
+      "Gabriel Ananda",
+      "Marc Houle",
+      "Fairmont"
+    ],
+    "anthrax": [
+      "Megadeth",
+      "Testament",
+      "Black Label Society",
+      "Pantera",
+      "Slayer",
+      "Annihilator",
+      "Motörhead",
+      "Sepultura"
+    ],
+    "anuel aa": [
+      "Bryant Myers",
+      "Myke Towers",
+      "JHAYCO",
+      "Brytiago",
+      "Miky Woodz",
+      "Casper Magico",
+      "Juhn",
+      "Alex Rose"
+    ],
+    "anyma": [
+      "Argy",
+      "Artbat",
+      "Agents Of Time",
+      "Mathame",
+      "Massano",
+      "Miss Monique",
+      "CAMELPHAT",
+      "Cassian"
+    ],
+    "aphex twin": [
+      "Autechre",
+      "µ-Ziq",
+      "Squarepusher",
+      "Plaid",
+      "Mouse on Mars",
+      "The Future Sound of London",
+      "Oneohtrix Point Never",
+      "Boards of Canada"
+    ],
+    "apparat": [
+      "Trentemøller",
+      "Rone",
+      "Röyksopp",
+      "Moderat",
+      "Nathan Fake",
+      "Superpoze",
+      "NOSAJ THING",
+      "Max Cooper"
+    ],
+    "arca": [
+      "Eartheater",
+      "Sega Bodega",
+      "Shygirl",
+      "A. G. Cook",
+      "SOPHIE",
+      "Safety Trance",
+      "Namasenda",
+      "FKA twigs"
+    ],
+    "arcade fire": [
+      "Future Islands",
+      "The National",
+      "The Dandy Warhols",
+      "Belle and Sebastian",
+      "Foals",
+      "Anna Calvi",
+      "Spoon",
+      "Other Lives"
+    ],
+    "architects": [
+      "While She Sleeps",
+      "Of Mice & Men",
+      "I Prevail",
+      "Motionless In White",
+      "Imminence",
+      "We Came As Romans",
+      "Beartooth",
+      "The Devil Wears Prada"
+    ],
+    "arctic monkeys": [
+      "The Last Shadow Puppets",
+      "The Strokes",
+      "Cage The Elephant",
+      "Franz Ferdinand",
+      "Kasabian",
+      "Oasis",
+      "The Black Keys",
+      "The Killers"
+    ],
+    "arde bogota": [
+      "Viva Suecia",
+      "Shinova",
+      "Ultraligera",
+      "IZAL",
+      "Vetusta Morla",
+      "Leiva",
+      "Veintiuno",
+      "Siloé"
+    ],
+    "arlo parks": [
+      "Joesef",
+      "Charlotte Day Wilson",
+      "Jordan Rakei",
+      "James Blake",
+      "Mormor",
+      "Rhye",
+      "Joy Crookes",
+      "Celeste"
+    ],
+    "armin van buuren": [
+      "Andrew Rayel",
+      "Tiësto",
+      "Cosmic Gate",
+      "Gareth Emery",
+      "Mark Sixma",
+      "MaRLo",
+      "Giuseppe Ottaviani",
+      "Orjan Nilsen"
+    ],
+    "ashnikko": [
+      "Chrissy Chlapecka",
+      "Sophie Powers",
+      "cupcakKe",
+      "Brooke Candy",
+      "Flyana Boss",
+      "Yung Titties",
+      "Kesha",
+      "Marina"
+    ],
+    "aurora": [
+      "Paris Paloma",
+      "Skott",
+      "Florence + The Machine",
+      "Lana Del Rey",
+      "SYML",
+      "Tom Odell",
+      "DAUGHTER",
+      "Tamino"
+    ],
+    "avalon emerson": [
+      "HAAi",
+      "Ela Minus",
+      "Clark",
+      "The Avalanches",
+      "Fcukers",
+      "Mandy, Indiana",
+      "Overmono",
+      "PVA"
+    ],
+    "avenged sevenfold": [
+      "Alter Bridge",
+      "Stone Sour",
+      "Slipknot",
+      "Disturbed",
+      "Bullet for My Valentine",
+      "Five Finger Death Punch",
+      "KoЯn",
+      "Corey Taylor"
+    ],
+    "avril lavigne": [
+      "Simple Plan",
+      "Maroon 5",
+      "P!nk",
+      "Paramore",
+      "The Veronicas",
+      "Mod Sun",
+      "Katy Perry",
+      "The Fray"
+    ],
+    "bad gyal": [
+      "La Zowi",
+      "Rauw Alejandro",
+      "Gonzy",
+      "SAIKO",
+      "Ozuna",
+      "Polima WestCoast",
+      "Tainy",
+      "Rvfv"
+    ],
+    "badbadnotgood": [
+      "Yussef Dayes",
+      "El Michels Affair",
+      "Kamaal Williams",
+      "Alfa Mist",
+      "Butcher Brown",
+      "Kokoroko",
+      "Wilma Archer",
+      "Neue Grafik Ensemble"
+    ],
+    "band of horses": [
+      "The National",
+      "Death Cab for Cutie",
+      "The Shins",
+      "Ryan Adams",
+      "My Morning Jacket",
+      "Noah And The Whale",
+      "Nada Surf",
+      "The Boxer Rebellion"
+    ],
+    "bar italia": [
+      "Dry Cleaning",
+      "Porridge Radio",
+      "Sorry",
+      "Squid",
+      "Elias Rønnenfelt",
+      "Horsegirl",
+      "Heartworms",
+      "Bdrmm"
+    ],
+    "baron rojo": [
+      "Obus",
+      "Sangre Azul",
+      "Kraken",
+      "Ángeles del Infierno",
+      "Avalanch",
+      "Medina Azahara",
+      "Tierra Santa",
+      "Saratoga"
+    ],
+    "barry can't swim": [
+      "Logic1000",
+      "Disclosure",
+      "Fred again..",
+      "DJ Seinfeld",
+      "Sofia Kourtesis",
+      "SuperShy",
+      "Folamour",
+      "Jayda G"
+    ],
+    "basement": [
+      "Citizen",
+      "Balance and Composure",
+      "Title Fight",
+      "Joyce Manor",
+      "Fiddlehead",
+      "La Dispute",
+      "Tigers Jaw",
+      "Midrift"
+    ],
+    "beach house": [
+      "The Radio Dept.",
+      "Current Joys",
+      "Cemeteries",
+      "Mazzy Star",
+      "Mac Demarco",
+      "cults",
+      "Still Corners",
+      "Grizzly Bear"
+    ],
+    "beck": [
+      "Eels",
+      "The Dandy Warhols",
+      "Belle and Sebastian",
+      "Kevin Morby",
+      "The Flaming Lips",
+      "Courtney Barnett",
+      "The Coral",
+      "Beth Orton"
+    ],
+    "belako": [
+      "Borla",
+      "Anari",
+      "Lukiek",
+      "Nakar",
+      "EZEZEZ",
+      "Tatxers",
+      "Ibil Bedi",
+      "Toc"
+    ],
+    "belle & sebastian": [
+      "The National",
+      "Wilco",
+      "Camera Obscura",
+      "Yo La Tengo",
+      "Adam Green",
+      "Ben Kweller",
+      "Grandaddy",
+      "Eels"
+    ],
+    "ben sims": [
+      "Mark Broom",
+      "Kink",
+      "Fjaak",
+      "Robert Hood",
+      "Truncate",
+      "Viers",
+      "Yan Cook",
+      "Anfisa Letyago"
+    ],
+    "benson boone": [
+      "Alex Warren",
+      "Ed Sheeran",
+      "Lewis Capaldi",
+      "Myles Smith",
+      "Shawn Mendes",
+      "Dean Lewis",
+      "Mark Ambor",
+      "Cian Ducrot"
+    ],
+    "bicep": [
+      "Moderat",
+      "Fort Romeau",
+      "George Fitzgerald",
+      "Agoria",
+      "Jacques Greene",
+      "DJ Seinfeld",
+      "Maya Jane Coles",
+      "Kölsch"
+    ],
+    "biffy clyro": [
+      "Feeder",
+      "The Subways",
+      "Twin Atlantic",
+      "Stereophonics",
+      "Foo Fighters",
+      "Lonely The Brave",
+      "Weezer",
+      "Ash"
+    ],
+    "big thief": [
+      "Angel Olsen",
+      "Sharon Van Etten",
+      "Adrianne Lenker",
+      "Haley Heynderickx",
+      "Father John Misty",
+      "Julia Jacklin",
+      "Weyes Blood",
+      "Japanese Breakfast"
+    ],
+    "billie eilish": [
+      "Lana Del Rey",
+      "Labrinth",
+      "AURORA",
+      "Harry Styles",
+      "Joji",
+      "Ashe",
+      "Tom Odell",
+      "Alec Benjamin"
+    ],
+    "bizarrap": [
+      "Trueno",
+      "LIT killah",
+      "Paulo Londra",
+      "KHEA",
+      "Tiago PZK",
+      "rels b",
+      "Oscu",
+      "Nicki Nicole"
+    ],
+    "black coffee": [
+      "Zakes Bantwini",
+      "Dwson",
+      "Shimza",
+      "Sio",
+      "Caiiro",
+      "Ralf Gum",
+      "Djeff",
+      "Lemon & Herb"
+    ],
+    "black midi": [
+      "Black Country, New Road",
+      "Geordie Greep",
+      "Tropical Fuck Storm",
+      "Squid",
+      "Maruja",
+      "RICHARD DAWSON",
+      "SPIRIT OF THE BEEHIVE",
+      "Ween"
+    ],
+    "blawan": [
+      "Karenn",
+      "Surgeon",
+      "Daniel Avery",
+      "Bjarki",
+      "Helena Hauff",
+      "Rrose",
+      "Luke Slater",
+      "Sandwell District"
+    ],
+    "blonde redhead": [
+      "Warpaint",
+      "Grandaddy",
+      "Electrelane",
+      "PJ Harvey",
+      "Stina Nordenstam",
+      "Thom Yorke",
+      "Flotation Toy Warning",
+      "Sparklehorse"
+    ],
+    "blur": [
+      "Pulp",
+      "Supergrass",
+      "Pixies",
+      "The Libertines",
+      "Oasis",
+      "Franz Ferdinand",
+      "Kasabian",
+      "The Dandy Warhols"
+    ],
+    "boikot": [
+      "Los De Marras",
+      "El Último Ke Zierre",
+      "Desakato",
+      "Reincidentes",
+      "La Polla Records",
+      "Kaos Etiliko",
+      "Kaotiko",
+      "Kaos Urbano"
+    ],
+    "bombay bicycle club": [
+      "Local Natives",
+      "The Shins",
+      "Everything Everything",
+      "Death Cab for Cutie",
+      "Future Islands",
+      "Foals",
+      "Peter Bjorn and John",
+      "Portugal. The Man"
+    ],
+    "bonobo": [
+      "Four Tet",
+      "Nightmares on Wax",
+      "Tycho",
+      "Weval",
+      "Maribou State",
+      "George Fitzgerald",
+      "Jamie xx",
+      "Romare"
+    ],
+    "boris brejcha": [
+      "Hozho",
+      "Ann Clue",
+      "Deniz Bul",
+      "Moritz Hofbauer",
+      "Boris Brejcha & Deniz Bul",
+      "Oliver Huntemann",
+      "Stephan Bodzin",
+      "Victor Ruiz"
+    ],
+    "bring me the horizon": [
+      "Bad Omens",
+      "Asking Alexandria",
+      "Motionless In White",
+      "Of Mice & Men",
+      "Falling In Reverse",
+      "Beartooth",
+      "Architects",
+      "I Prevail"
+    ],
+    "brutalismus 3000": [
+      "Indecorum",
+      "Urumi",
+      "ascendant vierge",
+      "Cassie Raptor",
+      "Sara Landry",
+      "Abr.",
+      "Zorza",
+      "SM:LY"
+    ],
+    "bullet for my valentine": [
+      "Atreyu",
+      "Avenged Sevenfold",
+      "All That Remains",
+      "Asking Alexandria",
+      "Killswitch Engage",
+      "Breaking Benjamin",
+      "Black Tide",
+      "Of Mice & Men"
+    ],
+    "burning spear": [
+      "Israel Vibration",
+      "Culture",
+      "The Gladiators",
+      "Steel Pulse",
+      "Black Uhuru",
+      "Gregory Isaacs",
+      "Ijahman Levi",
+      "U-Roy"
+    ],
+    "c. tangana": [
+      "Don Patricio",
+      "Sen Senra",
+      "DELLAFUENTE",
+      "Ptazeta",
+      "Marc Segui",
+      "Omar Montes",
+      "Nicki Nicole",
+      "rels b"
+    ],
+    "call super": [
+      "Leon Vynehall",
+      "Kelly Lee Owens",
+      "Joy Orbison",
+      "Koreless",
+      "Pearson Sound",
+      "Anthony Naples",
+      "Four Tet",
+      "Daniel Avery"
+    ],
+    "calvin harris": [
+      "David Guetta",
+      "Avicii",
+      "Tiësto",
+      "Swedish House Mafia",
+      "Martin Solveig",
+      "Fedde Le Grand",
+      "Alesso",
+      "Robin Schulz"
+    ],
+    "caribou": [
+      "Four Tet",
+      "Jamie xx",
+      "DJ Koze",
+      "SBTRKT",
+      "Weval",
+      "Romare",
+      "Nicolas Jaar",
+      "Hot Chip"
+    ],
+    "carl cox": [
+      "Green Velvet",
+      "Alan Fitzpatrick",
+      "Monika Kruse",
+      "Koen Groeneveld",
+      "Dubfire",
+      "Nina Kraviz",
+      "Christian Smith",
+      "Nicole Moudaber"
+    ],
+    "carolina durante": [
+      "Ginebras",
+      "La Maravillosa Orquesta Del Alcohol",
+      "Viva Suecia",
+      "Karavana",
+      "Niña Polaca",
+      "Arde Bogotá",
+      "Sexy Zebras",
+      "Lori Meyers"
+    ],
+    "cat power": [
+      "Tindersticks",
+      "Feist",
+      "Andrew Bird",
+      "Devendra Banhart",
+      "Emilíana Torrini",
+      "Other Lives",
+      "Timber Timbre",
+      "Eels"
+    ],
+    "celtas cortos": [
+      "Loquillo",
+      "Fito y Fitipaldis",
+      "Seguridad Social",
+      "M-Clan",
+      "Loquillo Y Los Trogloditas",
+      "Siniestro Total",
+      "Rosendo",
+      "La Pegatina"
+    ],
+    "central cee": [
+      "Dave",
+      "Jbee",
+      "Nemzzz",
+      "Russ Millions",
+      "Kairo Keyz",
+      "Mixtape Madness",
+      "Canking",
+      "Blanco"
+    ],
+    "chappell roan": [
+      "girl in red",
+      "Marina",
+      "Reneé Rapp",
+      "Conan Gray",
+      "Baby Queen",
+      "Ashe",
+      "Olivia Rodrigo",
+      "Paris Paloma"
+    ],
+    "charli xcx": [
+      "Kim Petras",
+      "Tove Lo",
+      "Kesha",
+      "Slayyyter",
+      "Carly Rae Jepsen",
+      "Troye Sivan",
+      "Zara Larsson",
+      "A. G. Cook"
+    ],
+    "charlotte de witte": [
+      "Amelie Lens",
+      "Deborah de Luca",
+      "Space 92",
+      "Umek",
+      "Joyhauser",
+      "T78",
+      "Reinier Zonneveld",
+      "Adam Beyer"
+    ],
+    "chase & status": [
+      "DJ FRESH",
+      "Sigma",
+      "Sub Focus",
+      "Shy FX",
+      "High Contrast",
+      "Danny Byrd",
+      "Friction",
+      "DJ Zinc"
+    ],
+    "chloe robinson": [
+      "Anz",
+      "Confidence Man",
+      "Special Request",
+      "Overmono",
+      "Skin On Skin",
+      "Nikki Nair",
+      "Joy Orbison",
+      "Mall Grab"
+    ],
+    "chris liebing": [
+      "Len Faki",
+      "Gary Beck",
+      "Pan-Pot",
+      "Thomas Schumacher",
+      "Umek",
+      "Sam Paganini",
+      "Anfisa Letyago",
+      "Pleasurekraft"
+    ],
+    "chvrches": [
+      "The Naked And Famous",
+      "Broods",
+      "Metric",
+      "Ladyhawke",
+      "Tegan and Sara",
+      "PHANTOGRAM",
+      "Echosmith",
+      "Foxes"
+    ],
+    "coldplay": [
+      "Keane",
+      "Ed Sheeran",
+      "Maroon 5",
+      "Sia",
+      "OneRepublic",
+      "James Blunt",
+      "Birdy",
+      "Imagine Dragons"
+    ],
+    "coque malla": [
+      "Elefantes",
+      "Amaral",
+      "Quique González",
+      "Pereza",
+      "Ivan Ferreiro",
+      "M-Clan",
+      "Depedro",
+      "Xoel López"
+    ],
+    "counting crows": [
+      "Dave Matthews Band",
+      "The Wallflowers",
+      "Dave Matthews",
+      "David Gray",
+      "Sheryl Crow",
+      "Semisonic",
+      "Snow Patrol",
+      "R.E.M."
+    ],
+    "crystal fighters": [
+      "Two Door Cinema Club",
+      "Miike Snow",
+      "Urban Cone",
+      "Dan Croll",
+      "I'm From Barcelona",
+      "Architecture in Helsinki",
+      "Portugal. The Man",
+      "The Asteroids Galaxy Tour"
+    ],
+    "danna paola": [
+      "Danna",
+      "Carlos Rivera",
+      "CD9",
+      "Paty Cantú",
+      "Belinda",
+      "Gloria Trevi",
+      "Matisse",
+      "Floricienta"
+    ],
+    "darkside": [
+      "Mark Pritchard",
+      "Nicolas Jaar",
+      "Mount Kimbie",
+      "Leifur James",
+      "Romare",
+      "UTO",
+      "Baxter Dury",
+      "Thom Yorke"
+    ],
+    "david byrne": [
+      "Sparks",
+      "Pulp",
+      "The Divine Comedy",
+      "Beck",
+      "Belle and Sebastian",
+      "Alex Cameron",
+      "The Lemon Twigs",
+      "The Apartments"
+    ],
+    "deafheaven": [
+      "Alcest",
+      "Agriculture",
+      "Lantlôs",
+      "MØL",
+      "Imperial Triumphant",
+      "White Ward",
+      "Violet Cold",
+      "Heretoir"
+    ],
+    "death in vegas": [
+      "UNKLE",
+      "The Knife",
+      "Massive Attack",
+      "David Lynch",
+      "LCD Soundsystem",
+      "Suuns",
+      "Liars",
+      "Lali Puna"
+    ],
+    "deftones": [
+      "Team Sleep",
+      "A Perfect Circle",
+      "KoЯn",
+      "Nine Inch Nails",
+      "Filter",
+      "The Smashing Pumpkins",
+      "Incubus",
+      "††† (Crosses)"
+    ],
+    "delaossa": [
+      "Hard GZ",
+      "Natos y Waor",
+      "EazyBoi",
+      "FERNANDOCOSTA",
+      "Israel B",
+      "Miranda",
+      "Recycled J",
+      "Cruzzi"
+    ],
+    "delirium tremens": [
+      "Baldin Bada",
+      "Negu Gorriak",
+      "EH Sukarra",
+      "Etsaiak",
+      "Hertzainak",
+      "Zarama",
+      "Berri Txarrak",
+      "Betagarri"
+    ],
+    "depeche mode": [
+      "New Order",
+      "The Cure",
+      "Simple Minds",
+      "Dave Gahan",
+      "Talk Talk",
+      "Orchestral Manoeuvres in the Dark",
+      "Tears for Fears",
+      "Pet Shop Boys"
+    ],
+    "desakato": [
+      "Los De Marras",
+      "Kaotiko",
+      "Lendakaris Muertos",
+      "Kaos Etiliko",
+      "Habeas Corpus",
+      "Bihotza",
+      "Boikot",
+      "Segismundo Toxicómano"
+    ],
+    "diiv": [
+      "Bdrmm",
+      "Sorry",
+      "Dry Cleaning",
+      "Iceage",
+      "TTSSFU",
+      "Ulrika Spacek",
+      "Deary",
+      "Dummy"
+    ],
+    "dimitri vegas": [
+      "Dimitri Vegas & Like Mike",
+      "Showtek",
+      "Hardwell",
+      "Armin van Buuren",
+      "Steve Aoki",
+      "Timmy Trumpet",
+      "Bassjackers",
+      "Will Sparks"
+    ],
+    "dinosaur jr.": [
+      "Sonic Youth",
+      "The Afghan Whigs",
+      "Sugar",
+      "The Breeders",
+      "Sebadoh",
+      "Pixies",
+      "Pavement",
+      "The Lemonheads"
+    ],
+    "diplo": [
+      "Calvin Harris",
+      "Gorgon City",
+      "Kaskade",
+      "Dillon Francis",
+      "Duke Dumont",
+      "Oliver Heldens",
+      "MK",
+      "HUGEL"
+    ],
+    "disclosure": [
+      "Boston Bun",
+      "Jayda G",
+      "Duke Dumont",
+      "Peggy Gou",
+      "SG Lewis",
+      "Flight Facilities",
+      "Flume",
+      "Moon Boots"
+    ],
+    "dj hell": [
+      "Laurent Garnier",
+      "The Hacker",
+      "Anthony Rother",
+      "Dave Clarke",
+      "Ellen Allien",
+      "Sven Väth",
+      "Arnaud Rebotini",
+      "Plastikman"
+    ],
+    "doja cat": [
+      "SZA",
+      "Ariana Grande",
+      "Megan Thee Stallion",
+      "The Weeknd",
+      "Rihanna",
+      "Beyoncé",
+      "Doechii",
+      "Kali Uchis"
+    ],
+    "dr. rubinstein": [
+      "DJ Physical",
+      "DJ Europarking",
+      "Vladimir Dubyshkin",
+      "Olympe4000",
+      "Narciss",
+      "Schacke",
+      "Julie Desire",
+      "Gaston fiore"
+    ],
+    "drive-by truckers": [
+      "Steve Earle",
+      "Jason Isbell and the 400 Unit",
+      "James McMurtry",
+      "Lukas Nelson & Promise of the Real",
+      "Uncle Tupelo",
+      "Sturgill Simpson",
+      "Old Crow Medicine Show",
+      "Son Volt"
+    ],
+    "dua lipa": [
+      "Katy Perry",
+      "Sam Smith",
+      "Clean Bandit",
+      "Miley Cyrus",
+      "Olly Alexander (Years & Years)",
+      "Selena Gomez",
+      "Ellie Goulding",
+      "Bebe Rexha"
+    ],
+    "duki": [
+      "KHEA",
+      "Bhavi",
+      "YSY A",
+      "C.R.O",
+      "Neo Pistea",
+      "ASAN",
+      "Trueno",
+      "Mesita"
+    ],
+    "dvs1": [
+      "Marcel Dettmann",
+      "Robert Hood",
+      "Benjamin Damage",
+      "Ben Klock",
+      "Heiko Laux",
+      "Etapp Kyle",
+      "Johannes Heil",
+      "Luke Slater"
+    ],
+    "editors": [
+      "Bloc Party",
+      "Kasabian",
+      "Suede",
+      "Interpol",
+      "The Veils",
+      "Johnny Marr",
+      "White Lies",
+      "Hard-Fi"
+    ],
+    "eladio carrion": [
+      "JHAYCO",
+      "Mora",
+      "Anuel AA",
+      "Omar Courtz",
+      "Jon Z",
+      "Bryant Myers",
+      "Miky Woodz",
+      "Dei V"
+    ],
+    "elton john": [
+      "Rod Stewart",
+      "Paul McCartney",
+      "Billy Joel",
+      "Bee Gees",
+      "Tina Turner",
+      "Phil Collins",
+      "America",
+      "Joe Cocker"
+    ],
+    "emmylou harris": [
+      "Willie Nelson",
+      "Linda Ronstadt",
+      "Dolly Parton",
+      "Rosanne Cash",
+      "John Prine",
+      "Johnny Cash",
+      "Kris Kristofferson",
+      "Nitty Gritty Dirt Band"
+    ],
+    "eric prydz": [
+      "Pryda",
+      "Axwell",
+      "Deadmau5",
+      "Delerium",
+      "Roger Sanchez",
+      "Bob Sinclar",
+      "Steve Angello",
+      "Fedde Le Grand"
+    ],
+    "ezpalak": [
+      "Lukiek",
+      "Berri Txarrak",
+      "Tatxers",
+      "Leihotikan",
+      "Peiremans+",
+      "SKABIDEAN",
+      "Toc",
+      "Zea Mays"
+    ],
+    "facta": [
+      "Joy Orbison",
+      "Leon Vynehall",
+      "K-Lone",
+      "Djrum",
+      "Anthony Naples",
+      "Skee Mask",
+      "DJ Python",
+      "upsammy"
+    ],
+    "falling in reverse": [
+      "Black Veil Brides",
+      "Motionless In White",
+      "Asking Alexandria",
+      "Our Last Night",
+      "Three Days Grace",
+      "I Prevail",
+      "Bring Me the Horizon",
+      "Escape the Fate"
+    ],
+    "fat dog": [
+      "Getdown Services",
+      "BIG SPECIAL",
+      "Chalk",
+      "Adult DVD",
+      "My First Time",
+      "Sprints",
+      "Gurriers",
+      "Yard Act"
+    ],
+    "fermin muguruza": [
+      "Negu Gorriak",
+      "Joxe Ripiau",
+      "Betagarri",
+      "Itoiz",
+      "Hertzainak",
+      "Esne Beltza",
+      "Berri Txarrak",
+      "Gatibu"
+    ],
+    "finneas": [
+      "Ashe",
+      "Role Model",
+      "Stephen Sanchez",
+      "Noah Cyrus",
+      "Holly Humberstone",
+      "Luke Hemmings",
+      "Sasha Alex Sloan",
+      "Lyn Lapid"
+    ],
+    "fjaak": [
+      "Dax J",
+      "Antigone",
+      "Yan Cook",
+      "Vladimir Dubyshkin",
+      "Randomer",
+      "Stranger",
+      "Anetha",
+      "Anfisa Letyago"
+    ],
+    "fka twigs": [
+      "Kelela",
+      "Sevdaliza",
+      "Shygirl",
+      "amaarae",
+      "Caroline Polachek",
+      "Erika de Casier",
+      "Dua Saleh",
+      "Sudan Archives"
+    ],
+    "floating points": [
+      "Four Tet",
+      "Burial",
+      "Djrum",
+      "Leon Vynehall",
+      "Kelly Lee Owens",
+      "Skee Mask",
+      "Koreless",
+      "James Holden"
+    ],
+    "florence and the machine": [
+      "Hozier",
+      "AURORA",
+      "Birdy",
+      "Lorde",
+      "HAIM",
+      "Coldplay",
+      "Of Monsters And Men",
+      "KT Tunstall"
+    ],
+    "fontaines d.c.": [
+      "The Strokes",
+      "The Murder Capital",
+      "Yard Act",
+      "The Clockworks",
+      "Interpol",
+      "Iceage",
+      "Courtney Barnett",
+      "Master Peace"
+    ],
+    "foo fighters": [
+      "Pearl Jam",
+      "Red Hot Chili Peppers",
+      "Incubus",
+      "The Smashing Pumpkins",
+      "Stone Temple Pilots",
+      "Silverchair",
+      "Audioslave",
+      "Bush"
+    ],
+    "four tet": [
+      "Plaid",
+      "Mount Kimbie",
+      "Burial",
+      "Caribou",
+      "Daniel Avery",
+      "NOSAJ THING",
+      "Rival Consoles",
+      "Pantha Du Prince"
+    ],
+    "franz ferdinand": [
+      "Miles Kane",
+      "Kasabian",
+      "Babyshambles",
+      "The Dandy Warhols",
+      "The Libertines",
+      "Blur",
+      "The Last Shadow Puppets",
+      "FFS"
+    ],
+    "gary numan": [
+      "Japan",
+      "The Psychedelic Furs",
+      "New Order",
+      "Killing Joke",
+      "Love and Rockets",
+      "Modern English",
+      "Ultravox",
+      "Cabaret Voltaire"
+    ],
+    "gatibu": [
+      "Esne Beltza",
+      "Ken Zazpi",
+      "Gozategi",
+      "Mconak",
+      "ZETAK",
+      "Nøgen",
+      "Vendetta",
+      "Hesian"
+    ],
+    "ghost": [
+      "Halestorm",
+      "Marilyn Manson",
+      "The Warning",
+      "Lordi",
+      "Tenacious D",
+      "Corey Taylor",
+      "Anthony Vincent",
+      "Emigrate"
+    ],
+    "gilla band": [
+      "Protomartyr",
+      "Tramhaus",
+      "Dry Cleaning",
+      "Iceage",
+      "Yard Act",
+      "Opus Kink",
+      "Squid",
+      "BODEGA"
+    ],
+    "ginesta": [
+      "OQUES GRASSES",
+      "Joan Dausà",
+      "Doctor Prats",
+      "Els Catarres",
+      "Txarango",
+      "Buhos",
+      "Stay Homas",
+      "Sopa de Cabra"
+    ],
+    "girl in red": [
+      "Suki Waterhouse",
+      "Ruby Roberts",
+      "Conan Gray",
+      "Towa Bird",
+      "Maya Hawke",
+      "Wasia Project",
+      "Luvcat",
+      "chloe moriondo"
+    ],
+    "gojira": [
+      "Meshuggah",
+      "Alien Weaponry",
+      "Machine Head",
+      "Jinjer",
+      "Devin Townsend Project",
+      "Soulfly",
+      "Avatar",
+      "Dagoba"
+    ],
+    "gorillaz": [
+      "Metronomy",
+      "Tame Impala",
+      "MGMT",
+      "LCD Soundsystem",
+      "The Strokes",
+      "The Rapture",
+      "Hot Chip",
+      "Franz Ferdinand"
+    ],
+    "gorka urbizu": [
+      "Ibil Bedi",
+      "Anari",
+      "Katamalo",
+      "Olaia Inziarte",
+      "Zea Mays",
+      "Olatz Salvador",
+      "Naxker",
+      "J Martina"
+    ],
+    "grace jones": [
+      "Donna Summer",
+      "Prince",
+      "Kid Creole and The Coconuts",
+      "Diana Ross",
+      "Chic",
+      "Blondie",
+      "The Pointer Sisters",
+      "Tom Tom Club"
+    ],
+    "gracie abrams": [
+      "Taylor Swift",
+      "Maisie Peters",
+      "Lexi Jayde",
+      "Olivia Rodrigo",
+      "Ashe",
+      "Niall Horan",
+      "Joshua Bassett",
+      "Asha Banks"
+    ],
+    "greta van fleet": [
+      "The Black Crowes",
+      "The Temperance Movement",
+      "Tom Morello",
+      "JAYLER",
+      "The Last Internationale",
+      "Dirty Honey",
+      "DOGSTAR",
+      "Foo Fighters"
+    ],
+    "guitarricadelafuente": [
+      "Amaia",
+      "Valeria Castro",
+      "Natalia Lacunza",
+      "pablopablo",
+      "Alba Reche",
+      "Jimena Amarillo",
+      "Alice Wonder",
+      "Cheti"
+    ],
+    "guns n' roses": [
+      "Aerosmith",
+      "KISS",
+      "AC/DC",
+      "Bon Jovi",
+      "Pearl Jam",
+      "Queen",
+      "Metallica",
+      "Deep Purple"
+    ],
+    "halsey": [
+      "Kesha",
+      "Bebe Rexha",
+      "5 Seconds Of Summer",
+      "Anne-Marie",
+      "Selena Gomez",
+      "Zara Larsson",
+      "Ellie Goulding",
+      "Demi Lovato"
+    ],
+    "helena hauff": [
+      "Daniel Avery",
+      "Marie Davidson",
+      "The Hacker",
+      "Arnaud Rebotini",
+      "Miss Kittin",
+      "Laurent Garnier",
+      "Ellen Allien",
+      "Djedjotronic"
+    ],
+    "high vis": [
+      "Show Me the Body",
+      "FRAGILE",
+      "SOFT PLAY",
+      "Spiritual Cramp",
+      "Teen Mortgage",
+      "Gouge Away",
+      "Drug Church",
+      "Militarie Gun"
+    ],
+    "hombres g": [
+      "Maná",
+      "Duncan Dhu",
+      "Mikel Erentxun",
+      "La Unión",
+      "Miguel Ríos",
+      "La Ley",
+      "Los Enanitos Verdes",
+      "Moenia"
+    ],
+    "honey dijon": [
+      "Riva Starr",
+      "Peggy Gou",
+      "Logic1000",
+      "Channel Tres",
+      "Dam Swindle",
+      "Jayda G",
+      "Catz 'n Dogz",
+      "UN*DEUX"
+    ],
+    "hunee": [
+      "Leon Vynehall",
+      "Project Pablo",
+      "Hidden Spheres",
+      "Galcher Lustwerk",
+      "Max Graef",
+      "Patrick Holland",
+      "Shinichiro Yokota",
+      "Ross from Friends"
+    ],
+    "ian pooley": [
+      "I:Cube",
+      "Moodymann",
+      "Alex Gopher",
+      "Crazy P",
+      "Osunlade",
+      "Session Victim",
+      "Eli Escobar",
+      "Mr. Fingers"
+    ],
+    "ibil bedi": [
+      "J Martina",
+      "Anari",
+      "Olaia Inziarte",
+      "Mirua",
+      "Gorka Urbizu",
+      "Olatz Salvador",
+      "Naxker",
+      "Izaki Gardenak"
+    ],
+    "idles": [
+      "Viagra Boys",
+      "Lysistrata",
+      "The Murder Capital",
+      "shame",
+      "Mad Foxes",
+      "Squid",
+      "The Psychotic Monks",
+      "It It Anita"
+    ],
+    "iggy pop": [
+      "David Bowie",
+      "Patti Smith",
+      "Lou Reed",
+      "The Clash",
+      "Iggy & the Stooges",
+      "The Stranglers",
+      "Pretenders",
+      "Talking Heads"
+    ],
+    "ilario alicante": [
+      "Maceo Plex",
+      "Christian Smith",
+      "Radio Slave",
+      "Carl Cox",
+      "Coyu",
+      "Raxon",
+      "Kaiserdisco",
+      "Loco & Jam"
+    ],
+    "imarhan": [
+      "Tinariwen",
+      "Tamikrest",
+      "Aziza Brahim",
+      "Kel Assouf",
+      "Terakaft",
+      "Les Filles de Illighadad",
+      "BOMBINO",
+      "Mariem Hassan"
+    ],
+    "incubus": [
+      "Foo Fighters",
+      "Bush",
+      "Silverchair",
+      "Audioslave",
+      "Puddle of Mudd",
+      "Pearl Jam",
+      "Chris Cornell",
+      "Our Lady Peace"
+    ],
+    "interpol": [
+      "Bloc Party",
+      "Editors",
+      "Arab Strap",
+      "Blood Red Shoes",
+      "Temples",
+      "Fontaines D.C.",
+      "The Notwist",
+      "Kiwi jr."
+    ],
+    "iron maiden": [
+      "Judas Priest",
+      "Dio",
+      "Ozzy Osbourne",
+      "Black Sabbath",
+      "Bruce Dickinson",
+      "Paul Dianno",
+      "Accept",
+      "Metallica"
+    ],
+    "ivan ferreiro": [
+      "IZAL",
+      "Second",
+      "Vetusta Morla",
+      "Sidonie",
+      "Viva Suecia",
+      "Lori Meyers",
+      "Xoel López",
+      "Supersubmarina"
+    ],
+    "izal": [
+      "Supersubmarina",
+      "Vetusta Morla",
+      "Viva Suecia",
+      "Miss Caffeina",
+      "Sidonie",
+      "Arde Bogotá",
+      "Ivan Ferreiro",
+      "Lori Meyers"
+    ],
+    "j balvin": [
+      "Ozuna",
+      "Nicky Jam",
+      "Maluma",
+      "Daddy Yankee",
+      "Farruko",
+      "Yandel",
+      "Justin Quiles",
+      "Wisin"
+    ],
+    "j martina": [
+      "Merina Gris",
+      "Mirua",
+      "Naxker",
+      "Toc",
+      "Ibil Bedi",
+      "Olaia Inziarte",
+      "Nakar",
+      "Tatxers"
+    ],
+    "jane's addiction": [
+      "The Smashing Pumpkins",
+      "Meat Puppets",
+      "Porno For Pyros",
+      "Blind Melon",
+      "Soundgarden",
+      "Stone Temple Pilots",
+      "Therapy?",
+      "Screaming Trees"
+    ],
+    "janus lester": [
+      "BULEGO",
+      "MASKAK",
+      "Xutik",
+      "En Tol Sarmiento",
+      "ZETAK",
+      "Modus Operandi",
+      "Dupla",
+      "Sune"
+    ],
+    "jarvis cocker": [
+      "The Divine Comedy",
+      "Tindersticks",
+      "Mercury Rev",
+      "Gaz Coombes",
+      "Adam Green",
+      "Anna Calvi",
+      "Richard Hawley",
+      "The Limiñanas"
+    ],
+    "jason isbell and the 400 unit": [
+      "Jason Isbell",
+      "Lukas Nelson & Promise of the Real",
+      "Justin Townes Earle",
+      "Drive-By Truckers",
+      "Old Crow Medicine Show",
+      "John Moreland",
+      "Molly Tuttle",
+      "Whiskeytown"
+    ],
+    "jc reyes": [
+      "Cyril Kamer",
+      "Cano",
+      "Camin",
+      "Omy de Oro",
+      "SAIKO",
+      "Clarent",
+      "Dei V",
+      "YOLAMASCARA"
+    ],
+    "jeff mills": [
+      "Laurent Garnier",
+      "Robert Hood",
+      "Underground Resistance",
+      "DJ Hell",
+      "Kenny Larkin",
+      "Plastikman",
+      "Surgeon",
+      "Scan X"
+    ],
+    "jennie": [
+      "LISA",
+      "ROSÉ",
+      "GIRLSET",
+      "LE SSERAFIM",
+      "XG",
+      "JISOO",
+      "aespa",
+      "BLACKPINK"
+    ],
+    "jessie ware": [
+      "Robyn",
+      "Mark Ronson",
+      "Lykke Li",
+      "JONES",
+      "Seinabo Sey",
+      "La Roux",
+      "Tove Lo",
+      "Jack Garratt"
+    ],
+    "jhayco": [
+      "Myke Towers",
+      "Anuel AA",
+      "Arcangel",
+      "Mora",
+      "Eladio Carrion",
+      "Rauw Alejandro",
+      "Bryant Myers",
+      "Lyanno"
+    ],
+    "jinjer": [
+      "Butcher Babies",
+      "Infected Rain",
+      "Eths",
+      "Machine Head",
+      "Otep",
+      "Alien Weaponry",
+      "Avatar",
+      "Lamb of God"
+    ],
+    "john fogerty": [
+      "Creedence Clearwater Revival",
+      "John Mellencamp",
+      "Tom Petty and the Heartbreakers",
+      "George Thorogood & The Destroyers",
+      "Sam Morrison and Turn The Page",
+      "Lynyrd Skynyrd",
+      "Bob Seger & The Silver Bullet Band",
+      "Eagles"
+    ],
+    "john talabot": [
+      "Nicolas Jaar",
+      "Pantha Du Prince",
+      "Weval",
+      "Isolée",
+      "Pional",
+      "Four Tet",
+      "DJ Koze",
+      "Lindstrøm"
+    ],
+    "jon hopkins": [
+      "Max Cooper",
+      "Rival Consoles",
+      "Ben Lukas Boysen",
+      "Ocoeur",
+      "Nils Frahm",
+      "Loscil",
+      "Helios",
+      "Kiasmos"
+    ],
+    "jorge drexler": [
+      "Kevin Johansen",
+      "Pedro Guerra",
+      "El Kanka",
+      "Muerdo",
+      "Pedro Pastor",
+      "iLe",
+      "Fernando Cabrera",
+      "Natalia Lafourcade"
+    ],
+    "jorja smith": [
+      "Jessie Reyez",
+      "Mahalia",
+      "Masego",
+      "Yebba",
+      "JMSN",
+      "Pip Millett",
+      "Joy Crookes",
+      "Sasha Keable"
+    ],
+    "joseph capriati": [
+      "Nicole Moudaber",
+      "Ilario Alicante",
+      "Julian Jeweil",
+      "Bart Skils",
+      "Dubfire",
+      "Carl Cox",
+      "Sam Paganini",
+      "Pleasurekraft"
+    ],
+    "joy orbison": [
+      "Leon Vynehall",
+      "Ross from Friends",
+      "Lone",
+      "Pearson Sound",
+      "Pangaea",
+      "Tom VR",
+      "Overmono",
+      "Villager"
+    ],
+    "juan atkins": [
+      "Efdemin",
+      "Kenny Larkin",
+      "Steffi",
+      "Legowelt",
+      "Maurizio",
+      "Donato Dozzy",
+      "Shed",
+      "Drexciya"
+    ],
+    "juan magan": [
+      "Danny Romero",
+      "Wisin",
+      "Xriz",
+      "Joey Montana",
+      "Abraham Mateo",
+      "Henry Mendez",
+      "Cali Y El Dandee",
+      "Maluma"
+    ],
+    "judas priest": [
+      "Accept",
+      "Dio",
+      "Saxon",
+      "Black Sabbath",
+      "Iron Maiden",
+      "W.A.S.P.",
+      "Ozzy Osbourne",
+      "Motörhead"
+    ],
+    "jungle": [
+      "Parcels",
+      "Rhye",
+      "L'Impératrice",
+      "NEIL FRANCES",
+      "Benny Sings",
+      "Electric Guest",
+      "Chet Faker",
+      "Poolside"
+    ],
+    "justice": [
+      "Digitalism",
+      "Yuksek",
+      "SebastiAn",
+      "Daft Punk",
+      "Etienne de Crécy",
+      "Boys Noize",
+      "Cassius",
+      "Mr. Oizo"
+    ],
+    "kase-o": [
+      "Violadores del Verso",
+      "SFDK",
+      "Rapsusklei",
+      "Flowklorikos",
+      "R de Rumba",
+      "Sharif",
+      "Nach",
+      "Rafael Lechowski"
+    ],
+    "kaytranada": [
+      "Channel Tres",
+      "The Internet",
+      "GoldLink",
+      "Lou Phelps",
+      "KAYTRAMINÉ",
+      "Nao",
+      "Iamnobodi",
+      "Masego"
+    ],
+    "kelis": [
+      "Missy Elliott",
+      "Mary J. Blige",
+      "Amerie",
+      "Janet Jackson",
+      "Blu Cantrell",
+      "Aaliyah",
+      "Justin Timberlake",
+      "Tweet"
+    ],
+    "kelly lee owens": [
+      "Clark",
+      "Caribou",
+      "Burial",
+      "Mount Kimbie",
+      "Four Tet",
+      "Daniel Avery",
+      "Weval",
+      "Ela Minus"
+    ],
+    "kendrick lamar": [
+      "Kanye West",
+      "JAY Z",
+      "Schoolboy Q",
+      "A$AP Rocky",
+      "J. Cole",
+      "Tyler, The Creator",
+      "JID",
+      "MAC MILLER"
+    ],
+    "kiasmos": [
+      "Max Cooper",
+      "Christian Löffler",
+      "Gidge",
+      "Dominik Eulberg",
+      "Polynation",
+      "Rival Consoles",
+      "George Fitzgerald",
+      "HVOB"
+    ],
+    "king gizzard & the lizard wizard": [
+      "Psychedelic Porn Crumpets",
+      "Ty Segall",
+      "Thee Oh Sees",
+      "The Claypool Lennon Delirium",
+      "Pond",
+      "GUM",
+      "The Murlocs",
+      "Viagra Boys"
+    ],
+    "king krule": [
+      "Mac Demarco",
+      "Archy Marshall",
+      "Horsey",
+      "Yves Tumor",
+      "Crumb",
+      "Melody's Echo Chamber",
+      "Men I Trust",
+      "Mount Kimbie"
+    ],
+    "kings of convenience": [
+      "Feist",
+      "Devendra Banhart",
+      "José González",
+      "Villagers",
+      "Cat Power",
+      "Thomas Dybdahl",
+      "Emilíana Torrini",
+      "Angus & Julia Stone"
+    ],
+    "kings of leon": [
+      "The Killers",
+      "Kasabian",
+      "Stereophonics",
+      "Jake Bugg",
+      "Liam Gallagher",
+      "Oasis",
+      "Kaiser Chiefs",
+      "The Black Keys"
+    ],
+    "kink": [
+      "Deetron",
+      "Octave One",
+      "Floorplan",
+      "Mark Hawkins",
+      "Mark Broom",
+      "La Fleur",
+      "Traumer",
+      "Bambounou"
+    ],
+    "kylie minogue": [
+      "Madonna",
+      "Cher",
+      "Donna Summer",
+      "Bananarama",
+      "Sophie Ellis-Bextor",
+      "Christina Aguilera",
+      "Kim Wilde",
+      "Dannii Minogue"
+    ],
+    "l'entourloop": [
+      "Taiwan Mc",
+      "Soom T",
+      "Dreadsquad",
+      "Dub Pistols",
+      "Biga*Ranx",
+      "Soom T and Monkey Marc",
+      "Mungo's HI FI",
+      "Skarra Mucci"
+    ],
+    "l'imperatrice": [
+      "Lewis OfMan",
+      "Hypnolove",
+      "Isaac Delusion",
+      "Bon Voyage Organisation",
+      "Myd",
+      "Parcels",
+      "Bleu Toucan",
+      "Paradis"
+    ],
+    "l7": [
+      "7 Year Bitch",
+      "The Gits",
+      "Mudhoney",
+      "Babes in Toyland",
+      "Butthole Surfers",
+      "Hole",
+      "Courtney Love",
+      "Therapy?"
+    ],
+    "la casa azul": [
+      "La Bien Querida",
+      "Rigoberta Bandini",
+      "David Otero",
+      "IZAL",
+      "Vetusta Morla",
+      "Dorian",
+      "Sidonie",
+      "Leiva"
+    ],
+    "la femme": [
+      "Juniore",
+      "Flavien Berger",
+      "Odezenne",
+      "Grand Blanc",
+      "Jacques",
+      "Feu! Chatterton",
+      "Pépite",
+      "Metronomy"
+    ],
+    "la pegatina": [
+      "Txarango",
+      "Bongo Botrako",
+      "Obrint Pas",
+      "La Raíz",
+      "Los Delinqüentes",
+      "El Puchero del Hortelano",
+      "Els Catarres",
+      "La Regadera"
+    ],
+    "la raiz": [
+      "La Gossa Sorda",
+      "Ciudad Jara",
+      "Poncho K",
+      "Zoo",
+      "El niño de la hipoteca",
+      "La Maravillosa Orquesta Del Alcohol",
+      "Aspencat",
+      "MAFALDA"
+    ],
+    "ladytron": [
+      "Fever Ray",
+      "Austra",
+      "Nation of Language",
+      "Peaches",
+      "Yan Wagner",
+      "Tristesse Contemporaine",
+      "U.S. Girls",
+      "Liars"
+    ],
+    "lagrimas de sangre": [
+      "Los Chikos del Maiz",
+      "Zoo",
+      "Dia Sexto",
+      "La Raíz",
+      "Itaca Band",
+      "Juancho Marqués",
+      "Sons of Aguirre",
+      "Serko"
+    ],
+    "lana del rey": [
+      "Billie Eilish",
+      "Lykke Li",
+      "Florence + The Machine",
+      "Cigarettes After Sex",
+      "Labrinth",
+      "Tom Odell",
+      "AURORA",
+      "Lorde"
+    ],
+    "laurent garnier": [
+      "Daniel Avery",
+      "Ellen Allien",
+      "Arnaud Rebotini",
+      "Carl Craig",
+      "Agoria",
+      "Madben",
+      "DJ Hell",
+      "Jeff Mills"
+    ],
+    "lcd soundsystem": [
+      "Metronomy",
+      "Hot Chip",
+      "The Rapture",
+      "!!!",
+      "Jagwar Ma",
+      "Soulwax",
+      "Young Fathers",
+      "Poni Hoax"
+    ],
+    "leftfield": [
+      "Underworld",
+      "Orbital",
+      "The Chemical Brothers",
+      "The Orb",
+      "Fluke",
+      "GusGus",
+      "Röyksopp",
+      "Death in Vegas"
+    ],
+    "leiva": [
+      "Sidecars",
+      "Pereza",
+      "IZAL",
+      "Arde Bogotá",
+      "Despistaos",
+      "Shinova",
+      "Pignoise",
+      "Viva Suecia"
+    ],
+    "len faki": [
+      "Chris Liebing",
+      "Truncate",
+      "Pan-Pot",
+      "Johannes Heil",
+      "Gary Beck",
+      "Anfisa Letyago",
+      "Rødhåd",
+      "Keith Carnal"
+    ],
+    "lendakaris muertos": [
+      "Segismundo Toxicómano",
+      "Kaotiko",
+      "La Polla Records",
+      "Kaos Urbano",
+      "Kaos Etiliko",
+      "Desakato",
+      "Piperrak",
+      "Kop"
+    ],
+    "les savy fav": [
+      "The Men",
+      "Jay Reatard",
+      "The Thermals",
+      "Sleater-Kinney",
+      "Royal Headache",
+      "Cloud Nothings",
+      "Parquet Courts",
+      "Japandroids"
+    ],
+    "liher": [
+      "Berri Txarrak",
+      "Su Ta Gar",
+      "Ken Zazpi",
+      "Skakeitan",
+      "EH Sukarra",
+      "Ezpalak",
+      "Hertzainak",
+      "Leihotikan"
+    ],
+    "lil nas x": [
+      "Post Malone",
+      "24kgoldn",
+      "G-Eazy",
+      "Jaden",
+      "Y2K",
+      "The Kid Laroi",
+      "Jack Harlow",
+      "Macklemore"
+    ],
+    "limp bizkit": [
+      "Linkin Park",
+      "KoЯn",
+      "Crazy Town",
+      "Drowning Pool",
+      "Papa Roach",
+      "Staind",
+      "System of a Down",
+      "(hed) Planet Earth"
+    ],
+    "little simz": [
+      "Greentea Peng",
+      "Sampa the Great",
+      "Noname",
+      "Rejjie Snow",
+      "Princess Nokia",
+      "Duckwrth",
+      "Loyle Carner",
+      "Samara Cyn"
+    ],
+    "lizzo": [
+      "Dua Lipa",
+      "Miley Cyrus",
+      "Sam Smith",
+      "Jessie Reyez",
+      "Carly Rae Jepsen",
+      "Janelle Monáe",
+      "Charlie Puth",
+      "Ellie Goulding"
+    ],
+    "lola indigo": [
+      "Ana Mena",
+      "Abraham Mateo",
+      "Aitana",
+      "Lerica",
+      "Chanel",
+      "Juan Magan",
+      "Chema Rivas",
+      "Omar Montes"
+    ],
+    "lola young": [
+      "Rachel Chinouriri",
+      "Olivia Dean",
+      "Lily Allen",
+      "Goldie Boutilier",
+      "Infinity Song",
+      "Raye",
+      "HAIM",
+      "Lorde"
+    ],
+    "loquillo": [
+      "Fito y Fitipaldis",
+      "M-Clan",
+      "Loquillo Y Los Trogloditas",
+      "El Último de la Fila",
+      "Los Ronaldos",
+      "Los Secretos",
+      "Revólver",
+      "Los Nikis"
+    ],
+    "lorde": [
+      "Lana Del Rey",
+      "King Princess",
+      "Florence + The Machine",
+      "Dora Jar",
+      "Lola Young",
+      "Lily Allen",
+      "Sarah Kinsley",
+      "Rachel Chinouriri"
+    ],
+    "los planetas": [
+      "Los Punsetes",
+      "Leon Benavente",
+      "Vetusta Morla",
+      "Love Of Lesbian",
+      "Rufus T. Firefly",
+      "Lori Meyers",
+      "Triángulo de Amor Bizarro",
+      "Los Piratas"
+    ],
+    "louis tomlinson": [
+      "Niall Horan",
+      "One Direction",
+      "5 Seconds Of Summer",
+      "Taylor Swift",
+      "Maisie Peters",
+      "The Vamps",
+      "New Hope Club",
+      "Astrid S"
+    ],
+    "love of lesbian": [
+      "Vetusta Morla",
+      "Dorian",
+      "La Habitación Roja",
+      "Ivan Ferreiro",
+      "IZAL",
+      "Viva Suecia",
+      "Second",
+      "Sidonie"
+    ],
+    "loyle carner": [
+      "Kofi Stone",
+      "Rejjie Snow",
+      "Little Simz",
+      "Erick The Architect",
+      "blackwave.",
+      "Mick Jenkins",
+      "Frankie Stew and Harvey Gunn",
+      "Jeshi"
+    ],
+    "lucinda williams": [
+      "John Prine",
+      "Steve Earle",
+      "Townes Van Zandt",
+      "Emmylou Harris",
+      "Gillian Welch",
+      "Rodney Crowell",
+      "Mary Gauthier",
+      "Cowboy Junkies"
+    ],
+    "luz casal": [
+      "Victoria Abril",
+      "Arielle Dombasle",
+      "Carla Bruni",
+      "Agnès Jaoui",
+      "Françoise Hardy",
+      "Javier Limón",
+      "Buika",
+      "Monica Molina"
+    ],
+    "machine head": [
+      "Fear Factory",
+      "Soulfly",
+      "DevilDriver",
+      "Lamb of God",
+      "Sepultura",
+      "Mushroomhead",
+      "Roadrunner United",
+      "Pantera"
+    ],
+    "mago de oz": [
+      "WarCry",
+      "Tierra Santa",
+      "Saurom",
+      "Saratoga",
+      "Avalanch",
+      "Leo Jiménez",
+      "Jose Andrea",
+      "Ángeles del Infierno"
+    ],
+    "major lazer": [
+      "DJ Snake",
+      "David Guetta",
+      "Diplo",
+      "Sean Paul",
+      "Steve Aoki",
+      "Calvin Harris",
+      "Deorro",
+      "Black Eyed Peas"
+    ],
+    "mallu magalhaes": [
+      "Marcelo Camelo",
+      "Silva",
+      "Mahmundi",
+      "Rubel",
+      "A Banda Mais Bonita Da Cidade",
+      "Tiê",
+      "Dani Black",
+      "5 a Seco"
+    ],
+    "maneskin": [
+      "Imagine Dragons",
+      "Muse",
+      "Damiano David",
+      "Coldplay",
+      "YUNGBLUD",
+      "Miley Cyrus",
+      "Twenty One Pilots",
+      "Benson Boone"
+    ],
+    "manic street preachers": [
+      "Suede",
+      "James",
+      "Travis",
+      "Ash",
+      "The Charlatans",
+      "Supergrass",
+      "The Verve",
+      "Stereophonics"
+    ],
+    "mannequin pussy": [
+      "Cherry Glazerr",
+      "Momma",
+      "Cowboy Hunters",
+      "Gouge Away",
+      "Bully",
+      "illuminati hotties",
+      "Daddy Issues",
+      "Upchuck"
+    ],
+    "maria becerra": [
+      "Emilia",
+      "FMK",
+      "Tiago PZK",
+      "Mya",
+      "Nicki Nicole",
+      "TINI",
+      "Rusherking",
+      "KHEA"
+    ],
+    "marilyn manson": [
+      "Rob Zombie",
+      "KoЯn",
+      "Serj Tankian",
+      "Skindred",
+      "System of a Down",
+      "Avenged Sevenfold",
+      "Daron Malakian and Scars On Broadway",
+      "White Zombie"
+    ],
+    "mark broom": [
+      "Radio Slave",
+      "Ben Sims",
+      "Nina Kraviz",
+      "Slam",
+      "Kink",
+      "Robert Hood",
+      "Marco Bailey",
+      "Anfisa Letyago"
+    ],
+    "massive attack": [
+      "Tricky",
+      "Hooverphonic",
+      "Morcheeba",
+      "Archive",
+      "Portishead",
+      "UNKLE",
+      "Lamb",
+      "Air"
+    ],
+    "mastodon": [
+      "Devin Townsend",
+      "Spirit Adrift",
+      "The Ocean",
+      "Green Lung",
+      "Corrosion of Conformity",
+      "Cult of Luna",
+      "Clawfinger",
+      "Warning"
+    ],
+    "mavis staples": [
+      "Bettye LaVette",
+      "Robert Finley",
+      "William Bell",
+      "Solomon Burke",
+      "Ike & Tina Turner",
+      "Don Bryant",
+      "Dr. John",
+      "The James Hunter Six"
+    ],
+    "medina azahara": [
+      "Obus",
+      "Barón Rojo",
+      "Jose Andrea",
+      "Avalanch",
+      "Mägo de Oz",
+      "Sôber",
+      "Bürdel King",
+      "Saratoga"
+    ],
+    "megadeth": [
+      "Anthrax",
+      "Metallica",
+      "Iron Maiden",
+      "Motörhead",
+      "Ozzy Osbourne",
+      "Pantera",
+      "Judas Priest",
+      "Black Label Society"
+    ],
+    "melendi": [
+      "Dani Martin",
+      "Antonio Orozco",
+      "Estopa",
+      "Manuel Carrasco",
+      "El Canto del Loco",
+      "Pablo Alboran",
+      "Vanesa Martín",
+      "Maldita Nerea"
+    ],
+    "melody's echo chamber": [
+      "Ariel Pink",
+      "Pond",
+      "Cate Le Bon",
+      "Blonde Redhead",
+      "Unknown Mortal Orchestra",
+      "Destroyer",
+      "U.S. Girls",
+      "Stereolab"
+    ],
+    "melvins": [
+      "Kyuss",
+      "Helmet",
+      "Tomahawk",
+      "Monster Magnet",
+      "Masters of Reality",
+      "Primus",
+      "Fu Manchu",
+      "Clutch"
+    ],
+    "merina gris": [
+      "Naxker",
+      "J Martina",
+      "Toc",
+      "Mirua",
+      "Ibil Bedi",
+      "Nakar",
+      "Olaia Inziarte",
+      "Kiliki"
+    ],
+    "metallica": [
+      "Iron Maiden",
+      "Megadeth",
+      "Guns N' Roses",
+      "Motörhead",
+      "Slash",
+      "Ozzy Osbourne",
+      "Pantera",
+      "AC/DC"
+    ],
+    "method man & redman": [
+      "Pras",
+      "Luniz",
+      "Rascalz",
+      "M.O.P.",
+      "N.O.R.E.",
+      "Bishop Lamont",
+      "Tragedy Khadafi",
+      "DJ Clue"
+    ],
+    "metronomy": [
+      "Hot Chip",
+      "Sébastien Tellier",
+      "The Shoes",
+      "The Rapture",
+      "LCD Soundsystem",
+      "Phoenix",
+      "Baxter Dury",
+      "Hypnolove"
+    ],
+    "metz": [
+      "IDLES",
+      "Viagra Boys",
+      "Thee Oh Sees",
+      "Heavy Lungs",
+      "It It Anita",
+      "The Psychotic Monks",
+      "Enola Gay",
+      "Crows"
+    ],
+    "michael kiwanuka": [
+      "Alabama Shakes",
+      "Leon Bridges",
+      "Son Little",
+      "Danielle Ponder",
+      "Theo Lawrence & The Hearts",
+      "Black Pumas",
+      "TIWAYO",
+      "Valerie June"
+    ],
+    "mikel izal": [
+      "Dani Martin",
+      "David Otero",
+      "Miss Caffeina",
+      "Paula Mattheus",
+      "Hey Kid",
+      "La La Love You",
+      "Despistaos",
+      "Marlena"
+    ],
+    "mk.gee": [
+      "Men I Trust",
+      "Blood Orange",
+      "Marlon Funaki",
+      "HOMESHAKE",
+      "Night Tapes",
+      "Sports",
+      "Cosmo Pyke",
+      "Tops"
+    ],
+    "moby": [
+      "Röyksopp",
+      "The Chemical Brothers",
+      "Fatboy Slim",
+      "London Grammar",
+      "Archive",
+      "Groove Armada",
+      "Hooverphonic",
+      "UNKLE"
+    ],
+    "mochakk": [
+      "Bruno Furlan",
+      "Classmatic",
+      "Beltran",
+      "Eddy M",
+      "PAWSA",
+      "Cloonee",
+      "Jamie Jones",
+      "Cour T."
+    ],
+    "moderat": [
+      "Rone",
+      "Weval",
+      "Apparat",
+      "Max Cooper",
+      "Röyksopp",
+      "Pantha Du Prince",
+      "Modeselektor",
+      "Daniel Avery"
+    ],
+    "modeselektor": [
+      "Daniel Avery",
+      "Nathan Fake",
+      "Molécule",
+      "Moderat",
+      "Ellen Allien",
+      "Arnaud Rebotini",
+      "Siriusmo",
+      "Laurent Garnier"
+    ],
+    "mogwai": [
+      "Sigur Rós",
+      "Explosions in the Sky",
+      "Do Make Say Think",
+      "Robin Foster",
+      "Blonde Redhead",
+      "Archive",
+      "múm",
+      "These New Puritans"
+    ],
+    "mora": [
+      "Myke Towers",
+      "Eladio Carrion",
+      "JHAYCO",
+      "Feid",
+      "SAIKO",
+      "Omar Courtz",
+      "Rauw Alejandro",
+      "Jay Wheeler"
+    ],
+    "morad": [
+      "Delarue",
+      "Beny Jr",
+      "SativaMusic",
+      "3dnan",
+      "El Ougyy",
+      "Ellmoooradddd",
+      "2001",
+      "Bouza"
+    ],
+    "muse": [
+      "Placebo",
+      "Skunk Anansie",
+      "U2",
+      "The Cranberries",
+      "Gossip",
+      "Stereophonics",
+      "Skip the Use",
+      "Nothing But Thieves"
+    ],
+    "my bloody valentine": [
+      "Lush",
+      "Slowdive",
+      "Pale Saints",
+      "Drop Nineteens",
+      "Swirlies",
+      "Ride",
+      "Swallow",
+      "Sonic Youth"
+    ],
+    "myke towers": [
+      "JHAYCO",
+      "Anuel AA",
+      "Eladio Carrion",
+      "Jay Wheeler",
+      "Arcangel",
+      "Rauw Alejandro",
+      "Mora",
+      "Bryant Myers"
+    ],
+    "nakar": [
+      "J Martina",
+      "Naxker",
+      "Lukiek",
+      "Merina Gris",
+      "Tatxers",
+      "Toc",
+      "Anari",
+      "Borla"
+    ],
+    "narco": [
+      "Barricada",
+      "Desakato",
+      "Def Con Dos",
+      "Los De Marras",
+      "Bihotza",
+      "Boikot",
+      "Porretas",
+      "La Polla Records"
+    ],
+    "nathy peluso": [
+      "Aura BAE",
+      "CHUWI",
+      "Tokischa",
+      "C. Tangana",
+      "CA7RIEL & Paco Amoroso",
+      "LA COYA",
+      "Letón Pé",
+      "Lee Eye"
+    ],
+    "nation of language": [
+      "Jonathan Bree",
+      "John Maus",
+      "Destroyer",
+      "Automatic",
+      "U.S. Girls",
+      "Nightbus",
+      "Nilüfer Yanya",
+      "Billy Nomates"
+    ],
+    "nick cave and the bad seeds": [
+      "PJ Harvey",
+      "Tindersticks",
+      "Iggy Pop",
+      "Nick Cave",
+      "Patti Smith",
+      "Lou Reed",
+      "Tom Waits",
+      "Marianne Faithfull"
+    ],
+    "nicky jam": [
+      "Yandel",
+      "Farruko",
+      "Wisin",
+      "Daddy Yankee",
+      "Ozuna",
+      "Don Omar",
+      "Tito El Bambino",
+      "Zion & Lennox"
+    ],
+    "niko etxart": [
+      "Gozategi",
+      "Oskorri",
+      "Anje Duhalde",
+      "Sorotan Bele",
+      "Esne Beltza",
+      "Xutik",
+      "Akelarre",
+      "Pantxoa Eta Peio"
+    ],
+    "nina coyote eta chico tornado": [
+      "Bala",
+      "Alcalá Norte",
+      "Rufus T. Firefly",
+      "Los Punsetes",
+      "Triángulo de Amor Bizarro",
+      "Grande Amore",
+      "Cala Vento",
+      "El Columpio Asesino"
+    ],
+    "nina kraviz": [
+      "Anja Schneider",
+      "Maceo Plex",
+      "Kink",
+      "Dense & Pika",
+      "Christian Smith",
+      "Carl Cox",
+      "Kölsch",
+      "Dusty Kid"
+    ],
+    "nine inch nails": [
+      "Filter",
+      "Stabbing Westward",
+      "A Perfect Circle",
+      "How To Destroy Angels",
+      "KMFDM",
+      "Marilyn Manson",
+      "Health",
+      "Ministry"
+    ],
+    "noah kahan": [
+      "Jonah Kagen",
+      "Stephen Sanchez",
+      "Brenn!",
+      "Chance Peña",
+      "Chelsea Cutler",
+      "Noah Cyrus",
+      "Seafret",
+      "Myles Smith"
+    ],
+    "octave one": [
+      "Floorplan",
+      "Kink",
+      "Traumer",
+      "DJ Deep",
+      "Bambounou",
+      "Deetron",
+      "Kevin Saunderson",
+      "Steve Bug"
+    ],
+    "olivia rodrigo": [
+      "Sabrina Carpenter",
+      "Gracie Abrams",
+      "Taylor Swift",
+      "Conan Gray",
+      "Joshua Bassett",
+      "Ashe",
+      "Madison Beer",
+      "Reneé Rapp"
+    ],
+    "omar montes": [
+      "Nyno Vargas",
+      "Daviles de Novelda",
+      "Maka",
+      "Luis Cortes",
+      "Lola Indigo",
+      "Moncho Chavea",
+      "Keen Levy",
+      "Rvfv"
+    ],
+    "oques grasses": [
+      "Els Catarres",
+      "Txarango",
+      "The Tyets",
+      "Doctor Prats",
+      "La Fúmiga",
+      "Figa Flawas",
+      "Els Amics de les Arts",
+      "Stay Homas"
+    ],
+    "oscar mulero": [
+      "Yan Cook",
+      "Setaoc Mass",
+      "Lewis Fautzi",
+      "Amotik",
+      "Planetary Assault Systems",
+      "Len Faki",
+      "Dax J",
+      "Truncate"
+    ],
+    "osees": [
+      "Thee Oh Sees",
+      "Frankie and the Witch Fingers",
+      "Meatbodies",
+      "Damaged Bug",
+      "Coachwhips",
+      "Flat Worms",
+      "Fuzz",
+      "Uranium Club"
+    ],
+    "overmono": [
+      "Joy Orbison",
+      "Two Shell",
+      "HAAi",
+      "Daniel Avery",
+      "Jacques Greene",
+      "Lone",
+      "Cameo Blush",
+      "DJ Seinfeld"
+    ],
+    "paco osuna": [
+      "Radio Slave",
+      "Green Velvet",
+      "Loco Dice",
+      "Stefano Noferini",
+      "Audiojack",
+      "Marco Carola",
+      "Wheats",
+      "Dennis Cruz"
+    ],
+    "panda bear": [
+      "Stereolab",
+      "Cate Le Bon",
+      "Destroyer",
+      "Animal Collective",
+      "Melody's Echo Chamber",
+      "Gwenno",
+      "U.S. Girls",
+      "BC Camplight"
+    ],
+    "pantera": [
+      "Sepultura",
+      "Slayer",
+      "Megadeth",
+      "Metallica",
+      "Anthrax",
+      "Black Label Society",
+      "Damageplan",
+      "Machine Head"
+    ],
+    "parkway drive": [
+      "As I Lay Dying",
+      "Caliban",
+      "Killswitch Engage",
+      "Trivium",
+      "Bullet for My Valentine",
+      "Lost Society",
+      "All That Remains",
+      "Bury Tomorrow"
+    ],
+    "patti smith": [
+      "Lou Reed",
+      "David Bowie",
+      "Iggy Pop",
+      "Marianne Faithfull",
+      "The Velvet Underground",
+      "The Doors",
+      "Bob Dylan",
+      "Neil Young"
+    ],
+    "paul heaton": [
+      "The Beautiful South",
+      "The Proclaimers",
+      "Chas & Dave",
+      "Squeeze",
+      "Brandon Flowers",
+      "Kirsty MacColl",
+      "Embrace",
+      "Pete Wylie & The Mighty WAH!"
+    ],
+    "paul kalkbrenner": [
+      "Kölsch",
+      "Agoria",
+      "Fritz Kalkbrenner",
+      "Joris Delacroix",
+      "Sascha Funke",
+      "Booka Shade",
+      "NTO",
+      "Oliver Koletzki"
+    ],
+    "paul mccartney": [
+      "George Harrison",
+      "John Lennon",
+      "The Beatles",
+      "Ringo Starr",
+      "Elton John",
+      "Wings",
+      "Rod Stewart",
+      "Billy Joel"
+    ],
+    "pavement": [
+      "Sebadoh",
+      "Sonic Youth",
+      "The Breeders",
+      "Guided by Voices",
+      "Sparklehorse",
+      "Yo La Tengo",
+      "The Flaming Lips",
+      "Stephen Malkmus"
+    ],
+    "pearl jam": [
+      "Foo Fighters",
+      "Stone Temple Pilots",
+      "Chris Cornell",
+      "Live",
+      "Soundgarden",
+      "Red Hot Chili Peppers",
+      "Audioslave",
+      "Temple of the Dog"
+    ],
+    "peggy gou": [
+      "Disclosure",
+      "Jayda G",
+      "Folamour",
+      "Barry Can’t Swim",
+      "The Blessed Madonna",
+      "Demuja",
+      "Marina Trench",
+      "UN*DEUX"
+    ],
+    "pendulum": [
+      "The Qemists",
+      "Sub Focus",
+      "DJ FRESH",
+      "Camo & Krooked",
+      "Nero",
+      "SHOCKONE",
+      "Netsky",
+      "Metrik"
+    ],
+    "pet shop boys": [
+      "Erasure",
+      "Duran Duran",
+      "a-ha",
+      "Orchestral Manoeuvres in the Dark",
+      "Alphaville",
+      "Tears for Fears",
+      "Cyndi Lauper",
+      "The Human League"
+    ],
+    "phoenix": [
+      "Metronomy",
+      "Hot Chip",
+      "Foals",
+      "Two Door Cinema Club",
+      "Tahiti 80",
+      "Just Jack",
+      "The Rapture",
+      "The Virgins"
+    ],
+    "pixies": [
+      "Frank Black",
+      "The Breeders",
+      "The Dandy Warhols",
+      "Sonic Youth",
+      "Blur",
+      "Supergrass",
+      "The Kills",
+      "Frank Black & The Catholics"
+    ],
+    "pj harvey": [
+      "Tindersticks",
+      "Nick Cave & The Bad Seeds",
+      "John Parish",
+      "Anna Calvi",
+      "The Breeders",
+      "The Kills",
+      "Sonic Youth",
+      "Cat Power"
+    ],
+    "placebo": [
+      "The Smashing Pumpkins",
+      "Muse",
+      "Garbage",
+      "Nada Surf",
+      "Skunk Anansie",
+      "The Cranberries",
+      "Stereophonics",
+      "K's Choice"
+    ],
+    "plastikman": [
+      "Richie Hawtin",
+      "Daniel Avery",
+      "Ellen Allien",
+      "Donato Dozzy",
+      "Juan Atkins",
+      "F.U.S.E.",
+      "Laurent Garnier",
+      "Legowelt"
+    ],
+    "protomartyr": [
+      "Gilla Band",
+      "Iceage",
+      "shame",
+      "Dry Cleaning",
+      "Squid",
+      "Tramhaus",
+      "Crack Cloud",
+      "TV Priest"
+    ],
+    "public image limited": [
+      "The Fall",
+      "The Stranglers",
+      "Gang of Four",
+      "Wire",
+      "Magazine",
+      "The Psychedelic Furs",
+      "DEVO",
+      "Killing Joke"
+    ],
+    "pulp": [
+      "Suede",
+      "Morrissey",
+      "Blur",
+      "The Charlatans",
+      "The Divine Comedy",
+      "The Boo Radleys",
+      "Manic Street Preachers",
+      "Supergrass"
+    ],
+    "puscifer": [
+      "A Perfect Circle",
+      "Nine Inch Nails",
+      "Black Light Burns",
+      "Tom Morello",
+      "Mastodon",
+      "Failure",
+      "A.A. Williams",
+      "SLIFT"
+    ],
+    "queens of the stone age": [
+      "Them Crooked Vultures",
+      "Jack White",
+      "The Smashing Pumpkins",
+      "Eagles of Death Metal",
+      "Triggerfinger",
+      "Pixies",
+      "Foo Fighters",
+      "The White Stripes"
+    ],
+    "quevedo": [
+      "SAIKO",
+      "Mora",
+      "Lucho RK",
+      "Soge Culebra",
+      "Myke Towers",
+      "Maikel Delacalle",
+      "Juseph",
+      "Sech"
+    ],
+    "rancid": [
+      "NOFX",
+      "Transplants",
+      "The Bouncing Souls",
+      "The Suicide Machines",
+      "Bad Religion",
+      "The Interrupters",
+      "Anti-Flag",
+      "Guttermouth"
+    ],
+    "raye": [
+      "Zara Larsson",
+      "Alessia Cara",
+      "Charli xcx",
+      "Troye Sivan",
+      "Tove Lo",
+      "Madison Beer",
+      "Mae Muller",
+      "Selena Gomez"
+    ],
+    "red axes": [
+      "Simple Symmetry",
+      "You Man",
+      "Theus Mago",
+      "Agoria",
+      "Superpitcher",
+      "Laurent Garnier",
+      "Autarkic",
+      "Rebolledo"
+    ],
+    "red hot chili peppers": [
+      "Nirvana",
+      "Pearl Jam",
+      "Foo Fighters",
+      "Lenny Kravitz",
+      "Jet",
+      "Guns N' Roses",
+      "Soundgarden",
+      "Green Day"
+    ],
+    "rels b": [
+      "Micro TDH",
+      "Alvaro Díaz",
+      "Bizarrap",
+      "Trueno",
+      "Paulo Londra",
+      "legallyrxx",
+      "Choclock",
+      "Nicki Nicole"
+    ],
+    "richie hawtin": [
+      "Plastikman",
+      "Ellen Allien",
+      "Daniel Avery",
+      "Marcel Dettmann",
+      "Extrawelt",
+      "DJ Hell",
+      "Benjamin Damage",
+      "Maxime Dangles"
+    ],
+    "rigoberta bandini": [
+      "La Bien Querida",
+      "La Casa Azul",
+      "Delaporte",
+      "Zahara",
+      "Carlos Ares",
+      "Amaia",
+      "Chica Sobresalto",
+      "Travis Birds"
+    ],
+    "robbie williams": [
+      "The Corrs",
+      "Texas",
+      "Seal",
+      "Bryan Adams",
+      "Natalie Imbruglia",
+      "Elton John",
+      "Keane",
+      "Rod Stewart"
+    ],
+    "romy": [
+      "TSHA",
+      "Confidence Man",
+      "Disclosure",
+      "SG Lewis",
+      "Fred again..",
+      "Jamie xx",
+      "Alison Goldfrapp",
+      "DJ Seinfeld"
+    ],
+    "rosalia": [
+      "J Balvin",
+      "Ptazeta",
+      "Tokischa",
+      "Nathy Peluso",
+      "Bad Bunny",
+      "KAROL G",
+      "Becky G",
+      "Ozuna"
+    ],
+    "royal blood": [
+      "Foo Fighters",
+      "Nothing But Thieves",
+      "Queens of the Stone Age",
+      "Kasabian",
+      "Bleeker",
+      "Black Pistol Fire",
+      "Highly Suspect",
+      "The Last Internationale"
+    ],
+    "royksopp": [
+      "Moby",
+      "GusGus",
+      "Apparat",
+      "Scratch Massive",
+      "Agoria",
+      "The Chemical Brothers",
+      "Moderat",
+      "Oliver Koletzki"
+    ],
+    "rozalen": [
+      "Vanesa Martín",
+      "Dani Martin",
+      "Travis Birds",
+      "Andrés Suárez",
+      "Amaral",
+      "Marwán",
+      "Estopa",
+      "Sofia Ellar"
+    ],
+    "rudimental": [
+      "Sigma",
+      "Becky Hill",
+      "Clean Bandit",
+      "John Newman",
+      "Sigala",
+      "Calvin Harris",
+      "Chase & Status",
+      "Example"
+    ],
+    "rulo y la contrabanda": [
+      "Pereza",
+      "Fito y Fitipaldis",
+      "Leiva",
+      "Despistaos",
+      "M-Clan",
+      "El Canto del Loco",
+      "Loquillo",
+      "La Fuga"
+    ],
+    "sabaton": [
+      "Powerwolf",
+      "HammerFall",
+      "DragonForce",
+      "Bloodbound",
+      "Lordi",
+      "Gloryhammer",
+      "WarKings",
+      "Battle Beast"
+    ],
+    "sabrina carpenter": [
+      "Taylor Swift",
+      "Ariana Grande",
+      "Demi Lovato",
+      "Zara Larsson",
+      "Madison Beer",
+      "Little Mix",
+      "Camila Cabello",
+      "Selena Gomez"
+    ],
+    "sam fender": [
+      "The Lathums",
+      "Blossoms",
+      "The Snuts",
+      "DMA's",
+      "Catfish and the Bottlemen",
+      "The Killers",
+      "Jake Bugg",
+      "Inhaler"
+    ],
+    "sam smith": [
+      "JP Cooper",
+      "Charlie Puth",
+      "Ed Sheeran",
+      "Alessia Cara",
+      "James Arthur",
+      "Jess Glynne",
+      "Shawn Mendes",
+      "Ellie Goulding"
+    ],
+    "sama' abdulhadi": [
+      "Calling Marian",
+      "La Fraicheur",
+      "Marcel Dettmann",
+      "DJ Gigola",
+      "Zaatar",
+      "Adiel",
+      "KAS:ST",
+      "Nina Kraviz"
+    ],
+    "sampha": [
+      "Yebba",
+      "Mereba",
+      "Charlotte Day Wilson",
+      "The Internet",
+      "Moses Sumney",
+      "Childish Gambino",
+      "Q Marsden",
+      "serpentwithfeet"
+    ],
+    "sara landry": [
+      "999999999",
+      "T78",
+      "Charlie Sparks (UK)",
+      "Nico Moreno",
+      "Trym",
+      "The Rocketman",
+      "Mha Iri",
+      "Fatima Hajji"
+    ],
+    "satoshi tomiie": [
+      "Steve Bug",
+      "Ricardo Villalobos",
+      "Octave One",
+      "Kink",
+      "Steffi",
+      "Traumer",
+      "Aril Brikha",
+      "Deetron"
+    ],
+    "sen senra": [
+      "C. Tangana",
+      "Cupido",
+      "Ralphie Choo",
+      "Marc Segui",
+      "Rusowsky",
+      "Alizzz",
+      "Jimena Amarillo",
+      "ODDLIQUOR"
+    ],
+    "sepultura": [
+      "Slayer",
+      "Pantera",
+      "Soulfly",
+      "Cavalera Conspiracy",
+      "Machine Head",
+      "Anthrax",
+      "Fear Factory",
+      "Kreator"
+    ],
+    "sevdaliza": [
+      "FKA twigs",
+      "Kilo Kish",
+      "Abra",
+      "Empress Of",
+      "Tei Shi",
+      "Tsar B",
+      "Arca",
+      "Lafawndah"
+    ],
+    "sex pistols": [
+      "Ramones",
+      "The Clash",
+      "The Toy Dolls",
+      "Joey Ramone",
+      "Iggy & the Stooges",
+      "Dead Kennedys",
+      "Sid Vicious",
+      "The Damned"
+    ],
+    "sfdk": [
+      "Toteking",
+      "Violadores del Verso",
+      "Rapsusklei",
+      "Sho-Hai",
+      "R de Rumba",
+      "Falsalarma",
+      "Xhelazz",
+      "Sharif"
+    ],
+    "shame": [
+      "The Murder Capital",
+      "Squid",
+      "IDLES",
+      "Courting",
+      "Viagra Boys",
+      "Mad Foxes",
+      "LIFE",
+      "Egyptian Blue"
+    ],
+    "sheryl crow": [
+      "Bruce Springsteen",
+      "Alanis Morissette",
+      "Melissa Etheridge",
+      "Chris Isaak",
+      "Bryan Adams",
+      "Hootie & the Blowfish",
+      "Natalie Merchant",
+      "Sting"
+    ],
+    "shygirl": [
+      "SOPHIE",
+      "Arca",
+      "Eartheater",
+      "Cecile Believe",
+      "Coucou Chloe",
+      "Kelela",
+      "Sega Bodega",
+      "Cobrah"
+    ],
+    "ska-p": [
+      "The Locos",
+      "Skalariak",
+      "Los Calzones",
+      "La Ska Brass",
+      "Juantxo Skalari & La Rude Band",
+      "Trashtucada",
+      "Skaparapid",
+      "La Pegatina"
+    ],
+    "skepta": [
+      "Giggs",
+      "AJ Tracey",
+      "JME",
+      "Ghetts",
+      "Headie One",
+      "Dave",
+      "Stormzy",
+      "Avelino"
+    ],
+    "skindred": [
+      "DOPE",
+      "KoЯn",
+      "Drowning Pool",
+      "Nonpoint",
+      "SOiL",
+      "Serj Tankian",
+      "Limp Bizkit",
+      "Marilyn Manson"
+    ],
+    "skrillex": [
+      "Knife Party",
+      "Flux Pavilion",
+      "Dillon Francis",
+      "Borgore",
+      "Jack Ü",
+      "Zeds dead",
+      "Zomboy",
+      "RL Grime"
+    ],
+    "sleaford mods": [
+      "Fat White Family",
+      "Yard Act",
+      "BIG SPECIAL",
+      "Warmduscher",
+      "Billy Nomates",
+      "Little Barrie",
+      "Hotel Lux",
+      "Mansion's Cellar"
+    ],
+    "slift": [
+      "All Them Witches",
+      "Earth Tongue",
+      "Pigs Pigs Pigs Pigs Pigs Pigs Pigs",
+      "Uncle Acid & The Deadbeats",
+      "Elder",
+      "Mother's Cake",
+      "Dead Meadow",
+      "Karkara"
+    ],
+    "slipknot": [
+      "KoЯn",
+      "Drowning Pool",
+      "Avenged Sevenfold",
+      "Mudvayne",
+      "Disturbed",
+      "Stone Sour",
+      "System of a Down",
+      "DOPE"
+    ],
+    "slowdive": [
+      "Lush",
+      "my bloody valentine",
+      "Cocteau Twins",
+      "Tamaryn",
+      "Beach House",
+      "The Radio Dept.",
+      "Airiel",
+      "Blonde Redhead"
+    ],
+    "smashing pumpkins": [
+      "Foo Fighters",
+      "Placebo",
+      "Pearl Jam",
+      "Garbage",
+      "Jane's Addiction",
+      "Nirvana",
+      "Nada Surf",
+      "Pixies"
+    ],
+    "snapped ankles": [
+      "Crack Cloud",
+      "Squid",
+      "The Cool Greenhouse",
+      "Guadal Tejaz",
+      "J.C. Satàn",
+      "Warmduscher",
+      "GHOSTWOMAN",
+      "Bambara"
+    ],
+    "social distortion": [
+      "Bad Religion",
+      "NOFX",
+      "Rancid",
+      "Pennywise",
+      "Gluecifer",
+      "Supersuckers",
+      "Ramones",
+      "Anti-Flag"
+    ],
+    "solomun": [
+      "Maceo Plex",
+      "Super Flu",
+      "Kölsch",
+      "HOSH",
+      "Booka Shade",
+      "Oxia",
+      "Andhim",
+      "Hot Since 82"
+    ],
+    "sonic boom": [
+      "The Brian Jonestown Massacre",
+      "Spacemen 3",
+      "The Clean",
+      "The Fall",
+      "Deerhunter",
+      "Women",
+      "Life Without Buildings",
+      "The Bats"
+    ],
+    "soziedad alkoholika": [
+      "La Polla Records",
+      "Kop",
+      "Kaotiko",
+      "Kaos Urbano",
+      "Non Servium",
+      "Gatillazo",
+      "Hamlet",
+      "Cicatriz"
+    ],
+    "speedy j": [
+      "Kenny Larkin",
+      "Plastikman",
+      "Underworld",
+      "F.U.S.E.",
+      "Orbital",
+      "LFO",
+      "Carl Craig",
+      "Drexciya"
+    ],
+    "squarepusher": [
+      "Aphex Twin",
+      "µ-Ziq",
+      "Autechre",
+      "Plaid",
+      "Mouse on Mars",
+      "Burial",
+      "Luke Vibert",
+      "Amon Tobin"
+    ],
+    "steve aoki": [
+      "R3HAB",
+      "Afrojack",
+      "Nicky Romero",
+      "Deorro",
+      "Tiësto",
+      "Dimitri Vegas & Like Mike",
+      "Hardwell",
+      "Armin van Buuren"
+    ],
+    "stromae": [
+      "Eddy de Pretto",
+      "Angèle",
+      "Grand Corps Malade",
+      "Fréro Delavega",
+      "BB Brunes",
+      "Hoshi",
+      "Camélia Jordana",
+      "MIKA"
+    ],
+    "su ta gar": [
+      "Ken Zazpi",
+      "Betagarri",
+      "Hertzainak",
+      "Gatibu",
+      "Urtz",
+      "Berri Txarrak",
+      "Exkixu",
+      "EH Sukarra"
+    ],
+    "suede": [
+      "Manic Street Preachers",
+      "Pulp",
+      "Morrissey",
+      "The Charlatans",
+      "James",
+      "Johnny Marr",
+      "The Verve",
+      "Echobelly"
+    ],
+    "sugar": [
+      "Sebadoh",
+      "The Posies",
+      "Ned's Atomic Dustbin",
+      "The Lemonheads",
+      "Magnapop",
+      "Buffalo Tom",
+      "Elastica",
+      "The Jesus and Mary Chain"
+    ],
+    "sum 41": [
+      "blink-182",
+      "Green Day",
+      "Good Charlotte",
+      "The Offspring",
+      "Billy Talent",
+      "Rise Against",
+      "Zebrahead",
+      "American Hi-Fi"
+    ],
+    "sune": [
+      "Dupla",
+      "BULEGO",
+      "En Tol Sarmiento",
+      "Janus Lester",
+      "Modus Operandi",
+      "ZETAK",
+      "TATTA",
+      "Esne Beltza"
+    ],
+    "superchunk": [
+      "Guided by Voices",
+      "The Lemonheads",
+      "Sebadoh",
+      "Built to Spill",
+      "Archers of Loaf",
+      "Dinosaur Jr.",
+      "Bob Mould",
+      "Sugar"
+    ],
+    "supergrass": [
+      "The Dandy Warhols",
+      "Blur",
+      "Kula Shaker",
+      "Pixies",
+      "Gomez",
+      "Pulp",
+      "Super Furry Animals",
+      "The Libertines"
+    ],
+    "surgeon": [
+      "Robert Hood",
+      "Planetary Assault Systems",
+      "Luke Slater",
+      "Jeff Mills",
+      "Ben Klock",
+      "Sterac",
+      "James Ruskin",
+      "DVS1"
+    ],
+    "suzi quatro": [
+      "Status Quo",
+      "Sweet",
+      "Slade",
+      "Electric Light Orchestra",
+      "The Who",
+      "The Hollies",
+      "The J. Geils Band",
+      "Cheap Trick"
+    ],
+    "swedish house mafia": [
+      "Tiësto",
+      "Calvin Harris",
+      "Avicii",
+      "Steve Angello",
+      "Benny Benassi",
+      "Diplo",
+      "Deadmau5",
+      "Axwell"
+    ],
+    "sza": [
+      "Jhené Aiko",
+      "Miguel",
+      "Doja Cat",
+      "Summer Walker",
+      "Kali Uchis",
+      "Mariah the Scientist",
+      "Kehlani",
+      "Brent Faiyaz"
+    ],
+    "talco": [
+      "Los Fastidios",
+      "Bongo Botrako",
+      "The Locos",
+      "Sustraia",
+      "ALADEMOSKA",
+      "Obrint Pas",
+      "La Pegatina",
+      "Redska"
+    ],
+    "tale of us": [
+      "Stephan Bodzin",
+      "Marc Romboy",
+      "Booka Shade",
+      "Adana Twins",
+      "Solee",
+      "Matador",
+      "Recondite",
+      "Maceo Plex"
+    ],
+    "tame impala": [
+      "Gorillaz",
+      "MGMT",
+      "Unknown Mortal Orchestra",
+      "Mac Demarco",
+      "The Voidz",
+      "STRFKR",
+      "Metronomy",
+      "Foals"
+    ],
+    "tanxugueiras": [
+      "Rodrigo Cuevas",
+      "Fillas de Cassandra",
+      "Rigoberta Bandini",
+      "Mondra",
+      "La Mare",
+      "De Ninghures",
+      "Ladilla Rusa",
+      "La Plazuela"
+    ],
+    "texas": [
+      "Sting",
+      "Robbie Williams",
+      "The Corrs",
+      "U2",
+      "Lenny Kravitz",
+      "Simple Minds",
+      "Eurythmics",
+      "Cock Robin"
+    ],
+    "the 1975": [
+      "Bleachers",
+      "Holly Humberstone",
+      "Maggie Rogers",
+      "HAIM",
+      "Role Model",
+      "The Japanese House",
+      "Oh Wonder",
+      "Lorde"
+    ],
+    "the black dog": [
+      "Autechre",
+      "Monolake",
+      "Plaid",
+      "µ-Ziq",
+      "Skee Mask",
+      "GAS",
+      "The Future Sound of London",
+      "Burial"
+    ],
+    "the black keys": [
+      "The Raconteurs",
+      "Jack White",
+      "The White Stripes",
+      "Spoon",
+      "Queens of the Stone Age",
+      "Kasabian",
+      "Black Rebel Motorcycle Club",
+      "DeWolff"
+    ],
+    "the blaze": [
+      "Kid Francescoli",
+      "French 79",
+      "Agoria",
+      "Enfant Sauvage",
+      "Fakear",
+      "Les Gordon",
+      "Møme",
+      "Thylacine"
+    ],
+    "the blessed madonna": [
+      "Peggy Gou",
+      "Joy Anonymous",
+      "Barry Can’t Swim",
+      "Aluna",
+      "Jayda G",
+      "LP Giobbi",
+      "Anish Kumar",
+      "TSHA"
+    ],
+    "the brian jonestown massacre": [
+      "Tess Parks",
+      "The Warlocks",
+      "The Black Angels",
+      "Psychic Ills",
+      "Wooden Shjips",
+      "Moon Duo",
+      "The Dandy Warhols",
+      "The Dolly Rocker Movement"
+    ],
+    "the chemical brothers": [
+      "Fatboy Slim",
+      "Moby",
+      "Underworld",
+      "Röyksopp",
+      "Digitalism",
+      "Soulwax",
+      "Felix da Housecat",
+      "Simian Mobile Disco"
+    ],
+    "the cure": [
+      "Joy Division",
+      "New Order",
+      "Depeche Mode",
+      "Echo and the Bunnymen",
+      "Siouxsie and The Banshees",
+      "The Smiths",
+      "Morrissey",
+      "Simple Minds"
+    ],
+    "the damned": [
+      "Buzzcocks",
+      "Killing Joke",
+      "New Model Army",
+      "Siouxsie and The Banshees",
+      "Stiff Little Fingers",
+      "The Undertones",
+      "The Ruts",
+      "Public Image Limited"
+    ],
+    "the driver era": [
+      "Claire Rosinkranz",
+      "Alfie Jukes",
+      "Role Model",
+      "Ruel",
+      "Luke Hemmings",
+      "Beach Weather",
+      "Arthur Hill",
+      "Aidan Bissett"
+    ],
+    "the flaming lips": [
+      "Yo La Tengo",
+      "Grandaddy",
+      "The Walkmen",
+      "My Morning Jacket",
+      "Spiritualized",
+      "Spoon",
+      "The Raveonettes",
+      "Sparklehorse"
+    ],
+    "the get up kids": [
+      "Piebald",
+      "Saves the Day",
+      "Jimmy Eat World",
+      "The Promise Ring",
+      "Alkaline Trio",
+      "Texas Is The Reason",
+      "Cursive",
+      "Further Seems Forever"
+    ],
+    "the hives": [
+      "Eagles of Death Metal",
+      "The White Stripes",
+      "The Vines",
+      "Jack White",
+      "Queens of the Stone Age",
+      "Skunk Anansie",
+      "Jet",
+      "The Subways"
+    ],
+    "the jesus and mary chain": [
+      "Ride",
+      "The Wedding Present",
+      "Throwing Muses",
+      "Morrissey",
+      "The House of Love",
+      "Pixies",
+      "The The",
+      "New Order"
+    ],
+    "the killers": [
+      "Kings of Leon",
+      "Travis",
+      "Snow Patrol",
+      "Stereophonics",
+      "Oasis",
+      "Keane",
+      "Weezer",
+      "Jet"
+    ],
+    "the lemon twigs": [
+      "Courtney Barnett",
+      "Kurt Vile",
+      "Alex Cameron",
+      "The Coral",
+      "Kevin Morby",
+      "Temples",
+      "Beck",
+      "Widowspeak"
+    ],
+    "the national": [
+      "Sharon Van Etten",
+      "Band of Horses",
+      "Arcade Fire",
+      "Belle and Sebastian",
+      "Okkervil River",
+      "Joseph Arthur",
+      "Elbow",
+      "The War On Drugs"
+    ],
+    "the offspring": [
+      "Green Day",
+      "Sum 41",
+      "Bad Religion",
+      "blink-182",
+      "Foo Fighters",
+      "Billy Talent",
+      "Rise Against",
+      "Linkin Park"
+    ],
+    "the orb": [
+      "The Future Sound of London",
+      "Underworld",
+      "Orbital",
+      "Plaid",
+      "Leftfield",
+      "Autechre",
+      "LFO",
+      "Four Tet"
+    ],
+    "the prodigy": [
+      "Fatboy Slim",
+      "Pendulum",
+      "The Chemical Brothers",
+      "The Crystal Method",
+      "Moby",
+      "The Qemists",
+      "Apollo 440",
+      "Basement Jaxx"
+    ],
+    "the smashing pumpkins": [
+      "Foo Fighters",
+      "Placebo",
+      "Pearl Jam",
+      "Garbage",
+      "Jane's Addiction",
+      "Nirvana",
+      "Nada Surf",
+      "Pixies"
+    ],
+    "the strokes": [
+      "Arctic Monkeys",
+      "The Voidz",
+      "Interpol",
+      "Cage The Elephant",
+      "Tame Impala",
+      "Gorillaz",
+      "Fontaines D.C.",
+      "The Last Shadow Puppets"
+    ],
+    "the tyets": [
+      "Figa Flawas",
+      "La Fúmiga",
+      "Buhos",
+      "Els Catarres",
+      "Doctor Prats",
+      "Lildami",
+      "OQUES GRASSES",
+      "Stay Homas"
+    ],
+    "the vaccines": [
+      "The Kooks",
+      "The Maccabees",
+      "Circa Waves",
+      "The Wombats",
+      "Albert Hammond Jr.",
+      "Mystery Jets",
+      "We Are Scientists",
+      "Miles Kane"
+    ],
+    "the war on drugs": [
+      "The National",
+      "Kurt Vile",
+      "Future Islands",
+      "Wilco",
+      "My Morning Jacket",
+      "Ryan Adams",
+      "Spoon",
+      "Elbow"
+    ],
+    "the xx": [
+      "alt-J",
+      "Moby",
+      "Röyksopp",
+      "M83",
+      "Foals",
+      "Metronomy",
+      "Télépopmusik",
+      "Hot Chip"
+    ],
+    "tiesto": [
+      "Armin van Buuren",
+      "David Guetta",
+      "Afrojack",
+      "Steve Aoki",
+      "Nicky Romero",
+      "R3HAB",
+      "Sander van doorn",
+      "Calvin Harris"
+    ],
+    "tiga": [
+      "Green Velvet",
+      "Hot Since 82",
+      "Catz 'n Dogz",
+      "CAMELPHAT",
+      "Loco Dice",
+      "Jamie Jones",
+      "Patrick Topping",
+      "Mark Knight"
+    ],
+    "till lindemann": [
+      "Lindemann",
+      "Rammstein",
+      "Eisbrecher",
+      "Emigrate",
+      "OOMPH!",
+      "Heldmaschine",
+      "Völkerball",
+      "Hanzel und Gretyl"
+    ],
+    "triangulo de amor bizarro": [
+      "Rufus T. Firefly",
+      "Los Planetas",
+      "Los Punsetes",
+      "Nacho Vegas",
+      "Alcalá Norte",
+      "El Columpio Asesino",
+      "La Plata",
+      "Mujeres"
+    ],
+    "trivium": [
+      "Killswitch Engage",
+      "Machine Head",
+      "In Flames",
+      "Parkway Drive",
+      "DevilDriver",
+      "All That Remains",
+      "Soilwork",
+      "Lost Society"
+    ],
+    "tropical fuck storm": [
+      "Viagra Boys",
+      "Thee Oh Sees",
+      "Squid",
+      "shame",
+      "Ty Segall",
+      "IDLES",
+      "black midi",
+      "The Murder Capital"
+    ],
+    "troye sivan": [
+      "Tove Lo",
+      "Charli xcx",
+      "Carly Rae Jepsen",
+      "Raye",
+      "Rachel Chinouriri",
+      "flowerovlove",
+      "Sabrina Carpenter",
+      "Madison Beer"
+    ],
+    "trueno": [
+      "Milo j",
+      "Bizarrap",
+      "DUKI",
+      "Nicki Nicole",
+      "LIT killah",
+      "Paulo Londra",
+      "Bhavi",
+      "KHEA"
+    ],
+    "turbonegro": [
+      "Gluecifer",
+      "The Hellacopters",
+      "Supersuckers",
+      "Danko Jones",
+      "Backyard Babies",
+      "Nashville Pussy",
+      "Zeke",
+      "Imperial State Electric"
+    ],
+    "turnstile": [
+      "Ecca Vandal",
+      "Violet Grohl",
+      "The Linda Lindas",
+      "Man/Woman/Chainsaw",
+      "King Gizzard & The Lizard Wizard",
+      "Fat Dog",
+      "Wet Leg",
+      "Chalk"
+    ],
+    "twenty one pilots": [
+      "Bastille",
+      "Imagine Dragons",
+      "AWOLNATION",
+      "X Ambassadors",
+      "The FAIM",
+      "YUNGBLUD",
+      "Barns Courtney",
+      "Måneskin"
+    ],
+    "ty segall": [
+      "Thee Oh Sees",
+      "Black Lips",
+      "GHOSTWOMAN",
+      "L.A. WITCH",
+      "Meatbodies",
+      "The Brian Jonestown Massacre",
+      "Holy Wave",
+      "WHITE FENCE"
+    ],
+    "underground resistance": [
+      "Drexciya",
+      "Derrick May",
+      "Kenny Larkin",
+      "Robert Hood",
+      "Luke Slater",
+      "Dopplereffekt",
+      "Juan Atkins",
+      "Plastikman"
+    ],
+    "underworld": [
+      "Orbital",
+      "The Chemical Brothers",
+      "Leftfield",
+      "GusGus",
+      "The Orb",
+      "Röyksopp",
+      "Fluke",
+      "Daniel Avery"
+    ],
+    "unknown mortal orchestra": [
+      "Toro Y Moi",
+      "Tops",
+      "Drugdealer",
+      "Foxygen",
+      "Babe Rainbow",
+      "Ariel Pink",
+      "Real Estate",
+      "STRFKR"
+    ],
+    "vampire weekend": [
+      "Bombay Bicycle Club",
+      "MGMT",
+      "The Shins",
+      "Arcade Fire",
+      "Portugal. The Man",
+      "Spoon",
+      "Phoenix",
+      "Future Islands"
+    ],
+    "vetusta morla": [
+      "Love Of Lesbian",
+      "IZAL",
+      "Ivan Ferreiro",
+      "Viva Suecia",
+      "Supersubmarina",
+      "Arde Bogotá",
+      "Dorian",
+      "Lori Meyers"
+    ],
+    "viagra boys": [
+      "IDLES",
+      "Thee Oh Sees",
+      "shame",
+      "Tropical Fuck Storm",
+      "The Murder Capital",
+      "DITZ",
+      "Squid",
+      "Sprints"
+    ],
+    "vince staples": [
+      "Denzel Curry",
+      "JID",
+      "IDK",
+      "Isaiah Rashad",
+      "Ab-Soul",
+      "Saba",
+      "Joey Bada$$",
+      "BROCKHAMPTON"
+    ],
+    "vitalic": [
+      "Etienne de Crécy",
+      "Arnaud Rebotini",
+      "Scratch Massive",
+      "Birdy Nam Nam",
+      "John Lord Fonda",
+      "Nasser",
+      "Agoria",
+      "The Chemical Brothers"
+    ],
+    "viva suecia": [
+      "Shinova",
+      "Miss Caffeina",
+      "Supersubmarina",
+      "Siloé",
+      "Sidonie",
+      "IZAL",
+      "Second",
+      "Lori Meyers"
+    ],
+    "vulk": [
+      "EZEZEZ",
+      "Belako",
+      "Willis Drummond",
+      "Lukiek",
+      "Nakar",
+      "Tatxers",
+      "Ezpalak",
+      "Borla"
+    ],
+    "weezer": [
+      "The Killers",
+      "The Smashing Pumpkins",
+      "Foo Fighters",
+      "Green Day",
+      "Ash",
+      "OK Go",
+      "Silversun Pickups",
+      "Smash Mouth"
+    ],
+    "wilco": [
+      "Belle and Sebastian",
+      "Yo La Tengo",
+      "Father John Misty",
+      "My Morning Jacket",
+      "Midlake",
+      "Sparklehorse",
+      "The National",
+      "Sharon Van Etten"
+    ],
+    "willis drummond": [
+      "Berri Txarrak",
+      "Itoiz",
+      "Ezpalak",
+      "Zea Mays",
+      "Izaki Gardenak",
+      "Baldin Bada",
+      "Negu Gorriak",
+      "Su Ta Gar"
+    ],
+    "wolf alice": [
+      "Wet Leg",
+      "Cmat",
+      "Soccer Mommy",
+      "The Last Dinner Party",
+      "Metric",
+      "St. Vincent",
+      "Lucy Dacus",
+      "HAIM"
+    ],
+    "wu-tang clan": [
+      "Ol' Dirty Bastard",
+      "Ghostface Killah",
+      "RZA",
+      "Method Man",
+      "Gza",
+      "Raekwon",
+      "KRS-One",
+      "Gang Starr"
+    ],
+    "xoel lopez": [
+      "Zahara",
+      "Vetusta Morla",
+      "Sidonie",
+      "Depedro",
+      "Viva Suecia",
+      "IZAL",
+      "Ivan Ferreiro",
+      "Lori Meyers"
+    ],
+    "yandel": [
+      "Wisin",
+      "J Alvarez",
+      "Farruko",
+      "Wisin & Yandel",
+      "Tito El Bambino",
+      "Zion & Lennox",
+      "De La Ghetto",
+      "Nicky Jam"
+    ],
+    "zaho de sagazan": [
+      "Clara Ysé",
+      "Coline Rio",
+      "LUCKY LOVE",
+      "Pomme",
+      "Juliette Armanet",
+      "Waxx",
+      "Tim Dup",
+      "Clara Luciani"
+    ],
+    "zetak": [
+      "Gatibu",
+      "Nøgen",
+      "Zea Mays",
+      "Ken Zazpi",
+      "Esne Beltza",
+      "Dupla",
+      "BULEGO",
+      "Janus Lester"
+    ],
+    "zoo": [
+      "Txarango",
+      "La Raíz",
+      "OQUES GRASSES",
+      "El Diluvi",
+      "La Regadera",
+      "La Fúmiga",
+      "Aspencat",
+      "Els Catarres"
     ]
   }
 }

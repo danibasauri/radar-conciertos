@@ -13,45 +13,63 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { navigateToRadar } from '../navigation/AppNavigator';
 import {
   findCalibrationCandidates,
   haversineDistanceKm,
+  normalizeArtistGraphKey,
   normalizeTag,
   parseExplicitDislikedTags,
 } from '../scoring';
 import { useAppState } from '../state/AppStateContext';
+import { useAudioPreviewActions } from '../state/AudioPreviewContext';
 import { buildScoringContext } from '../state/selectors';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
   Artist,
   ArtistStatus,
-  OnboardingProfile,
   TunerBatch,
+  TunerLaunchMode,
   TunerLiveIntentSignal,
   TunerMode,
   TunerRoundSummary,
   TunerSuggestion,
 } from '../types';
-import {
-  getLocalArtistSuggestions,
-  getLocalDislikedSuggestions,
-  getLocalFestivalSuggestions,
-  mergeSuggestions,
-  searchRemoteArtists,
-} from '../utils/autocomplete';
 import { confirmAction } from '../utils/confirm';
+import {
+  buildFinalVerificationRound,
+  buildUpcomingEventsByArtistKey,
+  findLocalAffinityCandidates,
+  getArtistEventsSummary,
+  getAvailableOnboardingFestivals,
+  pickRelevantArtistsForFestival,
+  suggestOppositeFestivals,
+  type FestivalArtistCandidate,
+  type FinalVerificationRoundResult,
+  type OnboardingFestivalSummary,
+} from '../utils/festivalOnboarding';
 import { getTodayDateKey } from '../utils/format';
-import { useAudioPreviewActions } from '../state/AudioPreviewContext';
 import {
   ArtistPreviewButton,
   ArtistPreviewInlineBar,
 } from './ArtistPreviewControls';
+import {
+  ArtistQuickActions,
+  type ToggleableArtistStatus,
+} from './ArtistQuickActions';
 import { ArtistStatusBar } from './ArtistStatusBar';
+import { MilestoneToast } from './MilestoneToast';
 
-type TunerPhase = 'seeds' | 'rounds';
+type TunerPhase = 'onboarding' | 'rounds';
+type OnboardingStage =
+  | 'pick_liked'
+  | 'rate_liked'
+  | 'pick_opposite'
+  | 'rate_opposite'
+  | 'final_check';
 
 interface TunerModeOption {
-  id: TunerMode;
+  id: TunerLaunchMode;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
@@ -80,130 +98,19 @@ const TUNER_MODE_OPTIONS: TunerModeOption[] = [
     color: COLORS.muted,
     softBg: COLORS.mutedSoft,
   },
+  {
+    id: 'festivals',
+    label: 'Festis',
+    icon: 'musical-notes-outline',
+    color: COLORS.going,
+    softBg: COLORS.goingSoft,
+  },
 ];
 
 const TARGET_BATCH_SIZE = 6;
 const MIN_INSTANT_CATALOG_BATCH = 3;
-type SeedFieldKey =
-  | 'favoriteArtists'
-  | 'favoriteFestivals'
-  | 'dreamConcert'
-  | 'dislikedStyles';
-
-type SeedStepConfig =
-  | {
-      kind: 'inputs';
-      field: SeedFieldKey;
-      title: string;
-      autocompleteKind: 'artist' | 'festival' | 'disliked';
-      placeholders: [string, string, string, string, string, string];
-    }
-  | {
-      kind: 'vibes';
-      id: 'vibes';
-      title: string;
-    };
-
-const SLOTS_PER_QUESTION = 6;
-const SLOT_ROWS: [number, number][] = [
-  [0, 1],
-  [2, 3],
-  [4, 5],
-];
-
-const SEED_STEPS: SeedStepConfig[] = [
-  {
-    kind: 'inputs',
-    field: 'favoriteArtists',
-    title: '¿Qué artistas no te perderías en directo?',
-    autocompleteKind: 'artist',
-    placeholders: [
-      'Ej: Radiohead',
-      'Ej: Bicep',
-      'Ej: Arctic Monkeys',
-      'Ej: Rosalía',
-      'Ej: Fontaines D.C.',
-      'Ej: Four Tet',
-    ],
-  },
-  {
-    kind: 'inputs',
-    field: 'favoriteFestivals',
-    title: '¿Qué festivales suelen tener carteles que te encajan?',
-    autocompleteKind: 'festival',
-    placeholders: [
-      'Ej: Primavera Sound',
-      'Ej: Bilbao BBK Live',
-      'Ej: Sónar',
-      'Ej: Azkena Rock',
-      'Ej: Dekmantel',
-      'Ej: CanelaParty',
-    ],
-  },
-  {
-    kind: 'inputs',
-    field: 'dreamConcert',
-    title: '¿A qué conciertos viajarías o te encantaría ir?',
-    autocompleteKind: 'artist',
-    placeholders: [
-      'Ej: Fred again.. en Londres',
-      'Ej: Tame Impala',
-      'Ej: Daft Punk',
-      'Ej: LCD Soundsystem',
-      'Ej: Oasis en Wembley',
-      'Ej: Massive Attack',
-    ],
-  },
-  {
-    kind: 'inputs',
-    field: 'dislikedStyles',
-    title: '¿Algo que NO quieras ver ni en pintura?',
-    autocompleteKind: 'disliked',
-    placeholders: [
-      'Ej: Reggaeton comercial',
-      'Ej: Metal extremo',
-      'Ej: Tributos',
-      'Ej: Pop comercial',
-      'Ej: Hard techno',
-      'Ej: Trap mainstream',
-    ],
-  },
-  {
-    kind: 'vibes',
-    id: 'vibes',
-    title: '¿Quieres marcar alguna escena rápida?',
-  },
-];
-
-type SeedSlotsState = Record<SeedFieldKey, string[]>;
-
-function stringToSlots(raw: string): string[] {
-  const parts = raw
-    .split(/[,;\n]+/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .slice(0, SLOTS_PER_QUESTION);
-  while (parts.length < SLOTS_PER_QUESTION) {
-    parts.push('');
-  }
-  return parts;
-}
-
-function slotsToString(slots: string[]): string {
-  return slots
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .join(', ');
-}
-
-function profileToSlots(profile: OnboardingProfile): SeedSlotsState {
-  return {
-    favoriteArtists: stringToSlots(profile.favoriteArtists),
-    favoriteFestivals: stringToSlots(profile.favoriteFestivals),
-    dreamConcert: stringToSlots(profile.dreamConcert),
-    dislikedStyles: stringToSlots(profile.dislikedStyles),
-  };
-}
+const FESTIVAL_INITIAL_ARTISTS = 16;
+const FESTIVAL_MORE_STEP = 12;
 
 function normalizeName(name: string): string {
   return name
@@ -215,23 +122,15 @@ function normalizeName(name: string): string {
 
 function resolveLiveArtist(
   artistsById: Record<string, Artist>,
-  artistsByNormName: Map<string, Artist>,
+  artistIdByNormName: Map<string, string>,
   fallback: Artist
 ): Artist {
   if (artistsById[fallback.id]) {
     return artistsById[fallback.id];
   }
   const target = normalizeName(fallback.name);
-  return (target ? artistsByNormName.get(target) : undefined) ?? fallback;
-}
-
-function hasPositiveSeedInput(profile: OnboardingProfile): boolean {
-  return Boolean(
-    profile.favoriteArtists.trim() ||
-      profile.favoriteFestivals.trim() ||
-      profile.dreamConcert.trim() ||
-      profile.selectedVibes.length > 0
-  );
+  const mappedId = target ? artistIdByNormName.get(target) : undefined;
+  return (mappedId ? artistsById[mappedId] : undefined) ?? fallback;
 }
 
 /**
@@ -260,175 +159,240 @@ const TunerModalContent: React.FC = () => {
   const { stop: stopAudioPreview } = useAudioPreviewActions();
 
   const [phase, setPhase] = useState<TunerPhase>(() =>
-    state.onboardingCompleted ? 'rounds' : 'seeds'
+    state.onboardingCompleted ? 'rounds' : 'onboarding'
   );
-  const [mode, setMode] = useState<TunerMode>(
+  const [onboardingStage, setOnboardingStage] =
+    useState<OnboardingStage>('pick_liked');
+
+  // Shared festival explorer state (used both in onboarding & in `rounds` -> `festivals` tab)
+  const [festivalQuery, setFestivalQuery] = useState('');
+  const [activeFestivalId, setActiveFestivalId] = useState<string | null>(null);
+  const [activeFestivalCandidates, setActiveFestivalCandidates] = useState<
+    FestivalArtistCandidate[]
+  >([]);
+  const [exploredLikedFestivalIds, setExploredLikedFestivalIds] = useState<
+    string[]
+  >([]);
+  const [exploredOppositeFestivalIds, setExploredOppositeFestivalIds] =
+    useState<string[]>([]);
+  const [finalCheckData, setFinalCheckData] =
+    useState<FinalVerificationRoundResult | null>(null);
+  const [computingFinalCheck, setComputingFinalCheck] = useState(false);
+  const [expandedEventsArtistId, setExpandedEventsArtistId] = useState<
+    string | null
+  >(null);
+  const [hideRatedInFestivalMode, setHideRatedInFestivalMode] = useState(false);
+
+  // Rounds calibration state
+  const [mode, setMode] = useState<TunerLaunchMode>(
     () => state.tunerInitialMode ?? 'affinity'
   );
-  const [modeRoundIndex, setModeRoundIndex] = useState<Record<'mixed' | 'noise', number>>({
+  const [modeRoundIndex, setModeRoundIndex] = useState<
+    Record<'mixed' | 'noise', number>
+  >({
     mixed: 0,
     noise: 0,
   });
-  const [stepIndex, setStepIndex] = useState(0);
-  const [slotsByField, setSlotsByField] = useState<SeedSlotsState>(() =>
-    profileToSlots(state.onboardingProfile)
-  );
-  const [focusedSlotIndex, setFocusedSlotIndex] = useState<number | null>(null);
-  const [autocompleteItems, setAutocompleteItems] = useState<string[]>([]);
-
   const [batch, setBatch] = useState<TunerBatch | null>(null);
   const [loadingBatch, setLoadingBatch] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [normalizedToastCount, setNormalizedToastCount] = useState(0);
 
-  const sessionSuggestedNamesByModeRef = useRef<Record<TunerMode, Set<string>>>({
-    affinity: new Set(),
-    mixed: new Set(),
-    noise: new Set(),
-  });
+  const sessionSuggestedNamesByModeRef = useRef<Record<TunerMode, Set<string>>>(
+    {
+      affinity: new Set(),
+      mixed: new Set(),
+      noise: new Set(),
+    }
+  );
   const lastRoundSummaryByModeRef = useRef<
     Partial<Record<TunerMode, TunerRoundSummary>>
   >({});
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
-  const inputRefs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>([]);
-  const pendingProfileRef = useRef<OnboardingProfile | null>(null);
-  const profileSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
 
   const totalRounds = adapters.tunerProvider.getTotalRounds();
   const isUnlimited = totalRounds === null;
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
   const activeRoundIndex =
-    mode === 'affinity' ? state.tunerRoundIndex : modeRoundIndex[mode];
-  const currentStep = SEED_STEPS[stepIndex];
-  const currentSlots =
-    currentStep.kind === 'inputs' ? slotsByField[currentStep.field] : [];
+    mode === 'affinity'
+      ? state.tunerRoundIndex
+      : mode === 'mixed' || mode === 'noise'
+      ? modeRoundIndex[mode]
+      : 0;
 
   const explicitDislikedTagSet = useMemo(
     () => parseExplicitDislikedTags(state.onboardingProfile.dislikedStyles),
     [state.onboardingProfile.dislikedStyles]
   );
 
-  // Keep a ref to latest catalog/state so the batch-loader effect reads fresh data
-  // without re-triggering mid-round when the user taps Love/Like/Muted on a card.
-  const latestStateRef = useRef(state);
-  latestStateRef.current = state;
+  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const catalogArtistCount = Object.keys(state.artistsById).length;
 
-  const { artistsByNormName, catalogArtistNames, profileCounts } = useMemo(() => {
-    const byNorm = new Map<string, Artist>();
-    const names: string[] = [];
+  // Build normalized-name -> id lookup ONLY when catalog size changes (never on every like/dislike tap)
+  const artistIdByNormName = useMemo(() => {
+    const byNorm = new Map<string, string>();
+    for (const artist of Object.values(latestStateRef.current.artistsById)) {
+      const norm = normalizeName(artist.name);
+      if (norm && !byNorm.has(norm)) {
+        byNorm.set(norm, artist.id);
+      }
+    }
+    return byNorm;
+  }, [catalogArtistCount, state.feedGeneratedAt]);
+
+  // O(rated) counts from overrides instead of scanning all ~8,000 artists on every tap
+  const profileCounts = useMemo(() => {
     let love = 0;
     let like = 0;
     let muted = 0;
-    for (const artist of Object.values(state.artistsById)) {
-      names.push(artist.name);
-      const norm = normalizeName(artist.name);
-      if (norm && !byNorm.has(norm)) {
-        byNorm.set(norm, artist);
-      }
-      if (artist.status === 'love') love += 1;
-      else if (artist.status === 'like') like += 1;
-      else if (artist.status === 'muted') muted += 1;
+    for (const status of Object.values(state.overrides.artistStatuses)) {
+      if (status === 'love') love += 1;
+      else if (status === 'like') like += 1;
+      else if (status === 'muted') muted += 1;
     }
-    return {
-      artistsByNormName: byNorm,
-      catalogArtistNames: names,
-      profileCounts: { love, like, muted },
-    };
-  }, [state.artistsById]);
+    return { love, like, muted };
+  }, [state.overrides.artistStatuses]);
 
-  const flushPendingProfile = useCallback(() => {
-    if (profileSyncTimerRef.current !== null) {
-      clearTimeout(profileSyncTimerRef.current);
-      profileSyncTimerRef.current = null;
+  const allFestivals = useMemo(
+    () => getAvailableOnboardingFestivals(state.eventsById),
+    [state.eventsById]
+  );
+
+  const upcomingEventsIndex = useMemo(
+    () =>
+      buildUpcomingEventsByArtistKey(
+        state.eventsById,
+        state.venuesById,
+        todayKey
+      ),
+    [state.eventsById, state.venuesById, todayKey]
+  );
+
+  const festivalsById = useMemo(() => {
+    const map = new Map<string, OnboardingFestivalSummary>();
+    for (const f of allFestivals) map.set(f.id, f);
+    return map;
+  }, [allFestivals]);
+
+  const activeFestival = activeFestivalId
+    ? festivalsById.get(activeFestivalId) ?? null
+    : null;
+
+  // Only compute opposite festival contrasts when the opposite picker screen is actually shown
+  const oppositeSuggestions = useMemo(() => {
+    if (phase !== 'onboarding' || onboardingStage !== 'pick_opposite') {
+      return [];
     }
-    const pending = pendingProfileRef.current;
-    if (!pending) return;
-    pendingProfileRef.current = null;
-    setOnboardingProfile(pending);
-  }, [setOnboardingProfile]);
+    return suggestOppositeFestivals({
+      likedFestivalIds: exploredLikedFestivalIds,
+      artistsById: latestStateRef.current.artistsById,
+      allFestivals,
+      limit: 4,
+    });
+  }, [phase, onboardingStage, exploredLikedFestivalIds, allFestivals]);
 
-  // Stop audio preview and flush any pending text edits if modal unmounts
+  const filteredFestivals = useMemo(() => {
+    const q = normalizeName(festivalQuery);
+    if (!q) return allFestivals;
+    return allFestivals.filter(
+      (f) =>
+        normalizeName(f.name).includes(q) ||
+        normalizeName(f.city).includes(q) ||
+        normalizeName(f.sceneLabel).includes(q)
+    );
+  }, [allFestivals, festivalQuery]);
+
+  // Stop audio preview if modal unmounts
   useEffect(() => {
     return () => {
-      flushPendingProfile();
       stopAudioPreview();
     };
-  }, [flushPendingProfile, stopAudioPreview]);
+  }, [stopAudioPreview]);
 
-  // Lightweight live autocomplete for the currently focused slot
-  const activeQuery =
-    phase === 'seeds' &&
-    currentStep.kind === 'inputs' &&
-    focusedSlotIndex !== null
-      ? currentSlots[focusedSlotIndex] ?? ''
-      : '';
+  const handleToggleQuickArtist = useCallback(
+    (fallbackArtist: Artist, target: ToggleableArtistStatus) => {
+      const live = resolveLiveArtist(
+        latestStateRef.current.artistsById,
+        artistIdByNormName,
+        fallbackArtist
+      );
+      const nextStatus: ArtistStatus =
+        live.status === target ? 'neutral' : target;
+      rateTunerArtist(live, nextStatus);
+    },
+    [artistIdByNormName, rateTunerArtist]
+  );
 
-  useEffect(() => {
-    if (
-      phase !== 'seeds' ||
-      currentStep.kind !== 'inputs' ||
-      focusedSlotIndex === null ||
-      activeQuery.trim().length < 2
-    ) {
-      setAutocompleteItems([]);
-      return;
+  const openFestivalLineup = useCallback(
+    (
+      festivalId: string,
+      targetStage?: 'rate_liked' | 'rate_opposite',
+      hideRated = false
+    ) => {
+      stopAudioPreview();
+      const snapshot = latestStateRef.current;
+      const picked = pickRelevantArtistsForFestival(festivalId, {
+        artistsById: snapshot.artistsById,
+        eventsById: snapshot.eventsById,
+        hideAlreadyRated: hideRated,
+        limit: FESTIVAL_INITIAL_ARTISTS,
+      });
+      setActiveFestivalId(festivalId);
+      setActiveFestivalCandidates(picked);
+      if (targetStage === 'rate_liked') {
+        setExploredLikedFestivalIds((prev) =>
+          prev.includes(festivalId) ? prev : [...prev, festivalId]
+        );
+        setOnboardingStage('rate_liked');
+      } else if (targetStage === 'rate_opposite') {
+        setExploredOppositeFestivalIds((prev) =>
+          prev.includes(festivalId) ? prev : [...prev, festivalId]
+        );
+        setOnboardingStage('rate_opposite');
+      }
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    },
+    [stopAudioPreview]
+  );
+
+  const handleLoadMoreFestivalArtists = useCallback(() => {
+    if (!activeFestivalId) return;
+    const snapshot = latestStateRef.current;
+    const alreadyShownKeys = new Set<string>(
+      activeFestivalCandidates
+        .map((c) => normalizeArtistGraphKey(c.artist.name))
+        .filter(Boolean)
+    );
+    const more = pickRelevantArtistsForFestival(activeFestivalId, {
+      artistsById: snapshot.artistsById,
+      eventsById: snapshot.eventsById,
+      excludeArtistKeys: alreadyShownKeys,
+      hideAlreadyRated: phase === 'rounds' ? hideRatedInFestivalMode : false,
+      limit: FESTIVAL_MORE_STEP,
+    });
+    if (more.length > 0) {
+      setActiveFestivalCandidates((prev) => [...prev, ...more]);
     }
-
-    if (currentStep.autocompleteKind === 'festival') {
-      setAutocompleteItems(getLocalFestivalSuggestions(activeQuery, 6));
-      return;
-    }
-
-    const localMatches =
-      currentStep.autocompleteKind === 'disliked'
-        ? getLocalDislikedSuggestions(activeQuery, catalogArtistNames, 6)
-        : getLocalArtistSuggestions(activeQuery, catalogArtistNames, 6);
-    setAutocompleteItems(localMatches);
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      searchRemoteArtists(activeQuery, controller.signal, 6)
-        .then((remoteMatches) => {
-          if (!controller.signal.aborted && remoteMatches.length > 0) {
-            setAutocompleteItems(
-              mergeSuggestions(localMatches, remoteMatches, 6)
-            );
-          }
-        })
-        .catch(() => {});
-    }, 240);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
   }, [
+    activeFestivalId,
+    activeFestivalCandidates,
     phase,
-    currentStep,
-    focusedSlotIndex,
-    activeQuery,
-    catalogArtistNames,
+    hideRatedInFestivalMode,
   ]);
 
-  // Load current round batch (real catalog first for `mixed` / `noise`, then TunerProvider)
-  useEffect(() => {
-    if (!state.tunerModalVisible || phase !== 'rounds') return;
-    let active = true;
-    const snapshot = latestStateRef.current;
-    const seenInMode = sessionSuggestedNamesByModeRef.current[mode];
+  const computeAndOpenFinalCheck = useCallback(() => {
+    stopAudioPreview();
+    setExpandedEventsArtistId(null);
+    setOnboardingStage('final_check');
+    setComputingFinalCheck(true);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
 
-    setErrorMessage(null);
-    setNormalizedToastCount(0);
-
-    // 1. For `mixed` and `noise`, mine real upcoming catalog candidates on-device first
-    let catalogCandidates: TunerSuggestion[] = [];
-    if (mode === 'mixed' || mode === 'noise') {
-      const excludedNames = new Set<string>();
-      for (const name of seenInMode) {
-        excludedNames.add(normalizeName(name));
-      }
-
+    // Yield one frame so the loading state renders immediately before running the graph calculation
+    setTimeout(() => {
+      const snapshot = latestStateRef.current;
       const scoringCtx = buildScoringContext({
         artistsById: snapshot.artistsById,
         venuesById: snapshot.venuesById,
@@ -437,40 +401,92 @@ const TunerModalContent: React.FC = () => {
         scoringWeights: snapshot.scoringWeights,
         dislikedStyles: snapshot.onboardingProfile.dislikedStyles,
       });
+      const result = buildFinalVerificationRound(scoringCtx, {
+        fromDateKey: getTodayDateKey(),
+        oppositeFestivalIds: exploredOppositeFestivalIds,
+        affinityLimit: 6,
+        antiAffinityLimit: 5,
+        weights: snapshot.scoringWeights,
+      });
+      setFinalCheckData(result);
+      setComputingFinalCheck(false);
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, 30);
+  }, [exploredOppositeFestivalIds, stopAudioPreview]);
 
-      catalogCandidates = findCalibrationCandidates(scoringCtx, {
-        mode,
+  // Load current round batch (local similarArtists graph FIRST for `affinity`, real catalog first for `mixed`/`noise`)
+  useEffect(() => {
+    if (!state.tunerModalVisible || phase !== 'rounds' || mode === 'festivals') {
+      return;
+    }
+    let active = true;
+    const snapshot = latestStateRef.current;
+    const activeTunerMode: TunerMode = mode;
+    const seenInMode = sessionSuggestedNamesByModeRef.current[activeTunerMode];
+
+    setErrorMessage(null);
+    setNormalizedToastCount(0);
+
+    const excludedNames = new Set<string>();
+    for (const name of seenInMode) {
+      excludedNames.add(normalizeName(name));
+    }
+
+    const scoringCtx = buildScoringContext({
+      artistsById: snapshot.artistsById,
+      venuesById: snapshot.venuesById,
+      eventsById: snapshot.eventsById,
+      homeLocation: snapshot.homeLocation,
+      scoringWeights: snapshot.scoringWeights,
+      dislikedStyles: snapshot.onboardingProfile.dislikedStyles,
+    });
+
+    // 1. Mine instant on-device catalog candidates first for ALL 3 calibration modes
+    let catalogCandidates: TunerSuggestion[] = [];
+    if (activeTunerMode === 'affinity') {
+      catalogCandidates = findLocalAffinityCandidates(scoringCtx, {
         fromDateKey: getTodayDateKey(),
         excludedNames,
         limit: TARGET_BATCH_SIZE,
         weights: snapshot.scoringWeights,
       });
+    } else {
+      catalogCandidates = findCalibrationCandidates(scoringCtx, {
+        mode: activeTunerMode,
+        fromDateKey: getTodayDateKey(),
+        excludedNames,
+        limit: TARGET_BATCH_SIZE,
+        weights: snapshot.scoringWeights,
+      });
+    }
 
-      // If we have enough real agenda candidates, serve them instantly (0 latency, offline-safe)
-      if (catalogCandidates.length >= MIN_INSTANT_CATALOG_BATCH) {
-        for (const item of catalogCandidates) {
-          seenInMode.add(item.artist.name);
-        }
-        setBatch({
-          roundIndex: activeRoundIndex,
-          mode,
-          totalRounds: null,
-          title:
-            mode === 'mixed'
-              ? `En duda · ${catalogCandidates.length} casos en tu agenda`
-              : `Limpiar ruido · ${catalogCandidates.length} detectados en tu agenda`,
-          subtitle:
-            mode === 'mixed'
-              ? 'Artistas reales con conciertos próximos que mezclan señales a favor y en contra. Un voto aquí calibra el radar al instante.'
-              : 'Artistas reales que salen cerca pero parecen ruido para tu perfil. Siléncialos o bloquea su subgénero (o rescata si alguno te encaja).',
-          suggestions: catalogCandidates,
-          hasMore: true,
-          provider: adapters.tunerProvider.providerId,
-        });
-        setLoadingBatch(false);
-        scrollRef.current?.scrollTo({ y: 0, animated: false });
-        return;
+    if (catalogCandidates.length >= MIN_INSTANT_CATALOG_BATCH) {
+      for (const item of catalogCandidates) {
+        seenInMode.add(item.artist.name);
       }
+      setBatch({
+        roundIndex: activeRoundIndex,
+        mode: activeTunerMode,
+        totalRounds: null,
+        title:
+          activeTunerMode === 'affinity'
+            ? `Afinidad · ${catalogCandidates.length} cercanos a tu grafo`
+            : activeTunerMode === 'mixed'
+            ? `En duda · ${catalogCandidates.length} casos en tu agenda`
+            : `Limpiar ruido · ${catalogCandidates.length} detectados en tu agenda`,
+        subtitle:
+          activeTunerMode === 'affinity'
+            ? 'Artistas muy cercanos a tus favoritos por artistas similares y carteles compartidos.'
+            : activeTunerMode === 'mixed'
+            ? 'Artistas reales con conciertos próximos que mezclan señales a favor y en contra. Un voto aquí calibra el radar al instante.'
+            : 'Artistas reales que salen cerca pero parecen ruido para tu perfil. Siléncialos o bloquea su subgénero (o rescata si alguno te encaja).',
+        suggestions: catalogCandidates,
+        hasMore: true,
+        provider: adapters.tunerProvider.providerId,
+      });
+      setLoadingBatch(false);
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      return;
     }
 
     setLoadingBatch(true);
@@ -517,19 +533,18 @@ const TunerModalContent: React.FC = () => {
     adapters.tunerProvider
       .getBatch({
         roundIndex: activeRoundIndex,
-        mode,
+        mode: activeTunerMode,
         selectedSeeds: snapshot.selectedSeeds,
         onboardingProfile: snapshot.onboardingProfile,
         ratedArtists,
         excludedArtistIds: catalogCandidates.map((c) => c.artist.id),
         liveIntentSignals,
         knownArtistNames,
-        recentRoundSummary: lastRoundSummaryByModeRef.current[mode],
+        recentRoundSummary: lastRoundSummaryByModeRef.current[activeTunerMode],
       })
       .then((result) => {
         if (!active) return;
 
-        // Prepend any 1-2 real catalog candidates ahead of AI suggestions
         const combinedSuggestions: TunerSuggestion[] = [...catalogCandidates];
         const seenMerged = new Set(
           combinedSuggestions.map((item) => normalizeName(item.artist.name))
@@ -546,7 +561,7 @@ const TunerModalContent: React.FC = () => {
           seenInMode.add(suggestion.artist.name);
         }
         if (
-          mode === 'affinity' &&
+          activeTunerMode === 'affinity' &&
           result.normalizedSeedArtists &&
           result.normalizedSeedArtists.length > 0
         ) {
@@ -556,7 +571,7 @@ const TunerModalContent: React.FC = () => {
 
         setBatch({
           ...result,
-          mode,
+          mode: activeTunerMode,
           suggestions: combinedSuggestions,
         });
         setLoadingBatch(false);
@@ -564,21 +579,24 @@ const TunerModalContent: React.FC = () => {
       })
       .catch((error: unknown) => {
         if (!active) return;
-        // Graceful fallback: if we had 1-2 real catalog candidates, show them instead of failing
         if (catalogCandidates.length > 0) {
           for (const item of catalogCandidates) {
             seenInMode.add(item.artist.name);
           }
           setBatch({
             roundIndex: activeRoundIndex,
-            mode,
+            mode: activeTunerMode,
             totalRounds: null,
             title:
-              mode === 'mixed'
+              activeTunerMode === 'affinity'
+                ? `Afinidad · ${catalogCandidates.length} en tu grafo`
+                : activeTunerMode === 'mixed'
                 ? `En duda · ${catalogCandidates.length} en tu agenda`
                 : `Limpiar ruido · ${catalogCandidates.length} en tu agenda`,
             subtitle:
-              mode === 'mixed'
+              activeTunerMode === 'affinity'
+                ? 'Sugerencias directas desde tu grafo local de artistas similares.'
+                : activeTunerMode === 'mixed'
                 ? 'Casos con señales mixtas detectados directamente en tu catálogo local.'
                 : 'Posibles descartes detectados directamente en tu catálogo local.',
             suggestions: catalogCandidates,
@@ -610,56 +628,6 @@ const TunerModalContent: React.FC = () => {
     saveNormalizedSeedArtists,
   ]);
 
-  const updateSlotValue = (
-    field: SeedFieldKey,
-    index: number,
-    value: string
-  ) => {
-    const nextSlots = [...slotsByField[field]];
-    nextSlots[index] = value;
-    setSlotsByField((prev) => ({ ...prev, [field]: nextSlots }));
-
-    const baseProfile = pendingProfileRef.current ?? state.onboardingProfile;
-    pendingProfileRef.current = {
-      ...baseProfile,
-      [field]: slotsToString(nextSlots),
-    };
-    if (profileSyncTimerRef.current !== null) {
-      clearTimeout(profileSyncTimerRef.current);
-    }
-    profileSyncTimerRef.current = setTimeout(flushPendingProfile, 350);
-  };
-
-  const handleSelectAutocomplete = (suggestion: string) => {
-    if (currentStep.kind !== 'inputs' || focusedSlotIndex === null) return;
-    updateSlotValue(currentStep.field, focusedSlotIndex, suggestion);
-    setAutocompleteItems([]);
-    const nextEmptyIndex = currentSlots.findIndex(
-      (val, idx) => idx > focusedSlotIndex && !val.trim()
-    );
-    if (nextEmptyIndex !== -1) {
-      inputRefs.current[nextEmptyIndex]?.focus();
-    }
-  };
-
-  const toggleVibe = (label: string) => {
-    if (profileSyncTimerRef.current !== null) {
-      clearTimeout(profileSyncTimerRef.current);
-      profileSyncTimerRef.current = null;
-    }
-    const baseProfile = pendingProfileRef.current ?? state.onboardingProfile;
-    pendingProfileRef.current = null;
-    const current = baseProfile.selectedVibes;
-    const exists = current.includes(label);
-    const nextVibes = exists
-      ? current.filter((item) => item !== label)
-      : [...current, label];
-    setOnboardingProfile({
-      ...baseProfile,
-      selectedVibes: nextVibes,
-    });
-  };
-
   const recordBatchSummaryForMode = (targetMode: TunerMode) => {
     if (!batch || (batch.mode && batch.mode !== targetMode)) return;
     const summary: TunerRoundSummary = {
@@ -671,7 +639,7 @@ const TunerModalContent: React.FC = () => {
     for (const suggestion of batch.suggestions) {
       const live = resolveLiveArtist(
         state.artistsById,
-        artistsByNormName,
+        artistIdByNormName,
         suggestion.artist
       );
       if (live.status === 'love') summary.loveNames.push(live.name);
@@ -682,48 +650,23 @@ const TunerModalContent: React.FC = () => {
     lastRoundSummaryByModeRef.current[targetMode] = summary;
   };
 
-  const handleSelectMode = (nextMode: TunerMode) => {
+  const handleSelectMode = (nextMode: TunerLaunchMode) => {
     if (nextMode === mode) return;
     stopAudioPreview();
-    recordBatchSummaryForMode(mode);
+    if (mode !== 'festivals') {
+      recordBatchSummaryForMode(mode);
+    }
+    if (nextMode === 'festivals') {
+      setActiveFestivalId(null);
+      setActiveFestivalCandidates([]);
+      setFestivalQuery('');
+    }
     setMode(nextMode);
-  };
-
-  const handleStartRounds = () => {
-    flushPendingProfile();
-    lastRoundSummaryByModeRef.current = {};
-    setFocusedSlotIndex(null);
-    setAutocompleteItems([]);
-    if (state.tunerRoundIndex !== 0 && !state.onboardingCompleted) {
-      setTunerRoundIndex(0);
-    }
-    setPhase('rounds');
-  };
-
-  const handleNextSeedStep = () => {
-    flushPendingProfile();
-    setFocusedSlotIndex(null);
-    setAutocompleteItems([]);
-    if (stepIndex + 1 < SEED_STEPS.length) {
-      setStepIndex((idx) => idx + 1);
-      return;
-    }
-    handleStartRounds();
-  };
-
-  const handlePrevSeedStep = () => {
-    flushPendingProfile();
-    setFocusedSlotIndex(null);
-    setAutocompleteItems([]);
-    if (stepIndex > 0) {
-      setStepIndex((idx) => idx - 1);
-    } else {
-      handleFinish();
-    }
   };
 
   const handleAnotherRound = () => {
     stopAudioPreview();
+    if (mode === 'festivals') return;
     recordBatchSummaryForMode(mode);
 
     if (mode === 'affinity') {
@@ -743,10 +686,26 @@ const TunerModalContent: React.FC = () => {
   };
 
   const handleFinish = () => {
-    flushPendingProfile();
     stopAudioPreview();
+    if (exploredLikedFestivalIds.length > 0) {
+      const names = exploredLikedFestivalIds
+        .map((id) => festivalsById.get(id)?.name)
+        .filter((n): n is string => Boolean(n));
+      const existing = state.onboardingProfile.favoriteFestivals
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const merged = Array.from(new Set([...existing, ...names])).join(', ');
+      if (merged !== state.onboardingProfile.favoriteFestivals) {
+        setOnboardingProfile({
+          ...state.onboardingProfile,
+          favoriteFestivals: merged,
+        });
+      }
+    }
     if (!state.onboardingCompleted) {
       completeOnboarding();
+      navigateToRadar();
     } else {
       closeTuner();
     }
@@ -758,11 +717,6 @@ const TunerModalContent: React.FC = () => {
       'Se borrarán todos tus artistas guardados (love, like, muted), semillas e intenciones de conciertos para empezar desde cero.',
       'Reiniciar todo',
       () => {
-        if (profileSyncTimerRef.current !== null) {
-          clearTimeout(profileSyncTimerRef.current);
-          profileSyncTimerRef.current = null;
-        }
-        pendingProfileRef.current = null;
         sessionSuggestedNamesByModeRef.current = {
           affinity: new Set(),
           mixed: new Set(),
@@ -774,40 +728,228 @@ const TunerModalContent: React.FC = () => {
         setBatch(null);
         setErrorMessage(null);
         setNormalizedToastCount(0);
-        setStepIndex(0);
-        setFocusedSlotIndex(null);
-        setAutocompleteItems([]);
-        setSlotsByField({
-          favoriteArtists: Array<string>(SLOTS_PER_QUESTION).fill(''),
-          favoriteFestivals: Array<string>(SLOTS_PER_QUESTION).fill(''),
-          dreamConcert: Array<string>(SLOTS_PER_QUESTION).fill(''),
-          dislikedStyles: Array<string>(SLOTS_PER_QUESTION).fill(''),
-        });
-        setPhase('seeds');
+        setFestivalQuery('');
+        setActiveFestivalId(null);
+        setActiveFestivalCandidates([]);
+        setExploredLikedFestivalIds([]);
+        setExploredOppositeFestivalIds([]);
+        setFinalCheckData(null);
+        setOnboardingStage('pick_liked');
+        setPhase('onboarding');
         void resetUserOverrides({ reopenOnboarding: true });
       }
     );
   };
 
-  const canStartRounds =
-    hasPositiveSeedInput(state.onboardingProfile) ||
-    slotsByField.favoriteArtists.some((s) => s.trim()) ||
-    slotsByField.favoriteFestivals.some((s) => s.trim()) ||
-    slotsByField.dreamConcert.some((s) => s.trim());
-  const currentFilledCount =
-    currentStep.kind === 'inputs'
-      ? currentSlots.filter((v) => v.trim()).length
-      : state.onboardingProfile.selectedVibes.length;
-  const isLastSeedStep = stepIndex === SEED_STEPS.length - 1;
+  const totalRated =
+    profileCounts.love + profileCounts.like + profileCounts.muted;
+  const onboardingProgressStep =
+    onboardingStage === 'pick_liked'
+      ? 1
+      : onboardingStage === 'rate_liked'
+      ? 2
+      : onboardingStage === 'pick_opposite' || onboardingStage === 'rate_opposite'
+      ? 3
+      : 4;
+
   const isLastMockRound =
     mode === 'affinity' &&
     totalRounds !== null &&
     state.tunerRoundIndex + 1 >= totalRounds;
-  const activeRowIndex =
-    focusedSlotIndex !== null ? Math.floor(focusedSlotIndex / 2) : -1;
-  const hasAnyCalibrationSeed =
-    canStartRounds ||
-    profileCounts.love + profileCounts.like + profileCounts.muted > 0;
+
+  const renderCompactArtistRow = (
+    artist: Artist,
+    metaLine: string,
+    opts?: { badgeText?: string; badgeTone?: 'positive' | 'negative' | 'neutral' }
+  ) => {
+    const live = resolveLiveArtist(
+      state.artistsById,
+      artistIdByNormName,
+      artist
+    );
+    const isMuted = live.status === 'muted';
+    const isLove = live.status === 'love';
+    const isLike = live.status === 'like';
+    const isExpanded = expandedEventsArtistId === live.id;
+    const eventsSummary = getArtistEventsSummary(
+      live,
+      state.eventsById,
+      state.venuesById,
+      todayKey,
+      upcomingEventsIndex
+    );
+    const pillText = eventsSummary.pillLabel ?? opts?.badgeText ?? null;
+    const pillIsClickable =
+      eventsSummary.upcoming.length > 0 ||
+      eventsSummary.pastFestivals.length > 0;
+    const pillPositive =
+      eventsSummary.hasUpcoming || opts?.badgeTone === 'positive';
+    const pillNegative =
+      !eventsSummary.hasUpcoming && opts?.badgeTone === 'negative';
+
+    return (
+      <View
+        key={artist.id}
+        style={[
+          styles.compactArtistCard,
+          isLove && styles.compactArtistCardLove,
+          isLike && styles.compactArtistCardLike,
+          isMuted && styles.compactArtistCardMuted,
+        ]}
+      >
+        <View style={styles.compactArtistTop}>
+          <ArtistPreviewButton artistName={live.name} size="sm" />
+          <View style={styles.compactArtistInfo}>
+            <View style={styles.compactArtistNameRow}>
+              <Text style={styles.compactArtistName} numberOfLines={1}>
+                {live.name}
+              </Text>
+              {pillText && (
+                <Pressable
+                  disabled={!pillIsClickable}
+                  onPress={() =>
+                    setExpandedEventsArtistId(isExpanded ? null : live.id)
+                  }
+                  hitSlop={4}
+                  style={({ pressed }) => [
+                    styles.miniBadge,
+                    pillPositive && styles.miniBadgePositive,
+                    pillNegative && styles.miniBadgeNegative,
+                    isExpanded && styles.miniBadgeExpanded,
+                    pressed && pillIsClickable && styles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      eventsSummary.hasUpcoming
+                        ? 'calendar-outline'
+                        : 'albums-outline'
+                    }
+                    size={10}
+                    color={
+                      pillPositive
+                        ? COLORS.going
+                        : pillNegative
+                        ? COLORS.muted
+                        : COLORS.textMuted
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.miniBadgeText,
+                      pillPositive && styles.miniBadgeTextPositive,
+                      pillNegative && styles.miniBadgeTextNegative,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {pillText}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+            {metaLine.length > 0 && (
+              <Text style={styles.compactArtistMeta} numberOfLines={1}>
+                {metaLine}
+              </Text>
+            )}
+          </View>
+          <ArtistQuickActions
+            status={live.status}
+            onToggle={(target) => handleToggleQuickArtist(live, target)}
+            variant="icons"
+          />
+        </View>
+
+        {isExpanded && pillIsClickable && (
+          <View style={styles.artistEventsDrawer}>
+            {eventsSummary.upcoming.length > 0 && (
+              <View style={styles.artistEventsGroup}>
+                <Text style={styles.artistEventsGroupTitle}>
+                  Próximas fechas
+                </Text>
+                {eventsSummary.upcoming.map((u) => (
+                  <Text
+                    key={u.eventId}
+                    style={styles.artistEventsLine}
+                    numberOfLines={1}
+                  >
+                    • {u.dateLabel} · {u.venueLabel || u.title}
+                  </Text>
+                ))}
+              </View>
+            )}
+            {eventsSummary.pastFestivals.length > 0 && (
+              <View style={styles.artistEventsGroup}>
+                <Text style={styles.artistEventsGroupTitle}>
+                  Festivales en archivo
+                </Text>
+                {eventsSummary.pastFestivals.map((pf) => (
+                  <Text
+                    key={pf.festivalName}
+                    style={styles.artistEventsLine}
+                    numberOfLines={1}
+                  >
+                    • {pf.festivalName} ({pf.years.slice(0, 4).join(', ')})
+                  </Text>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+
+        <ArtistPreviewInlineBar artistNames={live.name} />
+      </View>
+    );
+  };
+
+  const renderFestivalGrid = (
+    festivals: OnboardingFestivalSummary[],
+    exploredIds: string[],
+    onSelectFestival: (id: string) => void,
+    tone: 'positive' | 'opposite'
+  ) => {
+    const exploredSet = new Set(exploredIds);
+    return (
+      <View style={styles.festivalGrid}>
+        {festivals.map((fest) => {
+          const explored = exploredSet.has(fest.id);
+          return (
+            <Pressable
+              key={fest.id}
+              onPress={() => onSelectFestival(fest.id)}
+              style={({ pressed }) => [
+                styles.festivalCard,
+                explored &&
+                  (tone === 'opposite'
+                    ? styles.festivalCardExploredOpposite
+                    : styles.festivalCardExplored),
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={styles.festivalCardHeader}>
+                <Text style={styles.festivalCardName} numberOfLines={1}>
+                  {fest.name}
+                </Text>
+                {explored && (
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={15}
+                    color={tone === 'opposite' ? COLORS.muted : COLORS.going}
+                  />
+                )}
+              </View>
+              <Text style={styles.festivalCardCity} numberOfLines={1}>
+                {fest.city} · {fest.editionsCount} eds
+              </Text>
+              <Text style={styles.festivalCardScene} numberOfLines={1}>
+                {fest.sceneLabel}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  };
 
   return (
     <Modal
@@ -817,6 +959,7 @@ const TunerModalContent: React.FC = () => {
       onRequestClose={handleFinish}
     >
       <SafeAreaView style={styles.safeArea}>
+        <MilestoneToast insideModal />
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -825,17 +968,39 @@ const TunerModalContent: React.FC = () => {
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.providerPill}>
-                <Ionicons name="sparkles" size={11} color="#D8CEFF" />
+                <Ionicons
+                  name={phase === 'onboarding' ? 'musical-notes' : 'sparkles'}
+                  size={11}
+                  color="#D8CEFF"
+                />
                 <Text style={styles.providerText}>
-                  {isGeminiProvider ? 'Gemini AI' : 'Mock'}
+                  {phase === 'onboarding'
+                    ? `Paso ${onboardingProgressStep}/4`
+                    : isGeminiProvider
+                    ? 'Afinador + Grafo'
+                    : 'Afinador'}
                 </Text>
               </View>
-              <Text style={styles.headerTitle}>
-                {state.onboardingCompleted ? 'Afinar perfil' : 'Calibra tu radar'}
+              <Text style={styles.headerTitle} numberOfLines={1}>
+                {phase === 'onboarding'
+                  ? 'Calibra tu Radar'
+                  : 'Afinar perfil'}
               </Text>
             </View>
 
             <View style={styles.headerRight}>
+              {state.onboardingCompleted && phase === 'rounds' && (
+                <Pressable
+                  onPress={() => {
+                    stopAudioPreview();
+                    setOnboardingStage('pick_liked');
+                    setPhase('onboarding');
+                  }}
+                  style={styles.textHeaderBtn}
+                >
+                  <Text style={styles.textHeaderBtnLabel}>Tutorial</Text>
+                </Pressable>
+              )}
               <Pressable
                 onPress={handleConfirmReset}
                 style={styles.iconBtn}
@@ -857,258 +1022,490 @@ const TunerModalContent: React.FC = () => {
             </View>
           </View>
 
-          {/* Tabs internos: Semillas / Rondas */}
-          <View style={styles.stepBar}>
-            <Pressable
-              onPress={() => setPhase('seeds')}
-              style={[styles.stepPill, phase === 'seeds' && styles.stepPillActive]}
+          {/* Barra de votos acumulados siempre visible */}
+          <View style={styles.statsStrip}>
+            <View
+              style={[styles.statPill, { backgroundColor: COLORS.loveSoft }]}
             >
-              <Text
-                style={[
-                  styles.stepPillText,
-                  phase === 'seeds' && styles.stepPillTextActive,
-                ]}
-              >
-                1. Semillas ({stepIndex + 1}/{SEED_STEPS.length})
+              <Text style={[styles.statText, { color: COLORS.love }]}>
+                ❤️ {profileCounts.love}
               </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                if (hasAnyCalibrationSeed) {
-                  handleStartRounds();
-                }
-              }}
-              style={[
-                styles.stepPill,
-                phase === 'rounds' && styles.stepPillActive,
-                !hasAnyCalibrationSeed && styles.stepPillMuted,
-              ]}
+            </View>
+            <View
+              style={[styles.statPill, { backgroundColor: COLORS.likeSoft }]}
             >
-              <Text
-                style={[
-                  styles.stepPillText,
-                  phase === 'rounds' && styles.stepPillTextActive,
-                ]}
-              >
-                {isUnlimited || mode !== 'affinity'
-                  ? `2. Calibrar (R${activeRoundIndex + 1})`
-                  : `2. Ronda ${state.tunerRoundIndex + 1}/${totalRounds}`}
+              <Text style={[styles.statText, { color: COLORS.like }]}>
+                👍 {profileCounts.like}
               </Text>
-            </Pressable>
+            </View>
+            <View
+              style={[styles.statPill, { backgroundColor: COLORS.mutedSoft }]}
+            >
+              <Text style={[styles.statText, { color: COLORS.muted }]}>
+                👎 {profileCounts.muted}
+              </Text>
+            </View>
+            {phase === 'onboarding' && exploredLikedFestivalIds.length > 0 && (
+              <View
+                style={[styles.statPill, { backgroundColor: COLORS.goingSoft }]}
+              >
+                <Text style={[styles.statText, { color: COLORS.going }]}>
+                  {exploredLikedFestivalIds.length}{' '}
+                  {exploredLikedFestivalIds.length === 1 ? 'festi' : 'festis'}
+                </Text>
+              </View>
+            )}
           </View>
 
-          {phase === 'seeds' ? (
+          {phase === 'onboarding' ? (
             <>
-              {/* Barra de progreso de los 5 pasos */}
+              {/* Barra de progreso de 4 fases */}
               <View style={styles.progressRow}>
-                {SEED_STEPS.map((s, idx) => (
-                  <Pressable
-                    key={s.kind === 'inputs' ? s.field : s.id}
-                    onPress={() => {
-                      setFocusedSlotIndex(null);
-                      setAutocompleteItems([]);
-                      setStepIndex(idx);
-                    }}
+                {[1, 2, 3, 4].map((stepNum) => (
+                  <View
+                    key={stepNum}
                     style={[
                       styles.progressSegment,
-                      idx <= stepIndex && styles.progressSegmentActive,
+                      stepNum <= onboardingProgressStep &&
+                        styles.progressSegmentActive,
                     ]}
                   />
                 ))}
               </View>
 
               <ScrollView
-                contentContainerStyle={styles.seedScrollContent}
-                keyboardShouldPersistTaps="always"
+                ref={scrollRef}
+                contentContainerStyle={styles.scrollContent}
+                keyboardShouldPersistTaps="handled"
               >
-                <Text style={styles.questionTitle}>{currentStep.title}</Text>
+                {onboardingStage === 'pick_liked' && (
+                  <>
+                    <Text style={styles.questionTitle}>
+                      ¿A qué festivales has ido o te encajan sus carteles?
+                    </Text>
+                    <Text style={styles.sectionDesc}>
+                      Elige uno para ver sus artistas clave y marcar rápido con
+                      👍/❤️ (o 👎 si alguno no te va). Luego puedes repetir con
+                      2 o 3 festivales.
+                    </Text>
 
-                {currentStep.kind === 'inputs' ? (
-                  <View style={styles.rowsContainer}>
-                    {SLOT_ROWS.map((rowIndices, rowIdx) => {
-                      const showSuggestionsUnderRow =
-                        rowIdx === activeRowIndex && autocompleteItems.length > 0;
-                      return (
-                        <View
-                          key={`${currentStep.field}-row-${rowIdx}`}
-                          style={styles.rowBlock}
-                        >
-                          <View style={styles.slotRow}>
-                            {rowIndices.map((slotIdx) => {
-                              const value = currentSlots[slotIdx] ?? '';
-                              const isFocused = focusedSlotIndex === slotIdx;
-                              const hasText = value.trim().length > 0;
-                              return (
-                                <View
-                                  key={`${currentStep.field}-${slotIdx}`}
-                                  style={[
-                                    styles.slotWrapper,
-                                    isFocused && styles.slotWrapperFocused,
-                                    hasText &&
-                                      !isFocused &&
-                                      styles.slotWrapperFilled,
-                                  ]}
-                                >
-                                  <TextInput
-                                    ref={(node) => {
-                                      inputRefs.current[slotIdx] = node;
-                                    }}
-                                    value={value}
-                                    onChangeText={(text) =>
-                                      updateSlotValue(
-                                        currentStep.field,
-                                        slotIdx,
-                                        text
-                                      )
-                                    }
-                                    onFocus={() => setFocusedSlotIndex(slotIdx)}
-                                    placeholder={currentStep.placeholders[slotIdx]}
-                                    placeholderTextColor={COLORS.textSubtle}
-                                    style={styles.slotInput}
-                                    returnKeyType={
-                                      slotIdx < SLOTS_PER_QUESTION - 1
-                                        ? 'next'
-                                        : 'done'
-                                    }
-                                    onSubmitEditing={() => {
-                                      if (slotIdx < SLOTS_PER_QUESTION - 1) {
-                                        inputRefs.current[slotIdx + 1]?.focus();
-                                      }
-                                    }}
-                                    autoCorrect={false}
-                                  />
-                                  {hasText && (
-                                    <Pressable
-                                      onPress={() =>
-                                        updateSlotValue(
-                                          currentStep.field,
-                                          slotIdx,
-                                          ''
-                                        )
-                                      }
-                                      style={styles.clearSlotBtn}
-                                      hitSlop={6}
-                                    >
-                                      <Ionicons
-                                        name="close-circle"
-                                        size={15}
-                                        color={COLORS.textSubtle}
-                                      />
-                                    </Pressable>
-                                  )}
-                                </View>
-                              );
-                            })}
-                          </View>
-
-                          {/* Sugerencias justo debajo de la fila del input activo */}
-                          {showSuggestionsUnderRow && (
-                            <ScrollView
-                              horizontal
-                              showsHorizontalScrollIndicator={false}
-                              keyboardShouldPersistTaps="always"
-                              contentContainerStyle={styles.inlineAutocompleteRow}
-                            >
-                              {autocompleteItems.map((item) => (
-                                <Pressable
-                                  key={item}
-                                  onPress={() => handleSelectAutocomplete(item)}
-                                  style={({ pressed }) => [
-                                    styles.autocompleteChip,
-                                    pressed && styles.pressed,
-                                  ]}
-                                >
-                                  <Ionicons
-                                    name="add-circle-outline"
-                                    size={14}
-                                    color="#D8CEFF"
-                                  />
-                                  <Text style={styles.autocompleteChipText}>
-                                    {item}
-                                  </Text>
-                                </Pressable>
-                              ))}
-                            </ScrollView>
-                          )}
-                        </View>
-                      );
-                    })}
-                  </View>
-                ) : (
-                  <View style={styles.vibesGrid}>
-                    {state.onboardingSeedOptions.map((option) => {
-                      const selected =
-                        state.onboardingProfile.selectedVibes.includes(
-                          option.label
-                        );
-                      return (
+                    <View style={styles.searchBar}>
+                      <Ionicons
+                        name="search"
+                        size={16}
+                        color={COLORS.textSubtle}
+                      />
+                      <TextInput
+                        value={festivalQuery}
+                        onChangeText={setFestivalQuery}
+                        placeholder="Buscar festival, ciudad o estilo..."
+                        placeholderTextColor={COLORS.textSubtle}
+                        style={styles.searchInput}
+                        autoCorrect={false}
+                      />
+                      {festivalQuery.length > 0 && (
                         <Pressable
-                          key={option.id}
-                          onPress={() => toggleVibe(option.label)}
-                          style={({ pressed }) => [
-                            styles.vibeChip,
-                            selected && styles.vibeChipSelected,
-                            pressed && styles.pressed,
-                          ]}
+                          onPress={() => setFestivalQuery('')}
+                          hitSlop={6}
                         >
                           <Ionicons
-                            name={
-                              selected
-                                ? 'checkmark-circle'
-                                : 'pricetag-outline'
-                            }
-                            size={15}
-                            color={selected ? '#FFFFFF' : COLORS.textMuted}
+                            name="close-circle"
+                            size={16}
+                            color={COLORS.textSubtle}
                           />
-                          <Text
-                            style={[
-                              styles.vibeLabel,
-                              selected && styles.vibeLabelSelected,
-                            ]}
-                          >
-                            {option.label}
-                          </Text>
                         </Pressable>
-                      );
-                    })}
+                      )}
+                    </View>
+
+                    {renderFestivalGrid(
+                      filteredFestivals,
+                      exploredLikedFestivalIds,
+                      (id) => openFestivalLineup(id, 'rate_liked'),
+                      'positive'
+                    )}
+                  </>
+                )}
+
+                {(onboardingStage === 'rate_liked' ||
+                  onboardingStage === 'rate_opposite') &&
+                  activeFestival && (
+                    <>
+                      <View
+                        style={[
+                          styles.festivalActiveBanner,
+                          onboardingStage === 'rate_opposite' &&
+                            styles.festivalActiveBannerOpposite,
+                        ]}
+                      >
+                        <View style={styles.festivalActiveTop}>
+                          <Text style={styles.festivalActiveTitle}>
+                            {activeFestival.name}
+                          </Text>
+                          <Text style={styles.festivalActiveMeta}>
+                            {activeFestival.city} · {activeFestival.minYear}–
+                            {activeFestival.maxYear}
+                          </Text>
+                        </View>
+                        <Text style={styles.festivalActiveHint}>
+                          {onboardingStage === 'rate_opposite'
+                            ? 'Marca 👎 en los que NO quieres que salgan en tu Radar (y 👍/❤️ si alguno sí te gusta).'
+                            : '1 toque en 👍 = Me gusta · 2 toques = ❤️ Me flipa · 👎 si no te encaja.'}
+                        </Text>
+                      </View>
+
+                      <View style={styles.compactList}>
+                        {activeFestivalCandidates.map((cand) => {
+                          const tagsText = cand.artist.tags
+                            .slice(0, 3)
+                            .join(' · ');
+                          return renderCompactArtistRow(cand.artist, tagsText);
+                        })}
+                      </View>
+
+                      <Pressable
+                        onPress={handleLoadMoreFestivalArtists}
+                        style={({ pressed }) => [
+                          styles.loadMoreBtn,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Ionicons
+                          name="add-circle-outline"
+                          size={16}
+                          color="#D8CEFF"
+                        />
+                        <Text style={styles.loadMoreBtnText}>
+                          Ver {FESTIVAL_MORE_STEP} artistas más de{' '}
+                          {activeFestival.name}
+                        </Text>
+                      </Pressable>
+                    </>
+                  )}
+
+                {onboardingStage === 'pick_opposite' && (
+                  <>
+                    <Text style={styles.questionTitle}>
+                      Ahora lo contrario: ¿qué festivales NO son para ti?
+                    </Text>
+                    <Text style={styles.sectionDesc}>
+                      Elige alguno que choque con tu rollo para marcar rápido lo
+                      que quieres fuera del Radar (y rescatar con 👍 si alguno
+                      se salva).
+                    </Text>
+
+                    {oppositeSuggestions.length > 0 && (
+                      <View style={styles.oppositeSection}>
+                        <Text style={styles.subSectionLabel}>
+                          Sugeridos por contraste con tu perfil
+                        </Text>
+                        {oppositeSuggestions.map((item) => {
+                          const explored = exploredOppositeFestivalIds.includes(
+                            item.festival.id
+                          );
+                          return (
+                            <Pressable
+                              key={item.festival.id}
+                              onPress={() =>
+                                openFestivalLineup(
+                                  item.festival.id,
+                                  'rate_opposite'
+                                )
+                              }
+                              style={({ pressed }) => [
+                                styles.oppositeCard,
+                                explored && styles.oppositeCardExplored,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <View style={styles.oppositeCardInfo}>
+                                <View style={styles.festivalCardHeader}>
+                                  <Text style={styles.oppositeCardTitle}>
+                                    {item.festival.name}
+                                  </Text>
+                                  {explored && (
+                                    <Ionicons
+                                      name="checkmark-circle"
+                                      size={15}
+                                      color={COLORS.muted}
+                                    />
+                                  )}
+                                </View>
+                                <Text style={styles.oppositeCardReason}>
+                                  {item.contrastReason}
+                                </Text>
+                              </View>
+                              <Ionicons
+                                name="chevron-forward"
+                                size={18}
+                                color={COLORS.textMuted}
+                              />
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    )}
+
+                    <Text style={styles.subSectionLabel}>
+                      O elige cualquier otro festival
+                    </Text>
+                    {renderFestivalGrid(
+                      allFestivals.filter(
+                        (f) => !exploredLikedFestivalIds.includes(f.id)
+                      ),
+                      exploredOppositeFestivalIds,
+                      (id) => openFestivalLineup(id, 'rate_opposite'),
+                      'opposite'
+                    )}
+                  </>
+                )}
+
+                {onboardingStage === 'final_check' && computingFinalCheck && (
+                  <View style={styles.loadingBox}>
+                    <ActivityIndicator color={COLORS.accent} size="large" />
+                    <Text style={styles.loadingText}>
+                      Analizando tu grafo y preparando tu prueba de Radar...
+                    </Text>
+                    <Text style={styles.loadingSubtext}>
+                      Cruzando artistas similares, carteles y tu agenda local
+                    </Text>
                   </View>
+                )}
+
+                {onboardingStage === 'final_check' &&
+                  !computingFinalCheck &&
+                  finalCheckData && (
+                  <>
+                    <Text style={styles.questionTitle}>
+                      Tu primera prueba de Radar
+                    </Text>
+                    <Text style={styles.sectionDesc}>
+                      Con lo que acabas de marcar ya hemos conectado tu grafo.
+                      Confirma o corrige estos últimos casos y cerramos el
+                      entrenamiento.
+                    </Text>
+
+                    <View style={styles.finalBlock}>
+                      <View style={styles.finalBlockHeader}>
+                        <Ionicons
+                          name="sparkles"
+                          size={15}
+                          color={COLORS.going}
+                        />
+                        <Text style={styles.finalBlockTitlePositive}>
+                          Creemos que te encajarán
+                        </Text>
+                      </View>
+                      {finalCheckData.affinities.length === 0 ? (
+                        <Text style={styles.emptySmallText}>
+                          Marca algún 👍 o ❤️ más para sacar afines claros del
+                          grafo.
+                        </Text>
+                      ) : (
+                        <View style={styles.compactList}>
+                          {finalCheckData.affinities.map((item) =>
+                            renderCompactArtistRow(item.artist, item.reason, {
+                              badgeText: item.contextBadge,
+                              badgeTone: 'positive',
+                            })
+                          )}
+                        </View>
+                      )}
+                    </View>
+
+                    <View style={styles.finalBlock}>
+                      <View style={styles.finalBlockHeader}>
+                        <Ionicons
+                          name="ban-outline"
+                          size={15}
+                          color={COLORS.muted}
+                        />
+                        <Text style={styles.finalBlockTitleNegative}>
+                          Creemos que esto te sobra
+                        </Text>
+                      </View>
+                      {finalCheckData.antiAffinities.length === 0 ? (
+                        <Text style={styles.emptySmallText}>
+                          Aún no hemos detectado ruido claro en tu agenda local.
+                        </Text>
+                      ) : (
+                        <View style={styles.compactList}>
+                          {finalCheckData.antiAffinities.map((item) =>
+                            renderCompactArtistRow(
+                              item.artist,
+                              item.negativeSignal ?? item.reason,
+                              {
+                                badgeText: item.contextBadge,
+                                badgeTone: 'negative',
+                              }
+                            )
+                          )}
+                        </View>
+                      )}
+                    </View>
+
+                    <Pressable
+                      onPress={computeAndOpenFinalCheck}
+                      style={({ pressed }) => [
+                        styles.loadMoreBtn,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Ionicons
+                        name="refresh-outline"
+                        size={15}
+                        color="#D8CEFF"
+                      />
+                      <Text style={styles.loadMoreBtnText}>
+                        Recalcular prueba con mis nuevos votos
+                      </Text>
+                    </Pressable>
+                  </>
                 )}
               </ScrollView>
 
+              {/* Footer contextual del onboarding */}
               <View style={styles.footer}>
-                <Pressable
-                  onPress={handlePrevSeedStep}
-                  style={styles.secondaryBtn}
-                >
-                  <Text style={styles.secondaryBtnText}>
-                    {stepIndex === 0 ? 'Saltar' : 'Atrás'}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={handleNextSeedStep}
-                  disabled={isLastSeedStep && !canStartRounds}
-                  style={[
-                    styles.primaryBtn,
-                    isLastSeedStep &&
-                      !canStartRounds &&
-                      styles.primaryBtnDisabled,
-                  ]}
-                >
-                  <Text style={styles.primaryBtnText}>
-                    {isLastSeedStep
-                      ? canStartRounds
-                        ? 'Empezar calibración'
-                        : 'Añade algún artista o escena'
-                      : currentFilledCount > 0
-                      ? `Siguiente (${currentFilledCount})`
-                      : 'Omitir →'}
-                  </Text>
-                </Pressable>
+                {onboardingStage === 'pick_liked' && (
+                  <>
+                    <Pressable
+                      onPress={handleFinish}
+                      style={styles.secondaryBtn}
+                    >
+                      <Text style={styles.secondaryBtnText}>Saltar</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        setFestivalQuery('');
+                        setOnboardingStage('pick_opposite');
+                        scrollRef.current?.scrollTo({ y: 0, animated: false });
+                      }}
+                      disabled={
+                        exploredLikedFestivalIds.length === 0 &&
+                        totalRated === 0
+                      }
+                      style={[
+                        styles.primaryBtn,
+                        exploredLikedFestivalIds.length === 0 &&
+                          totalRated === 0 &&
+                          styles.primaryBtnDisabled,
+                      ]}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        {exploredLikedFestivalIds.length > 0 || totalRated > 0
+                          ? 'Siguiente: filtrar ruido →'
+                          : 'Elige un festival arriba'}
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
+
+                {onboardingStage === 'rate_liked' && (
+                  <>
+                    <Pressable
+                      onPress={() => {
+                        stopAudioPreview();
+                        setFestivalQuery('');
+                        setOnboardingStage('pick_liked');
+                        scrollRef.current?.scrollTo({ y: 0, animated: false });
+                      }}
+                      style={styles.secondaryBtn}
+                    >
+                      <Text style={styles.secondaryBtnText}>
+                        + Otro festival
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        stopAudioPreview();
+                        setFestivalQuery('');
+                        setOnboardingStage('pick_opposite');
+                        scrollRef.current?.scrollTo({ y: 0, animated: false });
+                      }}
+                      style={styles.primaryBtn}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        Siguiente: anti-ruido →
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
+
+                {onboardingStage === 'pick_opposite' && (
+                  <>
+                    <Pressable
+                      onPress={() => {
+                        setOnboardingStage('pick_liked');
+                        scrollRef.current?.scrollTo({ y: 0, animated: false });
+                      }}
+                      style={styles.secondaryBtn}
+                    >
+                      <Text style={styles.secondaryBtnText}>Atrás</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={computeAndOpenFinalCheck}
+                      style={styles.primaryBtn}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        {exploredOppositeFestivalIds.length > 0
+                          ? 'Ronda final de prueba →'
+                          : 'Saltar a ronda final →'}
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
+
+                {onboardingStage === 'rate_opposite' && (
+                  <>
+                    <Pressable
+                      onPress={() => {
+                        stopAudioPreview();
+                        setOnboardingStage('pick_opposite');
+                        scrollRef.current?.scrollTo({ y: 0, animated: false });
+                      }}
+                      style={styles.secondaryBtn}
+                    >
+                      <Text style={styles.secondaryBtnText}>
+                        + Otro opuesto
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={computeAndOpenFinalCheck}
+                      style={styles.primaryBtn}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        Ronda final →
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
+
+                {onboardingStage === 'final_check' && (
+                  <>
+                    <Pressable
+                      onPress={() => {
+                        stopAudioPreview();
+                        setOnboardingStage('pick_liked');
+                        scrollRef.current?.scrollTo({ y: 0, animated: false });
+                      }}
+                      style={styles.secondaryBtn}
+                    >
+                      <Text style={styles.secondaryBtnText}>+ Festivales</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={handleFinish}
+                      style={styles.primaryBtn}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        ¡Listo! Abrir mi Radar
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
               </View>
             </>
           ) : (
             <>
-              {/* Selector de los 3 modos de calibración */}
+              {/* Selector de los 4 modos de calibración post-onboarding */}
               <View style={styles.modeBar}>
                 {TUNER_MODE_OPTIONS.map((opt) => {
                   const active = mode === opt.id;
@@ -1129,7 +1526,7 @@ const TunerModalContent: React.FC = () => {
                     >
                       <Ionicons
                         name={opt.icon}
-                        size={14}
+                        size={13}
                         color={active ? opt.color : COLORS.textMuted}
                       />
                       <Text
@@ -1146,36 +1543,141 @@ const TunerModalContent: React.FC = () => {
                 })}
               </View>
 
-              {/* Resumen acumulado de votos */}
-              <View style={styles.statsStrip}>
-                <View
-                  style={[styles.statPill, { backgroundColor: COLORS.loveSoft }]}
-                >
-                  <Text style={[styles.statText, { color: COLORS.love }]}>
-                    {profileCounts.love} love
-                  </Text>
-                </View>
-                <View
-                  style={[styles.statPill, { backgroundColor: COLORS.likeSoft }]}
-                >
-                  <Text style={[styles.statText, { color: COLORS.like }]}>
-                    {profileCounts.like} like
-                  </Text>
-                </View>
-                <View
-                  style={[styles.statPill, { backgroundColor: COLORS.mutedSoft }]}
-                >
-                  <Text style={[styles.statText, { color: COLORS.muted }]}>
-                    {profileCounts.muted} muted
-                  </Text>
-                </View>
-              </View>
-
               <ScrollView
                 ref={scrollRef}
                 contentContainerStyle={styles.scrollContent}
+                keyboardShouldPersistTaps="handled"
               >
-                {loadingBatch ? (
+                {mode === 'festivals' ? (
+                  activeFestival ? (
+                    <>
+                      <View style={styles.festivalActiveBanner}>
+                        <View style={styles.festivalActiveTop}>
+                          <Text style={styles.festivalActiveTitle}>
+                            {activeFestival.name}
+                          </Text>
+                          <Pressable
+                            onPress={() => {
+                              stopAudioPreview();
+                              setActiveFestivalId(null);
+                              setActiveFestivalCandidates([]);
+                            }}
+                            style={styles.changeFestBtn}
+                          >
+                            <Text style={styles.changeFestBtnText}>
+                              Cambiar
+                            </Text>
+                          </Pressable>
+                        </View>
+                        <Text style={styles.festivalActiveHint}>
+                          {activeFestival.city} · {activeFestival.sceneLabel}
+                        </Text>
+                        <Pressable
+                          onPress={() => {
+                            const nextHide = !hideRatedInFestivalMode;
+                            setHideRatedInFestivalMode(nextHide);
+                            openFestivalLineup(
+                              activeFestival.id,
+                              undefined,
+                              nextHide
+                            );
+                          }}
+                          style={styles.hideRatedToggle}
+                        >
+                          <Ionicons
+                            name={
+                              hideRatedInFestivalMode
+                                ? 'checkbox'
+                                : 'square-outline'
+                            }
+                            size={15}
+                            color={COLORS.accent}
+                          />
+                          <Text style={styles.hideRatedText}>
+                            Ocultar artistas ya valorados
+                          </Text>
+                        </Pressable>
+                      </View>
+
+                      <View style={styles.compactList}>
+                        {activeFestivalCandidates.map((cand) => {
+                          const tagsText = cand.artist.tags
+                            .slice(0, 3)
+                            .join(' · ');
+                          return renderCompactArtistRow(cand.artist, tagsText);
+                        })}
+                      </View>
+
+                      <Pressable
+                        onPress={handleLoadMoreFestivalArtists}
+                        style={({ pressed }) => [
+                          styles.loadMoreBtn,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Ionicons
+                          name="add-circle-outline"
+                          size={16}
+                          color="#D8CEFF"
+                        />
+                        <Text style={styles.loadMoreBtnText}>
+                          Ver {FESTIVAL_MORE_STEP} artistas más
+                        </Text>
+                      </Pressable>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.sectionHeading}>
+                        Calibrar por festival
+                      </Text>
+                      <Text style={styles.sectionDesc}>
+                        Elige cualquier festival del archivo para valorar
+                        rápidamente sus artistas más relevantes (tanto afines
+                        como descartes).
+                      </Text>
+
+                      <View style={styles.searchBar}>
+                        <Ionicons
+                          name="search"
+                          size={16}
+                          color={COLORS.textSubtle}
+                        />
+                        <TextInput
+                          value={festivalQuery}
+                          onChangeText={setFestivalQuery}
+                          placeholder="Buscar festival, ciudad o escena..."
+                          placeholderTextColor={COLORS.textSubtle}
+                          style={styles.searchInput}
+                          autoCorrect={false}
+                        />
+                        {festivalQuery.length > 0 && (
+                          <Pressable
+                            onPress={() => setFestivalQuery('')}
+                            hitSlop={6}
+                          >
+                            <Ionicons
+                              name="close-circle"
+                              size={16}
+                              color={COLORS.textSubtle}
+                            />
+                          </Pressable>
+                        )}
+                      </View>
+
+                      {renderFestivalGrid(
+                        filteredFestivals,
+                        exploredLikedFestivalIds,
+                        (id) =>
+                          openFestivalLineup(
+                            id,
+                            undefined,
+                            hideRatedInFestivalMode
+                          ),
+                        'positive'
+                      )}
+                    </>
+                  )
+                ) : loadingBatch ? (
                   <View style={styles.loadingBox}>
                     <ActivityIndicator color={COLORS.accent} size="large" />
                     <Text style={styles.loadingText}>
@@ -1184,16 +1686,9 @@ const TunerModalContent: React.FC = () => {
                           ? 'Buscando artistas con señales mixtas y fronteras...'
                           : mode === 'noise'
                           ? 'Detectando posibles descartes para limpiar tu radar...'
-                          : state.tunerRoundIndex === 0
-                          ? 'Analizando tus respuestas y preparando 6 ramas...'
-                          : 'Ajustando la siguiente tanda con tus votos...'
+                          : 'Buscando artistas nuevos afines a tu perfil...'
                         : 'Cargando tanda...'}
                     </Text>
-                    {isGeminiProvider && (
-                      <Text style={styles.loadingSubtext}>
-                        Si la API está ocupada, reintentamos automáticamente.
-                      </Text>
-                    )}
                   </View>
                 ) : errorMessage ? (
                   <View style={styles.errorBox}>
@@ -1225,7 +1720,7 @@ const TunerModalContent: React.FC = () => {
                       No quedan más candidatos nuevos en este modo por ahora.
                     </Text>
                     <Text style={styles.loadingSubtext}>
-                      Puedes cambiar a otro modo de calibración o pulsar Otra tanda.
+                      Puedes cambiar a Festis, En duda o pulsar Otra tanda.
                     </Text>
                   </View>
                 ) : (
@@ -1250,7 +1745,7 @@ const TunerModalContent: React.FC = () => {
                     {batch.suggestions.map((item) => {
                       const liveArtist = resolveLiveArtist(
                         state.artistsById,
-                        artistsByNormName,
+                        artistIdByNormName,
                         item.artist
                       );
                       const currentStatus: ArtistStatus = liveArtist.status;
@@ -1299,18 +1794,18 @@ const TunerModalContent: React.FC = () => {
                                         : '#D8CEFF'
                                     }
                                   />
-                                    <Text
-                                      style={[
-                                        styles.contextBadgeText,
-                                        item.origin === 'catalog' &&
-                                          styles.contextBadgeTextCatalog,
-                                      ]}
-                                      numberOfLines={1}
-                                    >
-                                      {item.contextBadge}
-                                    </Text>
-                                  </View>
-                                )}
+                                  <Text
+                                    style={[
+                                      styles.contextBadgeText,
+                                      item.origin === 'catalog' &&
+                                        styles.contextBadgeTextCatalog,
+                                    ]}
+                                    numberOfLines={1}
+                                  >
+                                    {item.contextBadge}
+                                  </Text>
+                                </View>
+                              )}
                               <ArtistPreviewButton
                                 artistName={item.artist.name}
                                 size="sm"
@@ -1435,26 +1930,45 @@ const TunerModalContent: React.FC = () => {
                 <Pressable onPress={handleFinish} style={styles.secondaryBtn}>
                   <Text style={styles.secondaryBtnText}>Terminar</Text>
                 </Pressable>
-                <Pressable
-                  onPress={handleAnotherRound}
-                  disabled={loadingBatch}
-                  style={[
-                    styles.primaryBtn,
-                    loadingBatch && styles.primaryBtnDisabled,
-                  ]}
-                >
-                  <Text style={styles.primaryBtnText}>
-                    {isLastMockRound
-                      ? 'Finalizar y ver radar'
-                      : mode === 'mixed'
-                      ? 'Más dudas (+6)'
-                      : mode === 'noise'
-                      ? 'Limpiar más (+6)'
-                      : isUnlimited
-                      ? 'Otra tanda (+6)'
-                      : `Siguiente (${state.tunerRoundIndex + 2}/${totalRounds})`}
-                  </Text>
-                </Pressable>
+                {mode === 'festivals' ? (
+                  <Pressable
+                    onPress={() => {
+                      if (activeFestival) {
+                        stopAudioPreview();
+                        setActiveFestivalId(null);
+                        setActiveFestivalCandidates([]);
+                      } else {
+                        handleSelectMode('affinity');
+                      }
+                    }}
+                    style={styles.primaryBtn}
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {activeFestival ? 'Elegir otro festival' : 'Ir a Afinidad'}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    onPress={handleAnotherRound}
+                    disabled={loadingBatch}
+                    style={[
+                      styles.primaryBtn,
+                      loadingBatch && styles.primaryBtnDisabled,
+                    ]}
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {isLastMockRound
+                        ? 'Finalizar y ver radar'
+                        : mode === 'mixed'
+                        ? 'Más dudas (+6)'
+                        : mode === 'noise'
+                        ? 'Limpiar más (+6)'
+                        : isUnlimited
+                        ? 'Otra tanda (+6)'
+                        : `Siguiente (${state.tunerRoundIndex + 2}/${totalRounds})`}
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             </>
           )}
@@ -1493,6 +2007,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.xs,
   },
+  textHeaderBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  textHeaderBtnLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+  },
   providerPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1508,9 +2035,10 @@ const styles = StyleSheet.create({
     color: '#D8CEFF',
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: COLORS.text,
+    flexShrink: 1,
   },
   iconBtn: {
     width: 32,
@@ -1522,36 +2050,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  stepBar: {
+  statsStrip: {
     flexDirection: 'row',
-    gap: SPACING.sm,
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.sm,
   },
-  stepPill: {
-    flex: 1,
-    paddingVertical: 7,
+  statPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
   },
-  stepPillActive: {
-    backgroundColor: COLORS.accentSoft,
-    borderColor: COLORS.accent,
-  },
-  stepPillMuted: {
-    opacity: 0.45,
-  },
-  stepPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  stepPillTextActive: {
-    color: '#E9E2FF',
+  statText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   progressRow: {
     flexDirection: 'row',
@@ -1570,7 +2084,7 @@ const styles = StyleSheet.create({
   },
   modeBar: {
     flexDirection: 'row',
-    gap: SPACING.xs,
+    gap: 6,
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.sm,
   },
@@ -1579,41 +2093,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 4,
     paddingVertical: 8,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   modeBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: COLORS.textMuted,
   },
-  statsStrip: {
-    flexDirection: 'row',
-    gap: SPACING.xs,
-    paddingHorizontal: SPACING.lg,
-    paddingBottom: SPACING.md,
-  },
-  statPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
-  },
-  statText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  seedScrollContent: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.xs,
-    paddingBottom: 96,
-  },
   scrollContent: {
     paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.xs,
     paddingBottom: SPACING.xl,
   },
   questionTitle: {
@@ -1621,95 +2116,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.text,
     lineHeight: 24,
-    marginBottom: SPACING.md,
-  },
-  rowsContainer: {
-    gap: SPACING.sm,
-  },
-  rowBlock: {
-    gap: SPACING.xs,
-  },
-  slotRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  slotWrapper: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingLeft: SPACING.md,
-    paddingRight: SPACING.xs,
-    minHeight: 46,
-  },
-  slotWrapperFocused: {
-    borderColor: COLORS.accent,
-    backgroundColor: COLORS.surfaceElevated,
-  },
-  slotWrapperFilled: {
-    borderColor: '#3B465E',
-  },
-  slotInput: {
-    flex: 1,
-    color: COLORS.text,
-    fontSize: 14,
-    paddingVertical: 10,
-  },
-  clearSlotBtn: {
-    padding: 4,
-  },
-  inlineAutocompleteRow: {
-    gap: SPACING.xs,
-    paddingTop: 2,
-    paddingBottom: 4,
-  },
-  autocompleteChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accentSoft,
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-  },
-  autocompleteChipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#EDE7FF',
-  },
-  vibesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-  },
-  vibeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  vibeChipSelected: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
-  },
-  vibeLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  vibeLabelSelected: {
-    color: '#FFFFFF',
+    marginBottom: 6,
   },
   sectionHeading: {
     fontSize: 17,
@@ -1720,8 +2127,315 @@ const styles = StyleSheet.create({
   sectionDesc: {
     fontSize: 13,
     color: COLORS.textMuted,
-    lineHeight: 19,
+    lineHeight: 18.5,
+    marginBottom: SPACING.md,
+  },
+  subSectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSubtle,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    height: 42,
+    marginBottom: SPACING.md,
+  },
+  searchInput: {
+    flex: 1,
+    color: COLORS.text,
+    fontSize: 14,
+  },
+  festivalGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  festivalCard: {
+    width: '48.2%',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 11,
+    gap: 3,
+  },
+  festivalCardExplored: {
+    borderColor: COLORS.going,
+    backgroundColor: 'rgba(66, 211, 146, 0.08)',
+  },
+  festivalCardExploredOpposite: {
+    borderColor: COLORS.muted,
+    backgroundColor: 'rgba(224, 108, 117, 0.08)',
+  },
+  festivalCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  festivalCardName: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  festivalCardCity: {
+    fontSize: 11,
+    color: COLORS.textSubtle,
+    fontWeight: '600',
+  },
+  festivalCardScene: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+  },
+  festivalActiveBanner: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+    gap: 4,
+  },
+  festivalActiveBannerOpposite: {
+    borderColor: COLORS.muted,
+    backgroundColor: 'rgba(224, 108, 117, 0.08)',
+  },
+  festivalActiveTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  festivalActiveTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.text,
+    flex: 1,
+  },
+  festivalActiveMeta: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.textSubtle,
+  },
+  festivalActiveHint: {
+    fontSize: 12.5,
+    color: COLORS.textMuted,
+    lineHeight: 17.5,
+  },
+  changeFestBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  changeFestBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#D8CEFF',
+  },
+  hideRatedToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+  },
+  hideRatedText: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    fontWeight: '600',
+  },
+  compactList: {
+    gap: 8,
+  },
+  compactArtistCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    gap: 6,
+  },
+  compactArtistCardLove: {
+    borderColor: 'rgba(255, 77, 121, 0.55)',
+    backgroundColor: 'rgba(255, 77, 121, 0.07)',
+  },
+  compactArtistCardLike: {
+    borderColor: 'rgba(94, 211, 146, 0.45)',
+    backgroundColor: 'rgba(94, 211, 146, 0.06)',
+  },
+  compactArtistCardMuted: {
+    borderColor: 'rgba(224, 108, 117, 0.4)',
+    opacity: 0.78,
+  },
+  compactArtistTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  compactArtistInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  compactArtistNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  compactArtistName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.text,
+    flexShrink: 1,
+  },
+  compactArtistMeta: {
+    fontSize: 11.5,
+    color: COLORS.textSubtle,
+  },
+  miniBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    maxWidth: '52%',
+  },
+  miniBadgePositive: {
+    backgroundColor: COLORS.goingSoft,
+    borderColor: 'rgba(45, 212, 191, 0.35)',
+  },
+  miniBadgeNegative: {
+    backgroundColor: COLORS.mutedSoft,
+    borderColor: 'rgba(224, 108, 117, 0.35)',
+  },
+  miniBadgeExpanded: {
+    borderColor: COLORS.accent,
+  },
+  miniBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+    flexShrink: 1,
+  },
+  miniBadgeTextPositive: {
+    color: COLORS.going,
+  },
+  miniBadgeTextNegative: {
+    color: COLORS.muted,
+  },
+  artistEventsDrawer: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 6,
+  },
+  artistEventsGroup: {
+    gap: 2,
+  },
+  artistEventsGroupTitle: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#D8CEFF',
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  artistEventsLine: {
+    fontSize: 11.5,
+    color: COLORS.textMuted,
+  },
+  loadMoreBtn: {
+    marginTop: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  loadMoreBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#D8CEFF',
+  },
+  oppositeSection: {
+    gap: 8,
     marginBottom: SPACING.lg,
+  },
+  oppositeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(224, 108, 117, 0.35)',
+    padding: 12,
+  },
+  oppositeCardExplored: {
+    borderColor: COLORS.muted,
+    backgroundColor: 'rgba(224, 108, 117, 0.1)',
+  },
+  oppositeCardInfo: {
+    flex: 1,
+    gap: 3,
+  },
+  oppositeCardTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  oppositeCardReason: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    lineHeight: 16.5,
+  },
+  finalBlock: {
+    marginBottom: SPACING.lg,
+    gap: 8,
+  },
+  finalBlockHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  finalBlockTitlePositive: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.going,
+  },
+  finalBlockTitleNegative: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.muted,
+  },
+  emptySmallText: {
+    fontSize: 12.5,
+    color: COLORS.textSubtle,
+    fontStyle: 'italic',
   },
   infoBanner: {
     flexDirection: 'row',
@@ -1921,7 +2635,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   secondaryBtn: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingVertical: 13,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -1930,13 +2644,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryBtnText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '600',
     color: COLORS.textMuted,
   },
   primaryBtn: {
     flex: 1,
     paddingVertical: 13,
+    paddingHorizontal: 14,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.accent,
     alignItems: 'center',

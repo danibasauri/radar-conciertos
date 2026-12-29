@@ -1,4 +1,5 @@
 import {
+  createNavigationContainerRef,
   DarkTheme,
   NavigationContainer,
   type Theme,
@@ -26,6 +27,13 @@ export type RootStackParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+export function navigateToRadar(): void {
+  if (!navigationRef.isReady()) return;
+  navigationRef.navigate('Radar');
+}
+
 const NAV_THEME: Theme = {
   ...DarkTheme,
   colors: {
@@ -51,7 +59,7 @@ export const AppNavigator: React.FC = () => {
   }
 
   return (
-    <NavigationContainer theme={NAV_THEME}>
+    <NavigationContainer ref={navigationRef} theme={NAV_THEME}>
       <Stack.Navigator
         initialRouteName="Radar"
         screenOptions={{
