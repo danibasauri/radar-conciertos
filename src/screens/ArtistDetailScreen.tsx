@@ -239,7 +239,9 @@ const ArtistScoreBreakdownModal: React.FC<ArtistScoreBreakdownModalProps> = ({
             <View style={styles.scoreRow}>
               <View style={styles.scoreRowLeft}>
                 <Text style={styles.scoreRowTitle}>Afinidad por tags</Text>
-                {artist.status === 'love' || artist.status === 'like' ? (
+                {artist.status === 'idol' ||
+                artist.status === 'love' ||
+                artist.status === 'like' ? (
                   <Text style={styles.scoreRowDetail}>
                     No se suma: ya tiene puntuación directa por tu voto
                   </Text>
@@ -563,7 +565,9 @@ export const ArtistDetailScreen: React.FC = () => {
 
     let popup: { label: string; color: string; tiltDeg: number; boost: number } | null =
       null;
-    if (artist.status === 'love') {
+    if (artist.status === 'idol') {
+      popup = { label: '⭐ +155', color: COLORS.idol, tiltDeg: 6, boost: 1.036 };
+    } else if (artist.status === 'love') {
       popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.028 };
     } else if (artist.status === 'like') {
       popup = { label: '👍 +55', color: COLORS.like, tiltDeg: -4, boost: 1.02 };
@@ -752,24 +756,26 @@ export const ArtistDetailScreen: React.FC = () => {
   const hasPositiveScore =
     artist.status !== 'muted' &&
     Boolean(scoreExplanation && scoreExplanation.localBaseScore > 0);
-  const heatIntensity = hasPositiveScore
-    ? normalizeHeatIntensity(
-        scoreExplanation!.localBaseScore,
-        selectorInput.scoringWeights
-      )
-    : 0;
+  const heatIntensity =
+    artist.status === 'idol' || artist.status === 'love'
+      ? 1
+      : hasPositiveScore
+      ? normalizeHeatIntensity(
+          scoreExplanation!.localBaseScore,
+          selectorInput.scoringWeights
+        )
+      : 0;
   const baseScoreColor =
     artist.status === 'muted'
       ? COLORS.muted
+      : artist.status === 'idol'
+      ? COLORS.idol
+      : artist.status === 'love'
+      ? COLORS.love
       : hasPositiveScore
       ? heatIntensityToColor(heatIntensity, true)
       : COLORS.border;
-  const isHotArtist =
-    artist.status !== 'muted' &&
-    Boolean(
-      artist.status === 'love' ||
-        (scoreExplanation && scoreExplanation.localBaseScore >= 65)
-    );
+  const isHotArtist = artist.status === 'idol' || artist.status === 'love';
 
   const heroRotate = heroTilt.interpolate({
     inputRange: [-1, 1],

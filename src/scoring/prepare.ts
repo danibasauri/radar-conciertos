@@ -78,8 +78,8 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
 
     const isInterested = signalEvent.intent === 'interested';
     const isAttended = signalEvent.intent === 'attended';
-    const isLargeAttendedFestival =
-      isAttended &&
+    const isLargeFestivalSignal =
+      (isInterested || isAttended) &&
       (signalEvent.kind === 'festival' || signalEvent.lineup.length > 4);
 
     if (isAttended && signalEvent.kind === 'festival') {
@@ -104,17 +104,19 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
       const artist = context.artistsById[entry.artistId];
       if (!artist || artist.status === 'muted') continue;
 
-      // For large attended festivals (e.g. 50+ acts), only treat explicitly loved/liked acts
-      // as direct artist conviction signals so neutral acts the user didn't see aren't inflated.
-      if (
-        isLargeAttendedFestival &&
-        artist.status !== 'love' &&
-        artist.status !== 'like'
-      ) {
-        continue;
-      }
+      const isExplicitPositive =
+        artist.status === 'idol' ||
+        artist.status === 'love' ||
+        artist.status === 'like';
 
-      artistIds.add(artist.id);
+      // For large festivals (e.g. 50+ acts), attending or bookmarking the festival calibrates
+      // the festival's recurring loyalty and musical scene, NOT solo travel willingness for
+      // every individual `like`/`love` artist on the poster (only focused gigs <= 4 acts do).
+      if (isLargeFestivalSignal) {
+        if (!isExplicitPositive) continue;
+      } else {
+        artistIds.add(artist.id);
+      }
 
       if ((isInterested || isAttended) && artist.tags.length > 0) {
         const normalizedTags: string[] = [];
@@ -131,10 +133,10 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
       }
     }
 
-    // For large attended festivals, always include the festival's curated scene tags
+    // For large festivals, always include the festival's curated scene tags
     // so travel conviction calibrates for that musical scene even before rating individual acts.
     if (
-      isLargeAttendedFestival &&
+      isLargeFestivalSignal &&
       signalEvent.inferredTags &&
       signalEvent.inferredTags.length > 0
     ) {

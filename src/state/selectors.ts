@@ -395,8 +395,13 @@ export function selectLearnedTagsProfile(
     : Object.values(input.artistsById);
 
   for (const artist of artistsToScan) {
-    if (artist.status === 'love' || artist.status === 'like') {
-      const weight = artist.status === 'love' ? 2 : 1;
+    if (
+      artist.status === 'idol' ||
+      artist.status === 'love' ||
+      artist.status === 'like'
+    ) {
+      const weight =
+        artist.status === 'idol' ? 3 : artist.status === 'love' ? 2 : 1;
       for (const rawTag of artist.tags) {
         const key = normalizeTag(rawTag);
         if (!key) continue;

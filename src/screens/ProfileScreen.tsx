@@ -4,8 +4,10 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -40,6 +42,12 @@ import { confirmAction } from '../utils/confirm';
 import { exportScoringDebugJson } from '../utils/debugExport';
 import { getTodayDateKey } from '../utils/format';
 import { clearArtistPreviewCache } from '../utils/musicPreview';
+import {
+  formatBackupSummaryText,
+  parseProfileBackupJson,
+  serializeProfileBackup,
+  summarizeOverridesForBackup,
+} from '../utils/profileBackup';
 import { computeRadarLevel } from '../utils/radarLevel';
 import { MusicalPortraitModal } from './profile/MusicalPortraitModal';
 import { ProfileArtistsTab } from './profile/ProfileArtistsTab';
@@ -65,6 +73,7 @@ export const ProfileScreen: React.FC = () => {
     switchProfileSlot,
     openTuner,
     refreshLocation,
+    importUserOverrides,
     resetUserOverrides,
   } = useAppActions();
   const selectorInput = useScoringSelectorInput({ pauseWhileTunerOpen: true });
@@ -87,7 +96,17 @@ export const ProfileScreen: React.FC = () => {
     null
   );
   const [lastDebugJson, setLastDebugJson] = useState<string | null>(null);
-  const [debugModalVisible, setDebugModalVisible] = useState(false);
+  const [settingsSubView, setSettingsSubView] = useState<
+    'main' | 'debug_json' | 'backup_json' | 'restore_backup'
+  >('main');
+  const [exportingBackup, setExportingBackup] = useState(false);
+  const [backupStatusMessage, setBackupStatusMessage] = useState<string | null>(
+    null
+  );
+  const [lastBackupJson, setLastBackupJson] = useState<string | null>(null);
+  const [restoreInput, setRestoreInput] = useState('');
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [restoringBackup, setRestoringBackup] = useState(false);
   const todayKey = useMemo(() => getTodayDateKey(), []);
 
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
@@ -136,6 +155,7 @@ export const ProfileScreen: React.FC = () => {
   );
 
   const artistBuckets = useMemo(() => {
+    const idol: Artist[] = [];
     const love: Artist[] = [];
     const like: Artist[] = [];
     const muted: Artist[] = [];
@@ -143,24 +163,28 @@ export const ProfileScreen: React.FC = () => {
       for (const id of selectorInput.ratedArtistIds) {
         const artist = selectorInput.artistsById[id];
         if (!artist) continue;
-        if (artist.status === 'love') love.push(artist);
+        if (artist.status === 'idol') idol.push(artist);
+        else if (artist.status === 'love') love.push(artist);
         else if (artist.status === 'like') like.push(artist);
         else if (artist.status === 'muted') muted.push(artist);
       }
     } else {
       for (const artist of Object.values(selectorInput.artistsById)) {
-        if (artist.status === 'love') love.push(artist);
+        if (artist.status === 'idol') idol.push(artist);
+        else if (artist.status === 'love') love.push(artist);
         else if (artist.status === 'like') like.push(artist);
         else if (artist.status === 'muted') muted.push(artist);
       }
     }
+    idol.sort((a, b) => a.name.localeCompare(b.name));
     love.sort((a, b) => a.name.localeCompare(b.name));
     like.sort((a, b) => a.name.localeCompare(b.name));
     muted.sort((a, b) => a.name.localeCompare(b.name));
-    return { love, like, muted };
+    return { idol, love, like, muted };
   }, [selectorInput.artistsById, selectorInput.ratedArtistIds]);
 
   const totalArtistsCount =
+    artistBuckets.idol.length +
     artistBuckets.love.length +
     artistBuckets.like.length +
     artistBuckets.muted.length;
@@ -265,9 +289,88 @@ export const ProfileScreen: React.FC = () => {
   );
 
   const handleCloseSettingsModal = useCallback(() => {
-    setDebugModalVisible(false);
+    setSettingsSubView('main');
+    setRestoreError(null);
     setSettingsModalVisible(false);
   }, []);
+
+  const handleExportProfileBackup = useCallback(async () => {
+    if (exportingBackup) return;
+    setExportingBackup(true);
+    setBackupStatusMessage(null);
+    try {
+      const userSnap = store.getUserSnapshot();
+      const json = serializeProfileBackup(
+        userSnap.overrides,
+        userSnap.activeProfileSlot
+      );
+      const summary = summarizeOverridesForBackup(userSnap.overrides);
+      let summaryText = formatBackupSummaryText(json, summary);
+      if (Platform.OS === 'web') {
+        try {
+          const nav = (globalThis as { navigator?: { clipboard?: { writeText?: (s: string) => Promise<void> } } }).navigator;
+          if (nav?.clipboard?.writeText) {
+            await nav.clipboard.writeText(json);
+            summaryText = `${summaryText} Copiada al portapapeles.`;
+          }
+        } catch {
+          // Fallback to viewing in modal
+        }
+      } else {
+        try {
+          const dateTag = new Date().toISOString().slice(0, 10);
+          await Share.share({
+            title: `radar-conciertos-backup-${dateTag}.json`,
+            message: json,
+          });
+        } catch {
+          // User may dismiss share sheet; JSON remains accessible in modal
+        }
+      }
+      setLastBackupJson(json);
+      setBackupStatusMessage(summaryText);
+    } catch (err) {
+      setBackupStatusMessage(
+        err instanceof Error
+          ? `Error al exportar copia: ${err.message}`
+          : 'No se pudo generar la copia de seguridad.'
+      );
+    } finally {
+      setExportingBackup(false);
+    }
+  }, [exportingBackup, store]);
+
+  const handleRestoreProfileBackup = useCallback(async () => {
+    if (restoringBackup) return;
+    const parsed = parseProfileBackupJson(restoreInput);
+    if (!parsed.ok) {
+      setRestoreError(parsed.error);
+      return;
+    }
+    setRestoringBackup(true);
+    setRestoreError(null);
+    try {
+      await importUserOverrides(parsed.overrides);
+      const totalArts =
+        (parsed.summary.idolArtists ?? 0) +
+        parsed.summary.loveArtists +
+        parsed.summary.likeArtists +
+        parsed.summary.mutedArtists;
+      setBackupStatusMessage(
+        `Copia restaurada: ${totalArts} artistas, ${parsed.summary.attendedEvents} fui, ${parsed.summary.interestedEvents} me cuadra.`
+      );
+      setRestoreInput('');
+      setSettingsSubView('main');
+    } catch (err) {
+      setRestoreError(
+        err instanceof Error
+          ? `Error al restaurar: ${err.message}`
+          : 'No se pudo restaurar la copia.'
+      );
+    } finally {
+      setRestoringBackup(false);
+    }
+  }, [importUserOverrides, restoreInput, restoringBackup]);
 
   const handleConfirmReset = useCallback(() => {
     const label = isSandboxProfile ? 'perfil de pruebas' : 'perfil principal';
@@ -391,6 +494,7 @@ export const ProfileScreen: React.FC = () => {
           <ProfileTastesTab
             radarLevel={radarLevel}
             stats={{
+              idol: artistBuckets.idol.length,
               love: artistBuckets.love.length,
               like: artistBuckets.like.length,
               muted: artistBuckets.muted.length,
@@ -450,8 +554,9 @@ export const ProfileScreen: React.FC = () => {
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => {
-          if (debugModalVisible) {
-            setDebugModalVisible(false);
+          if (settingsSubView !== 'main') {
+            setSettingsSubView('main');
+            setRestoreError(null);
           } else {
             handleCloseSettingsModal();
           }
@@ -465,9 +570,12 @@ export const ProfileScreen: React.FC = () => {
         >
           <View style={styles.settingsModalHeader}>
             <View style={styles.settingsModalHeaderLeft}>
-              {debugModalVisible ? (
+              {settingsSubView !== 'main' ? (
                 <Pressable
-                  onPress={() => setDebugModalVisible(false)}
+                  onPress={() => {
+                    setSettingsSubView('main');
+                    setRestoreError(null);
+                  }}
                   style={profileSharedStyles.iconBtn}
                   accessibilityLabel="Volver a ajustes"
                 >
@@ -485,7 +593,13 @@ export const ProfileScreen: React.FC = () => {
                 />
               )}
               <Text style={styles.settingsModalTitle}>
-                {debugModalVisible ? 'JSON de diagnóstico' : 'Ajustes del Radar'}
+                {settingsSubView === 'debug_json'
+                  ? 'JSON de diagnóstico'
+                  : settingsSubView === 'backup_json'
+                  ? 'Copia de seguridad (JSON)'
+                  : settingsSubView === 'restore_backup'
+                  ? 'Restaurar copia'
+                  : 'Ajustes del Radar'}
               </Text>
             </View>
             <Pressable
@@ -497,7 +611,7 @@ export const ProfileScreen: React.FC = () => {
             </Pressable>
           </View>
 
-          {debugModalVisible ? (
+          {settingsSubView === 'debug_json' || settingsSubView === 'backup_json' ? (
             <View
               style={[
                 styles.debugInlineBody,
@@ -508,13 +622,67 @@ export const ProfileScreen: React.FC = () => {
                 Mantén pulsado sobre el texto para seleccionar todo y copiarlo.
               </Text>
               <TextInput
-                value={lastDebugJson ?? ''}
+                value={
+                  settingsSubView === 'backup_json'
+                    ? lastBackupJson ?? ''
+                    : lastDebugJson ?? ''
+                }
                 multiline
                 editable={false}
                 selectTextOnFocus
                 scrollEnabled
                 style={styles.debugModalInput}
               />
+            </View>
+          ) : settingsSubView === 'restore_backup' ? (
+            <View
+              style={[
+                styles.debugInlineBody,
+                { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
+              ]}
+            >
+              <Text style={styles.debugModalHint}>
+                Pega aquí el JSON de tu copia de seguridad. Reemplazará los
+                datos del perfil activo ({isSandboxProfile ? 'Pruebas' : 'Principal'}).
+              </Text>
+              <TextInput
+                value={restoreInput}
+                onChangeText={(text) => {
+                  setRestoreInput(text);
+                  if (restoreError) setRestoreError(null);
+                }}
+                placeholder='{"schemaVersion": 1, "app": "radar-conciertos", ...}'
+                placeholderTextColor={COLORS.textSubtle}
+                multiline
+                autoCapitalize="none"
+                autoCorrect={false}
+                scrollEnabled
+                style={styles.debugModalInput}
+              />
+              {restoreError && (
+                <Text style={styles.restoreErrorText}>{restoreError}</Text>
+              )}
+              <Pressable
+                onPress={() => {
+                  void handleRestoreProfileBackup();
+                }}
+                disabled={restoringBackup}
+                style={({ pressed }) => [
+                  styles.restoreConfirmBtn,
+                  pressed && profileSharedStyles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={16}
+                  color="#FFFFFF"
+                />
+                <Text style={styles.restoreConfirmBtnText}>
+                  {restoringBackup
+                    ? 'Restaurando...'
+                    : 'Restaurar copia en este perfil'}
+                </Text>
+              </Pressable>
             </View>
           ) : (
             <ScrollView
@@ -531,12 +699,22 @@ export const ProfileScreen: React.FC = () => {
                 exportingDebug={exportingDebug}
                 debugStatusMessage={debugStatusMessage}
                 lastDebugJson={lastDebugJson}
+                exportingBackup={exportingBackup}
+                backupStatusMessage={backupStatusMessage}
+                lastBackupJson={lastBackupJson}
+                backupCountsLabel={`${totalArtistsCount} artistas, ${totalEventsCount} eventos`}
                 onSwitchProfileSlot={handleSwitchProfileSlotFromSettings}
                 onChangeRadarPreferences={setRadarPreferences}
                 onRefreshLocation={refreshLocation}
+                onExportProfileBackup={handleExportProfileBackup}
+                onOpenBackupJsonModal={() => setSettingsSubView('backup_json')}
+                onOpenRestoreBackupModal={() => {
+                  setRestoreError(null);
+                  setSettingsSubView('restore_backup');
+                }}
                 onExportDebugJson={handleExportDebugJson}
                 onClearPreviewCache={handleClearPreviewCache}
-                onOpenDebugModal={() => setDebugModalVisible(true)}
+                onOpenDebugModal={() => setSettingsSubView('debug_json')}
                 onConfirmReset={handleConfirmReset}
               />
             </ScrollView>
@@ -733,5 +911,24 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 11,
     textAlignVertical: 'top',
+  },
+  restoreErrorText: {
+    fontSize: 12,
+    color: COLORS.muted,
+    fontWeight: '600',
+  },
+  restoreConfirmBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.accent,
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+  },
+  restoreConfirmBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

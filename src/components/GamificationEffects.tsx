@@ -674,21 +674,26 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
       tilt.stopAnimation();
       shakeX.stopAnimation();
 
-      if (status === 'love' || status === 'like') {
+      if (status === 'idol' || status === 'love' || status === 'like') {
+        const isIdol = status === 'idol';
         const isLove = status === 'love';
-        const color = isLove ? COLORS.love : COLORS.like;
-        const tiltDir = isLove ? 1 : -1;
+        const color = isIdol
+          ? COLORS.idol
+          : isLove
+          ? COLORS.love
+          : COLORS.like;
+        const tiltDir = isIdol || isLove ? 1 : -1;
         setSheenState((s) => ({ key: s.key + 1, color }));
         setChipPopup((c) => ({
           key: c.key + 1,
-          label: isLove ? '❤️ ME FLIPA' : '👍 ME GUSTA',
+          label: isIdol ? '⭐ ÍDOLO' : isLove ? '❤️ ME FLIPA' : '👍 ME GUSTA',
           color,
-          tiltDeg: isLove ? 5 : -4,
+          tiltDeg: isIdol ? 6 : isLove ? 5 : -4,
         }));
         Animated.sequence([
           Animated.parallel([
             Animated.timing(scale, {
-              toValue: isLove ? 1.03 : 1.022,
+              toValue: isIdol ? 1.045 : isLove ? 1.03 : 1.022,
               duration: 75,
               useNativeDriver: USE_NATIVE_DRIVER,
             }),

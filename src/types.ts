@@ -1,4 +1,4 @@
-export type ArtistStatus = 'love' | 'like' | 'neutral' | 'muted';
+export type ArtistStatus = 'idol' | 'love' | 'like' | 'neutral' | 'muted';
 
 export type ArtistSource = 'manual' | 'suggested' | 'spotify';
 
@@ -121,6 +121,43 @@ export interface EventsFeedPayload {
   events: Event[];
 }
 
+/**
+ * Lean archive record for expired events persisted in `public/past-events.json`
+ * (~150 bytes/event) so the app can load historical gigs on demand without
+ * bloating the daily `events.json` feed.
+ */
+export interface CompactPastEvent {
+  id: string;
+  /** Event title */
+  t: string;
+  /** Event kind */
+  k: EventKind;
+  /** ISO start datetime */
+  s: string;
+  /** Optional ISO end datetime (multi-day events only) */
+  e?: string;
+  /** Venue ID */
+  v: string;
+  /** Venue display name */
+  vn: string;
+  /** Municipality / city */
+  c: string;
+  /** Country (omitted when "España") */
+  co?: string;
+  lat?: number;
+  lng?: number;
+  /** Ordered lineup artist names */
+  l: string[];
+  /** Original provider source */
+  src: EventSource;
+}
+
+export interface PastEventsArchivePayload {
+  schemaVersion: 1;
+  updatedAt: string; // ISO-8601
+  events: CompactPastEvent[];
+}
+
 export interface UserLocation {
   city: string;
   lat: number;
@@ -129,6 +166,7 @@ export interface UserLocation {
 
 export interface ScoringWeights {
   // Explicit artist status points
+  artistIdol: number;
   artistLove: number;
   artistLike: number;
   artistSuggested: number;
@@ -149,8 +187,12 @@ export interface ScoringWeights {
   maxCombinedAmbientAffinity: number;
 
   // Diminishing-returns weights for multi-artist events
+  // (`love` artists stack linearly at 1.0; `like` uses a gentler curve with a floor;
+  // `lineupWeights` / `lineupTailWeight` govern neutral/discovery acts)
   lineupWeights: number[];
   lineupTailWeight: number;
+  likeLineupWeights?: number[];
+  likeLineupFloor?: number;
 
   // Regional radius for local/nearby filters and venue browse ordering
   nearbyMaxDistanceKm: number;
@@ -254,6 +296,7 @@ export interface ScoredEvent {
   primaryArtist: Artist;
   /** All resolved non-muted artists in the event, sorted by affinity */
   lineupArtists: Artist[];
+  idolArtists?: Artist[];
   loveArtists: Artist[];
   likeArtists: Artist[];
   suggestedArtists: Artist[];
@@ -447,6 +490,8 @@ export interface PersistedUserOverrides {
   radarPreferences?: RadarPreferences;
   /** Optional per-tag overrides from Profile ("neutral" = ignore learned boost/penalty, "muted" = force penalize) */
   tagOverrides?: Record<string, TagPreferenceOverride>;
+  /** Local snapshots of events the user marked (`interested` / `attended`) so personal history never disappears when events expire from `events.json` */
+  savedEvents?: Record<string, Event>;
   /** True once the brief 3-step Radar UI tour after onboarding has been seen/dismissed */
   radarTourSeen?: boolean;
 }

@@ -32,6 +32,9 @@ import {
 
 const MAX_LINEUP_TAIL_STEPS = 6;
 const LINEUP_TAIL_DECAY = 0.55;
+const DEFAULT_LIKE_LINEUP_WEIGHTS = [1.0, 0.7, 0.5, 0.38, 0.3];
+const DEFAULT_LIKE_LINEUP_FLOOR = 0.25;
+const MAX_LIKE_LINEUP_ARTISTS = 20;
 
 function getLineupWeight(rankIndex: number, weights: ScoringWeights): number {
   if (rankIndex < weights.lineupWeights.length) {
@@ -42,6 +45,17 @@ function getLineupWeight(rankIndex: number, weights: ScoringWeights): number {
     return 0;
   }
   return weights.lineupTailWeight * Math.pow(LINEUP_TAIL_DECAY, tailStep);
+}
+
+function getLikeLineupWeight(likeRankIndex: number, weights: ScoringWeights): number {
+  if (likeRankIndex >= MAX_LIKE_LINEUP_ARTISTS) {
+    return 0;
+  }
+  const curve = weights.likeLineupWeights ?? DEFAULT_LIKE_LINEUP_WEIGHTS;
+  if (likeRankIndex < curve.length) {
+    return curve[likeRankIndex];
+  }
+  return weights.likeLineupFloor ?? DEFAULT_LIKE_LINEUP_FLOOR;
 }
 
 function resolveLineupEntriesForDay(
@@ -122,7 +136,9 @@ export function scoreEvent(
     }
   > = uniqueArtists.map((artist) => {
     let explicitPoints = 0;
-    if (artist.status === 'love') {
+    if (artist.status === 'idol') {
+      explicitPoints = weights.artistIdol;
+    } else if (artist.status === 'love') {
       explicitPoints = weights.artistLove;
     } else if (artist.status === 'like') {
       explicitPoints = weights.artistLike;
@@ -290,13 +306,33 @@ export function scoreEvent(
     travelPassSum = primary.travelPassPenaltyPoints;
   } else {
     let positiveRank = 0;
+    let loveCount = 0;
+    let likeRank = 0;
     for (const contrib of rawContributions) {
       if (contrib.rawScore < 0) {
         contrib.weightedContribution = 0;
         continue;
       }
-      const factor = getLineupWeight(positiveRank, weights);
+
+      let factor: number;
+      if (contrib.artist.status === 'idol' || contrib.artist.status === 'love') {
+        // Explicit `idol` & `love` artists stack linearly (1.0 each) so dream festival lineups
+        // reflect their full pull instead of hitting a ~2x ceiling.
+        factor = 1.0;
+        loveCount += 1;
+      } else if (contrib.artist.status === 'like') {
+        // Explicit `like` artists use a gentler curve with a floor: full 1.0 when anchoring
+        // an event with no `love` acts, or tapering smoothly from 0.70 when supporting a `love`.
+        const effectiveLikeRank = loveCount > 0 ? likeRank + 1 : likeRank;
+        factor = getLikeLineupWeight(effectiveLikeRank, weights);
+        likeRank += 1;
+      } else {
+        // Neutral / discovery acts keep the steep diminishing curve so big lineups
+        // cannot inflate via dozens of unrated artists.
+        factor = getLineupWeight(positiveRank, weights);
+      }
       positiveRank += 1;
+
       if (factor <= 0) {
         contrib.weightedContribution = 0;
         continue;
@@ -476,13 +512,15 @@ export function scoreEvent(
     }
   }
 
+  const idolArtists: Artist[] = [];
   const loveArtists: Artist[] = [];
   const likeArtists: Artist[] = [];
   const suggestedArtists: Artist[] = [];
   const otherArtists: Artist[] = [];
 
   for (const c of rawContributions) {
-    if (c.artist.status === 'love') loveArtists.push(c.artist);
+    if (c.artist.status === 'idol') idolArtists.push(c.artist);
+    else if (c.artist.status === 'love') loveArtists.push(c.artist);
     else if (c.artist.status === 'like') likeArtists.push(c.artist);
     else if (c.artist.source === 'suggested') suggestedArtists.push(c.artist);
     else otherArtists.push(c.artist);
@@ -541,6 +579,7 @@ export function scoreEvent(
     venue,
     primaryArtist: rawContributions[0].artist,
     lineupArtists: rawContributions.map((c) => c.artist),
+    idolArtists,
     loveArtists,
     likeArtists,
     suggestedArtists,

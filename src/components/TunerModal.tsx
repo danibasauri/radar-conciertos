@@ -663,8 +663,9 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
           snap.indices.artistIdByNormName,
           suggestion.artist
         );
-        if (live.status === 'love') summary.loveNames.push(live.name);
-        else if (live.status === 'like') summary.likeNames.push(live.name);
+        if (live.status === 'idol' || live.status === 'love') {
+          summary.loveNames.push(live.name);
+        } else if (live.status === 'like') summary.likeNames.push(live.name);
         else if (live.status === 'muted') summary.mutedNames.push(live.name);
         else summary.neutralNames.push(live.name);
       }
@@ -1072,6 +1073,8 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
         setOnboardingStage('rate_opposite');
       } else if (onboardingStage === 'final_noise') {
         setOnboardingStage('final_affinity');
+      } else if (onboardingStage === 'pick_idols') {
+        setOnboardingStage('final_noise');
       }
       return;
     }
@@ -1080,7 +1083,8 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
 
   requestCloseRef.current = handleModalRequestClose;
 
-  const positiveCount = profileCounts.love + profileCounts.like;
+  const positiveCount =
+    profileCounts.idol + profileCounts.love + profileCounts.like;
   const onboardingProgressStep =
     onboardingStage === 'pick_liked'
       ? 1
@@ -1092,7 +1096,9 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
       ? 4
       : onboardingStage === 'final_affinity'
       ? 5
-      : 6;
+      : onboardingStage === 'final_noise'
+      ? 6
+      : 7;
 
   const activeFeed =
     mode && mode !== 'festivals' ? feedsByMode[mode] : createInitialModeFeed();
@@ -1110,7 +1116,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
             <View style={styles.onboardingHeaderLeft}>
               <View style={styles.stepPill}>
                 <Text style={styles.stepPillText}>
-                  Paso {onboardingProgressStep}/6
+                  Paso {onboardingProgressStep}/7
                 </Text>
               </View>
               <Text style={styles.onboardingTitle} numberOfLines={1}>

@@ -175,11 +175,12 @@ export function computeRadarLevel(input: {
   for (const artist of artistsToScan) {
     if (artist.status === 'neutral') continue;
 
-    if (artist.status === 'love') {
+    if (artist.status === 'idol' || artist.status === 'love') {
       loveArtists.push(artist);
+      const w = artist.status === 'idol' ? 3 : 2;
       for (const raw of artist.tags) {
         const k = normalizeTag(raw);
-        if (k) positiveTagWeights.set(k, (positiveTagWeights.get(k) ?? 0) + 2);
+        if (k) positiveTagWeights.set(k, (positiveTagWeights.get(k) ?? 0) + w);
       }
     } else if (artist.status === 'like') {
       likeArtists.push(artist);

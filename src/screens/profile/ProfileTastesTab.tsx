@@ -12,6 +12,7 @@ import type { RadarLevelInfo } from '../../utils/radarLevel';
 import { profileSharedStyles } from './profileSharedStyles';
 
 export interface ProfileRadarStats {
+  idol: number;
   love: number;
   like: number;
   muted: number;
@@ -159,6 +160,15 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
         </View>
 
         <View style={styles.statsRow}>
+          {stats.idol > 0 && (
+            <View
+              style={[styles.statPill, { backgroundColor: COLORS.idolSoft }]}
+            >
+              <Text style={[styles.statText, { color: COLORS.idol }]}>
+                ⭐ {stats.idol}
+              </Text>
+            </View>
+          )}
           <View style={[styles.statPill, { backgroundColor: COLORS.loveSoft }]}>
             <Text style={[styles.statText, { color: COLORS.love }]}>
               ❤️ {stats.love}

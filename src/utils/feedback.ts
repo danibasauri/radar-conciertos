@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 export type FeedbackKind =
+  | 'idol'
+  | 'idol_charge'
   | 'love'
   | 'like'
   | 'cuadra'
@@ -233,6 +235,19 @@ function triggerHaptic(kind: FeedbackKind): void {
 
   try {
     switch (kind) {
+      case 'idol':
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(
+          () => {}
+        );
+        setTimeout(() => {
+          void Haptics.notificationAsync(
+            Haptics.NotificationFeedbackType.Success
+          ).catch(() => {});
+        }, 65);
+        break;
+      case 'idol_charge':
+        void Haptics.selectionAsync().catch(() => {});
+        break;
       case 'love':
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
           () => {}

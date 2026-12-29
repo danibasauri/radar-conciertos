@@ -119,6 +119,7 @@ type SearchListItem =
     };
 
 function getArtistStatusDotColor(artist: Artist): string | null {
+  if (artist.status === 'idol') return COLORS.idol;
   if (artist.status === 'love') return COLORS.love;
   if (artist.status === 'like') return COLORS.like;
   if (artist.status === 'muted') return COLORS.muted;
@@ -379,6 +380,7 @@ export const SearchScreen: React.FC = () => {
     toggleArtistStatus,
     rateTunerArtist,
     toggleEventIntent,
+    loadPastEventsArchive,
   } = useAppActions();
   const selectorInput = useScoringSelectorInput();
   const audioPlayerActive = useIsAudioPreviewActive();
@@ -530,6 +532,12 @@ export const SearchScreen: React.FC = () => {
   }, [deferredQuery, currentYear]);
 
   const effectiveIncludePast = includePast || queriedPastYear !== null;
+
+  // On-demand fetch of compact `public/past-events.json` when user searches past events
+  useEffect(() => {
+    if (!effectiveIncludePast) return;
+    void loadPastEventsArchive();
+  }, [effectiveIncludePast, loadPastEventsArchive]);
 
   const searchResults = useMemo(() => {
     if (!searchIndex) {

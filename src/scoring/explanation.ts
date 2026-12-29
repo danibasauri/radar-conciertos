@@ -84,7 +84,10 @@ export function explainArtistScore(
 
   let explicitPoints = 0;
   let explicitReason = 'Neutral (sin valoración explícita)';
-  if (artist.status === 'love') {
+  if (artist.status === 'idol') {
+    explicitPoints = weights.artistIdol;
+    explicitReason = 'Ídolo (viajaría por verle)';
+  } else if (artist.status === 'love') {
     explicitPoints = weights.artistLove;
     explicitReason = 'Imprescindible (Love)';
   } else if (artist.status === 'like') {
@@ -122,7 +125,9 @@ export function explainArtistScore(
   }
 
   const isExplicitlyRated =
-    artist.status === 'love' || artist.status === 'like';
+    artist.status === 'idol' ||
+    artist.status === 'love' ||
+    artist.status === 'like';
 
   const tagDetails: ArtistTagScoreDetail[] = [];
   let negativeUncapped = 0;

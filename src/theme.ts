@@ -11,6 +11,8 @@ export const COLORS = {
   textSubtle: '#6E788E',
   accent: '#7C5CFF',
   accentSoft: 'rgba(124, 92, 255, 0.16)',
+  idol: '#FFB830',
+  idolSoft: 'rgba(255, 184, 48, 0.18)',
   love: '#FF4D79',
   loveSoft: 'rgba(255, 77, 121, 0.16)',
   like: '#36C98A',

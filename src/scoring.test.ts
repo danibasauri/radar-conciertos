@@ -15,9 +15,12 @@ import {
   getEventDateKeys,
   groupEventsByDay,
   haversineDistanceKm,
+  HEAT_FLAME_MIN_INTENSITY,
   heatIntensityToColor,
+  isFlameHeatIntensity,
   isWeekdayDateKey,
   isWorkdayEvent,
+  normalizeHeatIntensity,
   rankEvents,
   scoreEvent,
   type ScoringContext,
@@ -406,13 +409,13 @@ test('unified scoring matches key product scenarios: Bilbao idol, Dekmantel, Eat
 
   // Verify specific score properties
   const dekmantel = ranked[0];
-  assert.ok(dekmantel.score >= 100, `Dekmantel should be >= 100, got ${dekmantel.score}`);
+  assert.ok(dekmantel.score >= 250, `Dekmantel (3 love + 2 like) should be >= 250, got ${dekmantel.score}`);
 
   const fpBilbao = ranked[1];
   assert.equal(fpBilbao.score, 100); // 100 love, no followedVenueBonus
 
   const eyoe = ranked[2];
-  assert.ok(eyoe.score >= 55 && eyoe.score <= 85, `EYOE Manchester should be 55..85, got ${eyoe.score}`);
+  assert.ok(eyoe.score >= 85 && eyoe.score < fpBilbao.score, `EYOE Manchester (1 love + 2 like) should sit just below Bilbao solo love, got ${eyoe.score}`);
 
   const bilborockTagMatch = ranked[3];
   assert.ok(
@@ -655,15 +658,20 @@ test('multi-day festivals expand across every day, support day-by-day lineup sco
   assert.equal(julyHeatmap.days.length, 31);
   assert.equal(julyHeatmap.leadingEmptyCells, 3);
 
-  const day8 = julyHeatmap.days[7]; // July 8
-  const day9 = julyHeatmap.days[8]; // July 9
+  const day8 = julyHeatmap.days[7]; // July 8 (2 love artists = 200 pts -> intense red tier)
+  const day9 = julyHeatmap.days[8]; // July 9 (1 like artist = 55 pts -> violet tier)
   const day10 = julyHeatmap.days[9]; // July 10
   const day15 = julyHeatmap.days[14]; // July 15 (empty)
 
   assert.equal(day8.dateKey, '2027-07-08');
-  assert.equal(day8.heatIntensity, 1);
-  assert.equal(day8.heatColor, '#ef4444'); // vivid red
-  assert.ok(day9.heatIntensity > 0.3 && day9.heatIntensity < 0.8);
+  assert.ok(
+    day8.heatIntensity >= 0.8 && day8.heatIntensity < HEAT_FLAME_MIN_INTENSITY,
+    `2 local loves (200 pts) should sit in red tier below flame, got ${day8.heatIntensity}`
+  );
+  assert.ok(
+    day9.heatIntensity >= 0.2 && day9.heatIntensity <= 0.35,
+    `1 local like (55 pts) should sit in violet tier, got ${day9.heatIntensity}`
+  );
   assert.equal(day10.heatIntensity, 0); // unknown local artist (0 pts) -> cool blue
   assert.equal(day15.eventCount, 0);
   assert.equal(day15.heatColor, heatIntensityToColor(0, false));
@@ -1655,4 +1663,307 @@ test('scoring is strictly monotonic (neutral < like < love) even when a neutral 
     liked.eventScore < loved.eventScore,
     `Expected like event (${liked.eventScore}) < love (${loved.eventScore})`
   );
+});
+
+test('explicit love artists stack linearly, likes taper gently with a floor, and 5-tier heat scale culminates in love pink + flame', () => {
+  const artistsById: Record<string, Artist> = {};
+  for (let i = 1; i <= 12; i += 1) {
+    artistsById[`love-${i}`] = {
+      id: `love-${i}`,
+      name: `Love Act ${i}`,
+      status: 'love',
+      source: 'manual',
+      tags: ['electronic'],
+    };
+  }
+  for (let i = 1; i <= 8; i += 1) {
+    artistsById[`like-${i}`] = {
+      id: `like-${i}`,
+      name: `Like Act ${i}`,
+      status: 'like',
+      source: 'manual',
+      tags: ['indie'],
+    };
+  }
+
+  const barcelonaVenue: Venue = {
+    id: 'v-bcn',
+    name: 'Parc del Fòrum',
+    city: 'Barcelona',
+    country: 'España',
+    lat: 41.4106,
+    lng: 2.2244,
+    followed: false,
+  };
+  const localVenues: Record<string, Venue> = {
+    ...venuesById,
+    [barcelonaVenue.id]: barcelonaVenue,
+  };
+
+  const primavera5Loves: Event = {
+    id: 'ev-primavera-5',
+    title: 'Primavera Sound (5 Love + 3 Like)',
+    kind: 'festival',
+    venueId: barcelonaVenue.id,
+    startsAt: '2027-06-04T16:00:00+02:00',
+    endsAt: '2027-06-06T23:59:00+02:00',
+    source: 'mock',
+    lineup: [
+      { artistId: 'love-1' },
+      { artistId: 'love-2' },
+      { artistId: 'love-3' },
+      { artistId: 'love-4' },
+      { artistId: 'love-5' },
+      { artistId: 'like-1' },
+      { artistId: 'like-2' },
+      { artistId: 'like-3' },
+    ],
+  };
+
+  const primavera12Loves: Event = {
+    ...primavera5Loves,
+    id: 'ev-primavera-12',
+    title: 'Primavera Sound (12 Love)',
+    lineup: Array.from({ length: 12 }, (_, idx) => ({
+      artistId: `love-${idx + 1}`,
+    })),
+  };
+
+  const generic8LikesDistant: Event = {
+    id: 'ev-generic-8-likes',
+    title: 'Macrofestival 8 Likes',
+    kind: 'festival',
+    venueId: barcelonaVenue.id,
+    startsAt: '2027-07-10T16:00:00+02:00',
+    endsAt: '2027-07-12T23:59:00+02:00',
+    source: 'mock',
+    lineup: Array.from({ length: 8 }, (_, idx) => ({
+      artistId: `like-${idx + 1}`,
+    })),
+  };
+
+  const localSoloLove: Event = {
+    id: 'ev-local-love',
+    title: 'Ezezez',
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-05-15T21:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'love-1' }],
+  };
+
+  const bbkLocal: Event = {
+    id: 'ev-bbk',
+    title: 'Bilbao BBK Live',
+    kind: 'festival',
+    venueId: 'v-bilborock',
+    startsAt: '2027-07-09T17:00:00+02:00',
+    endsAt: '2027-07-11T23:59:00+02:00',
+    source: 'mock',
+    lineup: [
+      { artistId: 'love-1' },
+      { artistId: 'love-2' },
+      { artistId: 'like-1' },
+      { artistId: 'like-2' },
+      { artistId: 'like-3' },
+    ],
+  };
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById: localVenues,
+    allEvents: [primavera5Loves, primavera12Loves, generic8LikesDistant, localSoloLove, bbkLocal],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const p5 = scoreEvent(primavera5Loves, ctx)!;
+  const p12 = scoreEvent(primavera12Loves, ctx)!;
+  const g8 = scoreEvent(generic8LikesDistant, ctx)!;
+  const solo = scoreEvent(localSoloLove, ctx)!;
+  const bbk = scoreEvent(bbkLocal, ctx)!;
+
+  // Every `love` contributes full 100 pts (no cliff at artist #5 or #11)
+  assert.equal(p12.breakdown.explicitArtistPoints, 1200);
+  for (const contrib of p12.breakdown.artistContributions) {
+    assert.equal(contrib.weightedContribution, 100);
+  }
+  assert.ok(p5.score > 450, `Primavera 5L+3K should be > 450, got ${p5.score}`);
+  assert.ok(bbk.score > 260, `BBK Live 2L+3K local should be > 260, got ${bbk.score}`);
+  assert.equal(solo.score, 100);
+
+  // 0-love 8-like distant festival stays well below 2-love BBK Live & 5-love Primavera
+  assert.ok(g8.score < bbk.score && g8.score < 200, `8-like distant fest should taper < 200, got ${g8.score}`);
+
+  // 5-tier piecewise heat scale: blue -> violet -> orange -> red -> love pink (#ff4d79) + flame
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(15), true), '#1e40af');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(55), true), '#7c5cff');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(105), true), '#f97316');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(180), true), '#ef4444');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(260), true), '#ff4d79');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(1200), true), '#ff4d79');
+
+  // Flame belongs strictly to the top tier (Evento del año), NOT a single local love
+  assert.equal(isFlameHeatIntensity(normalizeHeatIntensity(solo.score)), false);
+  assert.equal(isFlameHeatIntensity(normalizeHeatIntensity(180)), false);
+  assert.equal(isFlameHeatIntensity(normalizeHeatIntensity(bbk.score)), true);
+  assert.equal(isFlameHeatIntensity(normalizeHeatIntensity(p5.score)), true);
+});
+
+test('idol status (+155) makes European solo trips viable while keeping local loves strong, and giant festival attendance does not inflate solo like travel', () => {
+  const idolArtist: Artist = {
+    id: 'a-fp',
+    name: 'Floating Points',
+    status: 'idol',
+    source: 'manual',
+    tags: ['uk-electronic', 'house'],
+  };
+  const idolArtist2: Artist = {
+    id: 'a-fourtet',
+    name: 'Four Tet',
+    status: 'idol',
+    source: 'manual',
+    tags: ['uk-electronic'],
+  };
+  const localLoveArtist: Artist = {
+    id: 'a-ezezez',
+    name: 'Ezezez',
+    status: 'love',
+    source: 'manual',
+    tags: ['post-punk'],
+  };
+  const festLikeArtist: Artist = {
+    id: 'a-metronomy',
+    name: 'Metronomy',
+    status: 'like',
+    source: 'manual',
+    tags: ['indie-pop'],
+  };
+  const fillerActs: Record<string, Artist> = {};
+  for (let i = 1; i <= 4; i += 1) {
+    fillerActs[`a-filler-${i}`] = {
+      id: `a-filler-${i}`,
+      name: `Filler ${i}`,
+      status: 'neutral',
+      source: 'manual',
+      tags: ['rock'],
+    };
+  }
+
+  const artistsById: Record<string, Artist> = {
+    [idolArtist.id]: idolArtist,
+    [idolArtist2.id]: idolArtist2,
+    [localLoveArtist.id]: localLoveArtist,
+    [festLikeArtist.id]: festLikeArtist,
+    ...fillerActs,
+  };
+
+  const fpManchester: Event = {
+    id: 'ev-fp-mcr',
+    title: 'Floating Points',
+    kind: 'concert',
+    venueId: 'v-manchester',
+    startsAt: '2027-05-22T20:00:00Z',
+    source: 'mock',
+    lineup: [{ artistId: idolArtist.id }],
+  };
+  const ezezezBilbao: Event = {
+    id: 'ev-ez-bio',
+    title: 'Ezezez',
+    kind: 'concert',
+    venueId: 'v-bilborock',
+    startsAt: '2027-05-22T21:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: localLoveArtist.id }],
+  };
+  const ezezezManchester: Event = {
+    id: 'ev-ez-mcr',
+    title: 'Ezezez Manchester',
+    kind: 'concert',
+    venueId: 'v-manchester',
+    startsAt: '2027-05-29T20:00:00Z',
+    source: 'mock',
+    lineup: [{ artistId: localLoveArtist.id }],
+  };
+  const eyoeTwoIdols: Event = {
+    id: 'ev-eyoe-idols',
+    title: 'EYOE Manchester',
+    kind: 'club',
+    venueId: 'v-manchester',
+    startsAt: '2027-06-12T22:00:00Z',
+    source: 'mock',
+    lineup: [
+      { artistId: idolArtist.id },
+      { artistId: idolArtist2.id },
+      { artistId: festLikeArtist.id },
+    ],
+  };
+  const giantAttendedFestival: Event = {
+    id: 'ev-giant-fest',
+    title: 'Giant Distant Festival 2026',
+    kind: 'festival',
+    venueId: 'v-manchester',
+    startsAt: '2026-06-05T14:00:00Z',
+    endsAt: '2026-06-07T23:59:00Z',
+    source: 'past_archive',
+    intent: 'attended',
+    lineup: [
+      { artistId: festLikeArtist.id },
+      { artistId: 'a-filler-1' },
+      { artistId: 'a-filler-2' },
+      { artistId: 'a-filler-3' },
+      { artistId: 'a-filler-4' },
+    ],
+  };
+  const metronomySoloLondon: Event = {
+    id: 'ev-metronomy-london',
+    title: 'Metronomy',
+    kind: 'concert',
+    venueId: 'v-roundhouse',
+    startsAt: '2027-07-03T20:00:00+01:00',
+    source: 'mock',
+    lineup: [{ artistId: festLikeArtist.id }],
+  };
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [
+      fpManchester,
+      ezezezBilbao,
+      ezezezManchester,
+      eyoeTwoIdols,
+      giantAttendedFestival,
+      metronomySoloLondon,
+    ],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const sFpMcr = scoreEvent(fpManchester, ctx)!;
+  const sEzBio = scoreEvent(ezezezBilbao, ctx)!;
+  const sEzMcr = scoreEvent(ezezezManchester, ctx)!;
+  const sEyoe = scoreEvent(eyoeTwoIdols, ctx)!;
+  const sMetronomyLondon = scoreEvent(metronomySoloLondon, ctx, DEFAULT_SCORING_WEIGHTS, {
+    includeDistantNoise: true,
+  })!;
+
+  // Idol solo in Europe (~82) sits cleanly below local Love (100) and far above Love solo in Europe (~27)
+  assert.ok(
+    sFpMcr.score >= 75 && sFpMcr.score < sEzBio.score,
+    `Expected European solo idol (${sFpMcr.score}) in 75..99 below local love (${sEzBio.score})`
+  );
+  assert.ok(
+    sFpMcr.score > sEzMcr.score + 40,
+    `Expected European solo idol (${sFpMcr.score}) >> European solo love (${sEzMcr.score})`
+  );
+  // Two idols + like in Manchester hits the top flame tier
+  assert.equal(isFlameHeatIntensity(normalizeHeatIntensity(sEyoe.score)), true);
+  // Giant attended distant festival must NOT grant the +25 solo-travel artist intent bonus
+  // to a `like` act (so solo Metronomy in London stays filtered out as distant noise)
+  assert.equal(scoreEvent(metronomySoloLondon, ctx), null);
+  assert.ok(
+    sMetronomyLondon.breakdown.intentBonusPoints <= 10,
+    `Expected no +25 solo artist travel bonus from giant festival, got ${sMetronomyLondon.breakdown.intentBonusPoints}`
+  );
+  // Explain mirrors +155 explicitly
+  assert.equal(explainArtistScore(idolArtist.id, ctx)!.explicitPoints, 155);
 });

@@ -58,6 +58,7 @@ export function createEmptyOverrides(): PersistedUserOverrides {
     tunerRoundIndex: 0,
     radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
     tagOverrides: {},
+    savedEvents: {},
     radarTourSeen: false,
   };
 }
@@ -144,6 +145,7 @@ export function findArtistByIdOrName(
 }
 
 const ARTIST_STATUS_PRECEDENCE: Record<ArtistStatus, number> = {
+  idol: 4,
   love: 3,
   like: 2,
   muted: 1,
@@ -158,10 +160,11 @@ function mergeArtistStatus(a: ArtistStatus, b?: ArtistStatus): ArtistStatus {
 export function createEmptyIndices(todayKey = getTodayDateKey()): AppDerivedIndices {
   return {
     ratedArtistIds: new Set<string>(),
+    idolArtistIds: new Set<string>(),
     loveArtistIds: new Set<string>(),
     likeArtistIds: new Set<string>(),
     mutedArtistIds: new Set<string>(),
-    ratedCounts: { love: 0, like: 0, muted: 0, total: 0 },
+    ratedCounts: { idol: 0, love: 0, like: 0, muted: 0, total: 0 },
     upcomingArtistIds: new Set<string>(),
     upcomingEventIds: new Set<string>(),
     upcomingIndexDateKey: todayKey,
@@ -185,6 +188,7 @@ export function buildDerivedIndices(
   todayKey = getTodayDateKey()
 ): AppDerivedIndices {
   const ratedArtistIds = new Set<string>();
+  const idolArtistIds = new Set<string>();
   const loveArtistIds = new Set<string>();
   const likeArtistIds = new Set<string>();
   const mutedArtistIds = new Set<string>();
@@ -195,7 +199,10 @@ export function buildDerivedIndices(
   for (const artist of Object.values(artistsById)) {
     catalogArtistCount += 1;
 
-    if (artist.status === 'love') {
+    if (artist.status === 'idol') {
+      ratedArtistIds.add(artist.id);
+      idolArtistIds.add(artist.id);
+    } else if (artist.status === 'love') {
       ratedArtistIds.add(artist.id);
       loveArtistIds.add(artist.id);
     } else if (artist.status === 'like') {
@@ -248,10 +255,12 @@ export function buildDerivedIndices(
 
   return {
     ratedArtistIds,
+    idolArtistIds,
     loveArtistIds,
     likeArtistIds,
     mutedArtistIds,
     ratedCounts: {
+      idol: idolArtistIds.size,
       love: loveArtistIds.size,
       like: likeArtistIds.size,
       muted: mutedArtistIds.size,
@@ -299,12 +308,15 @@ export function updateIndicesForArtistChange(
   }
 
   let ratedArtistIds = prev.ratedArtistIds;
+  let idolArtistIds = prev.idolArtistIds;
   let loveArtistIds = prev.loveArtistIds;
   let likeArtistIds = prev.likeArtistIds;
   let mutedArtistIds = prev.mutedArtistIds;
 
   if (statusChanged) {
-    if (prevStatus === 'love') {
+    if (prevStatus === 'idol') {
+      idolArtistIds = setWithout(idolArtistIds, artist.id);
+    } else if (prevStatus === 'love') {
       loveArtistIds = setWithout(loveArtistIds, artist.id);
     } else if (prevStatus === 'like') {
       likeArtistIds = setWithout(likeArtistIds, artist.id);
@@ -312,7 +324,9 @@ export function updateIndicesForArtistChange(
       mutedArtistIds = setWithout(mutedArtistIds, artist.id);
     }
 
-    if (nextStatus === 'love') {
+    if (nextStatus === 'idol') {
+      idolArtistIds = setWith(idolArtistIds, artist.id);
+    } else if (nextStatus === 'love') {
       loveArtistIds = setWith(loveArtistIds, artist.id);
     } else if (nextStatus === 'like') {
       likeArtistIds = setWith(likeArtistIds, artist.id);
@@ -321,9 +335,15 @@ export function updateIndicesForArtistChange(
     }
 
     const wasRated =
-      prevStatus === 'love' || prevStatus === 'like' || prevStatus === 'muted';
+      prevStatus === 'idol' ||
+      prevStatus === 'love' ||
+      prevStatus === 'like' ||
+      prevStatus === 'muted';
     const isRated =
-      nextStatus === 'love' || nextStatus === 'like' || nextStatus === 'muted';
+      nextStatus === 'idol' ||
+      nextStatus === 'love' ||
+      nextStatus === 'like' ||
+      nextStatus === 'muted';
     if (wasRated && !isRated) {
       ratedArtistIds = setWithout(ratedArtistIds, artist.id);
     } else if (!wasRated && isRated) {
@@ -356,11 +376,13 @@ export function updateIndicesForArtistChange(
   return {
     ...prev,
     ratedArtistIds,
+    idolArtistIds,
     loveArtistIds,
     likeArtistIds,
     mutedArtistIds,
     ratedCounts: statusChanged
       ? {
+          idol: idolArtistIds.size,
           love: loveArtistIds.size,
           like: likeArtistIds.size,
           muted: mutedArtistIds.size,
@@ -697,7 +719,8 @@ export function mergeSeedWithOverridesAndIndices(
   const base = resolveBaseCatalog(bundle, todayKey);
   const artistsById: Record<string, Artist> = { ...base.artistsById };
   const eventsById: Record<string, Event> = { ...base.eventsById };
-  const venuesById = base.venuesById;
+  let venuesById: Record<string, Venue> = base.venuesById;
+  let venuesCloned = false;
 
   let artistIdByNormName: Map<string, string> = base.artistIdByNormName;
   let artistIdByCanonKey: Map<string, string> = base.artistIdByCanonKey;
@@ -796,6 +819,69 @@ export function mergeSeedWithOverridesAndIndices(
     }
   }
 
+  // 2.5. Re-inject user-saved event snapshots (marked `interested` or `attended`)
+  // that have aged out of `events.json` so personal history is never lost.
+  for (const [savedId, savedEvent] of Object.entries(
+    overrides.savedEvents ?? {}
+  )) {
+    if (!savedEvent || !savedEvent.id || eventsById[savedId]) continue;
+    const intentOverride = overrides.eventIntents[savedId];
+    if (intentOverride !== 'interested' && intentOverride !== 'attended') {
+      continue;
+    }
+
+    if (!venuesById[savedEvent.venueId]) {
+      if (!venuesCloned) {
+        venuesById = { ...base.venuesById };
+        venuesCloned = true;
+      }
+      venuesById[savedEvent.venueId] = {
+        id: savedEvent.venueId,
+        name: savedEvent.venueName || savedEvent.municipality || savedEvent.venueId,
+        city: savedEvent.municipality || DEFAULT_HOME_LOCATION.city,
+        country: 'España',
+        lat: savedEvent.venueLat ?? DEFAULT_HOME_LOCATION.lat,
+        lng: savedEvent.venueLng ?? DEFAULT_HOME_LOCATION.lng,
+        followed: false,
+      };
+    }
+
+    const resolvedLineup: EventLineupEntry[] = [];
+    for (const entry of savedEvent.lineup ?? []) {
+      const aliasedId = base.artistIdAlias.get(entry.artistId) ?? entry.artistId;
+      let existing = artistsById[aliasedId];
+      if (!existing && entry.artistName) {
+        const canonKey =
+          canonicalArtistKey(entry.artistName) ||
+          normalizeArtistName(entry.artistName);
+        const canonId = canonKey ? artistIdByCanonKey.get(canonKey) : undefined;
+        if (canonId) existing = artistsById[canonId];
+      }
+      if (!existing && entry.artistName) {
+        const created: Artist = {
+          id: aliasedId,
+          name: entry.artistName,
+          status: 'neutral',
+          source: 'manual',
+          tags: [],
+        };
+        artistsById[created.id] = created;
+        existing = created;
+      }
+      resolvedLineup.push({
+        ...entry,
+        artistId: existing?.id ?? aliasedId,
+        artistName: existing?.name ?? entry.artistName,
+      });
+    }
+
+    eventsById[savedId] = {
+      ...savedEvent,
+      lineup: resolvedLineup.length > 0 ? resolvedLineup : savedEvent.lineup,
+      intent: intentOverride,
+    };
+  }
+
   // 3. Apply event intent overrides in O(intents)
   const touchedEventIds = new Set<string>(base.baseIntentEventIds);
   for (const [eventId, rawIntent] of Object.entries(overrides.eventIntents)) {
@@ -810,6 +896,7 @@ export function mergeSeedWithOverridesAndIndices(
 
   // 4. Build O(1) rated & intent index sets from touched IDs only (O(R + I))
   const ratedArtistIds = new Set<string>();
+  const idolArtistIds = new Set<string>();
   const loveArtistIds = new Set<string>();
   const likeArtistIds = new Set<string>();
   const mutedArtistIds = new Set<string>();
@@ -817,7 +904,10 @@ export function mergeSeedWithOverridesAndIndices(
   for (const artistId of touchedArtistIds) {
     const artist = artistsById[artistId];
     if (!artist) continue;
-    if (artist.status === 'love') {
+    if (artist.status === 'idol') {
+      ratedArtistIds.add(artistId);
+      idolArtistIds.add(artistId);
+    } else if (artist.status === 'love') {
       ratedArtistIds.add(artistId);
       loveArtistIds.add(artistId);
     } else if (artist.status === 'like') {
@@ -851,10 +941,12 @@ export function mergeSeedWithOverridesAndIndices(
     eventsById,
     indices: {
       ratedArtistIds,
+      idolArtistIds,
       loveArtistIds,
       likeArtistIds,
       mutedArtistIds,
       ratedCounts: {
+        idol: idolArtistIds.size,
         love: loveArtistIds.size,
         like: likeArtistIds.size,
         muted: mutedArtistIds.size,
@@ -922,6 +1014,27 @@ export function hydrateOverridesPayload(
     }
   }
 
+  const hydratedSavedEvents: Record<string, Event> = {};
+  if (parsed.savedEvents && typeof parsed.savedEvents === 'object') {
+    for (const [id, ev] of Object.entries(parsed.savedEvents)) {
+      if (
+        ev &&
+        typeof ev === 'object' &&
+        typeof ev.id === 'string' &&
+        typeof ev.title === 'string' &&
+        typeof ev.startsAt === 'string' &&
+        typeof ev.venueId === 'string' &&
+        Array.isArray(ev.lineup)
+      ) {
+        hydratedSavedEvents[id] = {
+          ...ev,
+          intent: undefined,
+          hidden: undefined,
+        };
+      }
+    }
+  }
+
   return {
     schemaVersion: OVERRIDES_SCHEMA_VERSION,
     artistStatuses: parsed.artistStatuses ?? base.artistStatuses,
@@ -953,6 +1066,7 @@ export function hydrateOverridesPayload(
         }
       : { ...DEFAULT_RADAR_PREFERENCES },
     tagOverrides: hydratedTagOverrides,
+    savedEvents: hydratedSavedEvents,
     // Existing already-onboarded profiles skip the first-time tour; fresh profiles see it after onboarding
     radarTourSeen:
       typeof parsed.radarTourSeen === 'boolean'

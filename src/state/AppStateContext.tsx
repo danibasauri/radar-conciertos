@@ -43,6 +43,7 @@ import {
   BASAURI_HOME_LOCATION,
   detectUserLocation,
 } from '../utils/location';
+import { fetchRemotePastEventsArchive } from '../utils/pastEventsArchive';
 import { computeRadarLevel } from '../utils/radarLevel';
 import {
   ACTIVE_PROFILE_SLOT_KEY,
@@ -647,7 +648,9 @@ export const AppStateProvider: React.FC<{
     (artistId: string, status: ArtistStatus) => {
       const prev = store.getCatalogSnapshot().artistsById[artistId]?.status;
       if (prev !== status) {
-        if (status === 'love') {
+        if (status === 'idol') {
+          triggerInteractionFeedback('idol', { countTowardsStreak: true });
+        } else if (status === 'love') {
           triggerInteractionFeedback('love', { countTowardsStreak: true });
         } else if (status === 'like') {
           triggerInteractionFeedback('like', { countTowardsStreak: true });
@@ -667,7 +670,9 @@ export const AppStateProvider: React.FC<{
       const prev = store.getCatalogSnapshot().artistsById[artistId]?.status;
       const next: ArtistStatus =
         prev === targetStatus ? 'neutral' : targetStatus;
-      if (next === 'love') {
+      if (next === 'idol') {
+        triggerInteractionFeedback('idol', { countTowardsStreak: true });
+      } else if (next === 'love') {
         triggerInteractionFeedback('love', { countTowardsStreak: true });
       } else if (next === 'like') {
         triggerInteractionFeedback('like', { countTowardsStreak: true });
@@ -683,7 +688,9 @@ export const AppStateProvider: React.FC<{
 
   const rateTunerArtist = useCallback(
     (artist: Artist, status: ArtistStatus) => {
-      if (status === 'love') {
+      if (status === 'idol') {
+        triggerInteractionFeedback('idol', { countTowardsStreak: true });
+      } else if (status === 'love') {
         triggerInteractionFeedback('love', { countTowardsStreak: true });
       } else if (status === 'like') {
         triggerInteractionFeedback('like', { countTowardsStreak: true });
@@ -820,6 +827,49 @@ export const AppStateProvider: React.FC<{
     store.dispatch({ type: 'MARK_RADAR_TOUR_SEEN' });
   }, [store]);
 
+  const loadPastEventsArchive = useCallback(async (): Promise<number> => {
+    const archive = await fetchRemotePastEventsArchive();
+    if (!archive || archive.events.length === 0) return 0;
+    const beforeCount = Object.keys(store.getCatalogSnapshot().eventsById).length;
+    store.dispatch({
+      type: 'MERGE_PAST_ARCHIVE',
+      events: archive.events,
+      venues: archive.venues,
+    });
+    const afterCount = Object.keys(store.getCatalogSnapshot().eventsById).length;
+    return Math.max(0, afterCount - beforeCount);
+  }, [store]);
+
+  const importUserOverrides = useCallback(
+    async (overrides: PersistedUserOverrides): Promise<void> => {
+      if (persistTimerRef.current !== null) {
+        clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      pendingOverridesRef.current = null;
+      const slot = store.getUserSnapshot().activeProfileSlot;
+      lastPersistedOverridesRef.current = overrides;
+      lastKnownRadarLevelRef.current = null;
+      lastKnownCountsRef.current = null;
+
+      await AsyncStorage.setItem(
+        getStorageKeyForSlot(slot),
+        JSON.stringify(overrides)
+      ).catch(() => {
+        // Non-fatal
+      });
+
+      if (lastBundleRef.current) {
+        store.dispatch({
+          type: 'IMPORT_OVERRIDES',
+          bundle: lastBundleRef.current,
+          overrides,
+        });
+      }
+    },
+    [store]
+  );
+
   const resetUserOverrides = useCallback(
     async (options?: { reopenOnboarding?: boolean }) => {
       if (persistTimerRef.current !== null) {
@@ -870,6 +920,8 @@ export const AppStateProvider: React.FC<{
       markRadarTourSeen,
       refreshLocation,
       refreshFeed,
+      loadPastEventsArchive,
+      importUserOverrides,
       resetUserOverrides,
     }),
     [
@@ -891,6 +943,8 @@ export const AppStateProvider: React.FC<{
       markRadarTourSeen,
       refreshLocation,
       refreshFeed,
+      loadPastEventsArchive,
+      importUserOverrides,
       resetUserOverrides,
     ]
   );

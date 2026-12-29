@@ -245,7 +245,7 @@ function buildAdaptiveRoundStrategy(request: TunerRequest): string {
 
 function buildTunerPrompt(request: TunerRequest): string {
   const loveArtists = request.ratedArtists
-    .filter((a) => a.status === 'love')
+    .filter((a) => a.status === 'idol' || a.status === 'love')
     .map((a) => a.name);
 
   const likeArtists = request.ratedArtists

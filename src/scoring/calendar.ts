@@ -17,7 +17,29 @@ import {
 } from './types';
 
 /**
- * Normalizes a day's heat score to `[0, 1]` for the blue -> red monthly heatmap.
+ * Minimum normalized heat intensity (`[0, 1]`) for the top tier ("Evento del año" 🔥).
+ * With default bounds (`15..260`), `0.90` corresponds to `>= 220 pts`.
+ */
+export const HEAT_FLAME_MIN_INTENSITY = 0.9;
+
+export function isFlameHeatIntensity(intensity: number): boolean {
+  return intensity >= HEAT_FLAME_MIN_INTENSITY;
+}
+
+// Piecewise anchor points mapping linear score ratio `u` in [0, 1] (for default 15..260)
+// to perceptual heat intensity so local `Love` gigs (~105 pts) stay warm orange/red
+// while multi-love festivals (220..600+ pts) rise into the top `Love` pink + flame tier.
+const HEAT_INTENSITY_KNOTS: ReadonlyArray<{ u: number; intensity: number }> = [
+  { u: 0.0, intensity: 0.0 },        // 15 pts  -> cool blue (#1e40af)
+  { u: 40 / 245, intensity: 0.25 },  // 55 pts  -> violet (#7c5cff, 1 local Like)
+  { u: 90 / 245, intensity: 0.55 },  // 105 pts -> warm orange (#f97316, 1 local Love)
+  { u: 165 / 245, intensity: 0.8 },  // 180 pts -> intense red (#ef4444, 2 Loves / EYOE)
+  { u: 1.0, intensity: 1.0 },        // 260+ pts -> love pink (#ff4d79, Evento del año 🔥)
+];
+
+/**
+ * Normalizes an event or day's heat score to `[0, 1]` using a 5-tier piecewise ramp
+ * (cool blue -> violet -> warm orange -> intense red -> love pink).
  */
 export function normalizeHeatIntensity(
   heatScore: number,
@@ -25,7 +47,18 @@ export function normalizeHeatIntensity(
 ): number {
   if (heatScore <= weights.heatmapMinScore) return 0;
   const span = Math.max(1, weights.heatmapMaxScore - weights.heatmapMinScore);
-  return Math.min(1, Math.max(0, (heatScore - weights.heatmapMinScore) / span));
+  const u = Math.min(1, Math.max(0, (heatScore - weights.heatmapMinScore) / span));
+  if (u >= 1) return 1;
+
+  for (let i = 0; i < HEAT_INTENSITY_KNOTS.length - 1; i += 1) {
+    const left = HEAT_INTENSITY_KNOTS[i];
+    const right = HEAT_INTENSITY_KNOTS[i + 1];
+    if (u >= left.u && u <= right.u) {
+      const localT = (u - left.u) / Math.max(0.0001, right.u - left.u);
+      return left.intensity + (right.intensity - left.intensity) * localT;
+    }
+  }
+  return 1;
 }
 
 function lerpChannel(a: number, b: number, t: number): number {
@@ -39,8 +72,8 @@ function rgbToHex(r: number, g: number, b: number): string {
 }
 
 /**
- * Smooth dark-UI perceptual color ramp from cool blue (0) -> indigo/violet (0.35)
- * -> warm orange (0.7) -> vibrant red (1.0).
+ * Smooth 5-tier dark-UI perceptual color ramp:
+ * cool blue (0.0) -> violet (0.25) -> warm orange (0.55) -> intense red (0.80) -> love pink (1.0).
  */
 export function heatIntensityToColor(intensity: number, hasEvents = true): string {
   if (!hasEvents) {
@@ -50,9 +83,10 @@ export function heatIntensityToColor(intensity: number, hasEvents = true): strin
 
   const stops: Array<{ pos: number; rgb: [number, number, number] }> = [
     { pos: 0.0, rgb: [30, 64, 175] },   // #1e40af cool blue
-    { pos: 0.35, rgb: [124, 58, 237] }, // #7c3aed violet-indigo (moves away from blue)
-    { pos: 0.7, rgb: [249, 115, 22] },  // #f97316 warm orange
-    { pos: 1.0, rgb: [239, 68, 68] },   // #ef4444 intense red
+    { pos: 0.25, rgb: [124, 92, 255] }, // #7c5cff violet (COLORS.accent)
+    { pos: 0.55, rgb: [249, 115, 22] }, // #f97316 warm orange
+    { pos: 0.8, rgb: [239, 68, 68] },   // #ef4444 intense red
+    { pos: 1.0, rgb: [255, 77, 121] },  // #ff4d79 love pink (COLORS.love)
   ];
 
   for (let i = 0; i < stops.length - 1; i += 1) {
@@ -68,7 +102,7 @@ export function heatIntensityToColor(intensity: number, hasEvents = true): strin
     }
   }
 
-  return '#ef4444';
+  return '#ff4d79';
 }
 
 function buildRadarDaySection(

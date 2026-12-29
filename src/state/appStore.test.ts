@@ -7,6 +7,14 @@ import {
 } from '../scoring';
 import type { Artist, Event, Venue } from '../types';
 import { computeRadarLevel } from '../utils/radarLevel';
+import {
+  expandCompactPastEvents,
+  resolvePastArchiveUrl,
+} from '../utils/pastEventsArchive';
+import {
+  parseProfileBackupJson,
+  serializeProfileBackup,
+} from '../utils/profileBackup';
 import { createEmptyOverrides } from './appCatalogMerge';
 import { createAppStore } from './appStore';
 import type { RawSeedBundle } from './appStoreTypes';
@@ -150,7 +158,25 @@ test('appStore routes notifications strictly to changed domain channels', () => 
   assert.equal(indicesAfterLove.upcomingArtistIds.has('a-belako'), true);
   assert.equal(indicesAfterLove.upcomingArtistIds.has('a-bicep'), false);
   assert.deepEqual(indicesAfterLove.ratedCounts, {
+    idol: 0,
     love: 1,
+    like: 0,
+    muted: 0,
+    total: 1,
+  });
+
+  // 5b. Upgrading directly to `idol` moves artist from loveArtistIds to idolArtistIds in O(1)
+  store.dispatch({
+    type: 'TOGGLE_ARTIST_STATUS',
+    artistId: 'a-belako',
+    targetStatus: 'idol',
+  });
+  const indicesAfterIdol = store.getCatalogSnapshot().indices;
+  assert.equal(indicesAfterIdol.idolArtistIds.has('a-belako'), true);
+  assert.equal(indicesAfterIdol.loveArtistIds.has('a-belako'), false);
+  assert.deepEqual(indicesAfterIdol.ratedCounts, {
+    idol: 1,
+    love: 0,
     like: 0,
     muted: 0,
     total: 1,
@@ -160,9 +186,10 @@ test('appStore routes notifications strictly to changed domain channels', () => 
   store.dispatch({
     type: 'TOGGLE_ARTIST_STATUS',
     artistId: 'a-belako',
-    targetStatus: 'love',
+    targetStatus: 'idol',
   });
   assert.equal(store.getCatalogSnapshot().indices.ratedArtistIds.size, 0);
+  assert.equal(store.getCatalogSnapshot().indices.idolArtistIds.size, 0);
   assert.equal(store.getCatalogSnapshot().indices.loveArtistIds.size, 0);
 });
 
@@ -380,4 +407,96 @@ test('SET_TAG_OVERRIDE neutralizes/mutes/restores learned tags without altering 
   assert.ok(profile.positive.some((t) => t.key === 'post-punk'));
   assert.equal(profile.ignored.length, 0);
   assert.equal(profile.muted.length, 0);
+});
+
+test('savedEvents snapshots preserve attended/interested history after event ages out of feed, and backup export/import + past archive merge work cleanly', () => {
+  resetScoringContextCache();
+  const store = createAppStore();
+  const bundle = createFixtureBundle();
+
+  store.dispatch({
+    type: 'HYDRATE',
+    bundle,
+    overrides: createEmptyOverrides(),
+    slot: 'main',
+    todayKey: '2027-01-10',
+  });
+
+  // Mark event as `attended` ("Fui") -> snapshot must be stored in overrides.savedEvents
+  store.dispatch({
+    type: 'TOGGLE_EVENT_INTENT',
+    eventId: 'ev-upcoming-1',
+    intent: 'attended',
+  });
+  const savedAfterMark = store.getUserSnapshot().overrides.savedEvents ?? {};
+  assert.ok(savedAfterMark['ev-upcoming-1'], 'attended event must be snapshotted locally');
+
+  // Export profile backup JSON and validate roundtrip parsing
+  const backupJson = serializeProfileBackup(store.getUserSnapshot().overrides, 'main');
+  const parsedBackup = parseProfileBackupJson(backupJson);
+  assert.equal(parsedBackup.ok, true);
+  if (!parsedBackup.ok) return;
+  assert.equal(parsedBackup.summary.attendedEvents, 1);
+  assert.equal(parsedBackup.summary.savedEventSnapshots, 1);
+
+  // Simulate future feed refresh where `ev-upcoming-1` has expired and been removed from `events.json`
+  const futureBundle: RawSeedBundle = {
+    ...bundle,
+    feed: {
+      ...bundle.feed,
+      generatedAt: '2027-03-01T05:23:00Z',
+      events: bundle.feed.events.filter((e) => e.id !== 'ev-upcoming-1'),
+    },
+  };
+
+  store.dispatch({
+    type: 'IMPORT_OVERRIDES',
+    bundle: futureBundle,
+    overrides: parsedBackup.overrides,
+    todayKey: '2027-03-01',
+  });
+
+  // Even though `ev-upcoming-1` is gone from `events.json`, personal history still contains it!
+  const restoredEvent = store.getCatalogSnapshot().eventsById['ev-upcoming-1'];
+  assert.ok(restoredEvent, 'snapshotted attended event must survive feed expiration');
+  assert.equal(restoredEvent.intent, 'attended');
+  assert.ok(
+    selectAttendedEvents(store.getScoringInputSnapshot()).some(
+      (s) => s.event.id === 'ev-upcoming-1'
+    )
+  );
+
+  // Past archive URL resolution & expansion + MERGE_PAST_ARCHIVE
+  assert.equal(
+    resolvePastArchiveUrl('https://danibasauri.github.io/radar-conciertos/events.json'),
+    'https://danibasauri.github.io/radar-conciertos/past-events.json'
+  );
+  const expanded = expandCompactPastEvents({
+    schemaVersion: 1,
+    updatedAt: '2027-03-01T05:23:00Z',
+    events: [
+      {
+        id: 'past-lumiere-1',
+        t: 'Alva DJ',
+        k: 'club',
+        s: '2027-01-09T23:00:00+01:00',
+        v: 'v-lumiere',
+        vn: 'Lumiere',
+        c: 'Bilbao',
+        lat: 43.2617,
+        lng: -2.9255,
+        l: ['Alva DJ'],
+        src: 'venues_json',
+      },
+    ],
+  });
+  store.dispatch({
+    type: 'MERGE_PAST_ARCHIVE',
+    events: expanded.events,
+    venues: expanded.venues,
+  });
+  const archived = store.getCatalogSnapshot().eventsById['past-lumiere-1'];
+  assert.ok(archived);
+  assert.equal(archived.source, 'past_archive');
+  assert.equal(archived.venueName, 'Lumiere');
 });

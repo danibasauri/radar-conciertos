@@ -708,8 +708,13 @@ export function suggestOppositeFestivals(input: {
   }
 
   for (const artist of Object.values(artistsById)) {
-    if (artist.status === 'love' || artist.status === 'like') {
-      const w = artist.status === 'love' ? 2 : 1;
+    if (
+      artist.status === 'idol' ||
+      artist.status === 'love' ||
+      artist.status === 'like'
+    ) {
+      const w =
+        artist.status === 'idol' ? 3 : artist.status === 'love' ? 2 : 1;
       for (const tag of artist.tags) {
         const k = normalizeTag(tag);
         if (k) positiveTagWeights.set(k, (positiveTagWeights.get(k) ?? 0) + w);
@@ -798,7 +803,11 @@ export function findLocalAffinityCandidates(
   // Check if user has at least one love/like anchor
   let hasPositiveAnchor = false;
   for (const artist of Object.values(context.artistsById)) {
-    if (artist.status === 'love' || artist.status === 'like') {
+    if (
+      artist.status === 'idol' ||
+      artist.status === 'love' ||
+      artist.status === 'like'
+    ) {
       hasPositiveAnchor = true;
       break;
     }

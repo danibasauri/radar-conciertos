@@ -53,7 +53,9 @@ export {
   buildMonthlyHeatmap,
   filterDaySectionsByDistance,
   groupEventsByDay,
+  HEAT_FLAME_MIN_INTENSITY,
   heatIntensityToColor,
+  isFlameHeatIntensity,
   normalizeHeatIntensity,
 } from './calendar';
 

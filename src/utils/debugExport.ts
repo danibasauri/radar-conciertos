@@ -175,7 +175,7 @@ export function buildScoringDebugExport(
   const learnedTags = selectLearnedTagsProfile(input);
   const allArtists = Object.values(input.artistsById);
   const loveArtists = allArtists
-    .filter((a) => a.status === 'love')
+    .filter((a) => a.status === 'idol' || a.status === 'love')
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((a) => ({ name: a.name, tags: a.tags }));
   const likeArtists = allArtists

@@ -16,6 +16,7 @@ export const BILBAO_HOME_LOCATION: UserLocation = {
 };
 
 export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
+  artistIdol: 155,
   artistLove: 100,
   artistLike: 55,
   artistSuggested: 30,
@@ -34,6 +35,8 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
 
   lineupWeights: [1.0, 0.45, 0.25, 0.15],
   lineupTailWeight: 0.08,
+  likeLineupWeights: [1.0, 0.7, 0.5, 0.38, 0.3],
+  likeLineupFloor: 0.25,
 
   nearbyMaxDistanceKm: 120,
 
@@ -69,7 +72,7 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
   distantNoiseMinScore: 20,
 
   heatmapMinScore: 15,
-  heatmapMaxScore: 115,
+  heatmapMaxScore: 260,
 };
 
 export const DEFAULT_RADAR_PREFERENCES: RadarPreferences = {
@@ -171,19 +174,22 @@ export interface AttendedFestivalEntry {
 
 export interface SimilarRatedEdge {
   ratedArtist: Artist;
-  status: 'love' | 'like' | 'muted';
+  status: 'idol' | 'love' | 'like' | 'muted';
   rankWeight: number;
 }
 
 export interface SimilarBridgeEdge {
   ratedArtist: Artist;
-  status: 'love' | 'like';
+  status: 'idol' | 'love' | 'like';
   rankWeight: number;
   bridgeName: string;
 }
 
 export interface PreparedSimilarGraph {
-  ratedByKey: Map<string, { artist: Artist; status: 'love' | 'like' | 'muted' }>;
+  ratedByKey: Map<
+    string,
+    { artist: Artist; status: 'idol' | 'love' | 'like' | 'muted' }
+  >;
   reverseFromRated: Map<string, SimilarRatedEdge[]>;
   secondDegreeBridges: Map<string, SimilarBridgeEdge[]>;
 }

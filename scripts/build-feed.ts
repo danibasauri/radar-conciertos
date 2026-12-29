@@ -3,10 +3,16 @@ import path from 'node:path';
 import type { EventsProvider } from '../src/adapters/contracts';
 import { KulturklikEventsProvider } from '../src/adapters/kulturklik/KulturklikEventsProvider';
 import { UltrasonicosEventsProvider } from '../src/adapters/ultrasonicos/UltrasonicosEventsProvider';
-import type { EventsFeedPayload, EventSource } from '../src/types';
+import type {
+  EventsFeedPayload,
+  EventSource,
+  PastEventsArchivePayload,
+} from '../src/types';
 import {
   applyPreviousFeedFallback,
   assembleEventsFeed,
+  collectRecentPastSnapshots,
+  mergePastEventsArchive,
   type FeedSourceSnapshot,
 } from './lib/catalog';
 import {
@@ -42,6 +48,9 @@ interface CliOptions {
   sourceFilter: Set<string> | null;
   reportPath: string | null;
   compareUrl: string | null;
+  retainPastDays: number;
+  pastArchiveOutputPath: string | null;
+  pastArchiveUrl: string | null;
 }
 
 function parseCliArgs(argv: string[]): CliOptions {
@@ -58,6 +67,9 @@ function parseCliArgs(argv: string[]): CliOptions {
     sourceFilter: null,
     reportPath: null,
     compareUrl: null,
+    retainPastDays: 14,
+    pastArchiveOutputPath: path.resolve(process.cwd(), 'public/past-events.json'),
+    pastArchiveUrl: null,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -86,6 +98,18 @@ function parseCliArgs(argv: string[]): CliOptions {
       i += 1;
     } else if (arg === '--compare-url' && argv[i + 1]) {
       options.compareUrl = argv[i + 1].trim();
+      i += 1;
+    } else if (arg === '--retain-past-days' && argv[i + 1]) {
+      const parsed = Number.parseInt(argv[i + 1], 10);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        options.retainPastDays = parsed;
+      }
+      i += 1;
+    } else if (arg === '--past-archive-output' && argv[i + 1]) {
+      options.pastArchiveOutputPath = path.resolve(process.cwd(), argv[i + 1]);
+      i += 1;
+    } else if (arg === '--past-archive-url' && argv[i + 1]) {
+      options.pastArchiveUrl = argv[i + 1].trim();
       i += 1;
     } else if (arg === '--sources' && argv[i + 1]) {
       options.sourceFilter = new Set(
@@ -256,12 +280,54 @@ async function loadBaselineFeed(options: CliOptions): Promise<{
   return null;
 }
 
+async function loadExistingPastArchive(
+  options: CliOptions
+): Promise<PastEventsArchivePayload | null> {
+  if (options.pastArchiveUrl && /^https?:\/\//i.test(options.pastArchiveUrl)) {
+    try {
+      const response = await fetchWithRetry(options.pastArchiveUrl, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        userAgent: RADAR_BOT_USER_AGENT,
+        timeoutMs: 12_000,
+        maxRetries: 1,
+      });
+      if (response.ok) {
+        const remote = (await response.json()) as PastEventsArchivePayload;
+        if (remote && remote.schemaVersion === 1 && Array.isArray(remote.events)) {
+          return remote;
+        }
+      }
+    } catch {
+      // Fall back to local archive on disk
+    }
+  }
+
+  if (options.pastArchiveOutputPath && fs.existsSync(options.pastArchiveOutputPath)) {
+    try {
+      const local = JSON.parse(
+        fs.readFileSync(options.pastArchiveOutputPath, 'utf8')
+      ) as PastEventsArchivePayload;
+      if (local && local.schemaVersion === 1 && Array.isArray(local.events)) {
+        return local;
+      }
+    } catch {
+      // Ignore unreadable archive file
+    }
+  }
+
+  return null;
+}
+
 async function main(): Promise<void> {
   loadLocalEnv();
   const options = parseCliArgs(process.argv.slice(2));
   const now = new Date();
 
-  const baseline = await loadBaselineFeed(options);
+  const [baseline, existingPastArchive] = await Promise.all([
+    loadBaselineFeed(options),
+    loadExistingPastArchive(options),
+  ]);
 
   const providers = createConfiguredProviders(options);
   const { snapshots, summaries } = await runProviders(
@@ -298,9 +364,26 @@ async function main(): Promise<void> {
     }
   }
 
+  // Carry over recently ended events (default 14 days) from previous feed so users can
+  // still check last weekend's shows or mark "Fui" retroactively before they age out.
+  if (!options.sourceFilter && baseline && options.retainPastDays > 0) {
+    const carried = collectRecentPastSnapshots({
+      previousPayload: baseline.payload,
+      retainPastDays: options.retainPastDays,
+      now,
+    });
+    if (carried.carriedCount > 0) {
+      effectiveSnapshots = [...effectiveSnapshots, ...carried.snapshots];
+      console.log(
+        `[build-feed] Retained ${carried.carriedCount} recent past event(s) within last ${options.retainPastDays}d from baseline.`
+      );
+    }
+  }
+
   const assembled = assembleEventsFeed(effectiveSnapshots, {
     now,
     includeCanonicalLocalVenues: true,
+    retainPastDays: options.sourceFilter ? 0 : options.retainPastDays,
   });
 
   let finalPayload = assembled.payload;
@@ -391,6 +474,24 @@ async function main(): Promise<void> {
   console.log(
     `[build-feed] Wrote ${finalPayload.events.length} events to ${path.relative(process.cwd(), options.outputPath)} (${metrics.payloadSizeKb} KB).`
   );
+
+  // Archive any ended events from the baseline into compact `public/past-events.json`
+  if (!options.sourceFilter && options.pastArchiveOutputPath) {
+    const mergedArchive = mergePastEventsArchive({
+      existingArchive: existingPastArchive,
+      candidatePayload: baseline?.payload ?? null,
+      now,
+    });
+    const archiveSerialized = options.minify
+      ? JSON.stringify(mergedArchive.archive)
+      : `${JSON.stringify(mergedArchive.archive, null, 2)}\n`;
+    fs.mkdirSync(path.dirname(options.pastArchiveOutputPath), { recursive: true });
+    fs.writeFileSync(options.pastArchiveOutputPath, archiveSerialized, 'utf8');
+    const archiveKb = Math.round((Buffer.byteLength(archiveSerialized, 'utf8') / 1024) * 10) / 10;
+    console.log(
+      `[build-feed] Updated past archive ${path.relative(process.cwd(), options.pastArchiveOutputPath)}: ${mergedArchive.archive.events.length} events (+${mergedArchive.addedCount} newly archived, ${archiveKb} KB).`
+    );
+  }
 }
 
 main().catch((error) => {

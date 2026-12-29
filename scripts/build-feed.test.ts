@@ -31,6 +31,8 @@ import type { Event, EventsFeedPayload, Venue } from '../src/types';
 import {
   applyPreviousFeedFallback,
   assembleEventsFeed,
+  collectRecentPastSnapshots,
+  mergePastEventsArchive,
 } from './lib/catalog';
 import {
   enrichFeedArtists,
@@ -2843,4 +2845,84 @@ test('computeFeedDiff tracks new, expired, and dropped events per provider and v
   const mdReport = formatFeedDiffMarkdown(diff);
   assert.ok(mdReport.includes('| `resident_advisor` |'));
   assert.ok(mdReport.includes('`whan-lumiere`'));
+});
+
+test('14-day recent past retention and compact past-events.json archive preserve history accurately', () => {
+  const now = new Date('2027-01-20T10:00:00+01:00');
+  const prevPayload: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2027-01-19T05:23:00Z',
+    sources: ['venues_json'],
+    venues: [
+      {
+        id: 'v-lumiere',
+        name: 'Lumiere',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.2617,
+        lng: -2.9255,
+      },
+    ],
+    artists: [
+      { id: 'a-recent', name: 'Alva DJ', status: 'neutral', source: 'manual', tags: ['club'] },
+      { id: 'a-old', name: 'Old Show', status: 'neutral', source: 'manual', tags: ['rock'] },
+    ],
+    events: [
+      {
+        id: 'vn-recent-past',
+        title: 'Alva DJ',
+        kind: 'club',
+        venueId: 'v-lumiere',
+        venueName: 'Lumiere',
+        municipality: 'Bilbao',
+        startsAt: '2027-01-15T23:00:00+01:00', // 5 days ago -> kept in 14d window AND archived
+        lineup: [{ artistId: 'a-recent', artistName: 'Alva DJ', role: 'headliner' }],
+        source: 'venues_json',
+      },
+      {
+        id: 'vn-too-old',
+        title: 'Old Show',
+        kind: 'concert',
+        venueId: 'v-lumiere',
+        venueName: 'Lumiere',
+        municipality: 'Bilbao',
+        startsAt: '2027-01-01T20:00:00+01:00', // 19 days ago -> dropped from 14d feed, kept in past archive
+        lineup: [{ artistId: 'a-old', artistName: 'Old Show', role: 'headliner' }],
+        source: 'venues_json',
+      },
+    ],
+  };
+
+  const carried = collectRecentPastSnapshots({
+    previousPayload: prevPayload,
+    retainPastDays: 14,
+    now,
+  });
+  assert.equal(carried.carriedCount, 1);
+
+  const assembled = assembleEventsFeed(carried.snapshots, {
+    now,
+    retainPastDays: 14,
+  });
+  assert.equal(assembled.payload.events.length, 1);
+  assert.equal(assembled.payload.events[0].id, 'vn-recent-past');
+
+  const archived = mergePastEventsArchive({
+    existingArchive: null,
+    candidatePayload: prevPayload,
+    now,
+  });
+  assert.equal(archived.addedCount, 2);
+  assert.equal(archived.archive.events.length, 2);
+  assert.equal(archived.archive.events[0].id, 'vn-recent-past');
+  assert.equal(archived.archive.events[1].id, 'vn-too-old');
+
+  // Re-merging same payload must deduplicate cleanly with 0 new additions
+  const secondMerge = mergePastEventsArchive({
+    existingArchive: archived.archive,
+    candidatePayload: prevPayload,
+    now,
+  });
+  assert.equal(secondMerge.addedCount, 0);
+  assert.equal(secondMerge.archive.events.length, 2);
 });

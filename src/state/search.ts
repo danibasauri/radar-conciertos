@@ -727,7 +727,8 @@ function computeArtistRankScore(
   matchScore: number
 ): number {
   let score = matchScore * 10;
-  if (liveArtist.status === 'love') score += 95;
+  if (liveArtist.status === 'idol') score += 120;
+  else if (liveArtist.status === 'love') score += 95;
   else if (liveArtist.status === 'like') score += 45;
   else if (liveArtist.status === 'muted') score -= 120;
   else if (liveArtist.source === 'suggested') score += 12;
@@ -936,6 +937,7 @@ export function executeGlobalSearch(
             if (
               liveArtist.status !== 'muted' &&
               (item.upcomingCount > 0 ||
+                liveArtist.status === 'idol' ||
                 liveArtist.status === 'love' ||
                 liveArtist.status === 'like')
             ) {

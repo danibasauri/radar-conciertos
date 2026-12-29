@@ -10,7 +10,8 @@ export type OnboardingStage =
   | 'pick_opposite'
   | 'rate_opposite'
   | 'final_affinity'
-  | 'final_noise';
+  | 'final_noise'
+  | 'pick_idols';
 
 export interface TunerModeOption {
   id: TunerLaunchMode;

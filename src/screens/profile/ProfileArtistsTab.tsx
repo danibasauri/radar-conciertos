@@ -17,7 +17,7 @@ import { COLORS, RADIUS, SPACING } from '../../theme';
 import type { Artist } from '../../types';
 import { profileSharedStyles } from './profileSharedStyles';
 
-type ArtistTab = 'love' | 'like' | 'muted';
+type ArtistTab = 'idol' | 'love' | 'like' | 'muted';
 
 function normalizeQuery(text: string): string {
   return text
@@ -28,7 +28,12 @@ function normalizeQuery(text: string): string {
 }
 
 export interface ProfileArtistsTabProps {
-  artistBuckets: { love: Artist[]; like: Artist[]; muted: Artist[] };
+  artistBuckets: {
+    idol: Artist[];
+    love: Artist[];
+    like: Artist[];
+    muted: Artist[];
+  };
   bottomPadding: number;
   onOpenArtist: (artistId: string) => void;
   onToggleArtistStatus: (
@@ -44,6 +49,7 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
   onToggleArtistStatus,
 }) => {
   const [artistTab, setArtistTab] = useState<ArtistTab>(() => {
+    if (artistBuckets.idol.length > 0) return 'idol';
     if (artistBuckets.love.length > 0) return 'love';
     if (artistBuckets.like.length > 0) return 'like';
     if (artistBuckets.muted.length > 0) return 'muted';
@@ -103,9 +109,17 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Controles fijos: filtro Love / Like / No + búsqueda rápida */}
+      {/* Controles fijos: filtro Ídolo / Love / Like / No + búsqueda rápida */}
       <View style={styles.fixedControls}>
         <View style={styles.artistTabsRow}>
+          <ArtistSegmentButton
+            label={`Ídolo (${artistBuckets.idol.length})`}
+            icon="star"
+            active={artistTab === 'idol'}
+            color={COLORS.idol}
+            softBg={COLORS.idolSoft}
+            onPress={() => setArtistTab('idol')}
+          />
           <ArtistSegmentButton
             label={`Love (${artistBuckets.love.length})`}
             icon="heart"

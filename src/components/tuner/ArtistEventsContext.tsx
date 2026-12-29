@@ -50,6 +50,7 @@ export function formatSimilarArtistWithStatus(
   if (!artistsById || !artistIdByNormName) return name;
   const id = artistIdByNormName.get(normalizeName(name));
   const status = id ? artistsById[id]?.status : undefined;
+  if (status === 'idol') return `⭐ ${name}`;
   if (status === 'love') return `❤️ ${name}`;
   if (status === 'like') return `👍 ${name}`;
   if (status === 'muted') return `👎 ${name}`;

@@ -496,12 +496,27 @@ export function appStoreReducer(
         intent: nextIntent,
       };
 
+      // Persist a clean snapshot for `interested` / `attended` events so personal
+      // history survives after events age out of the 14-day `events.json` window.
+      const nextSavedEvents: Record<string, Event> = {
+        ...(state.user.overrides.savedEvents ?? {}),
+      };
+      if (nextIntent === 'interested' || nextIntent === 'attended') {
+        const snapshot: Event = { ...existing };
+        delete snapshot.intent;
+        delete snapshot.hidden;
+        nextSavedEvents[action.eventId] = snapshot;
+      } else {
+        delete nextSavedEvents[action.eventId];
+      }
+
       const nextOverrides: PersistedUserOverrides = {
         ...state.user.overrides,
         eventIntents: {
           ...state.user.overrides.eventIntents,
           [action.eventId]: nextIntent ?? null,
         },
+        savedEvents: nextSavedEvents,
       };
 
       const nextIndices = updateIndicesForEventIntentChange(
@@ -797,6 +812,121 @@ export function appStoreReducer(
         overrides: empty,
       };
       return commitSlices(state, nextUi, nextCatalog, nextUser);
+    }
+
+    case 'MERGE_PAST_ARCHIVE': {
+      if (action.events.length === 0) return state;
+
+      let addedAny = false;
+      const nextEventsById: Record<string, Event> = { ...state.catalog.eventsById };
+      let nextVenuesById = state.catalog.venuesById;
+      let venuesCloned = false;
+      let nextArtistsById = state.catalog.artistsById;
+      let artistsCloned = false;
+
+      for (const venue of action.venues) {
+        if (!venue?.id || nextVenuesById[venue.id]) continue;
+        if (!venuesCloned) {
+          nextVenuesById = { ...state.catalog.venuesById };
+          venuesCloned = true;
+        }
+        nextVenuesById[venue.id] = venue;
+      }
+
+      for (const pastEvent of action.events) {
+        if (!pastEvent?.id || nextEventsById[pastEvent.id]) continue;
+        const resolvedLineup = pastEvent.lineup.map((entry) => {
+          const existingArtist =
+            nextArtistsById[entry.artistId] ??
+            findArtistByIdOrName(
+              nextArtistsById,
+              { id: entry.artistId, name: entry.artistName },
+              state.catalog.indices
+            );
+          if (existingArtist) {
+            return {
+              ...entry,
+              artistId: existingArtist.id,
+              artistName: existingArtist.name,
+            };
+          }
+          if (entry.artistName) {
+            if (!artistsCloned) {
+              nextArtistsById = { ...state.catalog.artistsById };
+              artistsCloned = true;
+            }
+            nextArtistsById[entry.artistId] = {
+              id: entry.artistId,
+              name: entry.artistName,
+              status: 'neutral',
+              source: 'manual',
+              tags: [],
+            };
+          }
+          return entry;
+        });
+
+        const persistedIntent = state.user.overrides.eventIntents[pastEvent.id];
+        nextEventsById[pastEvent.id] = {
+          ...pastEvent,
+          lineup: resolvedLineup,
+          ...(persistedIntent ? { intent: persistedIntent } : {}),
+        };
+        addedAny = true;
+      }
+
+      if (!addedAny) return state;
+
+      const nextCatalog: AppCatalogSnapshot = {
+        ...state.catalog,
+        artistsById: nextArtistsById,
+        venuesById: nextVenuesById,
+        eventsById: nextEventsById,
+        indices: {
+          ...state.catalog.indices,
+          catalogVersion: state.catalog.indices.catalogVersion + 1,
+        },
+      };
+      return commitSlices(state, state.ui, nextCatalog, state.user);
+    }
+
+    case 'IMPORT_OVERRIDES': {
+      const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
+      const merged = mergeSeedWithOverridesAndIndices(
+        action.bundle,
+        action.overrides,
+        nextCatalogVersion,
+        action.todayKey
+      );
+      const nextPrefs: RadarPreferences = {
+        ...DEFAULT_RADAR_PREFERENCES,
+        ...(action.overrides.radarPreferences ?? {}),
+      };
+      const nextCatalog: AppCatalogSnapshot = {
+        artistsById: merged.artistsById,
+        venuesById: merged.venuesById,
+        eventsById: merged.eventsById,
+        feedGeneratedAt: action.bundle.feed.generatedAt,
+        onboardingSeedOptions: action.bundle.seedOptions,
+        indices: merged.indices,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        overrides: action.overrides,
+        homeLocation: action.overrides.lastLocation ?? state.user.homeLocation,
+        radarPreferences: nextPrefs,
+        scoringWeights: applyRadarPreferencesToWeights(
+          DEFAULT_SCORING_WEIGHTS,
+          nextPrefs
+        ),
+        tagOverrides: action.overrides.tagOverrides ?? {},
+        onboardingCompleted: action.overrides.onboardingCompleted,
+        radarTourSeen: Boolean(action.overrides.radarTourSeen),
+        selectedSeeds: action.overrides.selectedSeeds,
+        onboardingProfile: action.overrides.onboardingProfile,
+        tunerRoundIndex: action.overrides.tunerRoundIndex,
+      };
+      return commitSlices(state, state.ui, nextCatalog, nextUser);
     }
 
     default:

@@ -56,12 +56,19 @@ export interface ProfileSettingsTabProps {
   exportingDebug: boolean;
   debugStatusMessage: string | null;
   lastDebugJson: string | null;
+  exportingBackup: boolean;
+  backupStatusMessage: string | null;
+  lastBackupJson: string | null;
+  backupCountsLabel: string;
   onSwitchProfileSlot: (
     slot: ProfileSlot,
     options?: { openOnboardingIfEmpty?: boolean }
   ) => Promise<void>;
   onChangeRadarPreferences: (patch: Partial<RadarPreferences>) => void;
   onRefreshLocation: () => Promise<void>;
+  onExportProfileBackup: () => Promise<void>;
+  onOpenBackupJsonModal: () => void;
+  onOpenRestoreBackupModal: () => void;
   onExportDebugJson: () => Promise<void>;
   onClearPreviewCache: () => Promise<void>;
   onOpenDebugModal: () => void;
@@ -76,9 +83,16 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
   exportingDebug,
   debugStatusMessage,
   lastDebugJson,
+  exportingBackup,
+  backupStatusMessage,
+  lastBackupJson,
+  backupCountsLabel,
   onSwitchProfileSlot,
   onChangeRadarPreferences,
   onRefreshLocation,
+  onExportProfileBackup,
+  onOpenBackupJsonModal,
+  onOpenRestoreBackupModal,
   onExportDebugJson,
   onClearPreviewCache,
   onOpenDebugModal,
@@ -314,7 +328,91 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
         </Pressable>
       </View>
 
-      {/* 4. Diagnóstico y reinicio */}
+      {/* 4. Copia de seguridad del perfil */}
+      <View style={profileSharedStyles.section}>
+        <View style={profileSharedStyles.sectionHeader}>
+          <View style={profileSharedStyles.sectionTitleRow}>
+            <Ionicons
+              name="cloud-download-outline"
+              size={16}
+              color={COLORS.going}
+            />
+            <Text style={profileSharedStyles.sectionTitle}>
+              Copia de seguridad del perfil
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.debugCard}>
+          <Text style={styles.debugDesc}>
+            Guarda o restaura tus gustos ({backupCountsLabel}), preferencias y
+            el historial de eventos a los que fuiste o marcaste para no
+            perderlos si cambias de móvil.
+          </Text>
+
+          <View style={styles.debugActionsRow}>
+            <Pressable
+              onPress={() => {
+                void onExportProfileBackup();
+              }}
+              disabled={exportingBackup}
+              style={({ pressed }) => [
+                styles.debugPrimaryBtn,
+                pressed && profileSharedStyles.pressed,
+              ]}
+            >
+              {exportingBackup ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="download-outline" size={15} color="#FFFFFF" />
+              )}
+              <Text style={styles.debugPrimaryText}>
+                {exportingBackup ? 'Guardando...' : 'Guardar copia'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onOpenRestoreBackupModal}
+              style={({ pressed }) => [
+                styles.debugSecondaryBtn,
+                pressed && profileSharedStyles.pressed,
+              ]}
+            >
+              <Ionicons
+                name="refresh-circle-outline"
+                size={15}
+                color={COLORS.text}
+              />
+              <Text style={styles.debugSecondaryText}>Restaurar</Text>
+            </Pressable>
+          </View>
+
+          {backupStatusMessage && (
+            <Text style={styles.debugStatusText}>{backupStatusMessage}</Text>
+          )}
+
+          {lastBackupJson && (
+            <Pressable
+              onPress={onOpenBackupJsonModal}
+              style={({ pressed }) => [
+                styles.debugViewBtn,
+                pressed && profileSharedStyles.pressed,
+              ]}
+            >
+              <Ionicons
+                name="document-text-outline"
+                size={14}
+                color={COLORS.accent}
+              />
+              <Text style={styles.debugViewBtnText}>
+                Ver / copiar backup JSON en pantalla
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      {/* 5. Diagnóstico y reinicio */}
       <View style={profileSharedStyles.section}>
         <View style={profileSharedStyles.sectionHeader}>
           <View style={profileSharedStyles.sectionTitleRow}>

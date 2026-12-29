@@ -174,12 +174,13 @@ export function buildPreparedSimilarGraph(
 ): PreparedSimilarGraph {
   const ratedByKey = new Map<
     string,
-    { artist: Artist; status: 'love' | 'like' | 'muted' }
+    { artist: Artist; status: 'idol' | 'love' | 'like' | 'muted' }
   >();
   const reverseFromRated = new Map<string, SimilarRatedEdge[]>();
   const secondDegreeBridges = new Map<string, SimilarBridgeEdge[]>();
 
-  const statusPriority: Record<'love' | 'like' | 'muted', number> = {
+  const statusPriority: Record<'idol' | 'love' | 'like' | 'muted', number> = {
+    idol: 4,
     love: 3,
     like: 2,
     muted: 1,
@@ -196,6 +197,7 @@ export function buildPreparedSimilarGraph(
 
   for (const artist of candidates) {
     if (
+      artist.status !== 'idol' &&
       artist.status !== 'love' &&
       artist.status !== 'like' &&
       artist.status !== 'muted'
@@ -226,7 +228,7 @@ export function buildPreparedSimilarGraph(
       if (revList) revList.push(revEdge);
       else reverseFromRated.set(neighborKey, [revEdge]);
 
-      if (status === 'love' || status === 'like') {
+      if (status === 'idol' || status === 'love' || status === 'like') {
         const bridgeList = secondDegreeBridges.get(neighborKey);
         const bridgeEdge: SimilarBridgeEdge = {
           ratedArtist,
@@ -303,8 +305,13 @@ export function computeArtistSimilarAffinity(
     if (!rated) continue;
 
     const rw = getSimilarRankWeight(i);
-    if (rated.status === 'love' || rated.status === 'like') {
-      const basePoints = rated.status === 'love' ? 36 : 20;
+    if (
+      rated.status === 'idol' ||
+      rated.status === 'love' ||
+      rated.status === 'like'
+    ) {
+      const basePoints =
+        rated.status === 'idol' ? 42 : rated.status === 'love' ? 36 : 20;
       const existing = directPositive.get(neighborKey);
       if (!existing || rw > existing.weight) {
         directPositive.set(neighborKey, {
@@ -328,8 +335,13 @@ export function computeArtistSimilarAffinity(
     for (const edge of revEdges) {
       const ratedKey = normalizeArtistGraphKey(edge.ratedArtist.name);
       if (!ratedKey || ratedKey === artistKey) continue;
-      if (edge.status === 'love' || edge.status === 'like') {
-        const basePoints = edge.status === 'love' ? 36 : 20;
+      if (
+        edge.status === 'idol' ||
+        edge.status === 'love' ||
+        edge.status === 'like'
+      ) {
+        const basePoints =
+          edge.status === 'idol' ? 42 : edge.status === 'love' ? 36 : 20;
         const existing = directPositive.get(ratedKey);
         if (existing) {
           existing.weight = Math.max(existing.weight, edge.rankWeight);
@@ -399,7 +411,9 @@ export function computeArtistSimilarAffinity(
         }
         sharedBridgeKeys.add(bridgeKey);
         const stepScore =
-          (edge.status === 'love' ? 9 : 5) * candWeight * edge.rankWeight;
+          (edge.status === 'idol' ? 11 : edge.status === 'love' ? 9 : 5) *
+          candWeight *
+          edge.rankWeight;
         const prev = ratedViaBridges.get(ratedKey);
         if (prev) {
           prev.bridges.add(bridgeKey);
@@ -576,13 +590,22 @@ export function buildCoBillingIndex(
   if (context.ratedArtistIds) {
     for (const id of context.ratedArtistIds) {
       const artist = context.artistsById[id];
-      if (artist && (artist.status === 'love' || artist.status === 'like')) {
+      if (
+        artist &&
+        (artist.status === 'idol' ||
+          artist.status === 'love' ||
+          artist.status === 'like')
+      ) {
         seedIds.push(id);
       }
     }
   } else {
     for (const artist of Object.values(context.artistsById)) {
-      if (artist.status === 'love' || artist.status === 'like') {
+      if (
+        artist.status === 'idol' ||
+        artist.status === 'love' ||
+        artist.status === 'like'
+      ) {
         seedIds.push(artist.id);
       }
     }
@@ -600,7 +623,9 @@ export function buildCoBillingIndex(
     for (const id of artistIds) {
       const artist = context.artistsById[id];
       if (!artist || artist.status === 'muted') continue;
-      if (artist.status === 'love') {
+      if (artist.status === 'idol') {
+        seeds.push({ artist, weight: 1.2 });
+      } else if (artist.status === 'love') {
         seeds.push({ artist, weight: 1.0 });
       } else if (artist.status === 'like') {
         seeds.push({ artist, weight: 0.6 });
@@ -693,7 +718,11 @@ export function computeArtistCoBillingAffinity(
   prepared: PreparedScoringData,
   weights: ScoringWeights
 ): { coBillingPoints: number; relatedArtists: string[] } {
-  if (artist.status === 'love' || artist.status === 'like') {
+  if (
+    artist.status === 'idol' ||
+    artist.status === 'love' ||
+    artist.status === 'like'
+  ) {
     return { coBillingPoints: 0, relatedArtists: [] };
   }
 

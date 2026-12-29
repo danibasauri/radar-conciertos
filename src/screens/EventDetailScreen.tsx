@@ -42,6 +42,7 @@ import {
   getEventDateKeys,
   haversineDistanceKm,
   heatIntensityToColor,
+  isFlameHeatIntensity,
   normalizeHeatIntensity,
 } from '../scoring';
 import {
@@ -117,11 +118,12 @@ function formatSignedPoints(pts: number): string {
 }
 
 function statusSortRank(artist: Artist): number {
-  if (artist.status === 'love') return 0;
-  if (artist.status === 'like') return 1;
-  if (artist.status === 'neutral' && artist.source === 'suggested') return 2;
-  if (artist.status === 'neutral') return 3;
-  return 4; // muted last so user can still review & unmute
+  if (artist.status === 'idol') return 0;
+  if (artist.status === 'love') return 1;
+  if (artist.status === 'like') return 2;
+  if (artist.status === 'neutral' && artist.source === 'suggested') return 3;
+  if (artist.status === 'neutral') return 4;
+  return 5; // muted last so user can still review & unmute
 }
 
 interface LineupArtistCardProps {
@@ -190,7 +192,9 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
 
       let popup: { label: string; color: string; tiltDeg: number; boost: number } | null =
         null;
-      if (liveArtist.status === 'love' && prev !== 'love') {
+      if (liveArtist.status === 'idol' && prev !== 'idol') {
+        popup = { label: '⭐ +155', color: COLORS.idol, tiltDeg: 6, boost: 1.04 };
+      } else if (liveArtist.status === 'love' && prev !== 'love') {
         popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.032 };
       } else if (liveArtist.status === 'like' && prev !== 'like') {
         popup = { label: '👍 +55', color: COLORS.like, tiltDeg: -4, boost: 1.022 };
@@ -244,7 +248,9 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
     });
 
     const activeAccentColor =
-      liveArtist.status === 'love'
+      liveArtist.status === 'idol'
+        ? COLORS.idol
+        : liveArtist.status === 'love'
         ? COLORS.love
         : liveArtist.status === 'like'
         ? COLORS.like
@@ -657,7 +663,9 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
                         {c.artist.name}
                       </Text>
                       <Text style={styles.bkArtistMeta} numberOfLines={1}>
-                        {c.artist.status === 'love'
+                        {c.artist.status === 'idol'
+                          ? 'Ídolo'
+                          : c.artist.status === 'love'
                           ? 'Love'
                           : c.artist.status === 'like'
                           ? 'Like'
@@ -1024,15 +1032,17 @@ export const EventDetailScreen: React.FC = () => {
   }, [event, activeDayFilter, lineupOrderKey, deferredSelectorInput.artistsById, scored]);
 
   const counts = useMemo(() => {
+    let idol = 0;
     let love = 0;
     let like = 0;
     let muted = 0;
     for (const row of lineupRows) {
-      if (row.artist.status === 'love') love += 1;
+      if (row.artist.status === 'idol') idol += 1;
+      else if (row.artist.status === 'love') love += 1;
       else if (row.artist.status === 'like') like += 1;
       else if (row.artist.status === 'muted') muted += 1;
     }
-    return { love, like, muted };
+    return { idol, love, like, muted };
   }, [lineupRows]);
 
   const handleOpenArtist = useCallback(
@@ -1086,9 +1096,10 @@ export const EventDetailScreen: React.FC = () => {
   const todayKey = getTodayDateKey();
   const isPast = Boolean(endDateKey && endDateKey < todayKey);
   const isHighAffinity = Boolean(
-    !isPast &&
-      typeof score === 'number' &&
-      (score >= 85 || ((scored?.loveArtists.length ?? 0) > 0 && score >= 65))
+    !isPast && typeof score === 'number' && isFlameHeatIntensity(heatIntensity)
+  );
+  const isWarmTier = Boolean(
+    !isPast && typeof score === 'number' && heatIntensity >= 0.5
   );
   const eventYear =
     event.editionYear ?? Number.parseInt(startDateKey.slice(0, 4), 10);
@@ -1118,7 +1129,10 @@ export const EventDetailScreen: React.FC = () => {
       : COLORS.surface;
   const heroCardBorderColor =
     hasPositiveScore && !isPast
-      ? hexToRgba(scoreColor, isHighAffinity ? 0.45 : 0.22)
+      ? hexToRgba(
+          scoreColor,
+          isHighAffinity ? 0.54 : isWarmTier ? 0.36 : 0.22
+        )
       : COLORS.border;
   const scoreBoxTintBg =
     hasPositiveScore && !isPast
@@ -1483,6 +1497,15 @@ export const EventDetailScreen: React.FC = () => {
               {lineupRows.length} artistas
             </Text>
             <View style={styles.statsRow}>
+              {counts.idol > 0 && (
+                <View
+                  style={[styles.statPill, { backgroundColor: COLORS.idolSoft }]}
+                >
+                  <Text style={[styles.statPillText, { color: COLORS.idol }]}>
+                    {counts.idol} ⭐
+                  </Text>
+                </View>
+              )}
               {counts.love > 0 && (
                 <View
                   style={[styles.statPill, { backgroundColor: COLORS.loveSoft }]}

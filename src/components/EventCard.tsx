@@ -8,7 +8,11 @@ import {
   Text,
   View,
 } from 'react-native';
-import { heatIntensityToColor, normalizeHeatIntensity } from '../scoring';
+import {
+  heatIntensityToColor,
+  isFlameHeatIntensity,
+  normalizeHeatIntensity,
+} from '../scoring';
 import { useArtistById, useEventById } from '../state/AppStateContext';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
@@ -78,6 +82,7 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 function getStatusDotColor(artist: Artist): string | null {
+  if (artist.status === 'idol') return COLORS.idol;
   if (artist.status === 'love') return COLORS.love;
   if (artist.status === 'like') return COLORS.like;
   if (artist.source === 'suggested') return COLORS.accent;
@@ -165,9 +170,8 @@ const EventCardInner: React.FC<EventCardProps> = ({
   const heatColor = hasPositiveScore
     ? heatIntensityToColor(heatIntensity, true)
     : COLORS.border;
-  const isHighAffinity =
-    !isDemoted &&
-    (score >= 85 || (scored.loveArtists.length > 0 && score >= 65));
+  const isHighAffinity = !isDemoted && isFlameHeatIntensity(heatIntensity);
+  const isWarmTier = !isDemoted && heatIntensity >= 0.5;
 
   // Balatro-style tactile card kick (scale + micro-tilt), floating score chip, and single-shot foil sheen (0% idle GPU)
   const cardScale = useRef(new Animated.Value(isHighAffinity ? 0.985 : 1)).current;
@@ -221,6 +225,9 @@ const EventCardInner: React.FC<EventCardProps> = ({
       event.intent === 'interested' && prevIntentRef.current !== 'interested';
     const activatedAttended =
       event.intent === 'attended' && prevIntentRef.current !== 'attended';
+    const activatedIdol =
+      primaryArtist.status === 'idol' &&
+      prevPrimaryStatusRef.current !== 'idol';
     const activatedLove =
       primaryArtist.status === 'love' &&
       prevPrimaryStatusRef.current !== 'love';
@@ -241,6 +248,8 @@ const EventCardInner: React.FC<EventCardProps> = ({
       popup = { label: '¡ME CUADRA!', color: COLORS.going, tiltDeg: -5, boost: 1.032 };
     } else if (activatedAttended) {
       popup = { label: '★ FUI', color: COLORS.wouldGo, tiltDeg: 4, boost: 1.028 };
+    } else if (activatedIdol) {
+      popup = { label: '⭐ +155', color: COLORS.idol, tiltDeg: 6, boost: 1.042 };
     } else if (activatedLove) {
       popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.034 };
     } else if (activatedLike) {
@@ -352,7 +361,9 @@ const EventCardInner: React.FC<EventCardProps> = ({
     ? hexToRgba(heatColor, 0.06 + heatIntensity * 0.08)
     : COLORS.surface;
   const cardBorderColor = isHighAffinity
-    ? hexToRgba(heatColor, 0.56)
+    ? hexToRgba(heatColor, 0.6)
+    : isWarmTier
+    ? hexToRgba(heatColor, 0.34)
     : COLORS.border;
 
   const displayLineupSource = useMemo(
@@ -930,6 +941,7 @@ function areEventCardPropsEqual(
     a.event.priceLabel !== b.event.priceLabel ||
     a.event.soldOut !== b.event.soldOut ||
     a.score !== b.score ||
+    (a.idolArtists?.length ?? 0) !== (b.idolArtists?.length ?? 0) ||
     a.loveArtists.length !== b.loveArtists.length ||
     a.distanceKm !== b.distanceKm ||
     (a.breakdown?.negativeTagPoints ?? 0) < 0 !==

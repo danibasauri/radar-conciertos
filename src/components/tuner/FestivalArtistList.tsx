@@ -48,6 +48,7 @@ export const CompactArtistRow: React.FC<CompactArtistRowProps> = ({
 }) => {
   const live = resolveLiveArtist(artistsById, artistIdByNormName, artist);
   const isMuted = live.status === 'muted';
+  const isIdol = live.status === 'idol';
   const isLove = live.status === 'love';
   const isLike = live.status === 'like';
 
@@ -57,6 +58,7 @@ export const CompactArtistRow: React.FC<CompactArtistRowProps> = ({
       status={live.status}
       style={[
         styles.compactArtistCard,
+        isIdol && styles.compactArtistCardIdol,
         isLove && styles.compactArtistCardLove,
         isLike && styles.compactArtistCardLike,
         isMuted && styles.compactArtistCardMuted,
@@ -510,6 +512,10 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     paddingHorizontal: 10,
     paddingVertical: 9,
+  },
+  compactArtistCardIdol: {
+    borderColor: 'rgba(255, 184, 48, 0.7)',
+    backgroundColor: 'rgba(255, 184, 48, 0.09)',
   },
   compactArtistCardLove: {
     borderColor: 'rgba(255, 77, 121, 0.55)',

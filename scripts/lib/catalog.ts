@@ -17,10 +17,12 @@ import {
 } from '../../src/adapters/shared/normalization';
 import type {
   Artist,
+  CompactPastEvent,
   Event,
   EventLineupEntry,
   EventsFeedPayload,
   EventSource,
+  PastEventsArchivePayload,
   Venue,
 } from '../../src/types';
 
@@ -35,6 +37,12 @@ export interface AssembleFeedOptions {
   now?: Date;
   includeCanonicalLocalVenues?: boolean;
   knownArtists?: Artist[];
+  /**
+   * Optional rolling window (in days) of recent past events to retain inside
+   * `events.json` (e.g. 14 days so users can still look up last weekend's gigs
+   * or mark "Fui" retroactively). Defaults to 0 (upcoming only).
+   */
+  retainPastDays?: number;
 }
 
 export interface AssembleFeedResult {
@@ -308,6 +316,185 @@ export function applyPreviousFeedFallback(params: {
   return { snapshots: nextSnapshots, preservedByKey };
 }
 
+function isWithinRetainedPastWindow(
+  isoDate: string,
+  now: Date,
+  retainPastDays: number
+): boolean {
+  if (retainPastDays <= 0) {
+    return isUpcomingOrToday(isoDate, now);
+  }
+  const cutoff = new Date(now.getTime() - retainPastDays * 24 * 60 * 60 * 1000);
+  return isUpcomingOrToday(isoDate, cutoff);
+}
+
+/**
+ * Carries over recently ended events (`[now - retainPastDays, now)`) from the
+ * previous feed so `public/events.json` keeps a short rolling history (e.g. 14 days)
+ * even after live scrapers stop returning yesterday's gigs.
+ */
+export function collectRecentPastSnapshots(params: {
+  previousPayload: EventsFeedPayload | null;
+  retainPastDays: number;
+  now?: Date;
+}): { snapshots: FeedSourceSnapshot[]; carriedCount: number } {
+  const { previousPayload, retainPastDays } = params;
+  if (
+    !previousPayload ||
+    !Array.isArray(previousPayload.events) ||
+    retainPastDays <= 0
+  ) {
+    return { snapshots: [], carriedCount: 0 };
+  }
+
+  const now = params.now ?? new Date();
+  const prevVenuesById = new Map<string, Venue>(
+    (previousPayload.venues ?? []).map((v) => [v.id, v])
+  );
+  const prevArtistsById = new Map<string, Artist>(
+    (previousPayload.artists ?? []).map((a) => [a.id, a])
+  );
+
+  const bySource = new Map<
+    EventSource,
+    { events: Event[]; venues: Map<string, Venue>; artists: Map<string, Artist> }
+  >();
+  let carriedCount = 0;
+
+  for (const ev of previousPayload.events) {
+    if (!ev || ev.source === 'mock' || ev.source === 'past_archive') continue;
+    const refDate = ev.endsAt ?? ev.startsAt;
+    if (isUpcomingOrToday(refDate, now)) continue;
+    if (!isWithinRetainedPastWindow(refDate, now, retainPastDays)) continue;
+
+    let bucket = bySource.get(ev.source);
+    if (!bucket) {
+      bucket = { events: [], venues: new Map(), artists: new Map() };
+      bySource.set(ev.source, bucket);
+    }
+    bucket.events.push(ev);
+    carriedCount += 1;
+
+    const v = prevVenuesById.get(ev.venueId);
+    if (v) bucket.venues.set(v.id, v);
+    for (const entry of ev.lineup ?? []) {
+      const a = prevArtistsById.get(entry.artistId);
+      if (a) bucket.artists.set(a.id, a);
+    }
+  }
+
+  const snapshots: FeedSourceSnapshot[] = Array.from(bySource.entries()).map(
+    ([sourceId, bucket]) => ({
+      sourceId,
+      events: bucket.events,
+      venues: Array.from(bucket.venues.values()),
+      artists: Array.from(bucket.artists.values()),
+    })
+  );
+
+  return { snapshots, carriedCount };
+}
+
+function compactPastSemanticKey(item: CompactPastEvent): string {
+  const dateKey = item.s.slice(0, 10);
+  const primary = normalizeText(item.l[0] ?? item.t);
+  return `${dateKey}::${item.v}::${primary}`;
+}
+
+export function toCompactPastEvent(
+  event: Event,
+  venuesById: Map<string, Venue>
+): CompactPastEvent {
+  const venue = venuesById.get(event.venueId);
+  const venueName = venue?.name ?? event.venueName ?? event.venueId;
+  const city = venue?.city ?? event.municipality ?? 'Bilbao';
+  const country = venue?.country;
+  const lat = venue?.lat ?? event.venueLat;
+  const lng = venue?.lng ?? event.venueLng;
+  const lineup = (event.lineup ?? [])
+    .map((entry) => entry.artistName?.trim())
+    .filter((name): name is string => Boolean(name));
+
+  const compact: CompactPastEvent = {
+    id: event.id,
+    t: event.title,
+    k: event.kind,
+    s: event.startsAt,
+    v: event.venueId,
+    vn: venueName,
+    c: city,
+    l: lineup.length > 0 ? lineup : [event.title],
+    src: event.source,
+  };
+  if (event.endsAt && event.endsAt.slice(0, 10) > event.startsAt.slice(0, 10)) {
+    compact.e = event.endsAt;
+  }
+  if (country && normalizeText(country) !== 'espana') {
+    compact.co = country;
+  }
+  if (typeof lat === 'number' && Number.isFinite(lat)) {
+    compact.lat = Math.round(lat * 10_000) / 10_000;
+  }
+  if (typeof lng === 'number' && Number.isFinite(lng)) {
+    compact.lng = Math.round(lng * 10_000) / 10_000;
+  }
+  return compact;
+}
+
+/**
+ * Merges newly ended events into the compact `public/past-events.json` archive,
+ * deduplicating by event ID and semantic identity (`date + venueId + primaryArtist`).
+ */
+export function mergePastEventsArchive(params: {
+  existingArchive: PastEventsArchivePayload | null;
+  candidatePayload: EventsFeedPayload | null;
+  now?: Date;
+}): { archive: PastEventsArchivePayload; addedCount: number } {
+  const now = params.now ?? new Date();
+  const byId = new Map<string, CompactPastEvent>();
+  const seenSemantic = new Set<string>();
+
+  for (const item of params.existingArchive?.events ?? []) {
+    if (!item?.id || !item.t || !item.s) continue;
+    if (byId.has(item.id)) continue;
+    const semKey = compactPastSemanticKey(item);
+    if (seenSemantic.has(semKey)) continue;
+    byId.set(item.id, item);
+    seenSemantic.add(semKey);
+  }
+
+  let addedCount = 0;
+  if (params.candidatePayload && Array.isArray(params.candidatePayload.events)) {
+    const venuesById = new Map<string, Venue>(
+      (params.candidatePayload.venues ?? []).map((v) => [v.id, v])
+    );
+    for (const ev of params.candidatePayload.events) {
+      if (!ev || ev.source === 'mock' || ev.source === 'past_archive') continue;
+      if (isUpcomingOrToday(ev.endsAt ?? ev.startsAt, now)) continue;
+      const compact = toCompactPastEvent(ev, venuesById);
+      if (byId.has(compact.id)) continue;
+      const semKey = compactPastSemanticKey(compact);
+      if (seenSemantic.has(semKey)) continue;
+      byId.set(compact.id, compact);
+      seenSemantic.add(semKey);
+      addedCount += 1;
+    }
+  }
+
+  const sorted = Array.from(byId.values()).sort(
+    (a, b) => b.s.localeCompare(a.s) || a.id.localeCompare(b.id)
+  );
+
+  return {
+    archive: {
+      schemaVersion: 1,
+      updatedAt: now.toISOString(),
+      events: sorted,
+    },
+    addedCount,
+  };
+}
+
 /**
  * Consolidates raw multi-source snapshots into a clean, neutral, referentially
  * valid `EventsFeedPayload` (schemaVersion: 1).
@@ -317,6 +504,7 @@ export function assembleEventsFeed(
   options?: AssembleFeedOptions
 ): AssembleFeedResult {
   const now = options?.now ?? new Date();
+  const retainPastDays = Math.max(0, options?.retainPastDays ?? 0);
   const includeCanonicalLocalVenues =
     options?.includeCanonicalLocalVenues ?? true;
   const knownArtists = options?.knownArtists ?? MOCK_ARTISTS;
@@ -352,7 +540,7 @@ export function assembleEventsFeed(
         droppedMockCount += 1;
         continue;
       }
-      if (!isUpcomingOrToday(event.endsAt ?? event.startsAt, now)) {
+      if (!isWithinRetainedPastWindow(event.endsAt ?? event.startsAt, now, retainPastDays)) {
         droppedPastCount += 1;
         continue;
       }

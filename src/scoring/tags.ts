@@ -173,8 +173,13 @@ export function buildTagProfile(context: ScoringContext): TagProfile {
     : Object.values(context.artistsById);
 
   for (const artist of ratedArtists) {
-    if (artist.status === 'love' || artist.status === 'like') {
-      const weight = artist.status === 'love' ? 2 : 1;
+    if (
+      artist.status === 'idol' ||
+      artist.status === 'love' ||
+      artist.status === 'like'
+    ) {
+      const weight =
+        artist.status === 'idol' ? 3 : artist.status === 'love' ? 2 : 1;
       const seenForArtist = new Set<string>();
       for (const rawTag of artist.tags) {
         const key = normalizeTag(rawTag);
@@ -253,6 +258,7 @@ export function computeArtistTagAffinity(
   // Explicitly loved/liked artists are never penalized by muted tags and
   // already carry their explicit taste weight.
   if (
+    artist.status === 'idol' ||
     artist.status === 'love' ||
     artist.status === 'like' ||
     (tagProfile.positiveWeights.size === 0 &&

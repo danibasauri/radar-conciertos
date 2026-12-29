@@ -25,6 +25,7 @@ export interface RawSeedBundle {
 }
 
 export interface RatedArtistCounts {
+  readonly idol: number;
   readonly love: number;
   readonly like: number;
   readonly muted: number;
@@ -37,6 +38,7 @@ export interface RatedArtistCounts {
  */
 export interface AppDerivedIndices {
   readonly ratedArtistIds: ReadonlySet<string>;
+  readonly idolArtistIds: ReadonlySet<string>;
   readonly loveArtistIds: ReadonlySet<string>;
   readonly likeArtistIds: ReadonlySet<string>;
   readonly mutedArtistIds: ReadonlySet<string>;
@@ -175,6 +177,8 @@ export interface AppActions {
   markRadarTourSeen: () => void;
   refreshLocation: () => Promise<void>;
   refreshFeed: () => Promise<void>;
+  loadPastEventsArchive: () => Promise<number>;
+  importUserOverrides: (overrides: PersistedUserOverrides) => Promise<void>;
   resetUserOverrides: (options?: { reopenOnboarding?: boolean }) => Promise<void>;
 }
 
@@ -220,6 +224,13 @@ export type AppAction =
   | { type: 'SET_TUNER_ROUND'; roundIndex: number }
   | { type: 'SET_TUNER_VISIBLE'; visible: boolean; mode?: TunerLaunchMode }
   | { type: 'REFRESH_FEED'; bundle: RawSeedBundle; todayKey?: string }
+  | { type: 'MERGE_PAST_ARCHIVE'; events: Event[]; venues: Venue[] }
+  | {
+      type: 'IMPORT_OVERRIDES';
+      bundle: RawSeedBundle;
+      overrides: PersistedUserOverrides;
+      todayKey?: string;
+    }
   | { type: 'COMPLETE_ONBOARDING' }
   | { type: 'MARK_RADAR_TOUR_SEEN' }
   | {

@@ -10,7 +10,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { buildMonthlyHeatmap } from '../scoring';
+import { buildMonthlyHeatmap, isFlameHeatIntensity } from '../scoring';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type {
   MonthHeatmapData,
@@ -97,7 +97,8 @@ const MonthBlockRow = React.memo<MonthBlockRowProps>(
               const isSelected = !isPast && selectedDateKey === day.dateKey;
               const isToday = day.dateKey === todayKey;
               const hasInterested = !isPast && interestedDateKeys.has(day.dateKey);
-              const isHotDay = hasEvents && day.heatIntensity >= 0.85;
+              const isHotDay =
+                hasEvents && isFlameHeatIntensity(day.heatIntensity);
 
               if (isPast) {
                 return (

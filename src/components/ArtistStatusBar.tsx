@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import type { ArtistStatus } from '../types';
 import { MicroSparkBurst, PopScale } from './GamificationEffects';
+import { useIdolChargePress } from './useIdolChargePress';
 
 interface ArtistStatusBarProps {
   status: ArtistStatus;
@@ -14,7 +15,7 @@ interface ArtistStatusBarProps {
 /**
  * Consistent 2-button artist rating bar matching the card actions:
  * - Left:  👎 No me gusta (toggles muted <-> neutral)
- * - Right: 👍 Me gusta (●○) -> ❤️ Me flipa (●●) -> neutral
+ * - Right: 👍 Me gusta (●○) -> ❤️ Me flipa (●●○) -> neutral · Hold ~1s -> ⭐ Ídolo (●●●)
  */
 export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
   status,
@@ -31,7 +32,10 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
   useEffect(() => {
     const prev = prevStatusRef.current;
     prevStatusRef.current = status;
-    if (status === 'love' && prev !== 'love') {
+    if (status === 'idol' && prev !== 'idol') {
+      setSparkState((s) => ({ key: s.key + 1, color: COLORS.idol }));
+      setPopTriggerKey((k) => k + 1);
+    } else if (status === 'love' && prev !== 'love') {
       setSparkState((s) => ({ key: s.key + 1, color: COLORS.love }));
       setPopTriggerKey((k) => k + 1);
     } else if (status === 'like' && prev !== 'like') {
@@ -40,34 +44,61 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
     }
   }, [status]);
 
+  const {
+    isCharging,
+    chargeScale,
+    chargeProgress,
+    chargeRotate,
+    handlePressIn,
+    handlePressOut,
+    consumeLongPress,
+  } = useIdolChargePress(status, () => {
+    onChange('idol');
+  });
+
   const isMuted = status === 'muted';
   const isLike = status === 'like';
   const isLove = status === 'love';
-  const isPositive = isLike || isLove;
+  const isIdol = status === 'idol';
+  const isPositive = isLike || isLove || isIdol;
 
-  const positiveColor = isLove
+  const positiveColor = isCharging
+    ? COLORS.idol
+    : isIdol
+    ? COLORS.idol
+    : isLove
     ? COLORS.love
     : isLike
     ? COLORS.like
     : COLORS.textMuted;
-  const positiveSoftBg = isLove
+  const positiveSoftBg = isIdol
+    ? COLORS.idolSoft
+    : isLove
     ? COLORS.loveSoft
     : isLike
     ? COLORS.likeSoft
     : undefined;
-  const positiveIcon: keyof typeof Ionicons.glyphMap = isLove
-    ? 'heart'
-    : isLike
-    ? 'thumbs-up'
-    : 'thumbs-up-outline';
-  const positiveLabel = isLove
-    ? compact
-      ? 'Me flipa'
-      : 'Me flipa'
+  const positiveIcon: keyof typeof Ionicons.glyphMap =
+    isIdol || isCharging
+      ? 'star'
+      : isLove
+      ? 'heart'
+      : isLike
+      ? 'thumbs-up'
+      : 'thumbs-up-outline';
+  const positiveLabel = isCharging
+    ? 'Ídolo...'
+    : isIdol
+    ? 'Ídolo'
+    : isLove
+    ? 'Me flipa'
     : 'Me gusta';
 
   const handlePositivePress = () => {
-    if (isLike) {
+    if (consumeLongPress()) return;
+    if (isIdol) {
+      onChange('neutral');
+    } else if (isLike) {
       onChange('love');
     } else if (isLove) {
       onChange('neutral');
@@ -110,62 +141,105 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
         </Text>
       </Pressable>
 
-      <Pressable
-        onPress={handlePositivePress}
-        style={({ pressed }) => [
-          styles.button,
-          compact && styles.buttonCompact,
-          isPositive && {
-            backgroundColor: positiveSoftBg,
-            borderColor: positiveColor,
-          },
-          pressed && styles.pressed,
+      <Animated.View
+        style={[
+          styles.positiveWrap,
+          { transform: [{ scale: chargeScale }, { rotate: chargeRotate }] },
         ]}
-        accessibilityRole="button"
-        accessibilityState={{ selected: isPositive }}
-        accessibilityLabel={
-          isLove
-            ? 'Me flipa. Pulsa de nuevo para quitar'
-            : isLike
-            ? 'Me gusta. Pulsa otra vez para marcar que te flipa'
-            : 'Me gusta'
-        }
       >
-        <PopScale active={isPositive} triggerKey={popTriggerKey}>
-          <Ionicons
-            name={positiveIcon}
-            size={compact ? 14 : 16}
-            color={positiveColor}
-          />
-        </PopScale>
-        <MicroSparkBurst burstKey={sparkState.key} color={sparkState.color} />
-        <Text
-          style={[
-            styles.label,
-            compact && styles.labelCompact,
-            isPositive && { color: positiveColor, fontWeight: '700' },
+        <Pressable
+          onPress={handlePositivePress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          style={({ pressed }) => [
+            styles.button,
+            styles.buttonFull,
+            styles.chargeableBtn,
+            compact && styles.buttonCompact,
+            isPositive && {
+              backgroundColor: positiveSoftBg,
+              borderColor: positiveColor,
+            },
+            isCharging && {
+              borderColor: COLORS.idol,
+            },
+            pressed && !isCharging && styles.pressed,
           ]}
-          numberOfLines={1}
+          accessibilityRole="button"
+          accessibilityState={{ selected: isPositive }}
+          accessibilityLabel={
+            isIdol
+              ? 'Ídolo. Pulsa de nuevo para quitar'
+              : isLove
+              ? 'Me flipa. Mantén pulsado para subir a Ídolo o pulsa para quitar'
+              : isLike
+              ? 'Me gusta. Pulsa otra vez para marcar que te flipa, o mantén pulsado para Ídolo'
+              : 'Me gusta. Mantén pulsado para marcar como Ídolo'
+          }
         >
-          {positiveLabel}
-        </Text>
-        <View style={styles.levelDots}>
-          <View
+          <Animated.View
+            pointerEvents="none"
             style={[
-              styles.levelDot,
-              isLike && { backgroundColor: COLORS.like },
-              isLove && { backgroundColor: COLORS.love },
+              styles.chargeFillOverlay,
+              {
+                opacity: chargeProgress.interpolate({
+                  inputRange: [0, 0.05, 1],
+                  outputRange: [0, 0.28, 0.52],
+                }),
+                transform: [{ scaleX: chargeProgress }],
+              },
             ]}
           />
-          <View
+          <PopScale active={isPositive} triggerKey={popTriggerKey}>
+            <Ionicons
+              name={positiveIcon}
+              size={compact ? 14 : 16}
+              color={positiveColor}
+            />
+          </PopScale>
+          <MicroSparkBurst burstKey={sparkState.key} color={sparkState.color} />
+          <Text
             style={[
-              styles.levelDot,
-              isLike && styles.levelDotNextHint,
-              isLove && { backgroundColor: COLORS.love },
+              styles.label,
+              compact && styles.labelCompact,
+              (isPositive || isCharging) && {
+                color: positiveColor,
+                fontWeight: '700',
+              },
             ]}
-          />
-        </View>
-      </Pressable>
+            numberOfLines={1}
+          >
+            {positiveLabel}
+          </Text>
+          <View style={styles.levelDots}>
+            <View
+              style={[
+                styles.levelDot,
+                isLike && { backgroundColor: COLORS.like },
+                isLove && { backgroundColor: COLORS.love },
+                isIdol && { backgroundColor: COLORS.idol },
+              ]}
+            />
+            <View
+              style={[
+                styles.levelDot,
+                isLike && styles.levelDotNextLoveHint,
+                isLove && { backgroundColor: COLORS.love },
+                isIdol && { backgroundColor: COLORS.idol },
+              ]}
+            />
+            {(isLove || isIdol || isCharging) && (
+              <View
+                style={[
+                  styles.levelDot,
+                  isLove && !isCharging && styles.levelDotNextIdolHint,
+                  (isIdol || isCharging) && { backgroundColor: COLORS.idol },
+                ]}
+              />
+            )}
+          </View>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 };
@@ -176,6 +250,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.md,
+  },
+  positiveWrap: {
+    width: '45%',
   },
   button: {
     width: '45%',
@@ -189,6 +266,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surfaceElevated,
+  },
+  buttonFull: {
+    width: '100%',
+  },
+  chargeableBtn: {
+    overflow: 'hidden',
+  },
+  chargeFillOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: COLORS.idol,
   },
   buttonCompact: {
     paddingVertical: 7,
@@ -215,10 +306,15 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
     backgroundColor: 'rgba(255, 255, 255, 0.16)',
   },
-  levelDotNextHint: {
+  levelDotNextLoveHint: {
     backgroundColor: 'transparent',
     borderWidth: 1.2,
     borderColor: 'rgba(255, 77, 121, 0.72)',
+  },
+  levelDotNextIdolHint: {
+    backgroundColor: 'transparent',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 184, 48, 0.85)',
   },
   pressed: {
     opacity: 0.75,
