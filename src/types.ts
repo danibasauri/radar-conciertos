@@ -31,6 +31,7 @@ export type EventSource =
 
 export interface ArtistExternalIds {
   spotifyId?: string;
+  deezerId?: string;
   ticketmasterId?: string;
   musicBrainzId?: string;
   youtubeChannelId?: string;

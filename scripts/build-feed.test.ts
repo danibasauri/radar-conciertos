@@ -3275,3 +3275,206 @@ test('formatPositiveArtistsExport emits clean ordered plain text for idol/love/l
   assert.equal(indexed.text, res.text);
   assert.deepEqual(indexed.counts, res.counts);
 });
+
+test('enrichFeedArtists gates Gemini tags after Stage 1, propagates deezerId, and losslessly upgrades legacy Gemini-only similar entries', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-enrich-gate-'));
+  const cachePath = path.join(tmpDir, 'artists-cache.json');
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GEMINI_API_KEY;
+
+  // Seed 2 legacy Gemini-only similar entries (no deezerId, no deezerSimilarCheckedAt):
+  // - "Barker": Deezer HAS a match + related artists -> should upgrade to deezer + deezerId
+  // - "Ezezez": Deezer returns 0 -> must preserve Gemini neighbors intact & mark deezerSimilarCheckedAt
+  fs.writeFileSync(
+    cachePath,
+    JSON.stringify({
+      schemaVersion: 1,
+      updatedAt: '2026-12-01T00:00:00Z',
+      artists: {
+        barker: {
+          name: 'Barker',
+          tags: ['electronic', 'ambient'],
+          sources: ['gemini'],
+          similarArtists: ['Jon Hopkins', 'Four Tet'],
+          similarSource: 'gemini',
+          similarCheckedAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+        ezezez: {
+          name: 'Ezezez',
+          tags: ['euskal-scene', 'post-punk'],
+          sources: ['gemini'],
+          similarArtists: ['Belako', 'Lukiek'],
+          similarSource: 'gemini',
+          similarCheckedAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+      },
+    }),
+    'utf8'
+  );
+
+  const geminiPromptedNames: string[] = [];
+  let deezerCalls = 0;
+
+  process.env.GEMINI_API_KEY = 'test-fake-key';
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+
+    if (url.includes('generativelanguage.googleapis.com')) {
+      const bodyStr = typeof init?.body === 'string' ? init.body : '';
+      geminiPromptedNames.push(bodyStr);
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      artists: [
+                        {
+                          name: 'Alpha Act',
+                          tags: ['euskal-scene', 'indie'],
+                          similar: ['Belako'],
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (url.includes('itunes.apple.com')) {
+      return new Response(JSON.stringify({ results: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (url.includes('api.deezer.com/search/artist')) {
+      deezerCalls += 1;
+      if (url.includes('Barker')) {
+        return new Response(
+          JSON.stringify({ data: [{ id: 777123, name: 'Barker', nb_fan: 15000 }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (url.includes('api.deezer.com/artist/777123/related')) {
+      deezerCalls += 1;
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: 1, name: 'Skee Mask' },
+            { id: 2, name: 'Floating Points' },
+            { id: 3, name: 'Ben UFO' },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    return new Response(JSON.stringify({ data: [] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  try {
+    const payload: EventsFeedPayload = {
+      schemaVersion: 1,
+      generatedAt: '2026-12-30T06:00:00Z',
+      sources: ['kulturklik'],
+      venues: [
+        {
+          id: 'v-kafe',
+          name: 'Kafe Antzokia',
+          city: 'Bilbao',
+          country: 'España',
+          lat: 43.26,
+          lng: -2.93,
+          followed: false,
+        },
+      ],
+      artists: [
+        { id: 'a-alpha', name: 'Alpha Act', status: 'neutral', source: 'manual', tags: [] },
+        { id: 'a-beta', name: 'Beta Act', status: 'neutral', source: 'manual', tags: [] },
+        { id: 'a-barker', name: 'Barker', status: 'neutral', source: 'manual', tags: [] },
+        { id: 'a-ezezez', name: 'Ezezez', status: 'neutral', source: 'manual', tags: [] },
+      ],
+      events: [
+        {
+          id: 'ev-1',
+          title: 'Night',
+          kind: 'concert',
+          venueId: 'v-kafe',
+          startsAt: '2027-03-01T21:00:00+01:00',
+          source: 'kulturklik',
+          lineup: [
+            { artistId: 'a-alpha' },
+            { artistId: 'a-beta' },
+            { artistId: 'a-barker' },
+            { artistId: 'a-ezezez' },
+          ],
+        },
+      ],
+    };
+
+    // Cap Stage 1 to 1 artist so ONLY "Alpha Act" is tried by iTunes/Deezer;
+    // "Beta Act" must NOT skip ahead to Gemini for tags!
+    const first = await enrichFeedArtists(payload, {
+      cachePath,
+      maxDeezerItunesLookups: 1,
+      maxSimilarLookups: 10,
+      delayBetweenLookupsMs: 0,
+      similarDelayMs: 0,
+      geminiDelayMs: 0,
+    });
+
+    const alpha = first.payload.artists.find((a) => a.id === 'a-alpha')!;
+    const beta = first.payload.artists.find((a) => a.id === 'a-beta')!;
+    const barker = first.payload.artists.find((a) => a.id === 'a-barker')!;
+    const ezezez = first.payload.artists.find((a) => a.id === 'a-ezezez')!;
+
+    assert.ok(alpha.tags.includes('euskal-scene'));
+    assert.deepEqual(beta.tags, [], 'Beta Act must not be sent to Gemini for tags before Stage 1 tries it');
+    assert.equal(barker.externalIds?.deezerId, '777123');
+    assert.deepEqual(barker.similarArtists, ['Skee Mask', 'Floating Points', 'Ben UFO']);
+    assert.deepEqual(ezezez.similarArtists, ['Belako', 'Lukiek'], 'Gemini neighbors must be preserved when Deezer returns 0');
+
+    // Second run: neither Barker nor Ezezez should trigger Deezer again
+    const callsAfterFirst = deezerCalls;
+    await enrichFeedArtists(
+      {
+        ...payload,
+        artists: payload.artists.filter((a) => a.id === 'a-barker' || a.id === 'a-ezezez'),
+      },
+      {
+        cachePath,
+        maxDeezerItunesLookups: 10,
+        maxSimilarLookups: 10,
+        delayBetweenLookupsMs: 0,
+        similarDelayMs: 0,
+        geminiDelayMs: 0,
+      }
+    );
+    assert.equal(deezerCalls, callsAfterFirst, 'Upgraded & checked entries must not re-query Deezer');
+    assert.ok(geminiPromptedNames.length >= 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

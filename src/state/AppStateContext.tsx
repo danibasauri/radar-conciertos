@@ -29,6 +29,7 @@ import {
   loadLocalSimilarCache,
   saveLocalSimilarCache,
 } from '../utils/deezerSimilar';
+import { registerKnownDeezerArtistIds } from '../utils/musicPreview';
 import {
   consumeFirstActionToast,
   hydrateFeedbackPreferences,
@@ -185,7 +186,9 @@ export const AppStateProvider: React.FC<{
   // Background Deezer /related enrichment refs
   const similarInFlightRef = useRef<Set<string>>(new Set());
   const similarWorkerRunningRef = useRef(false);
-  const similarQueueRef = useRef<Array<{ key: string; name: string }>>([]);
+  const similarQueueRef = useRef<
+    Array<{ key: string; name: string; deezerId?: string }>
+  >([]);
 
   useEffect(() => {
     hydrateFeedbackPreferences();
@@ -563,6 +566,10 @@ export const AppStateProvider: React.FC<{
       const sig = computeRatedMissingSimilarSignature(store);
       if (!feedChanged && sig === prevSimilarSig) return;
 
+      if (feedChanged) {
+        registerKnownDeezerArtistIds(Object.values(catalog.artistsById));
+      }
+
       prevFeedGeneratedAt = catalog.feedGeneratedAt;
       prevSimilarSig = sig;
 
@@ -591,7 +598,7 @@ export const AppStateProvider: React.FC<{
         }
 
         // Check only rated artists (O(R) instead of scanning all ~8,800 catalog artists)
-        const missing: Array<{ key: string; name: string }> = [];
+        const missing: Array<{ key: string; name: string; deezerId?: string }> = [];
         const seenKeys = new Set<string>();
         for (const artistId of curCatalog.indices.ratedArtistIds) {
           const artist = curCatalog.artistsById[artistId];
@@ -612,7 +619,11 @@ export const AppStateProvider: React.FC<{
 
           if (!seenKeys.has(key) && !similarInFlightRef.current.has(key)) {
             seenKeys.add(key);
-            missing.push({ key, name: artist.name });
+            missing.push({
+              key,
+              name: artist.name,
+              deezerId: artist.externalIds?.deezerId,
+            });
           }
         }
 
@@ -638,7 +649,10 @@ export const AppStateProvider: React.FC<{
 
           while (similarQueueRef.current.length > 0 && mounted) {
             const item = similarQueueRef.current.shift()!;
-            const result = await fetchDeezerSimilarForArtist(item.name);
+            const result = await fetchDeezerSimilarForArtist(
+              item.name,
+              item.deezerId
+            );
             if (!mounted) break;
 
             if (result === null) {

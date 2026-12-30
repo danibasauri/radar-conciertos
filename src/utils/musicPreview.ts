@@ -71,7 +71,26 @@ type FetchJsonOutcome<T> =
 
 const previewCache = new Map<string, ArtistPreviewResult>();
 const artistImageMemoryCache = new Map<string, string | null>();
+const catalogDeezerIdsByKey = new Map<string, string>();
 const inFlightRequests = new Map<string, InFlightPreviewEntry>();
+
+/**
+ * Registers known `deezerId` values from the pre-enriched `events.json` catalog
+ * so audio previews and artist portraits jump straight to `/artist/{id}/top` or
+ * `/artist/{id}` without an extra `/search/artist` lookup.
+ */
+export function registerKnownDeezerArtistIds(
+  artists: Iterable<{ name: string; externalIds?: { deezerId?: string } }>
+): void {
+  for (const artist of artists) {
+    const id = artist.externalIds?.deezerId?.trim();
+    if (!id) continue;
+    const key = normalizeArtistPreviewKey(artist.name);
+    if (key) {
+      catalogDeezerIdsByKey.set(key, id);
+    }
+  }
+}
 
 let persistedMetaMap: Map<string, PersistedPreviewMetaEntry> | null = null;
 let persistedMetaLoadPromise: Promise<Map<string, PersistedPreviewMetaEntry>> | null =
@@ -376,6 +395,14 @@ interface RawDeezerArtistSearch {
     picture_big?: string;
     picture_medium?: string;
   }>;
+}
+
+interface RawDeezerArtistDetail {
+  error?: RawDeezerError;
+  id?: number | string;
+  name?: string;
+  picture_big?: string;
+  picture_medium?: string;
 }
 
 interface RawDeezerTopTracks {
@@ -733,7 +760,12 @@ function pickPrimaryError(
  */
 export async function fetchArtistPreviews(
   artistName: string,
-  options?: { forceRefresh?: boolean; limit?: number; signal?: AbortSignal }
+  options?: {
+    forceRefresh?: boolean;
+    limit?: number;
+    signal?: AbortSignal;
+    deezerId?: string;
+  }
 ): Promise<ArtistPreviewResult> {
   const cleanedName = cleanArtistSearchQuery(artistName);
   const artistKey = normalizeArtistPreviewKey(cleanedName);
@@ -809,12 +841,16 @@ export async function fetchArtistPreviews(
     const providerErrors: PreviewFetchErrorCode[] = [];
 
     if (Platform.OS !== 'web') {
+      const explicitOrCatalogDeezerId =
+        options?.deezerId?.trim() || catalogDeezerIdsByKey.get(artistKey);
       const cachedDeezerArtist =
         !options?.forceRefresh &&
         meta?.deezerArtistId &&
         typeof meta.deezerArtistSavedAt === 'number' &&
         now - meta.deezerArtistSavedAt < DEEZER_ARTIST_ID_TTL_MS
           ? { id: meta.deezerArtistId, name: meta.deezerArtistName }
+          : explicitOrCatalogDeezerId
+          ? { id: explicitOrCatalogDeezerId, name: cleanedName }
           : undefined;
 
       const deezerRes = await fetchDeezerPreviews(
@@ -970,7 +1006,8 @@ export function getCachedArtistImageUrl(artistName: string): string | null {
  */
 export async function fetchArtistImageUrl(
   artistName: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { deezerId?: string }
 ): Promise<string | null> {
   const cleanedName = cleanArtistSearchQuery(artistName);
   const artistKey = normalizeText(cleanedName);
@@ -994,6 +1031,38 @@ export async function fetchArtistImageUrl(
     const itunesArt = meta?.itunesTracks?.[0]?.artworkUrl ?? null;
     if (itunesArt) artistImageMemoryCache.set(artistKey, itunesArt);
     return itunesArt;
+  }
+
+  const knownDeezerId =
+    options?.deezerId?.trim() ||
+    meta?.deezerArtistId ||
+    catalogDeezerIdsByKey.get(artistKey);
+
+  if (knownDeezerId) {
+    const detailUrl = `https://api.deezer.com/artist/${encodeURIComponent(
+      knownDeezerId
+    )}`;
+    const detailRes = await fetchJsonWithTimeout<RawDeezerArtistDetail>(
+      detailUrl,
+      signal
+    );
+    if (signal?.aborted) return null;
+    if (
+      detailRes.ok &&
+      !classifyDeezerPayloadError(detailRes.data?.error) &&
+      detailRes.data?.id != null
+    ) {
+      const directImageUrl =
+        detailRes.data.picture_big || detailRes.data.picture_medium || null;
+      upsertPersistedMeta(artistKey, {
+        deezerArtistId: String(detailRes.data.id),
+        deezerArtistName: detailRes.data.name || cleanedName,
+        deezerArtistSavedAt: Date.now(),
+        ...(directImageUrl ? { artistImageUrl: directImageUrl } : {}),
+      });
+      artistImageMemoryCache.set(artistKey, directImageUrl);
+      return directImageUrl;
+    }
   }
 
   const searchUrl = `https://api.deezer.com/search/artist?q=${encodeURIComponent(

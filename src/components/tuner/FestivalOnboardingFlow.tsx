@@ -427,6 +427,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
         if (cancelled) return;
         const result = await fetchArtistPreviews(item.artist.name, {
           signal: controller.signal,
+          deezerId: item.artist.externalIds?.deezerId,
         });
         if (cancelled) return;
         if (result.tracks.length > 0) {

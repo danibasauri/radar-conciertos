@@ -548,7 +548,9 @@ export const ArtistDetailScreen: React.FC = () => {
     if (cached) return;
 
     const controller = new AbortController();
-    void fetchArtistImageUrl(artist.name, controller.signal).then((url) => {
+    void fetchArtistImageUrl(artist.name, controller.signal, {
+      deezerId: artist.externalIds?.deezerId,
+    }).then((url) => {
       if (!controller.signal.aborted && url) {
         setDeezerPhotoUrl(url);
       }
@@ -556,7 +558,7 @@ export const ArtistDetailScreen: React.FC = () => {
     return () => {
       controller.abort();
     };
-  }, [artist?.id, artist?.name]);
+  }, [artist?.id, artist?.name, artist?.externalIds?.deezerId]);
 
   useLayoutEffect(() => {
     if (artist?.name) {

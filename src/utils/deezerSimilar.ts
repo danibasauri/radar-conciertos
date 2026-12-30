@@ -91,7 +91,8 @@ async function fetchJsonWithTimeout<T>(
  * - `null` on network/CORS/quota error (do NOT cache; retry next session)
  */
 export async function fetchDeezerSimilarForArtist(
-  artistName: string
+  artistName: string,
+  existingDeezerId?: string
 ): Promise<string[] | null> {
   // Browsers block direct CORS calls to api.deezer.com; mobile native apps allow them directly.
   if (Platform.OS === 'web') return null;
@@ -99,24 +100,27 @@ export async function fetchDeezerSimilarForArtist(
   const targetKey = normalizeArtistGraphKey(artistName);
   if (!targetKey) return [];
 
-  const searchUrl = `https://api.deezer.com/search/artist?q=${encodeURIComponent(
-    artistName.trim()
-  )}&limit=5`;
-  const searchJson = await fetchJsonWithTimeout<DeezerSearchResponse>(searchUrl);
-  if (!searchJson || searchJson.error?.code === 4) {
-    return null;
-  }
+  let deezerId = existingDeezerId?.trim() || undefined;
+  if (!deezerId) {
+    const searchUrl = `https://api.deezer.com/search/artist?q=${encodeURIComponent(
+      artistName.trim()
+    )}&limit=5`;
+    const searchJson = await fetchJsonWithTimeout<DeezerSearchResponse>(searchUrl);
+    if (!searchJson || searchJson.error?.code === 4) {
+      return null;
+    }
 
-  const candidates = (searchJson.data ?? []).filter((item) => {
-    if (item.id == null || !item.name) return false;
-    return normalizeArtistGraphKey(item.name) === targetKey;
-  });
-  if (candidates.length === 0) {
-    return [];
-  }
+    const candidates = (searchJson.data ?? []).filter((item) => {
+      if (item.id == null || !item.name) return false;
+      return normalizeArtistGraphKey(item.name) === targetKey;
+    });
+    if (candidates.length === 0) {
+      return [];
+    }
 
-  candidates.sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0));
-  const deezerId = String(candidates[0].id);
+    candidates.sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0));
+    deezerId = String(candidates[0].id);
+  }
 
   const relatedUrl = `https://api.deezer.com/artist/${encodeURIComponent(
     deezerId
