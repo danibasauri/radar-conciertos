@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { areArtistLabelsEquivalent } from '../adapters/shared/deduplication';
+import { areArtistLabelsEquivalent } from '../adapters/shared/artistEquivalence';
 import { normalizeText } from '../adapters/shared/normalization';
 
 export interface PreviewTrack {

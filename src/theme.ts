@@ -43,3 +43,6 @@ export const RADIUS = {
   lg: 16,
   pill: 999,
 } as const;
+
+/** Extra bottom clearance for scrollable lists while the floating audio player is active. */
+export const FLOATING_AUDIO_PLAYER_CLEARANCE = 76;

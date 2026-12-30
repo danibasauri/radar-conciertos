@@ -5,9 +5,11 @@ import type {
   RadarPreferences,
   ScoringWeights,
   TagPreferenceOverride,
+  TravelEffortTier,
   UserLocation,
   Venue,
 } from '../types';
+import type { HomeHubMatch } from './distance';
 
 export const BILBAO_HOME_LOCATION: UserLocation = {
   city: 'Bilbao',
@@ -231,6 +233,9 @@ export interface PreparedScoringData {
   coBillingLinksByArtist: Map<string, CoBillingLink[]>;
   similarGraph: PreparedSimilarGraph;
   venueDistanceById: Map<string, number>;
+  homeHubMatch: HomeHubMatch;
+  venueEffortTierById?: Map<string, TravelEffortTier>;
+  venueEffortTierCacheKey?: string;
   interestedSignals: PreparedSignalEvent[];
   passedSignals: PreparedSignalEvent[];
   passedArtistIds: Set<string>;

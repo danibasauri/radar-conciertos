@@ -80,6 +80,7 @@ export type {
   AppStoreChannel,
   AppUiSnapshot,
   AppUserSnapshot,
+  FeedStatusSnapshot,
   RatedArtistCounts,
 };
 

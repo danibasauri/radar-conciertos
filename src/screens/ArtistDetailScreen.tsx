@@ -30,13 +30,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArtistStatusBar } from '../components/ArtistStatusBar';
 import { EventCard } from '../components/EventCard';
-import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import {
   CardFoilSheen,
   FlickerFlame,
   FloatingScoreChip,
 } from '../components/GamificationEffects';
-import type { RootStackParamList } from '../navigation/AppNavigator';
+import type { RootStackParamList } from '../navigation/navigationService';
 import {
   heatIntensityToColor,
   isWorkdayEvent,
@@ -58,18 +57,20 @@ import {
   selectEventsForArtist,
   type ArtistScoreExplanation,
 } from '../state/selectors';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import {
+  COLORS,
+  FLOATING_AUDIO_PLAYER_CLEARANCE,
+  RADIUS,
+  SPACING,
+} from '../theme';
 import type { Artist, ScoredEvent } from '../types';
 import {
   buildSpotifySearchUrl,
   buildYouTubeLiveSearchUrl,
   openExternalUrl,
 } from '../utils/deepLinks';
-import {
-  formatDistanceKm,
-  formatShortDateKey,
-  getTodayDateKey,
-} from '../utils/format';
+import { formatDistanceKm, formatShortDateKey } from '../utils/format';
+import { useTodayDateKey } from '../utils/useTodayDateKey';
 import {
   fetchArtistImageUrl,
   getCachedArtistImageUrl,
@@ -496,7 +497,7 @@ export const ArtistDetailScreen: React.FC = () => {
     };
   }, [catalogArtist, fallbackName, route.params.artistId]);
   const isEphemeralArtist = !catalogArtist && Boolean(artist);
-  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const todayKey = useTodayDateKey();
   const [scoreModalVisible, setScoreModalVisible] = useState(false);
   const [bioExpanded, setBioExpanded] = useState(false);
   const [deezerPhotoUrl, setDeezerPhotoUrl] = useState<string | null>(() =>

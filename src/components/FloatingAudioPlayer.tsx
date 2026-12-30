@@ -16,7 +16,7 @@ import { slugify } from '../adapters/shared/normalization';
 import {
   navigateToArtist,
   useActiveRouteInfo,
-} from '../navigation/AppNavigator';
+} from '../navigation/navigationService';
 import { normalizeArtistName } from '../state/appCatalogMerge';
 import {
   useAppActions,
@@ -44,9 +44,6 @@ import { BottomEdgeScrim } from './BottomEdgeScrim';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const RADAR_FLOATING_DOCK_HEIGHT = 60;
-
-/** Extra bottom clearance for scrollable lists while the floating audio bar is active. */
-export const FLOATING_AUDIO_PLAYER_CLEARANCE = 76;
 
 export interface FloatingAudioPlayerProps {
   /**

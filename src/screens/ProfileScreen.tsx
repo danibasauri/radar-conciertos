@@ -15,16 +15,16 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import { recommendTunerMode } from '../components/tuner/tunerShared';
 import { getBundledPastFestivalSeries } from '../data/pastFestivals';
-import type { RootStackParamList } from '../navigation/AppNavigator';
+import type { RootStackParamList } from '../navigation/navigationService';
 import { findCalibrationCandidates } from '../scoring';
 import {
   useActiveProfileSlot,
   useAppActions,
   useAppSelector,
   useAppStore,
+  useFeedStatus,
   useRadarPreferences,
   useScoringSelectorInput,
   useTunerModalVisible,
@@ -37,12 +37,17 @@ import {
   selectLearnedTagsProfile,
   selectPassedEvents,
 } from '../state/selectors';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import {
+  COLORS,
+  FLOATING_AUDIO_PLAYER_CLEARANCE,
+  RADIUS,
+  SPACING,
+} from '../theme';
 import type { Artist } from '../types';
 import { confirmAction } from '../utils/confirm';
 import { exportScoringDebugJson } from '../utils/debugExport';
-import { getTodayDateKey } from '../utils/format';
 import { clearArtistPreviewCache } from '../utils/musicPreview';
+import { useTodayDateKey } from '../utils/useTodayDateKey';
 import {
   formatBackupSummaryText,
   formatPositiveArtistsExport,
@@ -88,6 +93,7 @@ export const ProfileScreen: React.FC = () => {
     'user'
   );
   const feedGeneratedAt = useAppSelector((s) => s.feedGeneratedAt, 'catalog');
+  const feedStatus = useFeedStatus();
 
   const [profileTab, setProfileTab] = useState<ProfileTab>('tastes');
   const [portraitModalVisible, setPortraitModalVisible] = useState(false);
@@ -116,7 +122,7 @@ export const ProfileScreen: React.FC = () => {
   const [restoreInput, setRestoreInput] = useState('');
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [restoringBackup, setRestoringBackup] = useState(false);
-  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const todayKey = useTodayDateKey();
 
   const isGeminiProvider = adapters.tunerProvider.providerId === 'gemini';
   const isSandboxProfile = activeProfileSlot === 'sandbox';
@@ -834,6 +840,8 @@ export const ProfileScreen: React.FC = () => {
                 exportingPositiveArtists={exportingPositiveArtists}
                 positiveArtistsStatusMessage={positiveArtistsStatusMessage}
                 lastPositiveArtistsText={lastPositiveArtistsText}
+                feedGeneratedAt={feedGeneratedAt}
+                feedStatus={feedStatus}
                 onSwitchProfileSlot={handleSwitchProfileSlotFromSettings}
                 onChangeRadarPreferences={setRadarPreferences}
                 onRefreshLocation={refreshLocation}

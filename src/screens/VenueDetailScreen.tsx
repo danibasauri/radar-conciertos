@@ -21,8 +21,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventCard } from '../components/EventCard';
-import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
-import type { RootStackParamList } from '../navigation/AppNavigator';
+import type { RootStackParamList } from '../navigation/navigationService';
 import { haversineDistanceKm } from '../scoring';
 import {
   useAppActions,
@@ -31,10 +30,16 @@ import {
 import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import { isEventPast } from '../state/search';
 import { selectEventsForVenue } from '../state/selectors';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import {
+  COLORS,
+  FLOATING_AUDIO_PLAYER_CLEARANCE,
+  RADIUS,
+  SPACING,
+} from '../theme';
 import type { ScoredEvent } from '../types';
 import { openExternalUrl, openVenueInMaps } from '../utils/deepLinks';
-import { formatDistanceKm, getTodayDateKey } from '../utils/format';
+import { formatDistanceKm } from '../utils/format';
+import { useTodayDateKey } from '../utils/useTodayDateKey';
 
 type VenueRoute = RouteProp<RootStackParamList, 'VenueDetail'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -49,7 +54,7 @@ export const VenueDetailScreen: React.FC = () => {
   const selectorInput = useScoringSelectorInput();
 
   const venue = selectorInput.venuesById[route.params.venueId];
-  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const todayKey = useTodayDateKey();
 
   useLayoutEffect(() => {
     if (venue?.name) {

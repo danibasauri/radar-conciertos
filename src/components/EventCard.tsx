@@ -27,10 +27,10 @@ import {
   formatEventDate,
   formatEventTime,
   formatFestivalDates,
-  getTodayDateKey,
   isDirectTicketUrl,
   parseTicketInfo,
 } from '../utils/format';
+import { useTodayDateKey } from '../utils/useTodayDateKey';
 import { ArtistPreviewButton } from './ArtistPreviewControls';
 import {
   ArtistQuickActions,
@@ -479,7 +479,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
   const startDateKey = event.startsAt.slice(0, 10);
   const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
   const isMultiDay = Boolean(event.endsAt && endDateKey > startDateKey);
-  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const todayKey = useTodayDateKey();
   const isPast = Boolean(!dayItem && endDateKey && endDateKey < todayKey);
 
   const isLocalCity =

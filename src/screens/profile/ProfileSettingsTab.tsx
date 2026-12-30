@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -7,7 +7,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useLocationLoading } from '../../state/AppStateContext';
+import {
+  useLocationLoading,
+  type FeedStatusSnapshot,
+} from '../../state/AppStateContext';
 import { COLORS, RADIUS, SPACING } from '../../theme';
 import type {
   DiscoveryPreference,
@@ -17,6 +20,11 @@ import type {
   RadarPreferences,
   WeekdayPreference,
 } from '../../types';
+import {
+  checkAndApplyOtaUpdate,
+  formatShortTimestamp,
+  getAppRuntimeVersionInfo,
+} from '../../utils/appVersion';
 import {
   setFeedbackPreferences,
   triggerInteractionFeedback,
@@ -63,6 +71,8 @@ export interface ProfileSettingsTabProps {
   exportingPositiveArtists: boolean;
   positiveArtistsStatusMessage: string | null;
   lastPositiveArtistsText: string | null;
+  feedGeneratedAt: string | null;
+  feedStatus: FeedStatusSnapshot;
   onSwitchProfileSlot: (
     slot: ProfileSlot,
     options?: { openOnboardingIfEmpty?: boolean }
@@ -95,6 +105,8 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
   exportingPositiveArtists,
   positiveArtistsStatusMessage,
   lastPositiveArtistsText,
+  feedGeneratedAt,
+  feedStatus,
   onSwitchProfileSlot,
   onChangeRadarPreferences,
   onRefreshLocation,
@@ -110,6 +122,43 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
 }) => {
   const feedbackPrefs = useFeedbackPreferences();
   const locationLoading = useLocationLoading();
+  const versionInfo = useMemo(() => getAppRuntimeVersionInfo(), []);
+  const [checkingOta, setCheckingOta] = useState(false);
+  const [otaStatusMessage, setOtaStatusMessage] = useState<string | null>(null);
+
+  const handleCheckOtaUpdate = useCallback(async () => {
+    if (checkingOta) return;
+    setCheckingOta(true);
+    setOtaStatusMessage('Comprobando actualizaciones OTA…');
+    try {
+      const res = await checkAndApplyOtaUpdate((msg) =>
+        setOtaStatusMessage(msg)
+      );
+      setOtaStatusMessage(res.message);
+    } finally {
+      setCheckingOta(false);
+    }
+  }, [checkingOta]);
+
+  const feedDateLabel = formatShortTimestamp(feedGeneratedAt) ?? 'Sin fecha';
+  const feedOriginLabel =
+    feedStatus.origin === 'remote'
+      ? 'Remoto'
+      : feedStatus.origin === 'offline_cache'
+      ? 'Caché offline'
+      : 'Demo (sin red)';
+  const otaDateLabel = formatShortTimestamp(versionInfo.updateCreatedAt);
+  const tunerModeLabel =
+    versionInfo.tunerMode === 'proxy_ready'
+      ? 'Proxy Cloudflare (activo)'
+      : versionInfo.tunerMode === 'proxy_missing_token'
+      ? 'Proxy Cloudflare (falta token)'
+      : versionInfo.tunerMode === 'direct_dev'
+      ? 'Gemini directo (dev)'
+      : 'Modo demo (Mock)';
+  const tunerModeIsWarn =
+    versionInfo.tunerMode === 'proxy_missing_token' ||
+    versionInfo.tunerMode === 'mock';
 
   return (
     <>
@@ -568,6 +617,92 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
           </Pressable>
         </View>
       </View>
+
+      {/* 6. Versión, OTA y estado del motor */}
+      <View style={profileSharedStyles.section}>
+        <View style={profileSharedStyles.sectionHeader}>
+          <View style={profileSharedStyles.sectionTitleRow}>
+            <Ionicons
+              name="information-circle-outline"
+              size={16}
+              color={COLORS.textMuted}
+            />
+            <Text style={profileSharedStyles.sectionTitle}>
+              Versión y estado
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.versionCard}>
+          <View style={styles.versionRow}>
+            <Text style={styles.versionLabel}>App / JS</Text>
+            <Text style={styles.versionValue}>
+              v{versionInfo.appVersion} · {versionInfo.jsReleaseTag}
+            </Text>
+          </View>
+          <View style={styles.versionRow}>
+            <Text style={styles.versionLabel}>Canal / OTA</Text>
+            <Text style={styles.versionValue} numberOfLines={1}>
+              {versionInfo.channel}
+              {versionInfo.isEmbeddedLaunch
+                ? ' · APK base'
+                : versionInfo.updateIdShort
+                ? ` · OTA ${versionInfo.updateIdShort}${otaDateLabel ? ` (${otaDateLabel})` : ''}`
+                : ' · OTA'}
+            </Text>
+          </View>
+          <View style={styles.versionRow}>
+            <Text style={styles.versionLabel}>Motor IA</Text>
+            <Text
+              style={[
+                styles.versionValue,
+                tunerModeIsWarn && styles.versionValueWarn,
+              ]}
+            >
+              {tunerModeLabel}
+            </Text>
+          </View>
+          <View style={styles.versionRow}>
+            <Text style={styles.versionLabel}>Catálogo</Text>
+            <Text style={styles.versionValue}>
+              {feedOriginLabel} · {feedDateLabel}
+            </Text>
+          </View>
+
+          {versionInfo.otaCheckSupported && (
+            <Pressable
+              onPress={() => {
+                void handleCheckOtaUpdate();
+              }}
+              disabled={checkingOta}
+              style={({ pressed }) => [
+                styles.debugSecondaryBtn,
+                styles.otaCheckBtn,
+                pressed && profileSharedStyles.pressed,
+              ]}
+            >
+              {checkingOta ? (
+                <ActivityIndicator size="small" color={COLORS.text} />
+              ) : (
+                <Ionicons
+                  name="cloud-download-outline"
+                  size={15}
+                  color={COLORS.accent}
+                />
+              )}
+              <Text style={styles.debugSecondaryText}>
+                {checkingOta
+                  ? 'Comprobando OTA...'
+                  : 'Buscar actualización OTA ahora'}
+              </Text>
+            </Pressable>
+          )}
+
+          {otaStatusMessage && (
+            <Text style={styles.debugStatusText}>{otaStatusMessage}</Text>
+          )}
+        </View>
+      </View>
     </>
   );
 };
@@ -880,5 +1015,37 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: COLORS.muted,
+  },
+  versionCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    gap: 8,
+  },
+  versionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  versionLabel: {
+    fontSize: 12,
+    color: COLORS.textSubtle,
+    fontWeight: '600',
+  },
+  versionValue: {
+    flexShrink: 1,
+    textAlign: 'right',
+    fontSize: 12,
+    color: COLORS.text,
+    fontWeight: '700',
+  },
+  versionValueWarn: {
+    color: '#F5B942',
+  },
+  otaCheckBtn: {
+    marginTop: 4,
   },
 });

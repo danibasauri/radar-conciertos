@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { navigateToRadar } from '../navigation/AppNavigator';
+import { navigateToRadar } from '../navigation/navigationService';
 import {
   findCalibrationCandidates,
   haversineDistanceKm,
@@ -50,6 +50,7 @@ import {
   type OnboardingFestivalSummary,
 } from '../utils/festivalOnboarding';
 import { getTodayDateKey } from '../utils/format';
+import { useTodayDateKey } from '../utils/useTodayDateKey';
 import type { ToggleableArtistStatus } from './ArtistQuickActions';
 import { MilestoneToast } from './MilestoneToast';
 import type { ExpandedArtistContext } from './tuner/ArtistEventsContext';
@@ -269,7 +270,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
     [user.onboardingProfile.dislikedStyles]
   );
 
-  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const todayKey = useTodayDateKey();
 
   // O(1) derived indices from store (never scans ~8,800 catalog artists per render/tap)
   const artistIdByNormName = catalog.indices.artistIdByNormName;

@@ -8,6 +8,7 @@ import type {
   ScoringWeights,
 } from '../types';
 import {
+  classifyTravelEffortTier,
   computeAmbientDistanceFactor,
   computeSimilarDirectDistanceFactor,
   evaluateTravelEffort,
@@ -477,13 +478,34 @@ export function scoreEvent(
     }
   }
 
+  const effortTierCacheKey = `${weights.effortTier0MaxKm ?? 28}:${weights.effortTier1MaxKm ?? 140}:${weights.effortTier2MaxKm ?? 650}`;
+  if (
+    !prepared.venueEffortTierById ||
+    prepared.venueEffortTierCacheKey !== effortTierCacheKey
+  ) {
+    prepared.venueEffortTierById = new Map();
+    prepared.venueEffortTierCacheKey = effortTierCacheKey;
+  }
+  let cachedEffortTier = prepared.venueEffortTierById.get(venue.id);
+  if (cachedEffortTier === undefined) {
+    cachedEffortTier = classifyTravelEffortTier(
+      distanceKm,
+      effectiveContext.homeLocation,
+      venue,
+      weights,
+      prepared.homeHubMatch
+    );
+    prepared.venueEffortTierById.set(venue.id, cachedEffortTier);
+  }
+
   const effort = evaluateTravelEffort(
     distanceKm,
     effectiveContext.homeLocation,
     venue,
     targetDateKey,
     event,
-    weights
+    weights,
+    cachedEffortTier
   );
   const distancePenaltyPoints = effort.basePenaltyPoints;
   const weekdayDistancePenaltyPoints = effort.weekdayPenaltyPoints;

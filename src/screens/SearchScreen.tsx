@@ -28,8 +28,7 @@ import {
   type ToggleableArtistStatus,
 } from '../components/ArtistQuickActions';
 import { EventCard } from '../components/EventCard';
-import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
-import type { RootStackParamList } from '../navigation/AppNavigator';
+import type { RootStackParamList } from '../navigation/navigationService';
 import {
   useAppActions,
   useArtistById,
@@ -48,14 +47,20 @@ import {
   type SearchVenueResult,
 } from '../state/search';
 import { selectLearnedTagsProfile } from '../state/selectors';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import {
+  COLORS,
+  FLOATING_AUDIO_PLAYER_CLEARANCE,
+  RADIUS,
+  SPACING,
+} from '../theme';
 import type { Artist, EventIntent } from '../types';
 import {
   getLocalArtistSuggestions,
   mergeSuggestions,
   searchRemoteArtists,
 } from '../utils/autocomplete';
-import { formatDistanceKm, getTodayDateKey } from '../utils/format';
+import { formatDistanceKm } from '../utils/format';
+import { useTodayDateKey } from '../utils/useTodayDateKey';
 import {
   loadSearchHistory,
   pushSearchHistoryItem,
@@ -386,7 +391,7 @@ export const SearchScreen: React.FC = () => {
 
   const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const listRef = useRef<FlatList<SearchListItem> | null>(null);
-  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const todayKey = useTodayDateKey();
 
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');

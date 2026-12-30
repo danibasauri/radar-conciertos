@@ -34,9 +34,8 @@ import {
   type DistanceRingMeta,
 } from '../components/DistanceRadarWidget';
 import { EventCard } from '../components/EventCard';
-import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import { MonthHeatmapCalendar } from '../components/MonthHeatmapCalendar';
-import type { RootStackParamList } from '../navigation/AppNavigator';
+import type { RootStackParamList } from '../navigation/navigationService';
 import { heatIntensityToColor, normalizeHeatIntensity } from '../scoring';
 import {
   useAppActions,
@@ -51,14 +50,16 @@ import {
   filterDaySectionsByEffort,
   selectRadarByDay,
 } from '../state/selectors';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import {
+  COLORS,
+  FLOATING_AUDIO_PLAYER_CLEARANCE,
+  RADIUS,
+  SPACING,
+} from '../theme';
 import type { EventIntent, RadarDayEventItem, RadarDaySection } from '../types';
 import { triggerInteractionFeedback } from '../utils/feedback';
-import {
-  formatCompactDayHeader,
-  formatDayHeader,
-  getTodayDateKey,
-} from '../utils/format';
+import { formatCompactDayHeader, formatDayHeader } from '../utils/format';
+import { useTodayDateKey } from '../utils/useTodayDateKey';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -478,7 +479,7 @@ export const RadarScreen: React.FC = () => {
   const pageIndexByDateRef = useRef<Map<string, number>>(new Map());
   const unfilteredByDateKeyRef = useRef<Map<string, RadarDaySection>>(new Map());
 
-  const todayKey = useMemo(() => getTodayDateKey(), []);
+  const todayKey = useTodayDateKey();
   const todayDayNumber = useMemo(
     () => String(Number.parseInt(todayKey.slice(8, 10), 10) || ''),
     [todayKey]
@@ -496,42 +497,35 @@ export const RadarScreen: React.FC = () => {
   maxEffortTierRef.current = maxEffortTier;
   screenWidthRef.current = screenWidth;
 
-  const hasCatalogEvents = useMemo(
-    () => Object.keys(selectorInput.eventsById).length > 0,
-    [selectorInput.eventsById]
+  const hasDeferredCatalogEvents = useMemo(
+    () => Object.keys(deferredSelectorInput.eventsById).length > 0,
+    [deferredSelectorInput.eventsById]
   );
+
+  // Use `selectorInput` directly on the very first hydrated render so cold boot never
+  // stalls on an empty deferred `{}` snapshot (nor flashes "Sin conciertos activos" if an
+  // urgent store update like SET_FEED_STATUS interrupts the initial transition). Once the
+  // deferred snapshot has real events, keep using `deferredSelectorInput` for smooth taps.
+  const effectiveSelectorInput = hasDeferredCatalogEvents
+    ? deferredSelectorInput
+    : selectorInput;
 
   // `selectorInput` stays frozen while TunerModal covers the screen (0 background re-renders per tap).
   // Skip scoring while initial catalog hydration runs so frame 0 paints the floating dock immediately.
   const unfilteredDaySections = useMemo(() => {
     if (!ready) return [];
-    return selectRadarByDay(deferredSelectorInput, {
+    return selectRadarByDay(effectiveSelectorInput, {
       filter: 'all',
       maxDistanceKm: null,
       fromDateKey: todayKey,
       includeDistantNoise: true,
     });
-  }, [ready, deferredSelectorInput, todayKey]);
+  }, [ready, effectiveSelectorInput, todayKey]);
 
-  // Keep the polished radar loading skeleton visible until BOTH hydration AND the first
-  // real scoring pass produce day sections (never latching on transient empty deferred state).
-  // Once real sections have rendered once, subsequent re-scores never unmount the pager.
-  const hasCompletedFirstScoreRef = useRef(false);
-  if (ready && unfilteredDaySections.length > 0) {
-    hasCompletedFirstScoreRef.current = true;
-  } else if (
-    ready &&
-    !hasCatalogEvents &&
-    !feedStatus.refreshing &&
-    feedStatus.error !== null
-  ) {
-    // Only stop loading on 0 events if fetching actually finished with an error
-    hasCompletedFirstScoreRef.current = true;
-  }
+  // Pure boot-loading state (zero ref mutations during render, safe under React 19 concurrent interrupts):
+  // stays on the Radar skeleton until hydration completes and any in-flight refresh finishes if 0 sections.
   const isBootLoading =
-    !ready ||
-    !hasCompletedFirstScoreRef.current ||
-    (feedStatus.refreshing && !hasCatalogEvents);
+    !ready || (feedStatus.refreshing && unfilteredDaySections.length === 0);
 
   // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on ring tap)
   const filteredDaySections = useMemo(
@@ -539,9 +533,9 @@ export const RadarScreen: React.FC = () => {
       filterDaySectionsByEffort(
         unfilteredDaySections,
         maxEffortTier,
-        deferredSelectorInput.scoringWeights
+        effectiveSelectorInput.scoringWeights
       ),
-    [unfilteredDaySections, maxEffortTier, deferredSelectorInput.scoringWeights]
+    [unfilteredDaySections, maxEffortTier, effectiveSelectorInput.scoringWeights]
   );
 
   const activeSections = useMemo(() => {
@@ -558,12 +552,12 @@ export const RadarScreen: React.FC = () => {
   unfilteredByDateKeyRef.current = unfilteredByDateKey;
 
   const orderScopeSig = `${maxEffortTier ?? 'all'}::${
-    deferredSelectorInput.activeProfileSlot ?? 'main'
-  }::${deferredSelectorInput.homeLocation.city}::${
-    deferredSelectorInput.scoringWeights.effortTier2Penalty ?? 90
-  }::${deferredSelectorInput.scoringWeights.weekdayExtraDistancePenalty}::${
-    deferredSelectorInput.scoringWeights.maxCombinedAmbientAffinity
-  }::${deferredSelectorInput.scoringWeights.clubScoreDelta ?? 0}::${orderRefreshSeq}`;
+    effectiveSelectorInput.activeProfileSlot ?? 'main'
+  }::${effectiveSelectorInput.homeLocation.city}::${
+    effectiveSelectorInput.scoringWeights.effortTier2Penalty ?? 90
+  }::${effectiveSelectorInput.scoringWeights.weekdayExtraDistancePenalty}::${
+    effectiveSelectorInput.scoringWeights.maxCombinedAmbientAffinity
+  }::${effectiveSelectorInput.scoringWeights.clubScoreDelta ?? 0}::${orderRefreshSeq}`;
 
   // Horizontal pager pages: all active days for the chosen radius, plus the currently selected
   // date inserted chronologically if it temporarily has 0 events at that radius.
@@ -709,10 +703,13 @@ export const RadarScreen: React.FC = () => {
     });
   }, []);
 
+  const effectiveSelectedDateKey =
+    selectedDateKey ?? activeSections[0]?.dateKey ?? null;
+
   const unfilteredSelectedDayEvents = useMemo(() => {
-    if (!selectedDateKey) return [];
-    return unfilteredByDateKey.get(selectedDateKey)?.events ?? [];
-  }, [unfilteredByDateKey, selectedDateKey]);
+    if (!effectiveSelectedDateKey) return [];
+    return unfilteredByDateKey.get(effectiveSelectedDateKey)?.events ?? [];
+  }, [unfilteredByDateKey, effectiveSelectedDateKey]);
 
   // Color each effort ring strictly by the events in its travel-effort band for the selected day
   const distanceRings = useMemo<DistanceRingMeta[]>(() => {
@@ -727,12 +724,12 @@ export const RadarScreen: React.FC = () => {
       const heatScore = computeHeatScoreFromEvents(ringEvents);
       const intensity = normalizeHeatIntensity(
         heatScore,
-        deferredSelectorInput.scoringWeights
+        effectiveSelectorInput.scoringWeights
       );
       const color = heatIntensityToColor(intensity, true);
       return { hasEvents: true, count: ringEvents.length, color };
     });
-  }, [unfilteredSelectedDayEvents, deferredSelectorInput.scoringWeights]);
+  }, [unfilteredSelectedDayEvents, effectiveSelectorInput.scoringWeights]);
 
   const interestedDateKeys = useMemo(() => {
     const set = new Set<string>();
@@ -853,12 +850,14 @@ export const RadarScreen: React.FC = () => {
     [selectDate]
   );
 
-  const dateLabel = selectedDateKey
-    ? formatCompactDayHeader(selectedDateKey, todayKey)
+  const dateLabel = effectiveSelectedDateKey
+    ? formatCompactDayHeader(effectiveSelectedDateKey, todayKey)
     : isBootLoading
     ? formatCompactDayHeader(todayKey, todayKey)
     : 'Sin fechas';
-  const showTodayBtn = Boolean(selectedDateKey && selectedDateKey !== todayKey);
+  const showTodayBtn = Boolean(
+    effectiveSelectedDateKey && effectiveSelectedDateKey !== todayKey
+  );
 
   const handleGoToToday = useCallback(() => {
     selectDate(todayKey, false);

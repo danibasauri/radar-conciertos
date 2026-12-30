@@ -1,5 +1,5 @@
 import type { Artist, ScoringWeights } from '../types';
-import { getCachedVenueDistance } from './distance';
+import { getCachedVenueDistance, resolveHomeHubMatch } from './distance';
 import {
   buildCoBillingIndex,
   buildPreparedSimilarGraph,
@@ -26,6 +26,7 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
     context.ratedArtistIds
   );
   const venueDistanceById = new Map<string, number>();
+  const homeHubMatch = resolveHomeHubMatch(context.homeLocation);
   const interestedSignals: PreparedSignalEvent[] = [];
   const passedSignals: PreparedSignalEvent[] = [];
   const passedArtistIds = new Set<string>();
@@ -198,6 +199,7 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
     coBillingLinksByArtist,
     similarGraph,
     venueDistanceById,
+    homeHubMatch,
     interestedSignals,
     passedSignals,
     passedArtistIds,

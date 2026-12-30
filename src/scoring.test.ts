@@ -25,10 +25,12 @@ import {
   isWorkdayEvent,
   normalizeArtistGraphKey,
   normalizeHeatIntensity,
+  prepareScoringData,
   rankEvents,
   scoreEvent,
   type ScoringContext,
 } from './scoring';
+import { areArtistLabelsEquivalent } from './adapters/shared/artistEquivalence';
 import type { Artist, Event, Venue } from './types';
 
 const bilbaoFollowedVenue: Venue = {
@@ -2267,4 +2269,62 @@ test('P0 scoring regressions: any_day clears Tier-0 weekday penalty, formatDelta
     explanation.travelPassPenaltyPoints < 0,
     'explainArtistScore must surface passed European gigs >550km away'
   );
+});
+
+test('scoreEvent caches venueEffortTierById on prepared context and invalidates when tier thresholds change', () => {
+  const artist: Artist = {
+    id: 'a-cache-test',
+    name: 'Cache Test Band',
+    status: 'idol',
+    source: 'manual',
+    tags: ['electronic'],
+  };
+  const berlinVenue: Venue = {
+    id: 'v-berlin-cache',
+    name: 'Berghain',
+    city: 'Berlin',
+    country: 'Alemania',
+    lat: 52.511,
+    lng: 13.443,
+    followed: false,
+  };
+  const event1: Event = {
+    id: 'ev-cache-1',
+    title: 'Cache Test Band',
+    kind: 'concert',
+    venueId: 'v-berlin-cache',
+    startsAt: '2027-07-01T21:00:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'a-cache-test' }],
+  };
+  const ctx: ScoringContext = {
+    artistsById: { 'a-cache-test': artist },
+    venuesById: { 'v-berlin-cache': berlinVenue },
+    allEvents: [event1],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+  const prepared = prepareScoringData(ctx);
+  const preparedCtx: ScoringContext = { ...ctx, prepared };
+
+  const scoredDefault = scoreEvent(event1, preparedCtx, DEFAULT_SCORING_WEIGHTS, {
+    includeDistantNoise: true,
+  })!;
+  assert.equal(scoredDefault.travelEffortTier, 3);
+  assert.equal(prepared.venueEffortTierById?.get('v-berlin-cache'), 3);
+
+  const customWeights = {
+    ...DEFAULT_SCORING_WEIGHTS,
+    effortTier2MaxKm: 2000,
+  };
+  const scoredCustom = scoreEvent(event1, preparedCtx, customWeights, {
+    includeDistantNoise: true,
+  })!;
+  assert.equal(scoredCustom.travelEffortTier, 2);
+  assert.equal(prepared.venueEffortTierById?.get('v-berlin-cache'), 2);
+});
+
+test('areArtistLabelsEquivalent matches punctuation, diacritics, and stage-name variants without pulling deduplication module', () => {
+  assert.equal(areArtistLabelsEquivalent('Sigur Rós', 'Sigur Ros'), true);
+  assert.equal(areArtistLabelsEquivalent('Jamie xx', 'Jamie XX (DJ Set)'), true);
+  assert.equal(areArtistLabelsEquivalent('Four Tet', 'Floating Points'), false);
 });

@@ -29,7 +29,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArtistPreviewButton } from '../components/ArtistPreviewControls';
 import { ArtistStatusBar } from '../components/ArtistStatusBar';
-import { FLOATING_AUDIO_PLAYER_CLEARANCE } from '../components/FloatingAudioPlayer';
 import {
   CardFoilSheen,
   FlickerFlame,
@@ -37,7 +36,7 @@ import {
   MicroSparkBurst,
   PopScale,
 } from '../components/GamificationEffects';
-import type { RootStackParamList } from '../navigation/AppNavigator';
+import type { RootStackParamList } from '../navigation/navigationService';
 import {
   getEventDateKeys,
   haversineDistanceKm,
@@ -53,7 +52,12 @@ import {
 } from '../state/AppStateContext';
 import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import { selectScoredEventById } from '../state/selectors';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import {
+  COLORS,
+  FLOATING_AUDIO_PLAYER_CLEARANCE,
+  RADIUS,
+  SPACING,
+} from '../theme';
 import type {
   Artist,
   ArtistStatus,
@@ -68,10 +72,10 @@ import {
   formatEventDate,
   formatFestivalDates,
   formatShortDateKey,
-  getTodayDateKey,
   isDirectTicketUrl,
   parseTicketInfo,
 } from '../utils/format';
+import { useTodayDateKey } from '../utils/useTodayDateKey';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -1154,7 +1158,7 @@ export const EventDetailScreen: React.FC = () => {
   const sourceLabel = getSourceLabel(event.source);
   const startDateKey = event.startsAt.slice(0, 10);
   const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
-  const todayKey = getTodayDateKey();
+  const todayKey = useTodayDateKey();
   const isPast = Boolean(endDateKey && endDateKey < todayKey);
   const isHighAffinity = Boolean(
     !isPast && typeof score === 'number' && isFlameHeatIntensity(heatIntensity)

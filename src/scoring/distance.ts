@@ -98,11 +98,13 @@ export interface TravelEffortAssessment {
   weekdayPenaltyPoints: number;
 }
 
+export type HomeHubMatch = { hub: EuropeanTravelHub; distKm: number } | null;
+
 function findNearestHub(
   point: { lat: number; lng: number },
   maxKm: number
-): { hub: EuropeanTravelHub; distKm: number } | null {
-  let best: { hub: EuropeanTravelHub; distKm: number } | null = null;
+): HomeHubMatch {
+  let best: HomeHubMatch = null;
   for (const hub of EUROPEAN_TRAVEL_HUBS) {
     const d = haversineDistanceKm(point, hub);
     if (d <= maxKm && (!best || d < best.distKm)) {
@@ -110,6 +112,14 @@ function findNearestHub(
     }
   }
   return best;
+}
+
+/**
+ * Resolves the nearest European travel hub to `homeLocation` once per scoring pass
+ * so `classifyTravelEffortTier` avoids repeating 33 Haversine calls per event.
+ */
+export function resolveHomeHubMatch(homeLocation: UserLocation): HomeHubMatch {
+  return findNearestHub(homeLocation, HOME_HUB_MAX_KM);
 }
 
 function areHubsDirectlyConnected(
@@ -146,7 +156,8 @@ export function classifyTravelEffortTier(
   distanceKm: number,
   homeLocation: UserLocation,
   venue: Pick<Venue, 'lat' | 'lng' | 'country'>,
-  weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+  weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS,
+  precomputedHomeHub?: HomeHubMatch
 ): TravelEffortTier {
   const tier0Max = weights.effortTier0MaxKm ?? 28;
   const tier1Max = weights.effortTier1MaxKm ?? 140;
@@ -155,7 +166,10 @@ export function classifyTravelEffortTier(
   if (distanceKm <= tier0Max) return 0;
   if (distanceKm <= tier1Max) return 1;
 
-  const homeHubMatch = findNearestHub(homeLocation, HOME_HUB_MAX_KM);
+  const homeHubMatch =
+    precomputedHomeHub !== undefined
+      ? precomputedHomeHub
+      : findNearestHub(homeLocation, HOME_HUB_MAX_KM);
   const destHubMatch = findNearestHub(venue, DEST_HUB_MAX_KM);
 
   const islandGroup = (
@@ -196,9 +210,13 @@ export function evaluateTravelEffort(
   venue: Pick<Venue, 'lat' | 'lng' | 'country'>,
   dateKey: string,
   event: Pick<Event, 'kind' | 'startsAt' | 'endsAt'>,
-  weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+  weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS,
+  precomputedTier?: TravelEffortTier
 ): TravelEffortAssessment {
-  const tier = classifyTravelEffortTier(distanceKm, homeLocation, venue, weights);
+  const tier =
+    precomputedTier !== undefined
+      ? precomputedTier
+      : classifyTravelEffortTier(distanceKm, homeLocation, venue, weights);
   const label = TRAVEL_EFFORT_LABELS[tier];
   const tier0Max = weights.effortTier0MaxKm ?? 28;
   const tier1Max = weights.effortTier1MaxKm ?? 140;
