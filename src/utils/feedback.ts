@@ -22,12 +22,12 @@ export interface MilestoneBannerEvent {
   title: string;
   subtitle?: string;
   badge?: string;
-  tone: 'accent' | 'going' | 'love';
+  tone: 'accent' | 'going' | 'love' | 'idol';
   size?: 'compact' | 'large';
   durationMs?: number;
 }
 
-export type FirstActionKey = 'like' | 'love' | 'muted' | 'play';
+export type FirstActionKey = 'like' | 'love' | 'idol' | 'muted' | 'play';
 
 const PREFS_STORAGE_KEY = 'radar-conciertos:feedback-prefs:v1';
 
@@ -57,12 +57,14 @@ function notifyPlayFlag(): void {
 export function seedFirstActionToasts(alreadyCompleted: {
   like?: boolean;
   love?: boolean;
+  idol?: boolean;
   muted?: boolean;
   play?: boolean;
 }): void {
   triggeredFirstActions.clear();
   if (alreadyCompleted.like) triggeredFirstActions.add('like');
   if (alreadyCompleted.love) triggeredFirstActions.add('love');
+  if (alreadyCompleted.idol) triggeredFirstActions.add('idol');
   if (alreadyCompleted.muted) triggeredFirstActions.add('muted');
   if (alreadyCompleted.play) triggeredFirstActions.add('play');
   const nextPlayed = Boolean(alreadyCompleted.play);

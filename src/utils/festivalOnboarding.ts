@@ -4,6 +4,7 @@ import {
   DEFAULT_SCORING_WEIGHTS,
   evaluateNeutralArtistFast,
   findCalibrationCandidates,
+  isUnannouncedLineupEvent,
   normalizeArtistGraphKey,
   normalizeTag,
   prepareScoringData,
@@ -820,6 +821,9 @@ export function findLocalAffinityCandidates(
   >();
   for (const ev of context.allEvents) {
     if (ev.hidden || ev.source === 'past_archive' || ev.intent === 'passed') {
+      continue;
+    }
+    if (isUnannouncedLineupEvent(ev, context.artistsById)) {
       continue;
     }
     const endKey = ev.endsAt ? ev.endsAt.slice(0, 10) : ev.startsAt.slice(0, 10);

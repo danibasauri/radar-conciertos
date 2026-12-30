@@ -177,6 +177,7 @@ export const AppStateProvider: React.FC<{
   // Milestone toast level tracker
   const lastKnownRadarLevelRef = useRef<number | null>(null);
   const lastKnownCountsRef = useRef<{
+    idol: number;
     love: number;
     like: number;
     muted: number;
@@ -483,24 +484,31 @@ export const AppStateProvider: React.FC<{
         if (lastKnownRadarLevelRef.current === null) {
           lastKnownRadarLevelRef.current = info.level;
           lastKnownCountsRef.current = {
+            idol: info.stats.idolCount,
             love: info.stats.loveCount,
             like: info.stats.likeCount,
             muted: info.stats.mutedCount,
           };
           seedFirstActionToasts({
-            like: info.stats.likeCount > 0 || info.stats.loveCount > 0,
-            love: info.stats.loveCount > 0,
+            like:
+              info.stats.likeCount > 0 ||
+              info.stats.loveCount > 0 ||
+              info.stats.idolCount > 0,
+            love: info.stats.loveCount > 0 || info.stats.idolCount > 0,
+            idol: info.stats.idolCount > 0,
             muted: info.stats.mutedCount > 0,
             play: curUser.onboardingCompleted,
           });
           return;
         }
         const prevCounts = lastKnownCountsRef.current ?? {
+          idol: info.stats.idolCount,
           love: info.stats.loveCount,
           like: info.stats.likeCount,
           muted: info.stats.mutedCount,
         };
         lastKnownCountsRef.current = {
+          idol: info.stats.idolCount,
           love: info.stats.loveCount,
           like: info.stats.likeCount,
           muted: info.stats.mutedCount,
@@ -517,15 +525,26 @@ export const AppStateProvider: React.FC<{
           if (info.level < lastKnownRadarLevelRef.current) {
             lastKnownRadarLevelRef.current = info.level;
           }
-          // Once-only educational toasts for 1st 👍, 1st ❤️, and 1st 👎 (never repeat on untoggle/retoggle)
+          // Once-only educational toasts for 1st ⭐, 1st ❤️, 1st 👍, and 1st 👎 (never repeat on untoggle/retoggle)
           if (
+            prevCounts.idol === 0 &&
+            info.stats.idolCount >= 1 &&
+            consumeFirstActionToast('idol')
+          ) {
+            showMilestoneBanner(
+              '¡Primer ⭐ Ídolo!',
+              'Tu nivel máximo: resérvalo para tus imprescindibles absolutos; destacarán incluso en conciertos lejanos por Europa',
+              'idol',
+              { size: 'compact', durationMs: 4_500 }
+            );
+          } else if (
             prevCounts.love === 0 &&
             info.stats.loveCount >= 1 &&
             consumeFirstActionToast('love')
           ) {
             showMilestoneBanner(
               '¡Primer ❤️ Love!',
-              'Peso máximo: destacará arriba del todo, incluso en festivales o conciertos lejanos',
+              'Favorito top: brillará en tu radar local y en festivales; mantén pulsado para subirlo a ⭐ Ídolo',
               'love',
               { size: 'compact', durationMs: 4_000 }
             );
@@ -543,6 +562,7 @@ export const AppStateProvider: React.FC<{
           } else if (
             prevCounts.like === 0 &&
             prevCounts.love === 0 &&
+            prevCounts.idol === 0 &&
             info.stats.likeCount >= 1 &&
             consumeFirstActionToast('like')
           ) {
@@ -1040,8 +1060,14 @@ export const AppStateProvider: React.FC<{
         ]);
       }
       lastKnownRadarLevelRef.current = 0;
-      lastKnownCountsRef.current = { love: 0, like: 0, muted: 0 };
-      seedFirstActionToasts({ like: false, love: false, muted: false, play: false });
+      lastKnownCountsRef.current = { idol: 0, love: 0, like: 0, muted: 0 };
+      seedFirstActionToasts({
+        like: false,
+        love: false,
+        idol: false,
+        muted: false,
+        play: false,
+      });
       if (lastBundleRef.current) {
         store.dispatch({
           type: 'RESET_OVERRIDES',

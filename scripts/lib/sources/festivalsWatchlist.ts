@@ -125,8 +125,7 @@ export function mapWatchlistFestivalsToEvents(
       cleanedNames.push(cleaned);
     }
 
-    const lineupNames = cleanedNames.length > 0 ? cleanedNames : [item.name];
-    const lineup: EventLineupEntry[] = lineupNames.map((name, idx) => {
+    const lineup: EventLineupEntry[] = cleanedNames.map((name, idx) => {
       const artistId = `a-live-${slugify(name) || 'festival'}`;
       if (!artistsById.has(artistId)) {
         artistsById.set(artistId, {

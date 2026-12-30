@@ -28,6 +28,7 @@ import {
   type ToggleableArtistStatus,
 } from '../components/ArtistQuickActions';
 import { EventCard } from '../components/EventCard';
+import { BalatroVoteCard } from '../components/GamificationEffects';
 import type { RootStackParamList } from '../navigation/navigationService';
 import {
   useAppActions,
@@ -166,7 +167,13 @@ const ArtistResultRow = React.memo<ArtistResultRowProps>(
     }, [upcomingCount, pastCount, nearestUpcomingCity, includePast]);
 
     return (
-      <View style={[styles.artistCard, isMuted && styles.cardDimmed]}>
+      <BalatroVoteCard
+        entityId={artist.id}
+        status={artist.status}
+        style={[styles.artistCard, isMuted && styles.cardDimmed]}
+        borderRadius={RADIUS.md}
+        chargeIntensity="row"
+      >
         <View style={styles.artistCardTop}>
           <ArtistPreviewButton artistName={artist.name} size="sm" />
 
@@ -214,7 +221,7 @@ const ArtistResultRow = React.memo<ArtistResultRowProps>(
             variant="icons"
           />
         </View>
-      </View>
+      </BalatroVoteCard>
     );
   }
 );
@@ -282,7 +289,13 @@ interface RemoteArtistRowProps {
 
 const RemoteArtistRow = React.memo<RemoteArtistRowProps>(
   ({ name, onOpenRemoteArtist, onRateRemoteArtist }) => (
-    <View style={styles.artistCard}>
+    <BalatroVoteCard
+      entityId={`remote:${name}`}
+      status="neutral"
+      style={styles.artistCard}
+      borderRadius={RADIUS.md}
+      chargeIntensity="row"
+    >
       <View style={styles.artistCardTop}>
         <ArtistPreviewButton artistName={name} size="sm" />
 
@@ -307,7 +320,7 @@ const RemoteArtistRow = React.memo<RemoteArtistRowProps>(
           variant="icons"
         />
       </View>
-    </View>
+    </BalatroVoteCard>
   )
 );
 
@@ -1573,7 +1586,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   listContent: {
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: 14,
     paddingTop: SPACING.md,
   },
   zeroBlock: {
@@ -1705,10 +1718,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 10,
-    marginBottom: SPACING.sm,
-    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 11,
+    gap: 7,
   },
   cardDimmed: {
     opacity: 0.68,

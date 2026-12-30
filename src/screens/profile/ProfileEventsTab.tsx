@@ -536,13 +536,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
+    paddingHorizontal: 14,
+    paddingTop: 12,
   },
   archiveListContent: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    gap: 10,
   },
   archiveIntroText: {
     fontSize: 12,

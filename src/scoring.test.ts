@@ -21,6 +21,7 @@ import {
   HEAT_FLAME_MIN_INTENSITY,
   heatIntensityToColor,
   isFlameHeatIntensity,
+  isUnannouncedLineupEvent,
   isWeekdayDateKey,
   isWorkdayEvent,
   normalizeArtistGraphKey,
@@ -1554,7 +1555,7 @@ test('applyRadarPreferencesToWeights preserves defaults and tunes mobility, week
     DEFAULT_SCORING_WEIGHTS,
     DEFAULT_RADAR_PREFERENCES
   );
-  assert.equal(defaultOut.distanceFarMaxPenalty, DEFAULT_SCORING_WEIGHTS.distanceFarMaxPenalty);
+  assert.equal(defaultOut.effortTier3Penalty, DEFAULT_SCORING_WEIGHTS.effortTier3Penalty);
   assert.equal(defaultOut.weekdayExtraDistancePenalty, DEFAULT_SCORING_WEIGHTS.weekdayExtraDistancePenalty);
   assert.equal(defaultOut.maxCombinedAmbientAffinity, DEFAULT_SCORING_WEIGHTS.maxCombinedAmbientAffinity);
   assert.equal(defaultOut.clubScoreDelta, 0);
@@ -1565,7 +1566,8 @@ test('applyRadarPreferencesToWeights preserves defaults and tunes mobility, week
     discovery: 'safe',
     format: 'concerts_festivals',
   });
-  assert.ok(localSafe.distanceNearMaxPenalty > DEFAULT_SCORING_WEIGHTS.distanceNearMaxPenalty);
+  assert.ok((localSafe.effortTier1MaxPenalty ?? 0) > (DEFAULT_SCORING_WEIGHTS.effortTier1MaxPenalty ?? 0));
+  assert.ok((localSafe.effortTier3Penalty ?? 0) > (DEFAULT_SCORING_WEIGHTS.effortTier3Penalty ?? 0));
   assert.ok(localSafe.weekdayExtraDistancePenalty > DEFAULT_SCORING_WEIGHTS.weekdayExtraDistancePenalty);
   assert.ok(localSafe.maxCombinedAmbientAffinity < DEFAULT_SCORING_WEIGHTS.maxCombinedAmbientAffinity);
   assert.equal(localSafe.clubScoreDelta, -10);
@@ -1576,10 +1578,16 @@ test('applyRadarPreferencesToWeights preserves defaults and tunes mobility, week
     discovery: 'explorer',
     format: 'club_friendly',
   });
-  assert.ok(travelerExplorer.distanceFarMaxPenalty < DEFAULT_SCORING_WEIGHTS.distanceFarMaxPenalty);
+  assert.ok((travelerExplorer.effortTier2Penalty ?? 999) < (DEFAULT_SCORING_WEIGHTS.effortTier2Penalty ?? 999));
+  assert.ok((travelerExplorer.effortTier3Penalty ?? 999) < (DEFAULT_SCORING_WEIGHTS.effortTier3Penalty ?? 999));
+  assert.ok((travelerExplorer.effortTier3Penalty ?? 999) < DEFAULT_SCORING_WEIGHTS.artistLove);
   assert.equal(travelerExplorer.weekdayExtraDistancePenalty, 0);
   assert.ok(travelerExplorer.maxCombinedAmbientAffinity > DEFAULT_SCORING_WEIGHTS.maxCombinedAmbientAffinity);
   assert.equal(travelerExplorer.clubScoreDelta, 8);
+  assert.ok(
+    (travelerExplorer.effortTier1LateNightExtraPenalty ?? 99) <
+      (DEFAULT_SCORING_WEIGHTS.effortTier1LateNightExtraPenalty ?? 99)
+  );
 });
 
 test('scoring is strictly monotonic (neutral < like < love) even when a neutral artist maxes out similarity, co-billing, and tags', () => {
@@ -2327,4 +2335,79 @@ test('areArtistLabelsEquivalent matches punctuation, diacritics, and stage-name 
   assert.equal(areArtistLabelsEquivalent('Sigur Rós', 'Sigur Ros'), true);
   assert.equal(areArtistLabelsEquivalent('Jamie xx', 'Jamie XX (DJ Set)'), true);
   assert.equal(areArtistLabelsEquivalent('Four Tet', 'Floating Points'), false);
+});
+
+test('unannounced festival lineups (empty or self-titled placeholder like Dantz Festival 2027) stay alive without fake artists', () => {
+  const donostiaVenue: Venue = {
+    id: 'v-dantz-test',
+    name: 'Illunbe',
+    city: 'Donostia',
+    country: 'España',
+    lat: 43.3016,
+    lng: -1.9704,
+    followed: false,
+  };
+  const fakePlaceholderArtist: Artist = {
+    id: 'a-live-dantz-festival-2027',
+    name: 'Dantz Festival 2027',
+    status: 'neutral',
+    source: 'manual',
+    tags: [],
+  };
+  const realElectronicArtist: Artist = {
+    id: 'a-four-tet-seed',
+    name: 'Four Tet',
+    status: 'love',
+    source: 'manual',
+    tags: ['electronic', 'techno'],
+  };
+  const dantzPlaceholderEvent: Event = {
+    id: 'ra-dantz-2027',
+    title: 'Dantz Festival 2027',
+    kind: 'festival',
+    venueId: donostiaVenue.id,
+    startsAt: '2027-09-03T18:00:00+02:00',
+    endsAt: '2027-09-04T23:59:00+02:00',
+    lineup: [{ artistId: fakePlaceholderArtist.id, artistName: 'Dantz Festival 2027' }],
+    inferredTags: ['electronic', 'techno'],
+    source: 'resident_advisor',
+  };
+  const emptyLineupEvent: Event = {
+    ...dantzPlaceholderEvent,
+    id: 'wl-dantz-2027',
+    lineup: [],
+  };
+  const realLineupEvent: Event = {
+    ...dantzPlaceholderEvent,
+    id: 'ra-dantz-real',
+    lineup: [{ artistId: realElectronicArtist.id, artistName: 'Four Tet' }],
+  };
+
+  const artistsById = {
+    [fakePlaceholderArtist.id]: fakePlaceholderArtist,
+    [realElectronicArtist.id]: realElectronicArtist,
+  };
+
+  assert.equal(isUnannouncedLineupEvent(dantzPlaceholderEvent, artistsById), true);
+  assert.equal(isUnannouncedLineupEvent(emptyLineupEvent, artistsById), true);
+  assert.equal(isUnannouncedLineupEvent(realLineupEvent, artistsById), false);
+
+  const ctx: ScoringContext = {
+    artistsById,
+    venuesById: { [donostiaVenue.id]: donostiaVenue },
+    allEvents: [dantzPlaceholderEvent, emptyLineupEvent],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+
+  const scoredPlaceholder = scoreEvent(dantzPlaceholderEvent, ctx)!;
+  assert.ok(scoredPlaceholder);
+  assert.equal(scoredPlaceholder.lineupUnannounced, true);
+  assert.equal(scoredPlaceholder.lineupArtists.length, 0);
+  assert.equal(scoredPlaceholder.breakdown.artistContributions.length, 0);
+
+  const scoredEmpty = scoreEvent(emptyLineupEvent, ctx)!;
+  assert.ok(scoredEmpty);
+  assert.equal(scoredEmpty.lineupUnannounced, true);
+  assert.equal(scoredEmpty.lineupArtists.length, 0);
+  assert.equal(scoredEmpty.score, scoredPlaceholder.score);
 });

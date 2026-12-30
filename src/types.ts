@@ -313,6 +313,8 @@ export interface ScoredEvent {
   primaryArtist: Artist;
   /** All resolved non-muted artists in the event, sorted by affinity */
   lineupArtists: Artist[];
+  /** True when the event (typically a future festival edition) has no confirmed artists yet */
+  lineupUnannounced?: boolean;
   idolArtists?: Artist[];
   loveArtists: Artist[];
   likeArtists: Artist[];

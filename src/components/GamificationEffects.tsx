@@ -5,7 +5,6 @@ import {
   Easing,
   Platform,
   StyleSheet,
-  Text,
   View,
   type StyleProp,
   type ViewStyle,
@@ -13,6 +12,13 @@ import {
 
 import { COLORS, RADIUS } from '../theme';
 import type { ArtistStatus } from '../types';
+import {
+  launchFloatingReaction,
+  type FloatingChipIconSpec,
+} from './FloatingReactionOverlay';
+import { IdolChargeSurface } from './IdolChargeContext';
+
+export type { FloatingChipIconSpec };
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -173,9 +179,10 @@ export const PopScale: React.FC<PopScaleProps> = React.memo(
 );
 
 interface FloatingScoreChipProps {
-  /** Increment to launch a single-shot Balatro floating chip badge (unmounts to null when idle). */
+  /** Increment to launch a single-shot Balatro floating chip badge in the root top-level overlay. */
   triggerKey: number;
-  label: string;
+  label?: string;
+  icon?: FloatingChipIconSpec;
   color: string;
   bgColor?: string;
   tiltDeg?: number;
@@ -183,89 +190,51 @@ interface FloatingScoreChipProps {
 }
 
 /**
- * Zero-idle-cost Balatro-style pop-up score/action badge ("+100", "¡ME CUADRA!", "👍 +55").
- * Springs in tilted, floats upward 34px, fades out in 680ms, and unmounts completely.
+ * Lightweight invisible anchor that dispatches floating action/delta icons into
+ * the root `FloatingReactionOverlay` so they always render above sibling cards & FlatLists.
  */
 export const FloatingScoreChip: React.FC<FloatingScoreChipProps> = React.memo(
   ({
     triggerKey,
     label,
+    icon,
     color,
     bgColor = '#11131B',
     tiltDeg = -5,
     style,
   }) => {
-    const [visible, setVisible] = useState(false);
-    const progress = useRef(new Animated.Value(0)).current;
-    const popScale = useRef(new Animated.Value(0.5)).current;
+    const anchorRef = useRef<React.ComponentRef<typeof View> | null>(null);
     const lastKeyRef = useRef(triggerKey);
 
     useEffect(() => {
       if (triggerKey <= 0 || triggerKey === lastKeyRef.current) return;
       lastKeyRef.current = triggerKey;
-      setVisible(true);
-      progress.stopAnimation();
-      popScale.stopAnimation();
-      progress.setValue(0);
-      popScale.setValue(0.45);
+      if (!label && !icon) return;
 
-      const running = Animated.parallel([
-        Animated.spring(popScale, {
-          toValue: 1,
-          friction: 5,
-          tension: 310,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-        Animated.timing(progress, {
-          toValue: 1,
-          duration: 680,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-      ]);
-
-      running.start(({ finished }) => {
-        if (finished) {
-          setVisible(false);
-        }
+      const node = anchorRef.current;
+      if (!node) return;
+      node.measureInWindow((ax, ay, aw, ah) => {
+        if (!Number.isFinite(ax) || !Number.isFinite(ay)) return;
+        if (ax === 0 && ay === 0 && aw === 0 && ah === 0) return;
+        launchFloatingReaction({
+          x: ax + aw / 2,
+          y: ay,
+          label,
+          icon,
+          color,
+          bgColor,
+          tiltDeg,
+        });
       });
-
-      return () => {
-        running.stop();
-      };
-    }, [triggerKey, progress, popScale]);
-
-    if (!visible || !label) return null;
-
-    const translateY = progress.interpolate({
-      inputRange: [0, 0.35, 1],
-      outputRange: [4, -18, -36],
-    });
-    const opacity = progress.interpolate({
-      inputRange: [0, 0.12, 0.68, 1],
-      outputRange: [0, 1, 1, 0],
-    });
-    const rotate = progress.interpolate({
-      inputRange: [0, 0.4, 1],
-      outputRange: [`${tiltDeg}deg`, `${Math.round(tiltDeg * -0.4)}deg`, '0deg'],
-    });
+    }, [triggerKey, label, icon, color, bgColor, tiltDeg]);
 
     return (
-      <Animated.View
+      <View
+        ref={anchorRef}
+        collapsable={false}
         pointerEvents="none"
-        style={[
-          styles.floatingChip,
-          {
-            backgroundColor: bgColor,
-            borderColor: color,
-            opacity,
-            transform: [{ translateY }, { scale: popScale }, { rotate }],
-          },
-          style,
-        ]}
-      >
-        <Text style={[styles.floatingChipText, { color }]}>{label}</Text>
-      </Animated.View>
+        style={[styles.floatingAnchor, style]}
+      />
     );
   }
 );
@@ -635,17 +604,27 @@ interface BalatroVoteCardProps {
   entityId: string;
   status: ArtistStatus;
   style?: StyleProp<ViewStyle>;
+  borderRadius?: number;
+  chargeIntensity?: 'row' | 'card';
   children: React.ReactNode;
 }
 
 /**
- * Zero-idle-cost Balatro vote wrapper for Tuner & Tutorial artist cards:
- * - 👍 `like`: upbeat tilt + bounce + green foil sheen + floating chip
- * - ❤️ `love`: punchy tilt + bounce + pink foil sheen + floating chip
- * - 👎 `muted`: crisp horizontal shake + subtle dip + red chip
+ * Zero-idle-cost Balatro vote wrapper + 1s ⭐ Ídolo charge host for artist cards:
+ * - 👍 `like`: upbeat tilt + bounce + green foil sheen + floating 👍 icon
+ * - ❤️ `love`: punchy tilt + bounce + pink foil sheen + floating ❤️ icon
+ * - ⭐ `idol`: golden burst + foil sheen + floating ⭐ icon
+ * - 👎 `muted`: crisp horizontal shake + subtle dip + floating 👎 icon
  */
 export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
-  ({ entityId, status, style, children }) => {
+  ({
+    entityId,
+    status,
+    style,
+    borderRadius = RADIUS.md,
+    chargeIntensity = 'row',
+    children,
+  }) => {
     const scale = useRef(new Animated.Value(1)).current;
     const tilt = useRef(new Animated.Value(0)).current;
     const shakeX = useRef(new Animated.Value(0)).current;
@@ -654,10 +633,10 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
     );
     const [chipPopup, setChipPopup] = useState<{
       key: number;
-      label: string;
+      icon?: FloatingChipIconSpec;
       color: string;
       tiltDeg: number;
-    }>({ key: 0, label: '', color: COLORS.like, tiltDeg: -4 });
+    }>({ key: 0, color: COLORS.like, tiltDeg: -4 });
     const prevRef = useRef<{ entityId: string; status: ArtistStatus }>({
       entityId,
       status,
@@ -677,7 +656,7 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
         setChipPopup((c) =>
           c.key === 0
             ? c
-            : { key: 0, label: '', color: COLORS.like, tiltDeg: -4 }
+            : { key: 0, color: COLORS.like, tiltDeg: -4 }
         );
         return;
       }
@@ -701,7 +680,10 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
         setSheenState((s) => ({ key: s.key + 1, color }));
         setChipPopup((c) => ({
           key: c.key + 1,
-          label: isIdol ? '⭐ ÍDOLO' : isLove ? '❤️ ME FLIPA' : '👍 ME GUSTA',
+          icon: {
+            name: isIdol ? 'star' : isLove ? 'heart' : 'thumbs-up',
+            size: isIdol ? 20 : 19,
+          },
           color,
           tiltDeg: isIdol ? 6 : isLove ? 5 : -4,
         }));
@@ -736,7 +718,7 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
       } else if (status === 'muted') {
         setChipPopup((c) => ({
           key: c.key + 1,
-          label: '👎 FUERA',
+          icon: { name: 'thumbs-down', size: 19 },
           color: COLORS.muted,
           tiltDeg: -6,
         }));
@@ -788,25 +770,28 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
 
     return (
       <Animated.View
-        style={[
-          style,
-          {
-            transform: [{ translateX: shakeX }, { scale }, { rotate }],
-          },
-        ]}
+        style={{
+          transform: [{ translateX: shakeX }, { scale }, { rotate }],
+        }}
       >
-        <CardFoilSheen
-          enabled={sheenState.key > 0}
-          replayKey={sheenState.key}
-          tintColor={sheenState.color}
-        />
-        <FloatingScoreChip
-          triggerKey={chipPopup.key}
-          label={chipPopup.label}
-          color={chipPopup.color}
-          tiltDeg={chipPopup.tiltDeg}
-        />
-        {children}
+        <IdolChargeSurface
+          style={style}
+          borderRadius={borderRadius}
+          intensity={chargeIntensity}
+        >
+          <CardFoilSheen
+            enabled={sheenState.key > 0}
+            replayKey={sheenState.key}
+            tintColor={sheenState.color}
+          />
+          <FloatingScoreChip
+            triggerKey={chipPopup.key}
+            icon={chipPopup.icon}
+            color={chipPopup.color}
+            tiltDeg={chipPopup.tiltDeg}
+          />
+          {children}
+        </IdolChargeSurface>
       </Animated.View>
     );
   }
@@ -836,21 +821,12 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 1,
   },
-  floatingChip: {
+  floatingAnchor: {
     position: 'absolute',
-    top: -10,
-    right: 12,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1.5,
-    zIndex: 25,
-    elevation: 6,
-  },
-  floatingChipText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.35,
+    top: -4,
+    right: 28,
+    width: 1,
+    height: 1,
   },
   sheenClip: {
     position: 'absolute',

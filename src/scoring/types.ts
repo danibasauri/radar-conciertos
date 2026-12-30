@@ -121,10 +121,6 @@ export function applyRadarPreferencesToWeights(
   const next: ScoringWeights = { ...base };
 
   if (mobility === 'local_only') {
-    next.distanceNearMaxPenalty = 64;
-    next.distanceMidMaxPenalty = 78;
-    next.distanceFarMaxPenalty = 92;
-    next.distanceAbsoluteMaxPenalty = 98;
     next.effortTier1BasePenalty = 26;
     next.effortTier1MaxPenalty = 62;
     next.effortTier2Penalty = 118;
@@ -132,15 +128,11 @@ export function applyRadarPreferencesToWeights(
     next.effortTier4Penalty = 205;
     next.ambientWeekendCutoffKm = 35;
   } else if (mobility === 'traveler') {
-    next.distanceNearMaxPenalty = 36;
-    next.distanceMidMaxPenalty = 48;
-    next.distanceFarMaxPenalty = 62;
-    next.distanceAbsoluteMaxPenalty = 68;
-    next.effortTier1BasePenalty = 14;
-    next.effortTier1MaxPenalty = 35;
-    next.effortTier2Penalty = 72;
-    next.effortTier3Penalty = 104;
-    next.effortTier4Penalty = 135;
+    next.effortTier1BasePenalty = 12;
+    next.effortTier1MaxPenalty = 32;
+    next.effortTier2Penalty = 65;
+    next.effortTier3Penalty = 85;
+    next.effortTier4Penalty = 125;
     next.distantNoiseMinScore = 15;
   }
 
@@ -170,6 +162,7 @@ export function applyRadarPreferencesToWeights(
     next.clubScoreDelta = -10;
   } else if (format === 'club_friendly') {
     next.clubScoreDelta = 8;
+    next.effortTier1LateNightExtraPenalty = 4;
   } else {
     next.clubScoreDelta = 0;
   }

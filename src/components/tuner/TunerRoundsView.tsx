@@ -27,8 +27,10 @@ import {
   type UpcomingEventsByArtistKey,
 } from '../../utils/festivalOnboarding';
 import { ArtistPreviewButton } from '../ArtistPreviewControls';
-import type { ToggleableArtistStatus } from '../ArtistQuickActions';
-import { ArtistStatusBar } from '../ArtistStatusBar';
+import {
+  ArtistQuickActions,
+  type ToggleableArtistStatus,
+} from '../ArtistQuickActions';
 import { FloatingAudioPlayer } from '../FloatingAudioPlayer';
 import { BalatroVoteCard } from '../GamificationEffects';
 import {
@@ -242,32 +244,44 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             styles.suggestionCard,
             mode === 'mixed' && styles.suggestionCardMixed,
             mode === 'noise' && styles.suggestionCardNoise,
+            currentStatus === 'idol' && styles.suggestionCardIdol,
+            currentStatus === 'love' && styles.suggestionCardLove,
+            currentStatus === 'like' && styles.suggestionCardLike,
+            currentStatus === 'muted' && styles.suggestionCardMuted,
           ]}
+          borderRadius={RADIUS.lg}
+          chargeIntensity="card"
         >
-          {/* Fila superior: Play a la izquierda + nombre + pill secundaria de fechas (no en Limpiar) */}
+          {/* Fila superior unificada: Play + nombre/tags + botones pequeños 👎/👍 a la derecha */}
           <View style={styles.suggestionTopRow}>
             <ArtistPreviewButton artistName={liveArtist.name} size="sm" />
             <View style={styles.suggestionHeaderInfo}>
-              <View style={styles.suggestionNameRow}>
-                <Text style={styles.suggestionName} numberOfLines={1}>
-                  {liveArtist.name}
-                </Text>
-                {showEventsPill && eventsSummary && (
-                  <ArtistEventsPill
-                    artistId={liveArtist.id}
-                    eventsSummary={eventsSummary}
-                    expandedContext={expandedContext}
-                    onToggleContext={onToggleExpandContext}
-                  />
-                )}
-              </View>
+              <Text style={styles.suggestionName} numberOfLines={1}>
+                {liveArtist.name}
+              </Text>
               {displayTags.length > 0 && (
                 <Text style={styles.suggestionTags} numberOfLines={1}>
-                  {displayTags.slice(0, 4).join(' · ')}
+                  {displayTags.slice(0, 3).join(' · ')}
                 </Text>
               )}
             </View>
+            <ArtistQuickActions
+              status={currentStatus}
+              onToggle={(target) => onToggleQuickArtist(liveArtist, target)}
+              variant="icons"
+            />
           </View>
+
+          {showEventsPill && eventsSummary && eventsSummary.pillLabel && (
+            <View style={styles.suggestionEventsRow}>
+              <ArtistEventsPill
+                artistId={liveArtist.id}
+                eventsSummary={eventsSummary}
+                expandedContext={expandedContext}
+                onToggleContext={onToggleExpandContext}
+              />
+            </View>
+          )}
 
           {showEventsPill && eventsSummary && (
             <ArtistEventsDrawer
@@ -388,12 +402,6 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
               </Text>
             </Pressable>
           )}
-
-          <ArtistStatusBar
-            compact
-            status={currentStatus}
-            onChange={(nextStatus) => onRateArtist(liveArtist, nextStatus)}
-          />
         </BalatroVoteCard>
       );
     },
@@ -409,7 +417,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
       mode,
       onToggleExpandContext,
       onToggleDislikedStyleTag,
-      onRateArtist,
+      onToggleQuickArtist,
     ]
   );
 
@@ -1122,9 +1130,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: SPACING.md,
-    marginBottom: SPACING.sm,
-    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    marginBottom: 12,
+    gap: 10,
   },
   suggestionCardMixed: {
     borderColor: 'rgba(245, 185, 66, 0.35)',
@@ -1132,10 +1141,30 @@ const styles = StyleSheet.create({
   suggestionCardNoise: {
     borderColor: 'rgba(224, 108, 117, 0.35)',
   },
+  suggestionCardIdol: {
+    borderColor: 'rgba(255, 184, 48, 0.7)',
+    backgroundColor: 'rgba(255, 184, 48, 0.09)',
+  },
+  suggestionCardLove: {
+    borderColor: 'rgba(255, 77, 121, 0.55)',
+    backgroundColor: 'rgba(255, 77, 121, 0.07)',
+  },
+  suggestionCardLike: {
+    borderColor: 'rgba(94, 211, 146, 0.45)',
+    backgroundColor: 'rgba(94, 211, 146, 0.06)',
+  },
+  suggestionCardMuted: {
+    borderColor: 'rgba(224, 108, 117, 0.45)',
+    opacity: 0.78,
+  },
   suggestionTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  suggestionEventsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   suggestionHeaderInfo: {
     flex: 1,

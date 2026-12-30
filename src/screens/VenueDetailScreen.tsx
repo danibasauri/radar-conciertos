@@ -169,10 +169,10 @@ export const VenueDetailScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Cabecera fija compacta (el nombre de la sala ya está en el header nativo) */}
+      {/* Cabecera fija unificada con EventDetail y ArtistDetail */}
       <View style={styles.fixedHeader}>
-        <View style={styles.infoCard}>
-          <View style={styles.infoLeft}>
+        <View style={styles.heroCard}>
+          <View style={styles.infoBlock}>
             <View style={styles.locationRow}>
               <Ionicons
                 name="location-outline"
@@ -202,7 +202,7 @@ export const VenueDetailScreen: React.FC = () => {
             )}
           </View>
 
-          <View style={styles.venueActions}>
+          <View style={styles.actionsRow}>
             <Pressable
               onPress={() => void openVenueInMaps(venue)}
               style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
@@ -229,7 +229,7 @@ export const VenueDetailScreen: React.FC = () => {
                   size={14}
                   color={COLORS.textMuted}
                 />
-                <Text style={styles.webBtnText}>Web</Text>
+                <Text style={styles.webBtnText}>Web oficial</Text>
               </Pressable>
             )}
           </View>
@@ -343,20 +343,21 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
     backgroundColor: COLORS.bg,
   },
-  infoCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
+  heroCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.accent,
+    padding: 10,
+    gap: 8,
   },
-  infoLeft: {
-    flex: 1,
+  infoBlock: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     gap: 3,
   },
   locationRow: {
@@ -366,8 +367,8 @@ const styles = StyleSheet.create({
   },
   location: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 13.5,
+    fontWeight: '700',
     color: COLORS.text,
   },
   metaSubLine: {
@@ -375,26 +376,26 @@ const styles = StyleSheet.create({
     color: COLORS.textSubtle,
     paddingLeft: 19,
   },
-  venueActions: {
+  actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    flexShrink: 0,
+    gap: SPACING.xs,
   },
   actionBtn: {
+    flex: 1,
+    height: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 7,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.accent,
     backgroundColor: COLORS.accentSoft,
   },
   actionBtnText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#D8CEFF',
   },
@@ -403,7 +404,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
   },
   webBtnText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
     color: COLORS.textMuted,
   },
@@ -450,8 +451,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   eventsListContent: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
+    paddingHorizontal: 14,
+    paddingTop: 12,
   },
   emptyBox: {
     backgroundColor: COLORS.surface,

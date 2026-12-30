@@ -1381,7 +1381,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: 14,
   },
   floatingDockWrap: {
     position: 'absolute',

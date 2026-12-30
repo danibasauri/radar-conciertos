@@ -401,11 +401,11 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
+    paddingTop: 12,
     paddingBottom: SPACING.xl,
   },
   rowSpacing: {
-    marginBottom: 8,
+    marginBottom: 10,
   },
   festivalPillsWrap: {
     flexDirection: 'row',
@@ -510,8 +510,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
   },
   compactArtistCardIdol: {
     borderColor: 'rgba(255, 184, 48, 0.7)',
@@ -532,20 +532,20 @@ const styles = StyleSheet.create({
   compactArtistTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 10,
   },
   compactArtistInfo: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
+    gap: 3,
   },
   compactArtistName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.text,
   },
   compactArtistMeta: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: COLORS.textSubtle,
   },
   infiniteFooterBtn: {

@@ -16,7 +16,6 @@ import React, {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   FlatList,
   Modal,
@@ -28,13 +27,19 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArtistStatusBar } from '../components/ArtistStatusBar';
+import { ArtistPreviewButton } from '../components/ArtistPreviewControls';
+import {
+  ArtistQuickActions,
+  type ToggleableArtistStatus,
+} from '../components/ArtistQuickActions';
 import { EventCard } from '../components/EventCard';
 import {
   CardFoilSheen,
   FlickerFlame,
   FloatingScoreChip,
+  type FloatingChipIconSpec,
 } from '../components/GamificationEffects';
+import { IdolChargeSurface } from '../components/IdolChargeContext';
 import type { RootStackParamList } from '../navigation/navigationService';
 import {
   heatIntensityToColor,
@@ -46,11 +51,7 @@ import {
   useArtistById,
   useScoringSelectorInput,
 } from '../state/AppStateContext';
-import {
-  useArtistPreviewButtonStatus,
-  useAudioPreviewActions,
-  useIsAudioPreviewActive,
-} from '../state/AudioPreviewContext';
+import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import { isEventPast } from '../state/search';
 import {
   selectArtistScoreExplanation,
@@ -74,7 +75,6 @@ import { useTodayDateKey } from '../utils/useTodayDateKey';
 import {
   fetchArtistImageUrl,
   getCachedArtistImageUrl,
-  normalizeArtistPreviewKey,
 } from '../utils/musicPreview';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
@@ -471,14 +471,12 @@ export const ArtistDetailScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
   const {
-    setArtistStatus,
     toggleArtistStatus,
     rateTunerArtist,
     toggleEventIntent,
   } = useAppActions();
   const selectorInput = useScoringSelectorInput();
   const deferredSelectorInput = useDeferredValue(selectorInput);
-  const { toggleArtistPreview } = useAudioPreviewActions();
   const audioPlayerActive = useIsAudioPreviewActive();
 
   const catalogArtist =
@@ -511,10 +509,10 @@ export const ArtistDetailScreen: React.FC = () => {
   }>({ key: 0, color: COLORS.love });
   const [chipPopup, setChipPopup] = useState<{
     key: number;
-    label: string;
+    icon?: FloatingChipIconSpec;
     color: string;
     tiltDeg: number;
-  }>({ key: 0, label: '', color: COLORS.love, tiltDeg: 5 });
+  }>({ key: 0, color: COLORS.love, tiltDeg: 5 });
   const [scoreDeltaChip, setScoreDeltaChip] = useState<{
     key: number;
     label: string;
@@ -523,18 +521,13 @@ export const ArtistDetailScreen: React.FC = () => {
   const [flameIgniteKey, setFlameIgniteKey] = useState(0);
   const heroScale = useRef(new Animated.Value(1)).current;
   const heroTilt = useRef(new Animated.Value(0)).current;
+  const heroShakeX = useRef(new Animated.Value(0)).current;
   const scoreBoxScale = useRef(new Animated.Value(1)).current;
   const scoreBoxTilt = useRef(new Animated.Value(0)).current;
   const prevStatusRef = useRef<{ artistId?: string; status?: Artist['status'] }>({
     artistId: artist?.id,
     status: artist?.status,
   });
-
-  const artistPreviewKey = useMemo(
-    () => (artist?.name ? normalizeArtistPreviewKey(artist.name) : ''),
-    [artist?.name]
-  );
-  const previewStatus = useArtistPreviewButtonStatus(artistPreviewKey);
 
   useEffect(() => {
     setDeezerPhotoError(false);
@@ -561,10 +554,8 @@ export const ArtistDetailScreen: React.FC = () => {
   }, [artist?.id, artist?.name, artist?.externalIds?.deezerId]);
 
   useLayoutEffect(() => {
-    if (artist?.name) {
-      navigation.setOptions({ title: artist.name });
-    }
-  }, [navigation, artist?.name]);
+    navigation.setOptions({ title: 'Artista' });
+  }, [navigation]);
 
   const allArtistEvents = useMemo(
     () => selectEventsForArtist(deferredSelectorInput, route.params.artistId),
@@ -582,7 +573,7 @@ export const ArtistDetailScreen: React.FC = () => {
     score: scoreExplanation?.localBaseScore,
   });
 
-  // Balatro kick & floating chip when rating the artist in ArtistDetail
+  // Balatro kick & floating icon chip when rating the artist in ArtistDetail
   useEffect(() => {
     const prev = prevStatusRef.current;
     prevStatusRef.current = { artistId: artist?.id, status: artist?.status };
@@ -590,14 +581,83 @@ export const ArtistDetailScreen: React.FC = () => {
       return;
     }
 
-    let popup: { label: string; color: string; tiltDeg: number; boost: number } | null =
-      null;
+    if (artist.status === 'muted') {
+      setChipPopup((c) => ({
+        key: c.key + 1,
+        icon: { name: 'thumbs-down', size: 19 },
+        color: COLORS.muted,
+        tiltDeg: -6,
+      }));
+      heroScale.stopAnimation();
+      heroShakeX.stopAnimation();
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(heroScale, {
+            toValue: 0.976,
+            duration: 70,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.spring(heroScale, {
+            toValue: 1,
+            friction: 6,
+            tension: 240,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.timing(heroShakeX, {
+            toValue: -6,
+            duration: 50,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(heroShakeX, {
+            toValue: 5,
+            duration: 55,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(heroShakeX, {
+            toValue: -3,
+            duration: 50,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.spring(heroShakeX, {
+            toValue: 0,
+            friction: 6,
+            tension: 260,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+      ]).start();
+      return;
+    }
+
+    let popup: {
+      icon: FloatingChipIconSpec;
+      color: string;
+      tiltDeg: number;
+      boost: number;
+    } | null = null;
     if (artist.status === 'idol') {
-      popup = { label: '⭐ +215', color: COLORS.idol, tiltDeg: 6, boost: 1.036 };
+      popup = {
+        icon: { name: 'star', size: 20 },
+        color: COLORS.idol,
+        tiltDeg: 6,
+        boost: 1.036,
+      };
     } else if (artist.status === 'love') {
-      popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.028 };
+      popup = {
+        icon: { name: 'heart', size: 19 },
+        color: COLORS.love,
+        tiltDeg: 6,
+        boost: 1.028,
+      };
     } else if (artist.status === 'like') {
-      popup = { label: '👍 +55', color: COLORS.like, tiltDeg: -4, boost: 1.02 };
+      popup = {
+        icon: { name: 'thumbs-up', size: 19 },
+        color: COLORS.like,
+        tiltDeg: -4,
+        boost: 1.02,
+      };
     }
     if (!popup) return;
 
@@ -605,7 +665,7 @@ export const ArtistDetailScreen: React.FC = () => {
     setHeroSheenState((s) => ({ key: s.key + 1, color: popup!.color }));
     setChipPopup((c) => ({
       key: c.key + 1,
-      label: popup!.label,
+      icon: popup!.icon,
       color: popup!.color,
       tiltDeg: popup!.tiltDeg,
     }));
@@ -640,7 +700,7 @@ export const ArtistDetailScreen: React.FC = () => {
         }),
       ]),
     ]).start();
-  }, [artist?.id, artist?.status, heroScale, heroTilt]);
+  }, [artist?.id, artist?.status, heroScale, heroTilt, heroShakeX]);
 
   useEffect(() => {
     const nextScore = scoreExplanation?.localBaseScore;
@@ -824,21 +884,6 @@ export const ArtistDetailScreen: React.FC = () => {
     ? hexToRgba(baseScoreColor, 0.14 + heatIntensity * 0.12)
     : COLORS.surfaceElevated;
 
-  const isPreviewLoading = previewStatus === 'loading';
-  const isPreviewPlaying = previewStatus === 'playing';
-  const isPreviewEmpty = previewStatus === 'empty';
-  const isPreviewError = previewStatus === 'error';
-
-  const previewPillLabel = isPreviewLoading
-    ? 'Cargando…'
-    : isPreviewPlaying
-    ? 'Pausar preview'
-    : isPreviewError
-    ? 'Reintentar audio'
-    : isPreviewEmpty
-    ? 'Sin preview'
-    : 'Escuchar preview';
-
   const showingDeezerPhoto = Boolean(deezerPhotoUrl && !deezerPhotoError);
   const artistPhotoUrl = showingDeezerPhoto
     ? deezerPhotoUrl
@@ -850,9 +895,96 @@ export const ArtistDetailScreen: React.FC = () => {
   const displayedEvents =
     effectiveTab === 'upcoming' ? upcomingEvents : pastEvents;
 
+  const handleToggleMainArtistStatus = useCallback(
+    (targetStatus: ToggleableArtistStatus) => {
+      if (isEphemeralArtist) {
+        const nextStatus =
+          artist.status === targetStatus ? 'neutral' : targetStatus;
+        rateTunerArtist(artist, nextStatus);
+      } else {
+        toggleArtistStatus(artist.id, targetStatus);
+      }
+    },
+    [isEphemeralArtist, artist, rateTunerArtist, toggleArtistStatus]
+  );
+
+  const renderScoreButton = (tall = false) => {
+    if (!scoreExplanation) return null;
+    const isLongScore =
+      artist.status !== 'muted' &&
+      Math.abs(scoreExplanation.localBaseScore) >= 1000;
+    return (
+      <Animated.View
+        style={{
+          transform: [{ scale: scoreBoxScale }, { rotate: scoreBoxRotate }],
+        }}
+      >
+        <Pressable
+          onPress={() => setScoreModalVisible(true)}
+          style={({ pressed }) => [
+            styles.scoreBox,
+            tall ? styles.scoreBoxTall : styles.scoreBoxInline,
+            {
+              borderColor: baseScoreColor,
+              backgroundColor: scoreBoxTintBg,
+            },
+            pressed && styles.pressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={
+            artist.status === 'muted'
+              ? 'Artista silenciado. Ver desglose'
+              : `${scoreExplanation.localBaseScore} puntos. Ver desglose`
+          }
+        >
+          {isHotArtist && tall && (
+            <FlickerFlame
+              size={12}
+              color={baseScoreColor}
+              igniteKey={flameIgniteKey}
+              style={styles.scoreBoxFlame}
+            />
+          )}
+          <Text
+            style={[
+              styles.scoreValue,
+              tall && styles.scoreValueTall,
+              isLongScore &&
+                (tall ? styles.scoreValueTallLong : styles.scoreValueLong),
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.72}
+          >
+            {artist.status === 'muted'
+              ? 'OFF'
+              : scoreExplanation.localBaseScore}
+          </Text>
+          <View style={styles.scoreSubRow}>
+            <Text style={styles.scoreLabel}>
+              {artist.status === 'muted' ? 'info' : 'pts'}
+            </Text>
+            <Ionicons
+              name="information-circle-outline"
+              size={11}
+              color={COLORS.textMuted}
+            />
+          </View>
+        </Pressable>
+        <FloatingScoreChip
+          triggerKey={scoreDeltaChip.key}
+          label={scoreDeltaChip.label}
+          color={scoreDeltaChip.color}
+          tiltDeg={5}
+          style={styles.scoreDeltaChip}
+        />
+      </Animated.View>
+    );
+  };
+
   return (
     <View style={styles.container}>
-      {/* Cabecera fija compacta (el nombre del artista ya está en el header nativo) */}
+      {/* Cabecera fija unificada con EventDetail: [Foto panorámica + Pts] -> [Fila universal de artista] -> [Spotify / YouTube] */}
       <View
         style={[
           styles.fixedHeader,
@@ -863,189 +995,123 @@ export const ArtistDetailScreen: React.FC = () => {
         ]}
       >
         <Animated.View
-          style={[
-            styles.heroCard,
-            {
-              backgroundColor: heroCardTintBg,
-              borderColor: heroCardBorderColor,
-              borderLeftColor: hasPositiveScore ? baseScoreColor : COLORS.border,
-              transform: [{ scale: heroScale }, { rotate: heroRotate }],
-            },
-          ]}
+          style={{
+            transform: [
+              { translateX: heroShakeX },
+              { scale: heroScale },
+              { rotate: heroRotate },
+            ],
+          }}
         >
-          <CardFoilSheen
-            enabled={isHotArtist || heroSheenState.key > 0}
-            replayKey={heroSheenState.key}
-            tintColor={
-              heroSheenState.key > 0 ? heroSheenState.color : baseScoreColor
-            }
-          />
-          <FloatingScoreChip
-            triggerKey={chipPopup.key}
-            label={chipPopup.label}
-            color={chipPopup.color}
-            tiltDeg={chipPopup.tiltDeg}
-          />
-          {/* Fila 1: foto cuadrada + géneros/bio en el centro + puntuación clicable a la derecha */}
-          <View style={styles.topRow}>
-            {artistPhotoUrl && (
-              <Image
-                source={{ uri: artistPhotoUrl }}
-                style={styles.artistPhoto}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={150}
-                onError={() => {
-                  if (showingDeezerPhoto) {
-                    setDeezerPhotoError(true);
-                  } else {
-                    setFallbackPhotoError(true);
+          <IdolChargeSurface
+            style={[
+              styles.heroCard,
+              {
+                backgroundColor: heroCardTintBg,
+                borderColor: heroCardBorderColor,
+                borderLeftColor: hasPositiveScore
+                  ? baseScoreColor
+                  : COLORS.border,
+              },
+            ]}
+            borderRadius={RADIUS.lg}
+            intensity="card"
+          >
+            <CardFoilSheen
+              enabled={isHotArtist || heroSheenState.key > 0}
+              replayKey={heroSheenState.key}
+              tintColor={
+                heroSheenState.key > 0 ? heroSheenState.color : baseScoreColor
+              }
+            />
+            <FloatingScoreChip
+              triggerKey={chipPopup.key}
+              icon={chipPopup.icon}
+              color={chipPopup.color}
+              tiltDeg={chipPopup.tiltDeg}
+            />
+
+            {/* Fila 1 (espejo de EventDetail): Banner con fondo difuminado + foto cuadrada completa + Pts grande */}
+            {artistPhotoUrl ? (
+              <View style={styles.photoScoreRow}>
+                <View style={styles.heroBanner}>
+                  <Image
+                    source={{ uri: artistPhotoUrl }}
+                    style={styles.heroBannerBackdrop}
+                    contentFit="cover"
+                    blurRadius={18}
+                    cachePolicy="memory-disk"
+                    transition={150}
+                  />
+                  <View style={styles.heroBannerScrim} />
+                  <Image
+                    source={{ uri: artistPhotoUrl }}
+                    style={styles.heroPhotoSquare}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    transition={150}
+                    onError={() => {
+                      if (showingDeezerPhoto) {
+                        setDeezerPhotoError(true);
+                      } else {
+                        setFallbackPhotoError(true);
+                      }
+                    }}
+                  />
+                </View>
+                {renderScoreButton(true)}
+              </View>
+            ) : null}
+
+            {/* Fila 2: misma fila universal de artista (Play + Nombre + tags + 👎/👍) */}
+            <View style={styles.artistIdentityRow}>
+              <ArtistPreviewButton artistName={artist.name} size="sm" />
+              <View style={styles.artistIdentityInfo}>
+                <Text style={styles.artistName} numberOfLines={2}>
+                  {artist.name}
+                </Text>
+                <Text
+                  style={
+                    artist.tags.length > 0 ? styles.tagsLine : styles.tagsEmpty
                   }
-                }}
+                  numberOfLines={1}
+                >
+                  {artist.tags.length > 0
+                    ? artist.tags.slice(0, 4).join(' · ')
+                    : 'Sin géneros etiquetados'}
+                </Text>
+              </View>
+              <ArtistQuickActions
+                status={artist.status}
+                onToggle={handleToggleMainArtistStatus}
+                variant="icons"
               />
-            )}
-
-            <View style={styles.metaCol}>
-              {artist.bio && (
-                <Pressable onPress={() => setBioExpanded((prev) => !prev)}>
-                  <Text
-                    style={styles.bio}
-                    numberOfLines={bioExpanded ? undefined : 2}
-                  >
-                    {artist.bio}
-                  </Text>
-                </Pressable>
-              )}
-
-              <Text
-                style={
-                  artist.tags.length > 0 ? styles.tagsLine : styles.tagsEmpty
-                }
-                numberOfLines={2}
-              >
-                {artist.tags.length > 0
-                  ? artist.tags.join(' · ')
-                  : 'Sin géneros etiquetados'}
-              </Text>
             </View>
 
-            {scoreExplanation && (
-              <Animated.View
-                style={{
-                  transform: [
-                    { scale: scoreBoxScale },
-                    { rotate: scoreBoxRotate },
-                  ],
-                }}
-              >
-                <Pressable
-                  onPress={() => setScoreModalVisible(true)}
-                  style={({ pressed }) => [
-                    styles.scoreBox,
-                    artistPhotoUrl && styles.scoreBoxTall,
-                    {
-                      borderColor: baseScoreColor,
-                      backgroundColor: scoreBoxTintBg,
-                    },
-                    pressed && styles.pressed,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    artist.status === 'muted'
-                      ? 'Artista silenciado. Ver desglose'
-                      : `${scoreExplanation.localBaseScore} puntos. Ver desglose`
-                  }
-                >
-                  {isHotArtist && (
-                    <FlickerFlame
-                      size={11}
-                      color={baseScoreColor}
-                      igniteKey={flameIgniteKey}
-                      style={styles.scoreBoxFlame}
-                    />
-                  )}
-                  <Text style={styles.scoreValue}>
-                    {artist.status === 'muted'
-                      ? 'OFF'
-                      : scoreExplanation.localBaseScore}
+            {/* Contexto opcional discreto: similares y bio si existen */}
+            {((artist.similarArtists && artist.similarArtists.length > 0) ||
+              artist.bio) && (
+              <View style={styles.artistContextBlock}>
+                {artist.similarArtists && artist.similarArtists.length > 0 && (
+                  <Text style={styles.similarLine} numberOfLines={1}>
+                    ≈ {artist.similarArtists.slice(0, 4).join(' · ')}
                   </Text>
-                  <View style={styles.scoreSubRow}>
-                    <Text style={styles.scoreLabel}>
-                      {artist.status === 'muted' ? 'info' : 'pts'}
+                )}
+                {artist.bio && (
+                  <Pressable onPress={() => setBioExpanded((prev) => !prev)}>
+                    <Text
+                      style={styles.bio}
+                      numberOfLines={bioExpanded ? undefined : 2}
+                    >
+                      {artist.bio}
                     </Text>
-                    <Ionicons
-                      name="information-circle-outline"
-                      size={11}
-                      color={COLORS.textMuted}
-                    />
-                  </View>
-                </Pressable>
-                <FloatingScoreChip
-                  triggerKey={scoreDeltaChip.key}
-                  label={scoreDeltaChip.label}
-                  color={scoreDeltaChip.color}
-                  tiltDeg={5}
-                  style={styles.scoreDeltaChip}
-                />
-              </Animated.View>
+                  </Pressable>
+                )}
+              </View>
             )}
-          </View>
 
-          {/* Fila 2: pill principal de preview + enlaces discretos a Spotify y YouTube */}
-          <View style={styles.listenLinksRow}>
-            <Pressable
-              onPress={() => {
-                void toggleArtistPreview(artist.name);
-              }}
-              style={({ pressed }) => [
-                styles.previewPrimaryPill,
-                isPreviewPlaying && styles.previewPrimaryPillPlaying,
-                isPreviewEmpty && styles.previewPrimaryPillEmpty,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{
-                busy: isPreviewLoading,
-                selected: isPreviewPlaying,
-              }}
-              accessibilityLabel={`${previewPillLabel} de ${artist.name}`}
-            >
-              {isPreviewLoading ? (
-                <ActivityIndicator size="small" color="#E2DAFF" />
-              ) : (
-                <Ionicons
-                  name={
-                    isPreviewPlaying
-                      ? 'pause'
-                      : isPreviewError
-                      ? 'refresh'
-                      : isPreviewEmpty
-                      ? 'volume-mute-outline'
-                      : 'play'
-                  }
-                  size={13}
-                  color={
-                    isPreviewPlaying
-                      ? '#FFFFFF'
-                      : isPreviewEmpty
-                      ? COLORS.textSubtle
-                      : '#E2DAFF'
-                  }
-                />
-              )}
-              <Text
-                style={[
-                  styles.previewPrimaryText,
-                  isPreviewPlaying && styles.previewPrimaryTextPlaying,
-                  isPreviewEmpty && styles.previewPrimaryTextEmpty,
-                ]}
-                numberOfLines={1}
-              >
-                {previewPillLabel}
-              </Text>
-            </Pressable>
-
-            <View style={styles.externalLinksGroup}>
+            {/* Fila 3: enlaces externos simétricos (+ Pts compacto a la derecha si no había foto) */}
+            <View style={styles.actionsRow}>
               <Pressable
                 onPress={() =>
                   void openExternalUrl(
@@ -1056,7 +1122,7 @@ export const ArtistDetailScreen: React.FC = () => {
                   )
                 }
                 style={({ pressed }) => [
-                  styles.ghostLinkPill,
+                  styles.externalActionBtn,
                   pressed && styles.pressed,
                 ]}
                 accessibilityRole="link"
@@ -1064,10 +1130,12 @@ export const ArtistDetailScreen: React.FC = () => {
               >
                 <Ionicons
                   name="musical-notes"
-                  size={13}
+                  size={14}
                   color={COLORS.spotify}
                 />
-                <Text style={styles.ghostLinkText}>Spotify</Text>
+                <Text style={styles.externalActionText} numberOfLines={1}>
+                  Spotify
+                </Text>
               </Pressable>
 
               <Pressable
@@ -1075,34 +1143,21 @@ export const ArtistDetailScreen: React.FC = () => {
                   void openExternalUrl(buildYouTubeLiveSearchUrl(artist.name))
                 }
                 style={({ pressed }) => [
-                  styles.ghostLinkPill,
+                  styles.externalActionBtn,
                   pressed && styles.pressed,
                 ]}
                 accessibilityRole="link"
                 accessibilityLabel={`Directos de ${artist.name} en YouTube`}
               >
-                <Ionicons
-                  name="logo-youtube"
-                  size={13}
-                  color="#FF5C5C"
-                />
-                <Text style={styles.ghostLinkText}>YouTube</Text>
+                <Ionicons name="logo-youtube" size={14} color="#FF5C5C" />
+                <Text style={styles.externalActionText} numberOfLines={1}>
+                  YouTube
+                </Text>
               </Pressable>
-            </View>
-          </View>
 
-          {/* Fila 3: valoración directa sin label redundante */}
-          <ArtistStatusBar
-            compact
-            status={artist.status}
-            onChange={(nextStatus) => {
-              if (isEphemeralArtist) {
-                rateTunerArtist(artist, nextStatus);
-              } else {
-                setArtistStatus(artist.id, nextStatus);
-              }
-            }}
-          />
+              {!artistPhotoUrl ? renderScoreButton(false) : null}
+            </View>
+          </IdolChargeSurface>
         </Animated.View>
 
         {/* Selector de 2 pestañas solo si hay conciertos pasados; si no, encabezado fino */}
@@ -1232,41 +1287,85 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     borderLeftWidth: 4,
-    padding: 12,
-    gap: 10,
+    padding: 10,
+    gap: 8,
   },
-  topRow: {
+  photoScoreRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
+    alignItems: 'stretch',
+    gap: 8,
   },
-  artistPhoto: {
-    width: 72,
-    height: 72,
+  heroBanner: {
+    flex: 1,
+    height: 92,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.surfaceElevated,
-    flexShrink: 0,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  metaCol: {
+  heroBannerBackdrop: {
+    position: 'absolute',
+    top: -12,
+    right: -12,
+    bottom: -12,
+    left: -12,
+  },
+  heroBannerScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(13, 15, 20, 0.42)',
+  },
+  heroPhotoSquare: {
+    width: 82,
+    height: 82,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  artistIdentityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  artistIdentityInfo: {
     flex: 1,
-    gap: 4,
+    minWidth: 0,
+    gap: 2,
+  },
+  artistName: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.text,
+    lineHeight: 20,
   },
   tagsLine: {
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '600',
     color: COLORS.textMuted,
-    lineHeight: 18,
   },
   tagsEmpty: {
-    fontSize: 12.5,
+    fontSize: 11.5,
     color: COLORS.textSubtle,
     fontStyle: 'italic',
   },
+  artistContextBlock: {
+    gap: 3,
+    paddingTop: 2,
+  },
+  similarLine: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#B8A8FF',
+  },
   bio: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: COLORS.textMuted,
-    lineHeight: 17,
+    lineHeight: 16.5,
   },
   scoreBox: {
     alignItems: 'center',
@@ -1276,12 +1375,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderWidth: 1.5,
-    minWidth: 54,
+    minWidth: 58,
     flexShrink: 0,
   },
   scoreBoxTall: {
-    height: 72,
-    minWidth: 58,
+    minWidth: 68,
+    height: 92,
+  },
+  scoreBoxInline: {
+    minWidth: 64,
+    height: 36,
+    flexDirection: 'row',
+    gap: 4,
+    paddingHorizontal: 9,
   },
   scoreBoxFlame: {
     marginBottom: 1,
@@ -1291,79 +1397,51 @@ const styles = StyleSheet.create({
     right: -4,
   },
   scoreValue: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '800',
     color: COLORS.text,
     fontVariant: ['tabular-nums'],
+  },
+  scoreValueTall: {
+    fontSize: 22,
+  },
+  scoreValueLong: {
+    fontSize: 13.5,
+  },
+  scoreValueTallLong: {
+    fontSize: 18,
   },
   scoreSubRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    marginTop: -2,
+    marginTop: -1,
   },
   scoreLabel: {
-    fontSize: 9.5,
+    fontSize: 10,
     color: COLORS.textSubtle,
     fontWeight: '600',
   },
-  listenLinksRow: {
+  actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: SPACING.xs,
   },
-  previewPrimaryPill: {
+  externalActionBtn: {
     flex: 1,
+    height: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 7.5,
-    paddingHorizontal: 11,
+    gap: 5,
+    paddingHorizontal: 10,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: COLORS.bg,
     borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.45)',
-  },
-  previewPrimaryPillPlaying: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
-  },
-  previewPrimaryPillEmpty: {
-    backgroundColor: COLORS.surfaceElevated,
     borderColor: COLORS.border,
   },
-  previewPrimaryText: {
+  externalActionText: {
     fontSize: 12.5,
-    fontWeight: '700',
-    color: '#E6DFFF',
-  },
-  previewPrimaryTextPlaying: {
-    color: '#FFFFFF',
-  },
-  previewPrimaryTextEmpty: {
-    color: COLORS.textSubtle,
-  },
-  externalLinksGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 0,
-  },
-  ghostLinkPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4.5,
-    paddingVertical: 7.5,
-    paddingHorizontal: 9,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  ghostLinkText: {
-    fontSize: 11.5,
     fontWeight: '600',
     color: COLORS.textMuted,
   },
@@ -1410,8 +1488,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   eventsListContent: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
+    paddingHorizontal: 14,
+    paddingTop: 12,
   },
   emptyBox: {
     backgroundColor: COLORS.surface,

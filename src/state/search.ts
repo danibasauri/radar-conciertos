@@ -2,6 +2,7 @@ import {
   DEFAULT_SCORING_WEIGHTS,
   getEventDateKeys,
   haversineDistanceKm,
+  isUnannouncedLineupEvent,
   normalizeTag,
   scoreEvent,
 } from '../scoring';
@@ -462,6 +463,8 @@ export function buildSearchIndex(
   const artistUpcomingCount = new Map<string, number>();
   const artistPastCount = new Map<string, number>();
   const artistNearestDist = new Map<string, { km: number; city: string }>();
+  const placeholderArtistIds = new Set<string>();
+  const realLineupArtistIds = new Set<string>();
   const venueUpcomingCount = new Map<string, number>();
   const venuePastCount = new Map<string, number>();
   const tagCounts = new Map<string, { label: string; count: number }>();
@@ -474,6 +477,7 @@ export function buildSearchIndex(
     if (!venue) continue;
 
     const past = isEventPast(event, todayKey);
+    const unannounced = isUnannouncedLineupEvent(event, artistsById);
     const distanceKm =
       venueDistances.get(venue.id) ?? haversineDistanceKm(homeLocation, venue);
 
@@ -497,6 +501,12 @@ export function buildSearchIndex(
       if (seenArtistInEvent.has(entry.artistId)) continue;
       seenArtistInEvent.add(entry.artistId);
 
+      if (unannounced) {
+        placeholderArtistIds.add(entry.artistId);
+        continue;
+      }
+
+      realLineupArtistIds.add(entry.artistId);
       const artist = artistsById[entry.artistId];
 
       if (needsTextBuild) {
@@ -602,6 +612,13 @@ export function buildSearchIndex(
 
   const indexedArtists: IndexedArtist[] = [];
   for (const artist of Object.values(artistsById)) {
+    if (
+      placeholderArtistIds.has(artist.id) &&
+      !realLineupArtistIds.has(artist.id) &&
+      artist.status === 'neutral'
+    ) {
+      continue;
+    }
     const upcoming = artistUpcomingCount.get(artist.id) ?? 0;
     const past = artistPastCount.get(artist.id) ?? 0;
     const nearest = artistNearestDist.get(artist.id);

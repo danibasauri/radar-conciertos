@@ -739,16 +739,22 @@ function preferCleanerArtistName(a?: string, b?: string): string | undefined {
 }
 
 function isFestivalTitlePlaceholderLineup(event: Event): boolean {
+  if (event.lineup.length === 0) return true;
   if (event.lineup.length !== 1) return false;
   const sole = event.lineup[0]?.artistName ?? '';
   if (!sole) return false;
+  const stripYear = (s: string) =>
+    s.replace(/\b20\d{2}\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const matchesTitle =
+    areArtistLabelsEquivalent(sole, event.title) ||
+    areArtistLabelsEquivalent(stripYear(sole), stripYear(event.title));
   if (event.kind === 'festival') {
-    return areArtistLabelsEquivalent(sole, event.title);
+    return matchesTitle;
   }
   return (
-    /\b(?:festival|festi|ciclo|homenaje|tributo|noche\s+de|fiesta|show|gala)\b/i.test(
+    /\b(?:festival|festi|ciclo|homenaje|tributo|noche\s+de|fiesta|show|gala|weekender)\b/i.test(
       event.title
-    ) && areArtistLabelsEquivalent(sole, event.title)
+    ) && matchesTitle
   );
 }
 

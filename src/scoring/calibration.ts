@@ -15,6 +15,7 @@ import {
   type CalibrationCandidatesOptions,
   type ScoringContext,
 } from './types';
+import { isUnannouncedLineupEvent } from './unannounced';
 
 interface ArtistUpcomingSummary {
   artist: Artist;
@@ -56,6 +57,7 @@ export function findCalibrationCandidates(
 
   for (const event of effectiveContext.allEvents) {
     if (event.hidden || event.intent === 'passed') continue;
+    if (isUnannouncedLineupEvent(event, effectiveContext.artistsById)) continue;
     if (fromDateKey) {
       const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
       if (endDateKey < fromDateKey) continue;

@@ -13,6 +13,7 @@ import {
   ArtistQuickActions,
   type ToggleableArtistStatus,
 } from '../../components/ArtistQuickActions';
+import { BalatroVoteCard } from '../../components/GamificationEffects';
 import { COLORS, RADIUS, SPACING } from '../../theme';
 import type { Artist } from '../../types';
 import { profileSharedStyles } from './profileSharedStyles';
@@ -76,7 +77,13 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
     ({ item: artist }: { item: Artist }) => {
       const isMuted = artist.status === 'muted';
       return (
-        <View style={[styles.artistCard, isMuted && styles.artistCardMuted]}>
+        <BalatroVoteCard
+          entityId={artist.id}
+          status={artist.status}
+          style={[styles.artistCard, isMuted && styles.artistCardMuted]}
+          borderRadius={RADIUS.md}
+          chargeIntensity="row"
+        >
           <ArtistPreviewButton artistName={artist.name} size="sm" />
 
           <Pressable
@@ -101,7 +108,7 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
             onToggle={(target) => onToggleArtistStatus(artist.id, target)}
             variant="icons"
           />
-        </View>
+        </BalatroVoteCard>
       );
     },
     [onOpenArtist, onToggleArtistStatus]
@@ -297,9 +304,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    gap: 7,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    gap: 10,
   },
   artistCard: {
     flexDirection: 'row',
@@ -309,8 +316,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
   },
   artistCardMuted: {
     opacity: 0.72,
@@ -318,15 +325,15 @@ const styles = StyleSheet.create({
   artistInfo: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
+    gap: 3,
   },
   artistName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.text,
   },
   artistTags: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: COLORS.textSubtle,
   },
 });

@@ -54,6 +54,12 @@ export {
 export { rankEvents, scoreEvent } from './eventScoring';
 
 export {
+  getUnannouncedEventTags,
+  isPlaceholderArtistName,
+  isUnannouncedLineupEvent,
+} from './unannounced';
+
+export {
   buildMonthlyHeatmap,
   filterDaySectionsByDistance,
   filterDaySectionsByEffort,

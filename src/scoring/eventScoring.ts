@@ -29,6 +29,10 @@ import {
   type ScoreEventOptions,
   type ScoringContext,
 } from './types';
+import {
+  getUnannouncedEventTags,
+  isUnannouncedLineupEvent,
+} from './unannounced';
 
 const MAX_LINEUP_TAIL_STEPS = 6;
 const LINEUP_TAIL_DECAY = 0.55;
@@ -96,6 +100,160 @@ export function scoreEvent(
     prepared.venueDistanceById
   );
   const tagProfile = prepared.tagProfile;
+  const targetDateKey = options?.forDay ?? event.startsAt.slice(0, 10);
+
+  // Unannounced lineup (e.g. future festival with empty or self-titled placeholder lineup):
+  // keep the event alive using its scene tags, recurring-festival history, and travel effort.
+  if (isUnannouncedLineupEvent(event, context.artistsById)) {
+    const sceneTags = getUnannouncedEventTags(event, context.artistsById);
+    const syntheticArtist: Artist = {
+      id: `__unannounced__:${event.id}`,
+      name: event.title,
+      status: 'neutral',
+      source: 'manual',
+      tags: sceneTags,
+    };
+    const ambientFactor = computeAmbientDistanceFactor(
+      distanceKm,
+      targetDateKey,
+      event,
+      weights
+    );
+    const tagAffinity = computeArtistTagAffinity(
+      syntheticArtist,
+      event,
+      tagProfile,
+      weights
+    );
+    const positiveTagPoints = Math.round(
+      tagAffinity.positiveTagPoints * ambientFactor
+    );
+    const negativeTagPoints = tagAffinity.negativeTagPoints;
+    const musicScore = positiveTagPoints + negativeTagPoints;
+
+    let attendedFestivalPoints = 0;
+    let attendedFestivalYears: number[] | undefined;
+    if (event.kind === 'festival') {
+      const seriesId = resolveFestivalSeriesId(event);
+      const attendedEntries = seriesId
+        ? prepared.attendedFestivalEntriesBySeries.get(seriesId)
+        : undefined;
+      if (attendedEntries && attendedEntries.length > 0) {
+        const otherYears = Array.from(
+          new Set(
+            attendedEntries
+              .filter((entry) => entry.eventId !== event.id)
+              .map((entry) => entry.year)
+          )
+        ).sort((a, b) => b - a);
+        if (otherYears.length > 0) {
+          const baseBonus = weights.attendedRecurringFestivalBonus ?? 26;
+          const capBonus = weights.attendedRecurringFestivalCap ?? 40;
+          attendedFestivalPoints = Math.min(
+            capBonus,
+            baseBonus + (otherYears.length - 1) * 10
+          );
+          attendedFestivalYears = otherYears;
+        }
+      }
+    }
+
+    const effortTierCacheKey = `${weights.effortTier0MaxKm ?? 28}:${weights.effortTier1MaxKm ?? 140}:${weights.effortTier2MaxKm ?? 650}`;
+    if (
+      !prepared.venueEffortTierById ||
+      prepared.venueEffortTierCacheKey !== effortTierCacheKey
+    ) {
+      prepared.venueEffortTierById = new Map();
+      prepared.venueEffortTierCacheKey = effortTierCacheKey;
+    }
+    let cachedEffortTier = prepared.venueEffortTierById.get(venue.id);
+    if (cachedEffortTier === undefined) {
+      cachedEffortTier = classifyTravelEffortTier(
+        distanceKm,
+        effectiveContext.homeLocation,
+        venue,
+        weights,
+        prepared.homeHubMatch
+      );
+      prepared.venueEffortTierById.set(venue.id, cachedEffortTier);
+    }
+    const effort = evaluateTravelEffort(
+      distanceKm,
+      effectiveContext.homeLocation,
+      venue,
+      targetDateKey,
+      event,
+      weights,
+      cachedEffortTier
+    );
+    const distancePenaltyPoints = effort.basePenaltyPoints;
+    const weekdayDistancePenaltyPoints = effort.weekdayPenaltyPoints;
+    const formatDelta =
+      event.kind === 'club' && weights.clubScoreDelta ? weights.clubScoreDelta : 0;
+
+    const total =
+      musicScore +
+      attendedFestivalPoints +
+      distancePenaltyPoints +
+      weekdayDistancePenaltyPoints +
+      formatDelta;
+
+    if (
+      !options?.includeDistantNoise &&
+      event.intent !== 'interested' &&
+      event.intent !== 'attended' &&
+      distanceKm >= weights.distantNoiseMinDistanceKm &&
+      total < weights.distantNoiseMinScore
+    ) {
+      return null;
+    }
+
+    const breakdown: ScoreBreakdown = {
+      musicScore,
+      explicitArtistPoints: 0,
+      positiveTagPoints,
+      negativeTagPoints,
+      intentBonusPoints: 0,
+      travelPassPenaltyPoints: 0,
+      attendedFestivalPoints:
+        attendedFestivalPoints > 0 ? attendedFestivalPoints : undefined,
+      attendedFestivalYears,
+      distancePenaltyPoints,
+      weekdayDistancePenaltyPoints,
+      formatDelta: formatDelta !== 0 ? formatDelta : undefined,
+      travelEffortTier: effort.tier,
+      travelEffortLabel: effort.label,
+      ambientDistanceFactor:
+        ambientFactor < 1 ? Math.round(ambientFactor * 100) / 100 : undefined,
+      distanceKm,
+      matchedTags:
+        tagAffinity.matchedTags.length > 0 ? tagAffinity.matchedTags : undefined,
+      penalizedTags:
+        tagAffinity.penalizedTags.length > 0
+          ? tagAffinity.penalizedTags
+          : undefined,
+      artistContributions: [],
+      total,
+    };
+
+    return {
+      event,
+      venue,
+      primaryArtist: syntheticArtist,
+      lineupArtists: [],
+      lineupUnannounced: true,
+      idolArtists: undefined,
+      loveArtists: [],
+      likeArtists: [],
+      suggestedArtists: [],
+      otherArtists: [],
+      score: total,
+      distanceKm,
+      travelEffortTier: effort.tier,
+      breakdown,
+    };
+  }
+
   const activeEntries = resolveLineupEntriesForDay(event, options?.forDay);
 
   const uniqueArtists: Artist[] = [];
@@ -232,7 +390,6 @@ export function scoreEvent(
     };
   });
 
-  const targetDateKey = options?.forDay ?? event.startsAt.slice(0, 10);
   const ambientFactor = computeAmbientDistanceFactor(
     distanceKm,
     targetDateKey,

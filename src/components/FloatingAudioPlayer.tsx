@@ -41,6 +41,7 @@ import {
   type ToggleableArtistStatus,
 } from './ArtistQuickActions';
 import { BottomEdgeScrim } from './BottomEdgeScrim';
+import { IdolChargeSurface } from './IdolChargeContext';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const RADAR_FLOATING_DOCK_HEIGHT = 60;
@@ -224,12 +225,14 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
         pointerEvents="box-none"
         style={[containerStyle, animatedTransform]}
       >
-      <View
+      <IdolChargeSurface
         style={[
           styles.island,
           status === 'error' && styles.islandError,
           status === 'empty' && styles.islandMuted,
         ]}
+        borderRadius={RADIUS.lg}
+        intensity="row"
       >
         {/* Top GPU-animated 30s progress hairline */}
         {showProgressBar && (
@@ -470,7 +473,7 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
             </View>
           </View>
         ) : null}
-      </View>
+      </IdolChargeSurface>
     </Animated.View>
     </>
   );

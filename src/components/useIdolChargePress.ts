@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform } from 'react-native';
 import type { ArtistStatus } from '../types';
 import { triggerInteractionFeedback } from '../utils/feedback';
+import { useIdolChargeHost } from './IdolChargeContext';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const CHARGE_DEADZONE_MS = 140;
@@ -11,13 +12,18 @@ const TOTAL_HOLD_MS = CHARGE_DEADZONE_MS + CHARGE_RAMP_MS; // ~1.0s
 /**
  * Tactile hold-to-inflate interaction for upgrading an artist to ⭐ `idol`:
  * - Normal taps (< 140ms) never start charging or flicker.
- * - Holding for ~1s smoothly inflates the button with golden charge fill,
- *   subtle increasing wobble, and 2 soft haptic ticks before bursting into `idol`.
+ * - Holding for ~1s delegates the full-width golden sweep + inflate/wobble to
+ *   the nearest `IdolChargeSurface` (so it stays visible outside the user's thumb),
+ *   falling back to animating the button itself when rendered standalone.
  */
 export function useIdolChargePress(
   status: ArtistStatus,
   onActivateIdol: () => void
 ) {
+  const chargeHost = useIdolChargeHost();
+  const chargeHostRef = useRef(chargeHost);
+  chargeHostRef.current = chargeHost;
+
   const chargeScale = useRef(new Animated.Value(1)).current;
   const chargeProgress = useRef(new Animated.Value(0)).current;
   const chargeWobble = useRef(new Animated.Value(0)).current;
@@ -65,11 +71,15 @@ export function useIdolChargePress(
 
   const resetVisuals = useCallback(
     (springBack = true) => {
+      setIsCharging(false);
+      if (chargeHostRef.current) {
+        chargeHostRef.current.cancelCharge();
+        return;
+      }
       chargeScale.stopAnimation();
       chargeProgress.stopAnimation();
       chargeWobble.stopAnimation();
       chargeWobble.setValue(0);
-      setIsCharging(false);
       if (springBack) {
         Animated.parallel([
           Animated.spring(chargeScale, {
@@ -95,6 +105,9 @@ export function useIdolChargePress(
   useEffect(() => {
     return () => {
       clearTimers();
+      if (chargeStartedRef.current) {
+        chargeHostRef.current?.cancelCharge();
+      }
     };
   }, [clearTimers]);
 
@@ -109,6 +122,11 @@ export function useIdolChargePress(
       deadzoneTimerRef.current = null;
       chargeStartedRef.current = true;
       setIsCharging(true);
+
+      if (chargeHostRef.current) {
+        chargeHostRef.current.startCharge(CHARGE_RAMP_MS);
+        return;
+      }
 
       Animated.parallel([
         Animated.timing(chargeScale, {
@@ -162,11 +180,15 @@ export function useIdolChargePress(
       longPressCompletedRef.current = true;
       chargeStartedRef.current = false;
       setIsCharging(false);
-      chargeWobble.stopAnimation();
-      chargeWobble.setValue(0);
       onActivateIdolRef.current();
 
-      // Celebratory inflate pop!
+      if (chargeHostRef.current) {
+        chargeHostRef.current.completeCharge();
+        return;
+      }
+
+      chargeWobble.stopAnimation();
+      chargeWobble.setValue(0);
       chargeScale.stopAnimation();
       Animated.sequence([
         Animated.timing(chargeScale, {
@@ -222,6 +244,7 @@ export function useIdolChargePress(
 
   return {
     isCharging,
+    hasChargeHost: Boolean(chargeHost),
     chargeScale,
     chargeProgress,
     chargeRotate,

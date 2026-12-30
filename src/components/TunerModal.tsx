@@ -52,6 +52,7 @@ import {
 import { getTodayDateKey } from '../utils/format';
 import { useTodayDateKey } from '../utils/useTodayDateKey';
 import type { ToggleableArtistStatus } from './ArtistQuickActions';
+import { FloatingReactionOverlay } from './FloatingReactionOverlay';
 import { MilestoneToast } from './MilestoneToast';
 import type { ExpandedArtistContext } from './tuner/ArtistEventsContext';
 import { FestivalOnboardingFlow } from './tuner/FestivalOnboardingFlow';
@@ -314,7 +315,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
       likedFestivalIds: exploredLikedFestivalIds,
       artistsById: store.getCatalogSnapshot().artistsById,
       allFestivals: onboardingFestivals,
-      limit: 4,
+      limit: 8,
     });
   }, [
     phase,
@@ -1142,8 +1143,6 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
         setOnboardingStage('rate_opposite');
       } else if (onboardingStage === 'final_noise') {
         setOnboardingStage('final_affinity');
-      } else if (onboardingStage === 'pick_idols') {
-        setOnboardingStage('final_noise');
       }
       return;
     }
@@ -1165,9 +1164,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
       ? 4
       : onboardingStage === 'final_affinity'
       ? 5
-      : onboardingStage === 'final_noise'
-      ? 6
-      : 7;
+      : 6;
 
   const activeFeed =
     mode && mode !== 'festivals' ? feedsByMode[mode] : createInitialModeFeed();
@@ -1175,6 +1172,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
   return (
     <SafeAreaView style={styles.safeArea}>
       <MilestoneToast insideModal />
+      <FloatingReactionOverlay insideModal />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -1185,7 +1183,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
             <View style={styles.onboardingHeaderLeft}>
               <View style={styles.stepPill}>
                 <Text style={styles.stepPillText}>
-                  Paso {onboardingProgressStep}/7
+                  Paso {onboardingProgressStep}/6
                 </Text>
               </View>
               <Text style={styles.onboardingTitle} numberOfLines={1}>

@@ -50,6 +50,7 @@ export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
 
   const {
     isCharging,
+    hasChargeHost,
     chargeScale,
     chargeProgress,
     chargeRotate,
@@ -153,7 +154,9 @@ export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
       <Animated.View
         style={[
           isLabeled && styles.labeledWrap,
-          { transform: [{ scale: chargeScale }, { rotate: chargeRotate }] },
+          !hasChargeHost && {
+            transform: [{ scale: chargeScale }, { rotate: chargeRotate }],
+          },
         ]}
       >
         <Pressable
@@ -177,6 +180,7 @@ export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
               borderColor: positiveColor,
             },
             isCharging && {
+              backgroundColor: COLORS.idolSoft,
               borderColor: COLORS.idol,
             },
             pressed && !isCharging && styles.pressed,
@@ -193,20 +197,22 @@ export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
               : 'Me gusta. Mantén pulsado para marcar como Ídolo'
           }
         >
-          <View pointerEvents="none" style={styles.chargeFillClip}>
-            <Animated.View
-              style={[
-                styles.chargeFillOverlay,
-                {
-                  opacity: chargeProgress.interpolate({
-                    inputRange: [0, 0.05, 1],
-                    outputRange: [0, 0.28, 0.52],
-                  }),
-                  transform: [{ scaleX: chargeProgress }],
-                },
-              ]}
-            />
-          </View>
+          {!hasChargeHost && (
+            <View pointerEvents="none" style={styles.chargeFillClip}>
+              <Animated.View
+                style={[
+                  styles.chargeFillOverlay,
+                  {
+                    opacity: chargeProgress.interpolate({
+                      inputRange: [0, 0.05, 1],
+                      outputRange: [0, 0.28, 0.52],
+                    }),
+                    transform: [{ scaleX: chargeProgress }],
+                  },
+                ]}
+              />
+            </View>
+          )}
           <View style={styles.positiveInner}>
             <PopScale active={isPositive} triggerKey={popTriggerKey}>
               <Ionicons
@@ -280,8 +286,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconBtn: {
-    width: 34,
-    height: 30,
+    width: 35,
+    height: 32,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -290,8 +296,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBtnPositive: {
-    width: 42,
-    height: 30,
+    width: 43,
+    height: 32,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.border,

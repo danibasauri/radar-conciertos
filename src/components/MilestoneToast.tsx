@@ -73,19 +73,25 @@ export const MilestoneToast: React.FC<MilestoneToastProps> = ({
 
   const isLarge = banner.size === 'large';
   const accentColor =
-    banner.tone === 'love'
+    banner.tone === 'idol'
+      ? COLORS.idol
+      : banner.tone === 'love'
       ? COLORS.love
       : banner.tone === 'going'
       ? COLORS.going
       : COLORS.accent;
   const softAccentBg =
-    banner.tone === 'love'
+    banner.tone === 'idol'
+      ? COLORS.idolSoft
+      : banner.tone === 'love'
       ? COLORS.loveSoft
       : banner.tone === 'going'
       ? COLORS.goingSoft
       : COLORS.accentSoft;
   const iconName: keyof typeof Ionicons.glyphMap =
-    banner.tone === 'love'
+    banner.tone === 'idol'
+      ? 'star'
+      : banner.tone === 'love'
       ? 'sparkles'
       : banner.tone === 'going'
       ? 'checkmark-circle'

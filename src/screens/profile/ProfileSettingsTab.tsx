@@ -33,8 +33,8 @@ import {
 import { profileSharedStyles } from './profileSharedStyles';
 
 const MOBILITY_OPTIONS: Array<{ id: MobilityPreference; label: string }> = [
-  { id: 'local_only', label: 'Mi ciudad' },
-  { id: 'regional', label: '~1h / Euskadi' },
+  { id: 'local_only', label: 'Solo mi zona' },
+  { id: 'regional', label: 'Escapadas' },
   { id: 'traveler', label: 'Viajero' },
 ];
 
@@ -268,7 +268,7 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
         <View style={styles.settingsCard}>
           <PreferenceSelectorGroup
             label="Movilidad / viajes"
-            hint="Ajusta cuánto penaliza la distancia en tu ranking"
+            hint="Ajusta cuánto penaliza el esfuerzo de viaje en el ranking (independiente del filtro de anillos)"
             options={MOBILITY_OPTIONS}
             value={radarPreferences.mobility}
             onChange={(mobility) => onChangeRadarPreferences({ mobility })}

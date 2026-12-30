@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -37,7 +37,6 @@ import {
   type ExpandedArtistContext,
 } from './ArtistEventsContext';
 import {
-  CompactArtistRow,
   FestivalArtistList,
   FestivalGrid,
 } from './FestivalArtistList';
@@ -90,10 +89,10 @@ export interface FestivalOnboardingFlowProps {
 }
 
 /**
- * Progressive 1-line voting legend:
- * - `positive` (Step 2): teaches ONLY 1× Like / 2× Love so beginners aren't overwhelmed
+ * Progressive voting legend:
+ * - `positive` (Step 2): teaches 1× Like / 2× Love / Mantén = ⭐ Ídolo
  * - `negative` (Step 4): teaches ONLY 👎 Dislike
- * - `full` (Steps 5 & 6): compact reminder of both
+ * - `full` (Steps 5 & 6): compact reminder of all actions
  */
 const VotingLegendBar: React.FC<{ variant: 'positive' | 'negative' | 'full' }> =
   ({ variant }) => {
@@ -102,22 +101,32 @@ const VotingLegendBar: React.FC<{ variant: 'positive' | 'negative' | 'full' }> =
         <View style={styles.legendBar}>
           <View style={styles.legendMainRow}>
             <View style={styles.legendItem}>
-              <Ionicons name="thumbs-up" size={15} color={COLORS.like} />
+              <Ionicons name="thumbs-up" size={14} color={COLORS.like} />
               <Text style={styles.legendText}>
                 <Text style={[styles.legendStrong, { color: COLORS.like }]}>
                   1×
                 </Text>{' '}
-                = Like
+                Like
               </Text>
             </View>
             <Text style={styles.legendDot}>·</Text>
             <View style={styles.legendItem}>
-              <Ionicons name="thumbs-up" size={15} color={COLORS.love} />
+              <Ionicons name="heart" size={14} color={COLORS.love} />
               <Text style={styles.legendText}>
                 <Text style={[styles.legendStrong, { color: COLORS.love }]}>
                   2×
                 </Text>{' '}
-                = ❤️ Love
+                Love
+              </Text>
+            </View>
+            <Text style={styles.legendDot}>·</Text>
+            <View style={styles.legendItem}>
+              <Ionicons name="star" size={14} color={COLORS.idol} />
+              <Text style={styles.legendText}>
+                <Text style={[styles.legendStrong, { color: COLORS.idol }]}>
+                  Mantén
+                </Text>{' '}
+                Ídolo
               </Text>
             </View>
           </View>
@@ -154,8 +163,8 @@ const VotingLegendBar: React.FC<{ variant: 'positive' | 'negative' | 'full' }> =
       <View style={styles.legendBar}>
         <View style={styles.legendMainRow}>
           <View style={styles.legendItem}>
-            <Ionicons name="thumbs-up" size={14} color={COLORS.like} />
-            <Text style={styles.legendText}>
+            <Ionicons name="thumbs-up" size={13.5} color={COLORS.like} />
+            <Text style={styles.legendTextCompact}>
               <Text style={[styles.legendStrong, { color: COLORS.like }]}>
                 1×
               </Text>{' '}
@@ -164,8 +173,8 @@ const VotingLegendBar: React.FC<{ variant: 'positive' | 'negative' | 'full' }> =
           </View>
           <Text style={styles.legendDot}>·</Text>
           <View style={styles.legendItem}>
-            <Ionicons name="heart" size={14} color={COLORS.love} />
-            <Text style={styles.legendText}>
+            <Ionicons name="heart" size={13.5} color={COLORS.love} />
+            <Text style={styles.legendTextCompact}>
               <Text style={[styles.legendStrong, { color: COLORS.love }]}>
                 2×
               </Text>{' '}
@@ -174,12 +183,21 @@ const VotingLegendBar: React.FC<{ variant: 'positive' | 'negative' | 'full' }> =
           </View>
           <Text style={styles.legendDot}>·</Text>
           <View style={styles.legendItem}>
-            <Ionicons name="thumbs-down" size={14} color={COLORS.muted} />
-            <Text style={styles.legendText}>
+            <Ionicons name="star" size={13.5} color={COLORS.idol} />
+            <Text style={styles.legendTextCompact}>
+              <Text style={[styles.legendStrong, { color: COLORS.idol }]}>
+                Mantén
+              </Text>{' '}
+              Ídolo
+            </Text>
+          </View>
+          <Text style={styles.legendDot}>·</Text>
+          <View style={styles.legendItem}>
+            <Ionicons name="thumbs-down" size={13.5} color={COLORS.muted} />
+            <Text style={styles.legendTextCompact}>
               <Text style={[styles.legendStrong, { color: COLORS.muted }]}>
                 No
-              </Text>{' '}
-              me va
+              </Text>
             </Text>
           </View>
         </View>
@@ -517,14 +535,6 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
     };
   }, [showPlayOverlay, pulseAnim]);
 
-  const oppositeFestivals = useMemo(() => {
-    const likedSet = new Set(selectedLikedFestivalIds);
-    const suggestedSet = new Set(oppositeSuggestions.map((s) => s.festival.id));
-    return festivals.filter(
-      (f) => !likedSet.has(f.id) && !suggestedSet.has(f.id)
-    );
-  }, [festivals, selectedLikedFestivalIds, oppositeSuggestions]);
-
   const legendVariant: 'positive' | 'negative' | 'full' | null =
     onboardingStage === 'rate_liked'
       ? 'positive'
@@ -619,46 +629,11 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
     outputRange: [0.95, 0.35],
   });
 
-  // Snapshot of the user's loved/liked artists when entering Step 7 (`pick_idols`)
-  // so holding to inflate an artist into ⭐ Ídolo never causes rows to jump mid-interaction.
-  const [idolCandidateIds, setIdolCandidateIds] = useState<string[]>([]);
-  useEffect(() => {
-    if (onboardingStage !== 'pick_idols') return;
-    const all = Object.values(artistsById);
-    const idolsAndLoves = all
-      .filter((a) => a.status === 'idol' || a.status === 'love')
-      .sort((a, b) => {
-        if (a.status !== b.status) return a.status === 'idol' ? -1 : 1;
-        return a.name.localeCompare(b.name);
-      });
-    const extras =
-      idolsAndLoves.length < 4
-        ? all
-            .filter((a) => a.status === 'like')
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .slice(0, 8 - idolsAndLoves.length)
-        : [];
-    setIdolCandidateIds([...idolsAndLoves, ...extras].slice(0, 24).map((a) => a.id));
-  }, [onboardingStage]);
-
-  const idolCandidates = useMemo(
-    () =>
-      idolCandidateIds
-        .map((id) => artistsById[id])
-        .filter((a): a is Artist => Boolean(a)),
-    [idolCandidateIds, artistsById]
-  );
-
-  const selectedIdolCount = useMemo(
-    () => idolCandidates.filter((a) => a.status === 'idol').length,
-    [idolCandidates]
-  );
-
   return (
     <View ref={rootRef} collapsable={false} style={styles.root}>
-      {/* Barra de progreso de 7 pasos */}
+      {/* Barra de progreso de 6 pasos */}
       <View style={styles.progressRow}>
-        {[1, 2, 3, 4, 5, 6, 7].map((stepNum) => (
+        {[1, 2, 3, 4, 5, 6].map((stepNum) => (
           <View
             key={stepNum}
             style={[
@@ -783,7 +758,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
             ListEmptyComponent={
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyCardText}>
-                  No hemos detectado más ruido claro. ¡Pulsa Siguiente para elegir tus ⭐ Ídolos!
+                  No hemos detectado más ruido claro. ¡Pulsa Listo para abrir tu Radar!
                 </Text>
               </View>
             }
@@ -801,7 +776,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
               ) : finalNoiseItems.length > 0 ? (
                 <View style={styles.infiniteFooterRow}>
                   <Text style={styles.infiniteFooterText}>
-                    Has llegado al final · Pulsa Siguiente para elegir tus ⭐ Ídolos
+                    Has llegado al final · Pulsa Listo cuando quieras
                   </Text>
                 </View>
               ) : undefined
@@ -850,9 +825,6 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
 
               {oppositeSuggestions.length > 0 && (
                 <View style={styles.oppositeSection}>
-                  <Text style={tunerSharedStyles.subSectionLabel}>
-                    Sugeridos por contraste
-                  </Text>
                   {oppositeSuggestions.map((item) => {
                     const selected = selectedOppositeFestivalIds.includes(
                       item.festival.id
@@ -891,75 +863,6 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                     );
                   })}
                 </View>
-              )}
-
-              {oppositeFestivals.length > 0 && (
-                <>
-                  <Text style={tunerSharedStyles.subSectionLabel}>
-                    Otros festivales
-                  </Text>
-                  <FestivalGrid
-                    festivals={oppositeFestivals}
-                    exploredIds={selectedOppositeFestivalIds}
-                    onSelectFestival={onToggleOppositeFestival}
-                    tone="opposite"
-                  />
-                </>
-              )}
-            </>
-          )}
-
-          {onboardingStage === 'pick_idols' && (
-            <>
-              <Text style={styles.stepTitle}>
-                ¿Por alguno cruzarías Europa?
-              </Text>
-              <Text style={styles.multiHint}>
-                Opcional · Resérvalo para ese puñado de artistas de tu vida
-              </Text>
-
-              <View style={styles.idolGestureCard}>
-                <View style={styles.idolGestureBadge}>
-                  <Ionicons name="star" size={14} color={COLORS.idol} />
-                  <Text style={styles.idolGestureBadgeText}>
-                    NUEVO GESTO · ÍDOLO (+215 PTS)
-                  </Text>
-                </View>
-                <Text style={styles.idolGestureDesc}>
-                  <Text style={styles.idolGestureBold}>
-                    Mantén pulsado 1 segundo
-                  </Text>{' '}
-                  el botón ❤️ de tus favoritos hasta que se infle y se vuelva{' '}
-                  <Text style={[styles.idolGestureBold, { color: COLORS.idol }]}>
-                    ⭐ Ídolo
-                  </Text>
-                  . Así destacarán incluso cuando toquen solos en Europa.
-                </Text>
-              </View>
-
-              {idolCandidates.length > 0 ? (
-                <View style={tunerSharedStyles.compactList}>
-                  {idolCandidates.map((artist) => (
-                    <CompactArtistRow
-                      key={artist.id}
-                      artist={artist}
-                      metaLine={
-                        artist.tags.length > 0
-                          ? artist.tags.slice(0, 3).join(' · ')
-                          : 'Mantén pulsado ❤️ para subir a Ídolo'
-                      }
-                      artistsById={artistsById}
-                      artistIdByNormName={artistIdByNormName}
-                      onToggleArtist={onToggleArtist}
-                    />
-                  ))}
-                </View>
-              ) : (
-                <Text style={tunerSharedStyles.sectionDesc}>
-                  Cuando marques artistas con ❤️ Me flipa, podrás mantener
-                  pulsado el botón en cualquier momento para convertirlos en ⭐
-                  Ídolo.
-                </Text>
               )}
             </>
           )}
@@ -1125,48 +1028,14 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
 
           {onboardingStage === 'final_noise' && (
             <Pressable
-              onPress={() => {
-                onSetStage('pick_idols');
-                scrollToTop();
-              }}
+              onPress={onFinish}
               style={tunerSharedStyles.primaryBtn}
             >
-              <Ionicons name="star" size={16} color={COLORS.idol} />
+              <Ionicons name="checkmark-circle" size={17} color="#FFFFFF" />
               <Text style={tunerSharedStyles.primaryBtnText}>
-                Último paso: tus Ídolos →
+                ¡Listo! Abrir mi Radar
               </Text>
             </Pressable>
-          )}
-
-          {onboardingStage === 'pick_idols' && (
-            <>
-              <Pressable
-                onPress={() => {
-                  onSetStage('final_noise');
-                  scrollToTop();
-                }}
-                style={tunerSharedStyles.secondaryBtn}
-                accessibilityLabel="Volver a descartes"
-              >
-                <Ionicons
-                  name="chevron-back"
-                  size={15}
-                  color={COLORS.textMuted}
-                />
-                <Text style={tunerSharedStyles.secondaryBtnText}>Atrás</Text>
-              </Pressable>
-              <Pressable
-                onPress={onFinish}
-                style={tunerSharedStyles.primaryBtn}
-              >
-                <Ionicons name="checkmark-circle" size={17} color="#FFFFFF" />
-                <Text style={tunerSharedStyles.primaryBtnText}>
-                  {selectedIdolCount > 0
-                    ? `¡Listo! Abrir mi Radar (${selectedIdolCount} ⭐)`
-                    : '¡Listo! Abrir mi Radar'}
-                </Text>
-              </Pressable>
-            </>
           )}
         </View>
       </View>
@@ -1319,7 +1188,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    flexWrap: 'wrap',
+    gap: 7,
   },
   legendNeutralHint: {
     fontSize: 11,
@@ -1333,10 +1203,15 @@ const styles = StyleSheet.create({
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   legendText: {
-    fontSize: 13.5,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.text,
+  },
+  legendTextCompact: {
+    fontSize: 11.5,
     fontWeight: '600',
     color: COLORS.text,
   },
@@ -1540,10 +1415,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    marginBottom: 9,
-    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    marginBottom: 11,
+    gap: 9,
   },
   finalCardNegative: {
     borderColor: 'rgba(224, 108, 117, 0.3)',
@@ -1555,36 +1430,6 @@ const styles = StyleSheet.create({
   finalCardLove: {
     borderColor: 'rgba(255, 77, 121, 0.55)',
     backgroundColor: 'rgba(255, 77, 121, 0.07)',
-  },
-  idolGestureCard: {
-    backgroundColor: 'rgba(255, 184, 48, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 184, 48, 0.38)',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    gap: 6,
-    marginBottom: SPACING.md,
-  },
-  idolGestureBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  idolGestureBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: COLORS.idol,
-    letterSpacing: 0.45,
-  },
-  idolGestureDesc: {
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-    lineHeight: 18,
-  },
-  idolGestureBold: {
-    color: COLORS.text,
-    fontWeight: '700',
   },
   finalCardLike: {
     borderColor: 'rgba(94, 211, 146, 0.45)',
