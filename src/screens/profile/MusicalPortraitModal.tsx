@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -27,6 +28,8 @@ export const MusicalPortraitModal: React.FC<MusicalPortraitModalProps> = ({
   bottomInset,
   onClose,
 }) => {
+  if (!visible) return null;
+
   return (
     <Modal
       visible={visible}
@@ -38,7 +41,8 @@ export const MusicalPortraitModal: React.FC<MusicalPortraitModalProps> = ({
         style={[
           styles.portraitModalRoot,
           {
-            paddingTop: Math.max(topInset, SPACING.md),
+            paddingTop:
+              Platform.OS === 'ios' ? SPACING.md : Math.max(topInset, SPACING.md),
             paddingBottom: Math.max(bottomInset, SPACING.lg),
           },
         ]}

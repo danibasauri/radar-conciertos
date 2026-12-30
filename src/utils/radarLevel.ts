@@ -34,6 +34,7 @@ export interface RadarLevelInfo {
   /** Cohesive multi-sentence profile description assembled from all unlocked traits */
   fullDescription: string;
   stats: {
+    idolCount: number;
     loveCount: number;
     likeCount: number;
     mutedCount: number;
@@ -197,6 +198,7 @@ export function computeRadarLevel(input: {
     }
   }
 
+  const idolCount = loveArtists.filter((a) => a.status === 'idol').length;
   const loveCount = loveArtists.length;
   const likeCount = likeArtists.length;
   const mutedCount = mutedArtists.length;
@@ -280,9 +282,11 @@ export function computeRadarLevel(input: {
     new Set([...explicitDisliked, ...organicDisliked])
   ).slice(0, 3);
 
-  // Two contrasting positive poles (e.g. electronic vs guitars) + anchor artists
+  // Two contrasting positive poles (e.g. electronic vs guitars) + anchor artists (idols prioritized first)
   const poleAnchors = [...loveArtists, ...likeArtists];
   const sortedAnchorsByGraph = [...loveArtists].sort((a, b) => {
+    const idolDiff = (b.status === 'idol' ? 1 : 0) - (a.status === 'idol' ? 1 : 0);
+    if (idolDiff !== 0) return idolDiff;
     const simDiff = (b.similarArtists?.length ?? 0) - (a.similarArtists?.length ?? 0);
     if (simDiff !== 0) return simDiff;
     return a.name.localeCompare(b.name);
@@ -588,7 +592,10 @@ export function computeRadarLevel(input: {
         { left: Math.max(0, 600 - ratedArtists), label: 'valoraciones' },
         { left: Math.max(0, 70 - loveCount), label: 'imprescindibles ❤️' },
       ]),
-      summary: `Retrato musical maestro completado: ${loveCount} imprescindibles, ${likeCount} favoritos y ${mutedCount} filtros trazan tu identidad de directo al milímetro.`,
+      summary:
+        idolCount > 0
+          ? `Retrato musical maestro completado: ${idolCount} ídolos, ${loveCount - idolCount} imprescindibles, ${likeCount} favoritos y ${mutedCount} filtros trazan tu identidad de directo al milímetro.`
+          : `Retrato musical maestro completado: ${loveCount} imprescindibles, ${likeCount} favoritos y ${mutedCount} filtros trazan tu identidad de directo al milímetro.`,
     },
   ];
 
@@ -637,6 +644,7 @@ export function computeRadarLevel(input: {
     unlockedCount: unlockedTraits.length,
     fullDescription,
     stats: {
+      idolCount,
       loveCount,
       likeCount,
       mutedCount,

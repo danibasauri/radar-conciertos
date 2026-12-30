@@ -77,14 +77,22 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 /**
- * 4 concentric rings (outermost = >120km, 3rd = 60-120km, 2nd = 20-60km, center dot = <=20km).
- * Clean 3px dark gap between each ring so every thermal band reads clearly at a glance.
+ * 4 concentric rings mapped to travel-effort bands:
+ * center dot = Tier 0 (local/metro ~<=28 km), 2nd = Tier 1 (~<=140 km),
+ * 3rd = Tier 2 (~<=650 km), outermost = Tier 3–4 (Europe / flights).
  */
 const RING_SPECS = [
   { index: 3, size: 42, borderWidth: 2.5, isDot: false },
   { index: 2, size: 31, borderWidth: 2.5, isDot: false },
   { index: 1, size: 20, borderWidth: 2.5, isDot: false },
   { index: 0, size: 9, borderWidth: 0, isDot: true },
+] as const;
+
+const MINI_RING_SPECS = [
+  { index: 3, size: 26, borderWidth: 1.75, isDot: false },
+  { index: 2, size: 19, borderWidth: 1.75, isDot: false },
+  { index: 1, size: 12, borderWidth: 1.75, isDot: false },
+  { index: 0, size: 5, borderWidth: 0, isDot: true },
 ] as const;
 
 interface DistanceRadarButtonProps {
@@ -237,7 +245,18 @@ export const DistanceRadarPopover: React.FC<DistanceRadarPopoverProps> = ({
             {DISTANCE_RING_OPTIONS.map((opt, idx) => {
               const meta = rings[idx];
               const isSelected = maxEffortTier === opt.maxEffortTier;
-              const pillColor = meta?.hasEvents ? meta.color : null;
+              // Cumulative plans included when selecting this scope (0..idx)
+              let cumulativeCount = 0;
+              let activeRingColor: string | null = null;
+              for (let r = 0; r <= idx; r += 1) {
+                const band = rings[r];
+                if (band?.hasEvents) {
+                  cumulativeCount += band.count;
+                  if (band.color) activeRingColor = band.color;
+                }
+              }
+              const bandCount = meta?.count ?? 0;
+              const pillColor = meta?.hasEvents ? meta.color : activeRingColor;
 
               return (
                 <Pressable
@@ -261,32 +280,53 @@ export const DistanceRadarPopover: React.FC<DistanceRadarPopoverProps> = ({
                   accessibilityState={{ selected: isSelected }}
                   accessibilityLabel={opt.accessibilityLabel}
                 >
-                  {/* Visual indicator matching the ring position (center dot -> outer ring) */}
+                  {/* Mini 4-ring radar preview matching the dock icon: rings 0..idx lit, outer rings dimmed */}
                   <View style={styles.optionRingPreview}>
-                    {idx === 0 ? (
-                      <View
-                        style={[
-                          styles.previewDot,
-                          {
-                            backgroundColor:
-                              pillColor ?? 'rgba(255, 255, 255, 0.2)',
-                          },
-                        ]}
-                      />
-                    ) : (
-                      <View
-                        style={[
-                          styles.previewRing,
-                          {
-                            width: 12 + idx * 3,
-                            height: 12 + idx * 3,
-                            borderRadius: (12 + idx * 3) / 2,
-                            borderColor:
-                              pillColor ?? 'rgba(255, 255, 255, 0.2)',
-                          },
-                        ]}
-                      />
-                    )}
+                    {MINI_RING_SPECS.map((spec) => {
+                      const ringMeta = rings[spec.index];
+                      const included = spec.index <= idx;
+                      const ringColor =
+                        included && ringMeta?.hasEvents && ringMeta.color
+                          ? ringMeta.color
+                          : null;
+
+                      if (spec.isDot) {
+                        return (
+                          <View
+                            key={spec.index}
+                            style={[
+                              styles.centerDot,
+                              {
+                                width: spec.size,
+                                height: spec.size,
+                                borderRadius: spec.size / 2,
+                                backgroundColor: included
+                                  ? ringColor ?? 'rgba(255, 255, 255, 0.36)'
+                                  : 'rgba(255, 255, 255, 0.1)',
+                              },
+                            ]}
+                          />
+                        );
+                      }
+
+                      return (
+                        <View
+                          key={spec.index}
+                          style={[
+                            styles.ring,
+                            {
+                              width: spec.size,
+                              height: spec.size,
+                              borderRadius: spec.size / 2,
+                              borderWidth: spec.borderWidth,
+                              borderColor: included
+                                ? ringColor ?? 'rgba(255, 255, 255, 0.28)'
+                                : 'rgba(255, 255, 255, 0.08)',
+                            },
+                          ]}
+                        />
+                      );
+                    })}
                   </View>
 
                   <View style={styles.optionTextCol}>
@@ -295,17 +335,28 @@ export const DistanceRadarPopover: React.FC<DistanceRadarPopoverProps> = ({
                   </View>
 
                   <View style={styles.optionRight}>
-                    <Text
-                      style={[
-                        styles.optionCount,
-                        !meta?.hasEvents && styles.optionCountMuted,
-                        pillColor ? { color: pillColor } : null,
-                      ]}
-                    >
-                      {meta?.count
-                        ? `${meta.count} ${meta.count === 1 ? 'plan' : 'planes'}`
-                        : '—'}
-                    </Text>
+                    <View style={styles.optionCountCol}>
+                      <Text
+                        style={[
+                          styles.optionCount,
+                          cumulativeCount === 0 && styles.optionCountMuted,
+                          pillColor && cumulativeCount > 0
+                            ? { color: pillColor }
+                            : null,
+                        ]}
+                      >
+                        {cumulativeCount > 0
+                          ? `${cumulativeCount} ${
+                              cumulativeCount === 1 ? 'plan' : 'planes'
+                            }`
+                          : '—'}
+                      </Text>
+                      {idx > 0 && bandCount > 0 && (
+                        <Text style={styles.optionBandDelta}>
+                          +{bandCount} aquí
+                        </Text>
+                      )}
+                    </View>
                     {isSelected && (
                       <Ionicons
                         name="checkmark-circle"
@@ -439,18 +490,11 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accentSoft,
   },
   optionRingPreview: {
-    width: 24,
-    height: 24,
+    width: 28,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  previewDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  previewRing: {
-    borderWidth: 2.5,
+    position: 'relative',
   },
   optionTextCol: {
     flex: 1,
@@ -470,10 +514,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  optionCountCol: {
+    alignItems: 'flex-end',
+  },
   optionCount: {
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.text,
+  },
+  optionBandDelta: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: COLORS.textSubtle,
+    marginTop: 1,
   },
   optionCountMuted: {
     color: COLORS.textSubtle,

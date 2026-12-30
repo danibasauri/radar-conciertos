@@ -23,6 +23,7 @@ import {
   useAppStore,
   useAppUi,
   useAppUser,
+  useOnboardingCompleted,
   useTunerModalVisible,
 } from '../state/AppStateContext';
 import { useAudioPreviewActions } from '../state/AudioPreviewContext';
@@ -66,12 +67,18 @@ import {
   type TunerPhase,
 } from './tuner/tunerShared';
 
+interface TunerFallbackNotice {
+  kind: 'mock' | 'local_after_error';
+  message: string;
+}
+
 interface ModeFeedState {
   suggestions: TunerSuggestion[];
   hasMore: boolean;
   loadingInitial: boolean;
   loadingMore: boolean;
   errorMessage: string | null;
+  fallbackNotice: TunerFallbackNotice | null;
   loadedOnce: boolean;
 }
 
@@ -82,6 +89,7 @@ function createInitialModeFeed(): ModeFeedState {
     loadingInitial: false,
     loadingMore: false,
     errorMessage: null,
+    fallbackNotice: null,
     loadedOnce: false,
   };
 }
@@ -107,7 +115,7 @@ function createInitialFeeds(): Record<TunerMode, ModeFeedState> {
  */
 export const TunerModal: React.FC = () => {
   const tunerModalVisible = useTunerModalVisible();
-  const user = useAppUser();
+  const onboardingCompleted = useOnboardingCompleted();
   const [contentMounted, setContentMounted] = useState(tunerModalVisible);
   const requestCloseRef = useRef<(() => void) | null>(null);
 
@@ -126,7 +134,7 @@ export const TunerModal: React.FC = () => {
   if (!shouldRenderContent) return null;
 
   // Use fullScreen during initial onboarding so iOS pageSheet swipe-down cannot dismiss it prematurely
-  const isInitialOnboarding = !user.onboardingCompleted;
+  const isInitialOnboarding = !onboardingCompleted;
 
   return (
     <Modal
@@ -234,12 +242,22 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
   const lastFestivalLoadMoreAtRef = useRef<number>(0);
   const mountedRef = useRef(true);
   const sessionGenerationRef = useRef(0);
+  const stepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (stepTimerRef.current !== null) {
+        clearTimeout(stepTimerRef.current);
+        stepTimerRef.current = null;
+      }
+      if (finishTimerRef.current !== null) {
+        clearTimeout(finishTimerRef.current);
+        finishTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -341,6 +359,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
   const recommendation = useMemo(
     () =>
       recommendTunerMode({
+        idolCount: profileCounts.idol,
         loveCount: profileCounts.love,
         likeCount: profileCounts.like,
         mutedCount: profileCounts.muted,
@@ -348,6 +367,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
         noiseCount: calibrationCounts.noise,
       }),
     [
+      profileCounts.idol,
       profileCounts.love,
       profileCounts.like,
       profileCounts.muted,
@@ -539,7 +559,12 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
     finalAffinitySeenRef.current = new Set();
     scrollRef.current?.scrollTo({ y: 0, animated: false });
 
-    setTimeout(() => {
+    if (stepTimerRef.current !== null) {
+      clearTimeout(stepTimerRef.current);
+    }
+    stepTimerRef.current = setTimeout(() => {
+      stepTimerRef.current = null;
+      if (!mountedRef.current) return;
       const scoringInput = store.getScoringInputSnapshot();
       const scoringCtx = buildScoringContext(scoringInput);
       const batch = findLocalAffinityCandidates(scoringCtx, {
@@ -590,7 +615,12 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
     finalNoiseSeenRef.current = new Set(finalAffinitySeenRef.current);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
 
-    setTimeout(() => {
+    if (stepTimerRef.current !== null) {
+      clearTimeout(stepTimerRef.current);
+    }
+    stepTimerRef.current = setTimeout(() => {
+      stepTimerRef.current = null;
+      if (!mountedRef.current) return;
       const scoringInput = store.getScoringInputSnapshot();
       const scoringCtx = buildScoringContext(scoringInput);
       const result = buildFinalVerificationRound(scoringCtx, {
@@ -889,6 +919,15 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
             combined.length > 0 &&
             (totalRounds === null || nextRound < totalRounds);
 
+          const nextFallbackNotice: TunerFallbackNotice | null =
+            result.provider === 'mock'
+              ? {
+                  kind: 'mock',
+                  message:
+                    'Catálogo local agotado · mostrando sugerencias demo (sin proxy IA configurado)',
+                }
+              : null;
+
           setFeedsByMode((prev) => {
             const cur = prev[targetMode];
             const existingNorms = new Set(
@@ -906,6 +945,11 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
                 loadingInitial: false,
                 loadingMore: false,
                 errorMessage: null,
+                fallbackNotice:
+                  nextFallbackNotice ??
+                  (cur.fallbackNotice?.kind === 'mock'
+                    ? cur.fallbackNotice
+                    : null),
                 loadedOnce: true,
               },
             };
@@ -921,6 +965,10 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
             for (const item of catalogCandidates) {
               seenInMode.add(item.artist.name);
             }
+            const errDetail =
+              error instanceof Error && error.message
+                ? ` (${error.message})`
+                : '';
             setFeedsByMode((prev) => {
               const cur = prev[targetMode];
               const existingNorms = new Set(
@@ -938,6 +986,10 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
                   loadingInitial: false,
                   loadingMore: false,
                   errorMessage: null,
+                  fallbackNotice: {
+                    kind: 'local_after_error',
+                    message: `Sin conexión con IA · mostrando los últimos del catálogo${errDetail}`,
+                  },
                   loadedOnce: true,
                 },
               };
@@ -1026,6 +1078,15 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
 
   const finishPendingRef = useRef(false);
 
+  // Reset finish lock when reopening, and bump session generation on close to drop stale Gemini responses
+  useEffect(() => {
+    if (ui.tunerModalVisible) {
+      finishPendingRef.current = false;
+    } else {
+      sessionGenerationRef.current += 1;
+    }
+  }, [ui.tunerModalVisible]);
+
   const handleFinish = () => {
     if (finishPendingRef.current) return;
     stopAudioPreview();
@@ -1049,10 +1110,17 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
       finishPendingRef.current = true;
       const switchedRoute = navigateToRadar();
       if (switchedRoute) {
-        setTimeout(() => {
+        if (finishTimerRef.current !== null) {
+          clearTimeout(finishTimerRef.current);
+        }
+        finishTimerRef.current = setTimeout(() => {
+          finishTimerRef.current = null;
+          finishPendingRef.current = false;
+          if (!mountedRef.current) return;
           completeOnboarding();
         }, 160);
       } else {
+        finishPendingRef.current = false;
         completeOnboarding();
       }
     } else {
@@ -1196,6 +1264,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
             loadingMore={activeFeed.loadingMore}
             hasMoreSuggestions={activeFeed.hasMore}
             errorMessage={activeFeed.errorMessage}
+            fallbackNotice={activeFeed.fallbackNotice}
             suggestions={activeFeed.suggestions}
             normalizedToastCount={normalizedToastCount}
             explicitDislikedTagSet={explicitDislikedTagSet}

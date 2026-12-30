@@ -60,6 +60,9 @@ export interface ProfileSettingsTabProps {
   backupStatusMessage: string | null;
   lastBackupJson: string | null;
   backupCountsLabel: string;
+  exportingPositiveArtists: boolean;
+  positiveArtistsStatusMessage: string | null;
+  lastPositiveArtistsText: string | null;
   onSwitchProfileSlot: (
     slot: ProfileSlot,
     options?: { openOnboardingIfEmpty?: boolean }
@@ -68,6 +71,8 @@ export interface ProfileSettingsTabProps {
   onRefreshLocation: () => Promise<void>;
   onExportProfileBackup: () => Promise<void>;
   onOpenBackupJsonModal: () => void;
+  onExportPositiveArtists: () => Promise<void>;
+  onOpenPositiveArtistsModal: () => void;
   onOpenRestoreBackupModal: () => void;
   onExportDebugJson: () => Promise<void>;
   onClearPreviewCache: () => Promise<void>;
@@ -87,11 +92,16 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
   backupStatusMessage,
   lastBackupJson,
   backupCountsLabel,
+  exportingPositiveArtists,
+  positiveArtistsStatusMessage,
+  lastPositiveArtistsText,
   onSwitchProfileSlot,
   onChangeRadarPreferences,
   onRefreshLocation,
   onExportProfileBackup,
   onOpenBackupJsonModal,
+  onExportPositiveArtists,
+  onOpenPositiveArtistsModal,
   onOpenRestoreBackupModal,
   onExportDebugJson,
   onClearPreviewCache,
@@ -406,6 +416,53 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
               />
               <Text style={styles.debugViewBtnText}>
                 Ver / copiar backup JSON en pantalla
+              </Text>
+            </Pressable>
+          )}
+
+          <Pressable
+            onPress={() => {
+              void onExportPositiveArtists();
+            }}
+            disabled={exportingPositiveArtists}
+            style={({ pressed }) => [
+              styles.debugSecondaryBtn,
+              pressed && profileSharedStyles.pressed,
+            ]}
+          >
+            {exportingPositiveArtists ? (
+              <ActivityIndicator size="small" color={COLORS.text} />
+            ) : (
+              <Ionicons name="list-outline" size={15} color={COLORS.like} />
+            )}
+            <Text style={styles.debugSecondaryText}>
+              {exportingPositiveArtists
+                ? 'Generando lista...'
+                : 'Exportar artistas positivos (texto)'}
+            </Text>
+          </Pressable>
+
+          {positiveArtistsStatusMessage && (
+            <Text style={styles.debugStatusText}>
+              {positiveArtistsStatusMessage}
+            </Text>
+          )}
+
+          {lastPositiveArtistsText && (
+            <Pressable
+              onPress={onOpenPositiveArtistsModal}
+              style={({ pressed }) => [
+                styles.debugViewBtn,
+                pressed && profileSharedStyles.pressed,
+              ]}
+            >
+              <Ionicons
+                name="copy-outline"
+                size={14}
+                color={COLORS.accent}
+              />
+              <Text style={styles.debugViewBtnText}>
+                Ver / copiar lista de artistas en pantalla
               </Text>
             </Pressable>
           )}

@@ -38,7 +38,24 @@ jobs:
           key: artists-cache-v3-${{ hashFiles('data/artists-cache.json') }}-${{ github.run_id }}
           restore-keys: |
             artists-cache-v3-${{ hashFiles('data/artists-cache.json') }}-
-            artists-cache-v3-
+
+      - name: Restore persistent festivals watchlist grounding cache
+        uses: actions/cache@v4
+        with:
+          path: data/festivals-watchlist.json
+          key: festivals-watchlist-v1-${{ hashFiles('data/festivals-watchlist.json') }}-${{ github.run_id }}
+          restore-keys: |
+            festivals-watchlist-v1-${{ hashFiles('data/festivals-watchlist.json') }}-
+
+      - name: Restore persistent Bilbao clubs & Lumiere grounding caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/lumiere-cache.json
+            data/bilbao-clubs-cache.json
+          key: basque-grounding-v1-${{ hashFiles('data/lumiere-cache.json', 'data/bilbao-clubs-cache.json') }}-${{ github.run_id }}
+          restore-keys: |
+            basque-grounding-v1-${{ hashFiles('data/lumiere-cache.json', 'data/bilbao-clubs-cache.json') }}-
 
       - name: Typecheck and run offline tests
         run: |
@@ -49,7 +66,8 @@ jobs:
         env:
           SKIDDLE_API_KEY: ${{ secrets.SKIDDLE_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: npm run build:feed -- --minify --full-similar --verbose --retain-past-days 14 --compare-url https://danibasauri.github.io/radar-conciertos/events.json --past-archive-url https://danibasauri.github.io/radar-conciertos/past-events.json
+          GEMINI_ENABLE_GROUNDING: '1'
+        run: npm run build:feed -- --minify --max-similar 300 --max-gemini-batches 12 --verbose --retain-past-days 14 --compare-url https://danibasauri.github.io/radar-conciertos/events.json --past-archive-url https://danibasauri.github.io/radar-conciertos/past-events.json
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

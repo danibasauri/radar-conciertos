@@ -10,6 +10,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Easing,
   FlatList,
@@ -40,8 +41,10 @@ import { heatIntensityToColor, normalizeHeatIntensity } from '../scoring';
 import {
   useAppActions,
   useAppReady,
+  useFeedStatus,
   useScoringSelectorInput,
   useShowRadarTour,
+  useTunerModalVisible,
 } from '../state/AppStateContext';
 import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
 import {
@@ -233,7 +236,6 @@ interface DayPageProps {
   todayKey: string;
   onPressEvent: (eventId: string, forDay?: string) => void;
   onPressArtist: (artistId: string) => void;
-  onPressVenue: (venueId: string) => void;
   onToggleArtistStatus: (
     artistId: string,
     targetStatus: ToggleableArtistStatus
@@ -258,7 +260,6 @@ const DayPage = React.memo<DayPageProps>(
     todayKey,
     onPressEvent,
     onPressArtist,
-    onPressVenue,
     onToggleArtistStatus,
     onToggleIntent,
     onClearDistance,
@@ -283,7 +284,6 @@ const DayPage = React.memo<DayPageProps>(
           homeCity={homeCity}
           onPressEvent={onPressEvent}
           onPressArtist={onPressArtist}
-          onPressVenue={onPressVenue}
           onToggleArtistStatus={onToggleArtistStatus}
           onToggleIntent={onToggleIntent}
         />
@@ -292,7 +292,6 @@ const DayPage = React.memo<DayPageProps>(
         homeCity,
         onPressEvent,
         onPressArtist,
-        onPressVenue,
         onToggleArtistStatus,
         onToggleIntent,
       ]
@@ -411,13 +410,34 @@ export const RadarScreen: React.FC = () => {
     toggleEventIntent,
     openTuner,
     markRadarTourSeen,
+    refreshFeed,
   } = useAppActions();
   const ready = useAppReady();
+  const feedStatus = useFeedStatus();
+  const tunerModalVisible = useTunerModalVisible();
   const audioPlayerActive = useIsAudioPreviewActive();
   const selectorInput = useScoringSelectorInput({ pauseWhileTunerOpen: true });
   // Defer full multi-day Radar re-scoring so button taps inside EventCard paint immediately on frame 0
   const deferredSelectorInput = useDeferredValue(selectorInput);
   const showRadarTour = useShowRadarTour();
+
+  // Unfreeze the current day's card order whenever the user finishes a TunerModal session
+  // or returns to Radar from ArtistDetail / Search / Profile.
+  const [orderRefreshSeq, setOrderRefreshSeq] = useState(0);
+  const prevTunerVisibleRef = useRef(tunerModalVisible);
+  useEffect(() => {
+    if (prevTunerVisibleRef.current && !tunerModalVisible) {
+      setOrderRefreshSeq((n) => n + 1);
+    }
+    prevTunerVisibleRef.current = tunerModalVisible;
+  }, [tunerModalVisible]);
+
+  useEffect(() => {
+    const unsub = navigation.addListener('focus', () => {
+      setOrderRefreshSeq((n) => n + 1);
+    });
+    return unsub;
+  }, [navigation]);
 
   const [welcomeMounted, setWelcomeMounted] = useState(false);
   const welcomeAnim = useRef(new Animated.Value(0)).current;
@@ -468,6 +488,9 @@ export const RadarScreen: React.FC = () => {
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [distanceMenuOpen, setDistanceMenuOpen] = useState(false);
+  const [dismissedOfflineSig, setDismissedOfflineSig] = useState<string | null>(
+    null
+  );
 
   selectedDateRef.current = selectedDateKey;
   maxEffortTierRef.current = maxEffortTier;
@@ -490,13 +513,25 @@ export const RadarScreen: React.FC = () => {
     });
   }, [ready, deferredSelectorInput, todayKey]);
 
-  // Keep the polished loading state visible until both hydration AND the first deferred scoring pass finish
-  // so cold boot never flashes "Sin planes" for a split second.
+  // Keep the polished radar loading skeleton visible until BOTH hydration AND the first
+  // real scoring pass produce day sections (never latching on transient empty deferred state).
+  // Once real sections have rendered once, subsequent re-scores never unmount the pager.
+  const hasCompletedFirstScoreRef = useRef(false);
+  if (ready && unfilteredDaySections.length > 0) {
+    hasCompletedFirstScoreRef.current = true;
+  } else if (
+    ready &&
+    !hasCatalogEvents &&
+    !feedStatus.refreshing &&
+    feedStatus.error !== null
+  ) {
+    // Only stop loading on 0 events if fetching actually finished with an error
+    hasCompletedFirstScoreRef.current = true;
+  }
   const isBootLoading =
     !ready ||
-    (hasCatalogEvents &&
-      unfilteredDaySections.length === 0 &&
-      deferredSelectorInput.eventsById !== selectorInput.eventsById);
+    !hasCompletedFirstScoreRef.current ||
+    (feedStatus.refreshing && !hasCatalogEvents);
 
   // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on ring tap)
   const filteredDaySections = useMemo(
@@ -525,8 +560,10 @@ export const RadarScreen: React.FC = () => {
   const orderScopeSig = `${maxEffortTier ?? 'all'}::${
     deferredSelectorInput.activeProfileSlot ?? 'main'
   }::${deferredSelectorInput.homeLocation.city}::${
-    deferredSelectorInput.scoringWeights.distanceNearMaxPenalty
-  }::${deferredSelectorInput.scoringWeights.clubScoreDelta ?? 0}`;
+    deferredSelectorInput.scoringWeights.effortTier2Penalty ?? 90
+  }::${deferredSelectorInput.scoringWeights.weekdayExtraDistancePenalty}::${
+    deferredSelectorInput.scoringWeights.maxCombinedAmbientAffinity
+  }::${deferredSelectorInput.scoringWeights.clubScoreDelta ?? 0}::${orderRefreshSeq}`;
 
   // Horizontal pager pages: all active days for the chosen radius, plus the currently selected
   // date inserted chronologically if it temporarily has 0 events at that radius.
@@ -786,13 +823,6 @@ export const RadarScreen: React.FC = () => {
     [navigation]
   );
 
-  const handleOpenVenue = useCallback(
-    (venueId: string) => {
-      navigation.navigate('VenueDetail', { venueId });
-    },
-    [navigation]
-  );
-
   const handleOpenSearch = useCallback(() => {
     navigation.navigate('Search');
   }, [navigation]);
@@ -834,8 +864,25 @@ export const RadarScreen: React.FC = () => {
     selectDate(todayKey, false);
   }, [selectDate, todayKey]);
 
+  const feedNoticeSig =
+    feedStatus.origin === 'remote'
+      ? null
+      : `${feedStatus.origin}::${feedStatus.error ?? ''}`;
+  const showFeedNotice =
+    !isBootLoading &&
+    (feedStatus.origin === 'emergency_mock' ||
+      (feedStatus.origin === 'offline_cache' &&
+        feedStatus.error !== null &&
+        dismissedOfflineSig !== feedNoticeSig));
+
+  const handleRetryFeed = useCallback(() => {
+    setDismissedOfflineSig(null);
+    void refreshFeed({ force: true });
+  }, [refreshFeed]);
+
   const dockBottomInset = Math.max(insets.bottom, 12);
-  const listTopPadding = insets.top + SPACING.sm;
+  const listTopPadding =
+    insets.top + SPACING.sm + (showFeedNotice ? 44 : 0);
   const listBottomPadding =
     dockBottomInset +
     FLOATING_DOCK_HEIGHT +
@@ -868,7 +915,6 @@ export const RadarScreen: React.FC = () => {
           todayKey={todayKey}
           onPressEvent={handleOpenEvent}
           onPressArtist={handleOpenArtist}
-          onPressVenue={handleOpenVenue}
           onToggleArtistStatus={toggleArtistStatus}
           onToggleIntent={toggleEventIntent}
           onClearDistance={handleClearDistance}
@@ -888,7 +934,6 @@ export const RadarScreen: React.FC = () => {
       todayKey,
       handleOpenEvent,
       handleOpenArtist,
-      handleOpenVenue,
       toggleArtistStatus,
       toggleEventIntent,
       handleClearDistance,
@@ -934,6 +979,68 @@ export const RadarScreen: React.FC = () => {
           />
         )}
       </View>
+
+      {/* Indicador no intrusivo cuando el catálogo está en modo offline o demo */}
+      {showFeedNotice && (
+        <View
+          pointerEvents="box-none"
+          style={[styles.feedNoticeWrap, { top: insets.top + 6 }]}
+        >
+          <View
+            style={[
+              styles.feedNoticePill,
+              feedStatus.origin === 'emergency_mock' &&
+                styles.feedNoticePillMock,
+            ]}
+          >
+            <Ionicons
+              name={
+                feedStatus.origin === 'emergency_mock'
+                  ? 'flask-outline'
+                  : 'cloud-offline-outline'
+              }
+              size={14}
+              color={
+                feedStatus.origin === 'emergency_mock'
+                  ? '#FFB4B4'
+                  : '#F5B942'
+              }
+            />
+            <Text style={styles.feedNoticeText} numberOfLines={1}>
+              {feedStatus.origin === 'emergency_mock'
+                ? 'Modo demo · sin conexión al catálogo'
+                : 'Sin conexión · copia guardada'}
+            </Text>
+            <Pressable
+              onPress={handleRetryFeed}
+              disabled={feedStatus.refreshing}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.feedNoticeRetryBtn,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Reintentar conexión al catálogo"
+            >
+              {feedStatus.refreshing ? (
+                <ActivityIndicator size="small" color={COLORS.text} />
+              ) : (
+                <Text style={styles.feedNoticeRetryText}>Reintentar</Text>
+              )}
+            </Pressable>
+            {feedStatus.origin === 'offline_cache' && feedNoticeSig && (
+              <Pressable
+                onPress={() => setDismissedOfflineSig(feedNoticeSig)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Ocultar aviso sin conexión"
+              >
+                <Ionicons name="close" size={14} color={COLORS.textMuted} />
+              </Pressable>
+            )}
+          </View>
+        </View>
+      )}
 
       {/* Velo oscuro degradado que atenúa las cards al pasar detrás del dock y del reproductor */}
       <BottomEdgeScrim
@@ -1133,6 +1240,50 @@ const styles = StyleSheet.create({
   },
   contentWrap: {
     flex: 1,
+  },
+  feedNoticeWrap: {
+    position: 'absolute',
+    left: SPACING.md,
+    right: SPACING.md,
+    alignItems: 'center',
+    zIndex: 25,
+  },
+  feedNoticePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(24, 24, 34, 0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 185, 66, 0.42)',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  feedNoticePillMock: {
+    borderColor: 'rgba(224, 108, 117, 0.58)',
+    backgroundColor: 'rgba(38, 20, 26, 0.95)',
+  },
+  feedNoticeText: {
+    flexShrink: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  feedNoticeRetryBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  feedNoticeRetryText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: COLORS.text,
   },
   bootWrap: {
     flex: 1,

@@ -18,7 +18,6 @@ import {
   getGeminiApiKey,
   isSearchGroundingEnabled,
 } from '../geminiGrounding';
-import { runSequentially } from '../http';
 import { normalizeGenreTags } from './shared';
 
 export const DEFAULT_FESTIVALS_WATCHLIST_PATH = path.resolve(
@@ -289,16 +288,13 @@ export class FestivalsWatchlistProvider implements EventsProvider {
         }
       }
 
-      let updatedAny = false;
-      await runSequentially(
-        staleIndices,
-        this.delayBetweenRequestsMs,
-        async (idx) => {
-          const entry = entries[idx];
-          try {
-            const fresh = await queryFestivalWithGrounding(entry, now);
-            if (!fresh) return;
-
+      let updatedCount = 0;
+      for (let s = 0; s < staleIndices.length; s += 1) {
+        const idx = staleIndices[s];
+        const entry = entries[idx];
+        try {
+          const fresh = await queryFestivalWithGrounding(entry, now);
+          if (fresh) {
             const validStart =
               fresh.confirmed &&
               typeof fresh.startDate === 'string' &&
@@ -323,22 +319,39 @@ export class FestivalsWatchlistProvider implements EventsProvider {
                   .slice(0, 45)
               : [];
 
+            const nextEditionYear =
+              typeof fresh.editionYear === 'number'
+                ? fresh.editionYear
+                : validStart
+                ? Number.parseInt(validStart.slice(0, 4), 10)
+                : entry.editionYear;
+            const editionRolledOver =
+              typeof nextEditionYear === 'number' &&
+              typeof entry.editionYear === 'number' &&
+              nextEditionYear !== entry.editionYear;
+
             entries[idx] = {
               ...entry,
-              editionYear:
-                typeof fresh.editionYear === 'number'
-                  ? fresh.editionYear
-                  : validStart
-                  ? Number.parseInt(validStart.slice(0, 4), 10)
-                  : entry.editionYear,
-              startDate: validStart ?? (entry.startDate && isUpcomingOrToday(`${entry.startDate}T23:59:00Z`, now) ? entry.startDate : undefined),
+              editionYear: nextEditionYear,
+              startDate:
+                validStart ??
+                (entry.startDate &&
+                isUpcomingOrToday(`${entry.startDate}T23:59:00Z`, now)
+                  ? entry.startDate
+                  : undefined),
               endDate: validEnd ?? (validStart ? undefined : entry.endDate),
-              lineup: freshLineup.length > 0 ? freshLineup : entry.lineup,
+              lineup:
+                freshLineup.length > 0
+                  ? freshLineup
+                  : editionRolledOver
+                  ? []
+                  : entry.lineup,
               priceLabel:
                 typeof fresh.priceLabel === 'string' && fresh.priceLabel.trim()
                   ? fresh.priceLabel.trim()
                   : entry.priceLabel,
-              soldOut: typeof fresh.soldOut === 'boolean' ? fresh.soldOut : entry.soldOut,
+              soldOut:
+                typeof fresh.soldOut === 'boolean' ? fresh.soldOut : entry.soldOut,
               ticketUrl:
                 typeof fresh.ticketUrl === 'string' &&
                 /^https?:\/\/\S+$/i.test(fresh.ticketUrl.trim())
@@ -346,15 +359,37 @@ export class FestivalsWatchlistProvider implements EventsProvider {
                   : entry.ticketUrl,
               lastVerifiedAt: now.toISOString(),
             };
-            updatedAny = true;
-          } catch {
-            // Non-fatal: keep existing cached entry and retry on next run
+            updatedCount += 1;
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn(
+            `[festivals-watchlist] Grounding failed for "${entry.name}": ${msg}`
+          );
+          if (
+            msg.includes('HTTP 401') ||
+            msg.includes('HTTP 403') ||
+            msg.includes('HTTP 429')
+          ) {
+            console.warn(
+              `[festivals-watchlist] Stopping festival grounding early for this run (quota/auth).`
+            );
+            break;
           }
         }
-      );
 
-      if (updatedAny) {
+        if (s + 1 < staleIndices.length && this.delayBetweenRequestsMs > 0) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, this.delayBetweenRequestsMs)
+          );
+        }
+      }
+
+      if (updatedCount > 0) {
         this.writeWatchlist({ ...watchlist, festivals: entries });
+        console.log(
+          `[festivals-watchlist] Grounding refreshed ${updatedCount}/${staleIndices.length} stale festival(s).`
+        );
       }
     }
 

@@ -232,8 +232,7 @@ function inferMunicipalityFromVenueLabel(rawVenue: string): string | undefined {
  */
 export function parseUltrasonicosAgendaHtml(
   html: string,
-  referenceDate: Date = new Date(),
-  agendaUrl: string = ULTRASONICOS_AGENDA_URL
+  referenceDate: Date = new Date()
 ): EventsProviderResult {
   const lines = htmlToCleanLines(html);
   const venuesById = new Map<string, Venue>();
@@ -411,11 +410,21 @@ export class UltrasonicosEventsProvider implements EventsProvider {
 
     const maxAttempts = 2;
     let response: Response | null = null;
+    let lastError: unknown = null;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      response = await fetchWithTimeout(this.agendaUrl, {
-        timeoutMs: this.timeoutMs,
-        headers,
-      });
+      try {
+        response = await fetchWithTimeout(this.agendaUrl, {
+          timeoutMs: this.timeoutMs,
+          headers,
+        });
+      } catch (err) {
+        lastError = err;
+        if (attempt === maxAttempts) {
+          throw err;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        continue;
+      }
       if (
         response.ok ||
         (response.status !== 429 && response.status < 500) ||
@@ -433,13 +442,14 @@ export class UltrasonicosEventsProvider implements EventsProvider {
     }
 
     if (!response || !response.ok) {
+      if (lastError instanceof Error) throw lastError;
       throw new Error(
         `Conciertos Ultrasónicos HTTP ${response?.status ?? 'unknown'}`
       );
     }
 
     const html = await response.text();
-    const parsed = parseUltrasonicosAgendaHtml(html, new Date(), this.agendaUrl);
+    const parsed = parseUltrasonicosAgendaHtml(html, new Date());
     const venuesById = new Map(parsed.venues.map((v) => [v.id, v]));
     const filteredEvents = filterEventsByQuery(parsed.events, venuesById, query);
 

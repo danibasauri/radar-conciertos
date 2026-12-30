@@ -98,7 +98,7 @@ export async function generateJsonWithGemini<T>(
   let lastError: string | null = null;
 
   for (const model of uniqueModels) {
-    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
     const bodyPayload: Record<string, unknown> = {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: useSearch
@@ -115,6 +115,7 @@ export async function generateJsonWithGemini<T>(
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
+          'x-goog-api-key': apiKey,
         },
         userAgent: RADAR_BOT_USER_AGENT,
         timeoutMs,

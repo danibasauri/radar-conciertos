@@ -83,6 +83,7 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
 
   heatmapMinScore: 15,
   heatmapMaxScore: 260,
+  clubScoreDelta: 0,
 };
 
 export const DEFAULT_RADAR_PREFERENCES: RadarPreferences = {
@@ -105,6 +106,15 @@ export function applyRadarPreferencesToWeights(
   const weekdays = prefs.weekdays ?? DEFAULT_RADAR_PREFERENCES.weekdays;
   const discovery = prefs.discovery ?? DEFAULT_RADAR_PREFERENCES.discovery;
   const format = prefs.format ?? DEFAULT_RADAR_PREFERENCES.format;
+
+  if (
+    mobility === DEFAULT_RADAR_PREFERENCES.mobility &&
+    weekdays === DEFAULT_RADAR_PREFERENCES.weekdays &&
+    discovery === DEFAULT_RADAR_PREFERENCES.discovery &&
+    format === DEFAULT_RADAR_PREFERENCES.format
+  ) {
+    return base;
+  }
 
   const next: ScoringWeights = { ...base };
 
@@ -134,9 +144,11 @@ export function applyRadarPreferencesToWeights(
 
   if (weekdays === 'weekend_only') {
     next.weekdayExtraDistancePenalty = 36;
+    next.effortTier0WeekdayPenalty = 14;
     next.ambientWeekdayCutoffKm = 20;
   } else if (weekdays === 'any_day') {
     next.weekdayExtraDistancePenalty = 0;
+    next.effortTier0WeekdayPenalty = 0;
     next.ambientWeekdayCutoffKm = 65;
   }
 
@@ -318,6 +330,7 @@ export interface ArtistScoreExplanation {
   coBillingUncapped: number;
   coBillingRelatedArtists: Array<{ name: string; weight: number }>;
   ambientCombinedCapped: boolean;
+  neutralCapApplied?: boolean;
   effectivePositiveTagPoints: number;
   localIntentPoints: number;
   localArtistIntentPoints: number;

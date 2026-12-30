@@ -14,6 +14,7 @@ import type {
   OnboardingProfile,
   PersistedUserOverrides,
   ProfileSlot,
+  RadarPreferences,
   TagPreferenceOverride,
   Venue,
 } from '../types';
@@ -94,7 +95,8 @@ export function mergeArtistTags(
 export function findArtistByIdOrName(
   artistsById: Record<string, Artist>,
   candidate: { id?: string; name?: string },
-  indices?: Pick<AppDerivedIndices, 'artistIdByNormName' | 'artistIdByCanonKey'>
+  indices?: Pick<AppDerivedIndices, 'artistIdByNormName' | 'artistIdByCanonKey'>,
+  options?: { skipTypoScan?: boolean }
 ): Artist | undefined {
   if (candidate.id && artistsById[candidate.id]) {
     return artistsById[candidate.id];
@@ -129,10 +131,13 @@ export function findArtistByIdOrName(
     );
     if (canonicalMatch) return canonicalMatch;
 
+    if (options?.skipTypoScan) return undefined;
     return all.find((existing) =>
       areArtistNamesTypoVariants(existing.name, rawName)
     );
   }
+
+  if (options?.skipTypoScan) return undefined;
 
   const targetKey = canonicalArtistKey(rawName);
   if (!targetKey) return undefined;
@@ -175,107 +180,6 @@ export function createEmptyIndices(todayKey = getTodayDateKey()): AppDerivedIndi
     artistIdByCanonKey: new Map<string, string>(),
     catalogArtistCount: 0,
     catalogVersion: 0,
-  };
-}
-
-/**
- * Single-pass construction of all O(1) derived indices after a catalog merge.
- */
-export function buildDerivedIndices(
-  artistsById: Record<string, Artist>,
-  eventsById: Record<string, Event>,
-  catalogVersion: number,
-  todayKey = getTodayDateKey()
-): AppDerivedIndices {
-  const ratedArtistIds = new Set<string>();
-  const idolArtistIds = new Set<string>();
-  const loveArtistIds = new Set<string>();
-  const likeArtistIds = new Set<string>();
-  const mutedArtistIds = new Set<string>();
-  const artistIdByNormName = new Map<string, string>();
-  const artistIdByCanonKey = new Map<string, string>();
-
-  let catalogArtistCount = 0;
-  for (const artist of Object.values(artistsById)) {
-    catalogArtistCount += 1;
-
-    if (artist.status === 'idol') {
-      ratedArtistIds.add(artist.id);
-      idolArtistIds.add(artist.id);
-    } else if (artist.status === 'love') {
-      ratedArtistIds.add(artist.id);
-      loveArtistIds.add(artist.id);
-    } else if (artist.status === 'like') {
-      ratedArtistIds.add(artist.id);
-      likeArtistIds.add(artist.id);
-    } else if (artist.status === 'muted') {
-      ratedArtistIds.add(artist.id);
-      mutedArtistIds.add(artist.id);
-    }
-
-    const norm = normalizeArtistName(artist.name);
-    if (norm && !artistIdByNormName.has(norm)) {
-      artistIdByNormName.set(norm, artist.id);
-    }
-    const canon = canonicalArtistKey(artist.name);
-    if (canon && !artistIdByCanonKey.has(canon)) {
-      artistIdByCanonKey.set(canon, artist.id);
-    }
-  }
-
-  const upcomingArtistIds = new Set<string>();
-  const upcomingEventIds = new Set<string>();
-  const interestedEventIds = new Set<string>();
-  const attendedEventIds = new Set<string>();
-  const passedEventIds = new Set<string>();
-
-  for (const event of Object.values(eventsById)) {
-    if (!event.hidden) {
-      if (event.intent === 'interested') {
-        interestedEventIds.add(event.id);
-      } else if (event.intent === 'attended') {
-        attendedEventIds.add(event.id);
-      } else if (event.intent === 'passed') {
-        passedEventIds.add(event.id);
-      }
-
-      if (event.source !== 'past_archive') {
-        const endDateKey = (event.endsAt ?? event.startsAt).slice(0, 10);
-        if (endDateKey && endDateKey >= todayKey) {
-          upcomingEventIds.add(event.id);
-          for (const entry of event.lineup) {
-            if (entry.artistId) {
-              upcomingArtistIds.add(entry.artistId);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  return {
-    ratedArtistIds,
-    idolArtistIds,
-    loveArtistIds,
-    likeArtistIds,
-    mutedArtistIds,
-    ratedCounts: {
-      idol: idolArtistIds.size,
-      love: loveArtistIds.size,
-      like: likeArtistIds.size,
-      muted: mutedArtistIds.size,
-      total: ratedArtistIds.size,
-    },
-    upcomingArtistIds,
-    upcomingEventIds,
-    upcomingIndexDateKey: todayKey,
-    interestedEventIds,
-    attendedEventIds,
-    passedEventIds,
-    artistIdByNormName,
-    artistIdByCanonKey,
-    catalogArtistCount,
-    catalogVersion,
   };
 }
 
@@ -561,7 +465,9 @@ function resolveBaseCatalog(
       registerBaseArtist(
         {
           ...artist,
-          tags: [...artist.tags],
+          status: artist.status ?? 'neutral',
+          source: artist.source ?? 'manual',
+          tags: Array.isArray(artist.tags) ? [...artist.tags] : [],
         },
         canonKey
       );
@@ -1008,19 +914,6 @@ export function mergeSeedWithOverridesAndIndices(
   };
 }
 
-export function mergeSeedWithOverrides(
-  bundle: RawSeedBundle,
-  overrides: PersistedUserOverrides
-): {
-  artistsById: Record<string, Artist>;
-  venuesById: Record<string, Venue>;
-  eventsById: Record<string, Event>;
-} {
-  const { artistsById, venuesById, eventsById } =
-    mergeSeedWithOverridesAndIndices(bundle, overrides, 0);
-  return { artistsById, venuesById, eventsById };
-}
-
 function normalizePersistedIntent(raw: unknown): EventIntent | null {
   if (raw === 'interested' || raw === 'going' || raw === 'would_go') {
     return 'interested';
@@ -1034,21 +927,94 @@ function normalizePersistedIntent(raw: unknown): EventIntent | null {
   return null;
 }
 
+const VALID_ARTIST_STATUSES = new Set<ArtistStatus>([
+  'idol',
+  'love',
+  'like',
+  'neutral',
+  'muted',
+]);
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function sanitizeStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+}
+
 export function hydrateOverridesPayload(
   parsed: Partial<PersistedUserOverrides> & {
     eventIntents?: Record<string, unknown>;
   }
 ): PersistedUserOverrides {
   const base = createEmptyOverrides();
+  const hydratedArtistStatuses: Record<string, ArtistStatus> = {};
+  if (isPlainRecord(parsed.artistStatuses)) {
+    for (const [artistId, rawStatus] of Object.entries(parsed.artistStatuses)) {
+      if (
+        typeof artistId === 'string' &&
+        artistId.trim().length > 0 &&
+        typeof rawStatus === 'string' &&
+        VALID_ARTIST_STATUSES.has(rawStatus as ArtistStatus)
+      ) {
+        hydratedArtistStatuses[artistId] = rawStatus as ArtistStatus;
+      }
+    }
+  }
+
+  const hydratedAddedArtists: Record<string, Artist> = {};
+  if (isPlainRecord(parsed.addedArtists)) {
+    for (const [key, rawArtist] of Object.entries(parsed.addedArtists)) {
+      if (!isPlainRecord(rawArtist)) continue;
+      const id =
+        typeof rawArtist.id === 'string' && rawArtist.id.trim().length > 0
+          ? rawArtist.id.trim()
+          : key;
+      const name =
+        typeof rawArtist.name === 'string' ? rawArtist.name.trim() : '';
+      if (!id || !name) continue;
+      const rawStatus = rawArtist.status;
+      const status: ArtistStatus =
+        typeof rawStatus === 'string' &&
+        VALID_ARTIST_STATUSES.has(rawStatus as ArtistStatus)
+          ? (rawStatus as ArtistStatus)
+          : 'neutral';
+      const source =
+        rawArtist.source === 'spotify' ||
+        rawArtist.source === 'suggested' ||
+        rawArtist.source === 'manual'
+          ? rawArtist.source
+          : 'manual';
+      const tags = sanitizeStringList(rawArtist.tags);
+      const similarArtists = sanitizeStringList(rawArtist.similarArtists);
+      hydratedAddedArtists[key] = {
+        id,
+        name,
+        status,
+        source,
+        tags,
+        ...(similarArtists.length > 0 ? { similarArtists } : {}),
+        ...(typeof rawArtist.bio === 'string' && rawArtist.bio.trim()
+          ? { bio: rawArtist.bio.trim() }
+          : {}),
+        ...(isPlainRecord(rawArtist.externalIds)
+          ? { externalIds: rawArtist.externalIds as Artist['externalIds'] }
+          : {}),
+      };
+    }
+  }
+
   const migratedIntents: Record<string, EventIntent | null> = {};
-  if (parsed.eventIntents && typeof parsed.eventIntents === 'object') {
+  if (isPlainRecord(parsed.eventIntents)) {
     for (const [eventId, rawIntent] of Object.entries(parsed.eventIntents)) {
       migratedIntents[eventId] = normalizePersistedIntent(rawIntent);
     }
   }
 
   const hydratedTagOverrides: Record<string, TagPreferenceOverride> = {};
-  if (parsed.tagOverrides && typeof parsed.tagOverrides === 'object') {
+  if (isPlainRecord(parsed.tagOverrides)) {
     for (const [key, val] of Object.entries(parsed.tagOverrides)) {
       if (val === 'neutral' || val === 'muted') {
         hydratedTagOverrides[key] = val;
@@ -1057,11 +1023,10 @@ export function hydrateOverridesPayload(
   }
 
   const hydratedSavedEvents: Record<string, Event> = {};
-  if (parsed.savedEvents && typeof parsed.savedEvents === 'object') {
+  if (isPlainRecord(parsed.savedEvents)) {
     for (const [id, ev] of Object.entries(parsed.savedEvents)) {
       if (
-        ev &&
-        typeof ev === 'object' &&
+        isPlainRecord(ev) &&
         typeof ev.id === 'string' &&
         typeof ev.title === 'string' &&
         typeof ev.startsAt === 'string' &&
@@ -1069,7 +1034,7 @@ export function hydrateOverridesPayload(
         Array.isArray(ev.lineup)
       ) {
         hydratedSavedEvents[id] = {
-          ...ev,
+          ...(ev as unknown as Event),
           intent: undefined,
           hidden: undefined,
         };
@@ -1077,36 +1042,88 @@ export function hydrateOverridesPayload(
     }
   }
 
+  const rawOnboarding = isPlainRecord(parsed.onboardingProfile)
+    ? (parsed.onboardingProfile as Partial<OnboardingProfile>)
+    : {};
+  const rawPrefs = isPlainRecord(parsed.radarPreferences)
+    ? (parsed.radarPreferences as Partial<RadarPreferences>)
+    : {};
+  const hydratedPrefs: RadarPreferences = {
+    mobility:
+      rawPrefs.mobility === 'local_only' ||
+      rawPrefs.mobility === 'regional' ||
+      rawPrefs.mobility === 'traveler'
+        ? rawPrefs.mobility
+        : DEFAULT_RADAR_PREFERENCES.mobility,
+    weekdays:
+      rawPrefs.weekdays === 'weekend_only' ||
+      rawPrefs.weekdays === 'balanced' ||
+      rawPrefs.weekdays === 'any_day'
+        ? rawPrefs.weekdays
+        : DEFAULT_RADAR_PREFERENCES.weekdays,
+    discovery:
+      rawPrefs.discovery === 'safe' ||
+      rawPrefs.discovery === 'balanced' ||
+      rawPrefs.discovery === 'explorer'
+        ? rawPrefs.discovery
+        : DEFAULT_RADAR_PREFERENCES.discovery,
+    format:
+      rawPrefs.format === 'concerts_festivals' ||
+      rawPrefs.format === 'all' ||
+      rawPrefs.format === 'club_friendly'
+        ? rawPrefs.format
+        : DEFAULT_RADAR_PREFERENCES.format,
+  };
+
   return {
     schemaVersion: OVERRIDES_SCHEMA_VERSION,
-    artistStatuses: parsed.artistStatuses ?? base.artistStatuses,
-    addedArtists: parsed.addedArtists ?? base.addedArtists,
+    artistStatuses: hydratedArtistStatuses,
+    addedArtists: hydratedAddedArtists,
     eventIntents: migratedIntents,
     onboardingCompleted: Boolean(parsed.onboardingCompleted),
-    selectedSeeds: Array.isArray(parsed.selectedSeeds)
-      ? parsed.selectedSeeds
-      : base.selectedSeeds,
+    selectedSeeds: sanitizeStringList(parsed.selectedSeeds),
     onboardingProfile: {
       ...base.onboardingProfile,
-      ...(parsed.onboardingProfile ?? {}),
-      selectedVibes: Array.isArray(parsed.onboardingProfile?.selectedVibes)
-        ? parsed.onboardingProfile.selectedVibes
-        : base.onboardingProfile.selectedVibes,
+      favoriteArtists:
+        typeof rawOnboarding.favoriteArtists === 'string'
+          ? rawOnboarding.favoriteArtists
+          : base.onboardingProfile.favoriteArtists,
+      favoriteFestivals:
+        typeof rawOnboarding.favoriteFestivals === 'string'
+          ? rawOnboarding.favoriteFestivals
+          : base.onboardingProfile.favoriteFestivals,
+      dreamConcert:
+        typeof rawOnboarding.dreamConcert === 'string'
+          ? rawOnboarding.dreamConcert
+          : base.onboardingProfile.dreamConcert,
+      dislikedStyles:
+        typeof rawOnboarding.dislikedStyles === 'string'
+          ? rawOnboarding.dislikedStyles
+          : base.onboardingProfile.dislikedStyles,
+      selectedVibes: sanitizeStringList(rawOnboarding.selectedVibes),
     },
     tunerRoundIndex:
-      typeof parsed.tunerRoundIndex === 'number' ? parsed.tunerRoundIndex : 0,
+      typeof parsed.tunerRoundIndex === 'number' &&
+      Number.isFinite(parsed.tunerRoundIndex)
+        ? parsed.tunerRoundIndex
+        : 0,
     lastLocation:
-      parsed.lastLocation &&
+      isPlainRecord(parsed.lastLocation) &&
       typeof parsed.lastLocation.lat === 'number' &&
-      typeof parsed.lastLocation.lng === 'number'
-        ? parsed.lastLocation
+      Number.isFinite(parsed.lastLocation.lat) &&
+      typeof parsed.lastLocation.lng === 'number' &&
+      Number.isFinite(parsed.lastLocation.lng)
+        ? {
+            city:
+              typeof parsed.lastLocation.city === 'string' &&
+              parsed.lastLocation.city.trim()
+                ? parsed.lastLocation.city.trim()
+                : DEFAULT_HOME_LOCATION.city,
+            lat: parsed.lastLocation.lat,
+            lng: parsed.lastLocation.lng,
+          }
         : undefined,
-    radarPreferences: parsed.radarPreferences
-      ? {
-          ...DEFAULT_RADAR_PREFERENCES,
-          ...parsed.radarPreferences,
-        }
-      : { ...DEFAULT_RADAR_PREFERENCES },
+    radarPreferences: hydratedPrefs,
     tagOverrides: hydratedTagOverrides,
     savedEvents: hydratedSavedEvents,
     // Existing already-onboarded profiles skip the first-time tour; fresh profiles see it after onboarding

@@ -19,7 +19,7 @@ export type RootStackParamList = {
   Search: undefined;
   Profile: undefined;
   EventDetail: { eventId: string; forDay?: string };
-  ArtistDetail: { artistId: string };
+  ArtistDetail: { artistId: string; fallbackName?: string };
   VenueDetail: { venueId: string };
 };
 
@@ -80,14 +80,17 @@ export function navigateToRadar(): boolean {
   return true;
 }
 
-export function navigateToArtist(artistId: string): void {
+export function navigateToArtist(artistId: string, fallbackName?: string): void {
   if (!navigationRef.isReady()) return;
   const current = navigationRef.getCurrentRoute();
   const currentParams = current?.params as { artistId?: string } | undefined;
   if (current?.name === 'ArtistDetail' && currentParams?.artistId === artistId) {
     return;
   }
-  navigationRef.navigate('ArtistDetail', { artistId });
+  navigationRef.navigate('ArtistDetail', {
+    artistId,
+    ...(fallbackName ? { fallbackName } : {}),
+  });
 }
 
 const NAV_THEME: Theme = {

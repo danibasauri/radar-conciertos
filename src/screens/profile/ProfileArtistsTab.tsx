@@ -186,6 +186,8 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
             <Text style={profileSharedStyles.emptyCardText}>
               {query.trim().length > 0
                 ? `No hay coincidencias para "${query.trim()}" en esta lista.`
+                : artistTab === 'idol'
+                ? 'Aún no tienes ídolos. Mantén pulsado el botón de Me gusta/Me flipa en cualquier artista para subirlo a ⭐ Ídolo.'
                 : artistTab === 'love'
                 ? 'Aún no tienes artistas imprescindibles (love). Usa el afinador o toca ❤️ en cualquier evento.'
                 : artistTab === 'like'

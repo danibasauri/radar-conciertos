@@ -65,17 +65,51 @@ async function resolveCityName(
   }
 }
 
+const NATIVE_POSITION_TIMEOUT_MS = 8_000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, timeoutMs);
+    promise
+      .then((value) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(value);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(null);
+        }
+      });
+  });
+}
+
 /**
  * Detects the device's foreground location with low-power city-level accuracy
  * and a safe fallback to Basauri. Reuses the previous city name when coordinates
  * barely moved (< 1 km) to avoid unnecessary reverse-geocoding requests.
+ * When `options.silent` is true, checks existing permission without prompting.
  */
 export async function detectUserLocation(
   fallback: UserLocation = BASAURI_HOME_LOCATION,
-  previousLocation?: UserLocation
+  previousLocation?: UserLocation,
+  options?: { silent?: boolean }
 ): Promise<LocationDetectionResult> {
   try {
     if (Platform.OS === 'web') {
+      if (options?.silent) {
+        return { location: previousLocation ?? fallback, source: previousLocation ? 'gps' : 'fallback' };
+      }
       const coords = await getWebPosition();
       if (!coords) {
         return { location: fallback, source: 'fallback' };
@@ -93,12 +127,14 @@ export async function detectUserLocation(
       };
     }
 
-    const permission = await Location.requestForegroundPermissionsAsync();
+    const permission = options?.silent
+      ? await Location.getForegroundPermissionsAsync()
+      : await Location.requestForegroundPermissionsAsync();
     if (permission.status !== 'granted') {
       return {
-        location: fallback,
-        source: 'fallback',
-        permissionDenied: true,
+        location: previousLocation ?? fallback,
+        source: previousLocation ? 'gps' : 'fallback',
+        permissionDenied: permission.status === 'denied',
       };
     }
 
@@ -109,12 +145,18 @@ export async function detectUserLocation(
 
     const position =
       lastKnown ??
-      (await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Low,
-      }));
+      (await withTimeout(
+        Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Low,
+        }),
+        NATIVE_POSITION_TIMEOUT_MS
+      ));
 
     if (!position?.coords) {
-      return { location: fallback, source: 'fallback' };
+      return {
+        location: previousLocation ?? fallback,
+        source: previousLocation ? 'gps' : 'fallback',
+      };
     }
 
     const lat = Math.round(position.coords.latitude * 10000) / 10000;
@@ -130,6 +172,9 @@ export async function detectUserLocation(
       source: 'gps',
     };
   } catch {
-    return { location: fallback, source: 'fallback' };
+    return {
+      location: previousLocation ?? fallback,
+      source: previousLocation ? 'gps' : 'fallback',
+    };
   }
 }

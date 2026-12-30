@@ -11,7 +11,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_EVENTS_FEED_URL": "https://danibasauri.github.io/radar-conciertos/events.json"
+        "EXPO_PUBLIC_EVENTS_FEED_URL": "https://danibasauri.github.io/radar-conciertos/events.json",
+        "EXPO_PUBLIC_TUNER_PROXY_URL": "https://radar-conciertos-api.dani-candelas.workers.dev"
       },
       "channel": "development"
     },
@@ -21,7 +22,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_EVENTS_FEED_URL": "https://danibasauri.github.io/radar-conciertos/events.json"
+        "EXPO_PUBLIC_EVENTS_FEED_URL": "https://danibasauri.github.io/radar-conciertos/events.json",
+        "EXPO_PUBLIC_TUNER_PROXY_URL": "https://radar-conciertos-api.dani-candelas.workers.dev"
       },
       "channel": "preview"
     },
@@ -31,7 +33,8 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_EVENTS_FEED_URL": "https://danibasauri.github.io/radar-conciertos/events.json"
+        "EXPO_PUBLIC_EVENTS_FEED_URL": "https://danibasauri.github.io/radar-conciertos/events.json",
+        "EXPO_PUBLIC_TUNER_PROXY_URL": "https://radar-conciertos-api.dani-candelas.workers.dev"
       },
       "channel": "production"
     }

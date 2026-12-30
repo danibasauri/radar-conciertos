@@ -557,3 +557,145 @@ test('stale persisted addedArtists typos and Live suffixes (Red Hot Chilli Peppe
   assert.equal(store.getCatalogSnapshot().indices.ratedCounts.like, 1);
   assert.equal(store.getCatalogSnapshot().indices.ratedCounts.idol, 1);
 });
+
+test('P0 store regressions: MERGE_PAST_ARCHIVE updates derived indices, UPSERT_ARTIST snapshots a-live-* ratings, MERGE_SIMILAR_ARTISTS preserves catalogVersion, and backup validation rejects malformed JSON safely', () => {
+  const store = createAppStore();
+  const baseBundle = createFixtureBundle();
+  const liveArtist: Artist = {
+    id: 'a-live-ephemeral-band',
+    name: 'Ephemeral Band',
+    status: 'neutral',
+    source: 'manual',
+    tags: ['shoegaze'],
+  };
+  const noSimArtist: Artist = {
+    id: 'a-live-no-sim-yet',
+    name: 'No Sim Yet',
+    status: 'neutral',
+    source: 'manual',
+    tags: ['electronic'],
+  };
+  const bundle: RawSeedBundle = {
+    ...baseBundle,
+    feed: {
+      ...baseBundle.feed,
+      artists: [...baseBundle.feed.artists, liveArtist, noSimArtist],
+    },
+  };
+  const overrides = createEmptyOverrides();
+  overrides.eventIntents['ev-past-remote-1'] = 'attended';
+
+  store.dispatch({
+    type: 'HYDRATE',
+    bundle,
+    slot: 'main',
+    overrides,
+    todayKey: '2027-02-01',
+  });
+
+  // 1. UPSERT_ARTIST on an existing a-live-* artist must persist snapshot in addedArtists
+  store.dispatch({
+    type: 'UPSERT_ARTIST',
+    artist: {
+      ...liveArtist,
+      status: 'love',
+      similarArtists: ['Slowdive'],
+    },
+  });
+  assert.equal(
+    store.getUserSnapshot().overrides.addedArtists['a-live-ephemeral-band']?.status,
+    'love'
+  );
+  assert.deepEqual(
+    store.getCatalogSnapshot().artistsById['a-live-ephemeral-band']?.similarArtists,
+    ['Slowdive']
+  );
+
+  // 2. MERGE_SIMILAR_ARTISTS must NOT bump catalogVersion
+  const versionBeforeSim = store.getCatalogSnapshot().indices.catalogVersion;
+  store.dispatch({
+    type: 'MERGE_SIMILAR_ARTISTS',
+    byKey: { 'no sim yet': ['Four Tet', 'Overmono'] },
+  });
+  assert.equal(
+    store.getCatalogSnapshot().indices.catalogVersion,
+    versionBeforeSim
+  );
+  assert.deepEqual(
+    store.getCatalogSnapshot().artistsById['a-live-no-sim-yet']?.similarArtists,
+    ['Four Tet', 'Overmono']
+  );
+
+  // 3. MERGE_PAST_ARCHIVE updates artistIdByNormName, catalogArtistCount, and attendedEventIds
+  const countBeforeArchive = store.getCatalogSnapshot().indices.catalogArtistCount;
+  store.dispatch({
+    type: 'MERGE_PAST_ARCHIVE',
+    venues: [
+      {
+        id: 'v-past-venue',
+        name: 'Sala Pasada',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.26,
+        lng: -2.93,
+        followed: false,
+      },
+    ],
+    events: [
+      {
+        id: 'ev-past-remote-1',
+        title: 'Archived Band',
+        kind: 'concert',
+        venueId: 'v-past-venue',
+        startsAt: '2026-05-10T21:00:00+02:00',
+        source: 'past_archive',
+        lineup: [
+          {
+            artistId: 'a-live-archived-band',
+            artistName: 'Archived Band',
+            role: 'headliner',
+          },
+        ],
+      },
+    ],
+  });
+  const afterArchive = store.getCatalogSnapshot();
+  assert.equal(
+    afterArchive.indices.artistIdByNormName.get('archived band'),
+    'a-live-archived-band'
+  );
+  assert.equal(afterArchive.indices.catalogArtistCount, countBeforeArchive + 1);
+  assert.equal(
+    afterArchive.indices.attendedEventIds.has('ev-past-remote-1'),
+    true
+  );
+
+  // 4. parseProfileBackupJson rejects array overrides and sanitizes broken addedArtists
+  const badArrayRes = parseProfileBackupJson('{"schemaVersion":1,"overrides":[]}');
+  assert.equal(badArrayRes.ok, false);
+
+  const corruptRes = parseProfileBackupJson(
+    JSON.stringify({
+      schemaVersion: 1,
+      overrides: {
+        artistStatuses: { 'a-ok': 'idol', 'a-bad': 'hacked_status' },
+        addedArtists: {
+          'a-broken': { id: 'a-broken' }, // missing name/tags -> dropped safely
+          'a-valid': {
+            id: 'a-valid',
+            name: 'Valid Artist',
+            status: 'love',
+            tags: ['indie', 42],
+          },
+        },
+      },
+    })
+  );
+  assert.equal(corruptRes.ok, true);
+  if (corruptRes.ok) {
+    assert.equal(corruptRes.overrides.artistStatuses['a-ok'], 'idol');
+    assert.equal(corruptRes.overrides.artistStatuses['a-bad'], undefined);
+    assert.equal(corruptRes.overrides.addedArtists['a-broken'], undefined);
+    assert.deepEqual(corruptRes.overrides.addedArtists['a-valid']?.tags, ['indie']);
+  }
+});

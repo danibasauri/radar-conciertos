@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { EventsProvider } from '../src/adapters/contracts';
 import { KulturklikEventsProvider } from '../src/adapters/kulturklik/KulturklikEventsProvider';
+import { hydrateFeedPayload } from '../src/adapters/remote/RemoteEventsRepository';
 import { UltrasonicosEventsProvider } from '../src/adapters/ultrasonicos/UltrasonicosEventsProvider';
 import type {
   EventsFeedPayload,
@@ -12,6 +13,7 @@ import {
   applyPreviousFeedFallback,
   assembleEventsFeed,
   collectRecentPastSnapshots,
+  compactFeedPayloadForWire,
   mergePastEventsArchive,
   type FeedSourceSnapshot,
 } from './lib/catalog';
@@ -45,6 +47,8 @@ interface CliOptions {
   skipEnrichment: boolean;
   skipSimilar: boolean;
   fullSimilar: boolean;
+  maxSimilar: number | null;
+  maxGeminiBatches: number | null;
   sourceFilter: Set<string> | null;
   reportPath: string | null;
   compareUrl: string | null;
@@ -64,6 +68,8 @@ function parseCliArgs(argv: string[]): CliOptions {
     skipEnrichment: false,
     skipSimilar: false,
     fullSimilar: false,
+    maxSimilar: null,
+    maxGeminiBatches: null,
     sourceFilter: null,
     reportPath: null,
     compareUrl: null,
@@ -90,6 +96,18 @@ function parseCliArgs(argv: string[]): CliOptions {
       options.skipSimilar = true;
     } else if (arg === '--full-similar') {
       options.fullSimilar = true;
+    } else if (arg === '--max-similar' && argv[i + 1]) {
+      const parsed = Number.parseInt(argv[i + 1], 10);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        options.maxSimilar = parsed;
+      }
+      i += 1;
+    } else if (arg === '--max-gemini-batches' && argv[i + 1]) {
+      const parsed = Number.parseInt(argv[i + 1], 10);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        options.maxGeminiBatches = parsed;
+      }
+      i += 1;
     } else if (arg === '--output' && argv[i + 1]) {
       options.outputPath = path.resolve(process.cwd(), argv[i + 1]);
       i += 1;
@@ -162,8 +180,8 @@ function createConfiguredProviders(options: CliOptions): EventsProvider[] {
     }),
     new FestivalsWatchlistProvider({
       refreshTtlDays: 14,
-      maxRefreshesPerRun: 20,
-      delayBetweenRequestsMs: 800,
+      maxRefreshesPerRun: 4,
+      delayBetweenRequestsMs: 3_000,
       skipGrounding: options.skipGrounding,
     }),
   ];
@@ -248,16 +266,24 @@ async function loadBaselineFeed(options: CliOptions): Promise<{
         headers: { Accept: 'application/json' },
         userAgent: RADAR_BOT_USER_AGENT,
         timeoutMs: 12_000,
-        maxRetries: 1,
+        maxRetries: 2,
       });
       if (response.ok) {
         const remote = (await response.json()) as EventsFeedPayload;
         if (remote && Array.isArray(remote.events) && remote.events.length > 0) {
-          return { payload: remote, label: options.compareUrl };
+          return { payload: hydrateFeedPayload(remote), label: options.compareUrl };
         }
+      } else if (response.status !== 404) {
+        console.warn(
+          `[build-feed] Warning: baseline --compare-url returned HTTP ${response.status}; falling back to local file.`
+        );
       }
-    } catch {
-      // Fall back to local file on disk
+    } catch (error) {
+      console.warn(
+        `[build-feed] Warning: baseline --compare-url fetch failed (${
+          error instanceof Error ? error.message : String(error)
+        }); falling back to local file.`
+      );
     }
   }
 
@@ -268,7 +294,7 @@ async function loadBaselineFeed(options: CliOptions): Promise<{
       ) as EventsFeedPayload;
       if (local && Array.isArray(local.events)) {
         return {
-          payload: local,
+          payload: hydrateFeedPayload(local),
           label: path.relative(process.cwd(), options.outputPath) || options.outputPath,
         };
       }
@@ -280,9 +306,15 @@ async function loadBaselineFeed(options: CliOptions): Promise<{
   return null;
 }
 
+interface ExistingPastArchiveLoadResult {
+  archive: PastEventsArchivePayload | null;
+  remoteFailed: boolean;
+  remoteError?: string;
+}
+
 async function loadExistingPastArchive(
   options: CliOptions
-): Promise<PastEventsArchivePayload | null> {
+): Promise<ExistingPastArchiveLoadResult> {
   if (options.pastArchiveUrl && /^https?:\/\//i.test(options.pastArchiveUrl)) {
     try {
       const response = await fetchWithRetry(options.pastArchiveUrl, {
@@ -290,16 +322,33 @@ async function loadExistingPastArchive(
         headers: { Accept: 'application/json' },
         userAgent: RADAR_BOT_USER_AGENT,
         timeoutMs: 12_000,
-        maxRetries: 1,
+        maxRetries: 2,
       });
       if (response.ok) {
         const remote = (await response.json()) as PastEventsArchivePayload;
         if (remote && remote.schemaVersion === 1 && Array.isArray(remote.events)) {
-          return remote;
+          return { archive: remote, remoteFailed: false };
         }
+        return {
+          archive: null,
+          remoteFailed: true,
+          remoteError: 'Remote past-events.json has invalid schema',
+        };
       }
-    } catch {
-      // Fall back to local archive on disk
+      if (response.status !== 404) {
+        return {
+          archive: null,
+          remoteFailed: true,
+          remoteError: `HTTP ${response.status} from ${options.pastArchiveUrl}`,
+        };
+      }
+    } catch (error) {
+      return {
+        archive: null,
+        remoteFailed: true,
+        remoteError:
+          error instanceof Error ? error.message : String(error),
+      };
     }
   }
 
@@ -309,14 +358,14 @@ async function loadExistingPastArchive(
         fs.readFileSync(options.pastArchiveOutputPath, 'utf8')
       ) as PastEventsArchivePayload;
       if (local && local.schemaVersion === 1 && Array.isArray(local.events)) {
-        return local;
+        return { archive: local, remoteFailed: false };
       }
     } catch {
       // Ignore unreadable archive file
     }
   }
 
-  return null;
+  return { archive: null, remoteFailed: false };
 }
 
 async function main(): Promise<void> {
@@ -324,10 +373,11 @@ async function main(): Promise<void> {
   const options = parseCliArgs(process.argv.slice(2));
   const now = new Date();
 
-  const [baseline, existingPastArchive] = await Promise.all([
+  const [baseline, existingPastArchiveResult] = await Promise.all([
     loadBaselineFeed(options),
     loadExistingPastArchive(options),
   ]);
+  const existingPastArchive = existingPastArchiveResult.archive;
 
   const providers = createConfiguredProviders(options);
   const { snapshots, summaries } = await runProviders(
@@ -392,8 +442,11 @@ async function main(): Promise<void> {
     const enriched = await enrichFeedArtists(assembled.payload, {
       now,
       skipSimilar: options.skipSimilar,
-      maxSimilarLookups: options.fullSimilar ? Number.POSITIVE_INFINITY : 250,
-      maxGeminiBatches: options.fullSimilar ? 45 : 15,
+      maxSimilarLookups:
+        options.maxSimilar ??
+        (options.fullSimilar ? Number.POSITIVE_INFINITY : 250),
+      maxGeminiBatches:
+        options.maxGeminiBatches ?? (options.fullSimilar ? 45 : 15),
       onProgress: (msg) => console.log(msg),
     });
     finalPayload = enriched.payload;
@@ -404,9 +457,10 @@ async function main(): Promise<void> {
     allowEmpty: options.allowEmpty,
   });
 
+  const wirePayload = compactFeedPayloadForWire(finalPayload);
   const serialized = options.minify
-    ? JSON.stringify(finalPayload)
-    : `${JSON.stringify(finalPayload, null, 2)}\n`;
+    ? JSON.stringify(wirePayload)
+    : `${JSON.stringify(wirePayload, null, 2)}\n`;
 
   const metrics = computeFeedQualityMetrics({
     payload: finalPayload,
@@ -475,8 +529,18 @@ async function main(): Promise<void> {
     `[build-feed] Wrote ${finalPayload.events.length} events to ${path.relative(process.cwd(), options.outputPath)} (${metrics.payloadSizeKb} KB).`
   );
 
-  // Archive any ended events from the baseline into compact `public/past-events.json`
+  // Archive any ended events from the baseline into compact `public/past-events.json`.
+  // Guard: if `--past-archive-url` was explicitly requested and failed with a transient
+  // network/5xx error (not 404), abort with non-zero exit so CI never deploys an empty
+  // `past-events.json` over the accumulated GitHub Pages archive.
   if (!options.sourceFilter && options.pastArchiveOutputPath) {
+    if (existingPastArchiveResult.remoteFailed) {
+      console.error(
+        `[build-feed] Refusing to overwrite ${options.pastArchiveOutputPath} because fetching --past-archive-url failed (${existingPastArchiveResult.remoteError ?? 'unknown error'}).`
+      );
+      process.exitCode = 1;
+      return;
+    }
     const mergedArchive = mergePastEventsArchive({
       existingArchive: existingPastArchive,
       candidatePayload: baseline?.payload ?? null,

@@ -1100,6 +1100,12 @@ function mergeDuplicatePair(
         !isFestivalTitlePlaceholderLineup(winner),
     }),
     inferredTags: mergeTagLists(winner.inferredTags, donor.inferredTags),
+    ...(winner.festivalSeriesId ?? donor.festivalSeriesId
+      ? { festivalSeriesId: winner.festivalSeriesId ?? donor.festivalSeriesId }
+      : {}),
+    ...(winner.editionYear ?? donor.editionYear
+      ? { editionYear: winner.editionYear ?? donor.editionYear }
+      : {}),
   };
 
   return { merged, kept: winner, dropped: donor };

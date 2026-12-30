@@ -666,7 +666,22 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
     useEffect(() => {
       const prev = prevRef.current;
       prevRef.current = { entityId, status };
-      if (prev.entityId !== entityId || prev.status === status) {
+      if (prev.entityId !== entityId) {
+        scale.stopAnimation();
+        tilt.stopAnimation();
+        shakeX.stopAnimation();
+        scale.setValue(1);
+        tilt.setValue(0);
+        shakeX.setValue(0);
+        setSheenState((s) => (s.key === 0 ? s : { key: 0, color: COLORS.like }));
+        setChipPopup((c) =>
+          c.key === 0
+            ? c
+            : { key: 0, label: '', color: COLORS.like, tiltDeg: -4 }
+        );
+        return;
+      }
+      if (prev.status === status) {
         return;
       }
 

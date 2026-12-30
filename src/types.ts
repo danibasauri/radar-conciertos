@@ -291,6 +291,8 @@ export interface ScoreBreakdown {
   attendedFestivalYears?: number[];
   distancePenaltyPoints: number;
   weekdayDistancePenaltyPoints: number;
+  /** Optional format preference adjustment (e.g. club_friendly +8 or concerts_festivals -10 on clubs) */
+  formatDelta?: number;
   /** Dynamic 5-tier travel effort (0=local/metro, 1=regional, 2=weekend trip, 3=direct Europe, 4=complex/stopover) */
   travelEffortTier?: TravelEffortTier;
   travelEffortLabel?: string;

@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { hydrateFeedPayload } from '../src/adapters/remote/RemoteEventsRepository';
 import type { EventsFeedPayload } from '../src/types';
+import { compactFeedPayloadForWire } from './lib/catalog';
 import { enrichFeedArtists } from './lib/enrichment/enrichArtists';
 import { loadLocalEnv } from './lib/env';
 
@@ -13,7 +15,9 @@ async function main(): Promise<void> {
     return;
   }
 
-  const raw = JSON.parse(fs.readFileSync(feedPath, 'utf8')) as EventsFeedPayload;
+  const raw = hydrateFeedPayload(
+    JSON.parse(fs.readFileSync(feedPath, 'utf8')) as EventsFeedPayload
+  );
   console.log(
     `[backfill-similar] Loaded ${raw.artists.length} artists from public/events.json. Starting full rate-limited Deezer + Gemini similarity pass...`
   );
@@ -26,7 +30,8 @@ async function main(): Promise<void> {
     onProgress: (msg) => console.log(msg),
   });
 
-  fs.writeFileSync(feedPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  const wirePayload = compactFeedPayloadForWire(payload);
+  fs.writeFileSync(feedPath, JSON.stringify(wirePayload), 'utf8');
   console.log(
     `[backfill-similar] Done: ${stats.artistsWithSimilarAfter}/${stats.totalArtists} artists now have similar graph ` +
       `(new Deezer=${stats.similarDeezerEnriched}, new Gemini=${stats.similarGeminiEnriched}, ${Math.round(stats.durationMs / 1000)}s).`

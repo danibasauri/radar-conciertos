@@ -231,13 +231,6 @@ export function scoreEvent(
     };
   });
 
-  // Sort by individual affinity descending so the strongest acts lead the diminishing curve
-  rawContributions.sort((a, b) => {
-    if (b.rawScore !== a.rawScore) return b.rawScore - a.rawScore;
-    if (b.explicitPoints !== a.explicitPoints) return b.explicitPoints - a.explicitPoints;
-    return a.artist.name.localeCompare(b.artist.name);
-  });
-
   const targetDateKey = options?.forDay ?? event.startsAt.slice(0, 10);
   const ambientFactor = computeAmbientDistanceFactor(
     distanceKm,
@@ -250,6 +243,37 @@ export function scoreEvent(
     targetDateKey,
     event
   );
+  const isTargetTravel = distanceKm >= weights.travelSignalMinDistanceKm;
+
+  const withEffective = rawContributions.map((contrib) => {
+    const effSceneIntent = isTargetTravel
+      ? contrib._sceneIntentPoints
+      : contrib._sceneIntentPoints * ambientFactor;
+    const effectiveScore =
+      contrib.explicitPoints +
+      contrib._similarDirectPoints * similarDirectDistanceFactor +
+      contrib._similarSecondDegreePoints * ambientFactor +
+      (contrib.similarNegativePoints ?? 0) +
+      contrib.positiveTagPoints * ambientFactor +
+      (contrib.coBillingPoints ?? 0) * ambientFactor +
+      contrib.negativeTagPoints +
+      contrib._artistIntentPoints +
+      effSceneIntent +
+      contrib.travelPassPenaltyPoints;
+    return { ...contrib, _effectiveScore: effectiveScore };
+  });
+
+  // Sort by effective post-attenuation affinity descending so the strongest real acts lead the diminishing curve
+  withEffective.sort((a, b) => {
+    if (b._effectiveScore !== a._effectiveScore) {
+      return b._effectiveScore - a._effectiveScore;
+    }
+    if (b.rawScore !== a.rawScore) return b.rawScore - a.rawScore;
+    if (b.explicitPoints !== a.explicitPoints) {
+      return b.explicitPoints - a.explicitPoints;
+    }
+    return a.artist.name.localeCompare(b.artist.name);
+  });
 
   // Combine with diminishing returns, capping event-level ambient signals (tags, co-billing & scene intent)
   // and keeping artist similarity graph as the primary discovery driver for neutral artists.
@@ -266,17 +290,16 @@ export function scoreEvent(
   let sceneIntentSum = 0;
   let travelPassSum = 0;
 
-  const allNegative = rawContributions[0].rawScore < 0;
+  const allNegative = withEffective[0]._effectiveScore < 0;
 
   if (allNegative) {
-    const primary = rawContributions[0];
+    const primary = withEffective[0];
     const adjPosTags = primary.positiveTagPoints * ambientFactor;
     const adjCoBilling = (primary.coBillingPoints ?? 0) * ambientFactor;
     const adjSimDirect =
       primary._similarDirectPoints * similarDirectDistanceFactor;
     const adjSim2nd = primary._similarSecondDegreePoints * ambientFactor;
     const adjSimNeg = primary.similarNegativePoints ?? 0;
-    const isTargetTravel = distanceKm >= weights.travelSignalMinDistanceKm;
     const adjSceneIntent = isTargetTravel
       ? primary._sceneIntentPoints
       : primary._sceneIntentPoints * ambientFactor;
@@ -307,8 +330,9 @@ export function scoreEvent(
     let positiveRank = 0;
     let loveCount = 0;
     let likeRank = 0;
-    for (const contrib of rawContributions) {
-      if (contrib.rawScore < 0) {
+    let hasExplicitRatedArtist = false;
+    for (const contrib of withEffective) {
+      if (contrib._effectiveScore < 0) {
         contrib.weightedContribution = 0;
         continue;
       }
@@ -319,12 +343,14 @@ export function scoreEvent(
         // reflect their full pull instead of hitting a ~2x ceiling.
         factor = 1.0;
         loveCount += 1;
+        hasExplicitRatedArtist = true;
       } else if (contrib.artist.status === 'like') {
         // Explicit `like` artists use a gentler curve with a floor: full 1.0 when anchoring
         // an event with no `love` acts, or tapering smoothly from 0.70 when supporting a `love`.
         const effectiveLikeRank = loveCount > 0 ? likeRank + 1 : likeRank;
         factor = getLikeLineupWeight(effectiveLikeRank, weights);
         likeRank += 1;
+        hasExplicitRatedArtist = true;
       } else {
         // Neutral / discovery acts keep the steep diminishing curve so big lineups
         // cannot inflate via dozens of unrated artists.
@@ -336,7 +362,8 @@ export function scoreEvent(
         contrib.weightedContribution = 0;
         continue;
       }
-      contrib.weightedContribution = Math.round(contrib.rawScore * factor * 10) / 10;
+      contrib.weightedContribution =
+        Math.round(contrib._effectiveScore * factor * 10) / 10;
       explicitSum += contrib.explicitPoints * factor;
       positiveTagSum += contrib.positiveTagPoints * factor;
       negativeTagSum += contrib.negativeTagPoints * factor;
@@ -349,7 +376,6 @@ export function scoreEvent(
       travelPassSum += contrib.travelPassPenaltyPoints * factor;
     }
 
-    const isTargetTravel = distanceKm >= weights.travelSignalMinDistanceKm;
     const maxEventArtistIntent = isTargetTravel
       ? weights.travelInterestedArtistCap
       : weights.localInterestedArtistCap + weights.travelInterestedArtistCap * 0.5;
@@ -385,9 +411,10 @@ export function scoreEvent(
     const maxEventPassiveDiscovery = Math.max(0, weights.artistLike - 5);
     const totalPassivePool =
       similarDirectSum + similarSecondDegreeSum + coBillingSum + positiveTagSum;
-    if (explicitSum === 0 && totalPassivePool > maxEventPassiveDiscovery) {
-      similarDirectSum = Math.min(similarDirectSum, maxEventPassiveDiscovery);
-      const rem1 = Math.max(0, maxEventPassiveDiscovery - similarDirectSum);
+    if (!hasExplicitRatedArtist && totalPassivePool > maxEventPassiveDiscovery) {
+      const passiveBudget = Math.max(0, maxEventPassiveDiscovery - explicitSum);
+      similarDirectSum = Math.min(similarDirectSum, passiveBudget);
+      const rem1 = Math.max(0, passiveBudget - similarDirectSum);
       similarSecondDegreeSum = Math.min(similarSecondDegreeSum, rem1);
       const rem2 = Math.max(0, rem1 - similarSecondDegreeSum);
       coBillingSum = Math.min(coBillingSum, rem2);
@@ -471,7 +498,7 @@ export function scoreEvent(
     weekdayDistancePenaltyPoints +
     formatDelta;
 
-  const hasIdolOnBill = rawContributions.some((c) => c.artist.status === 'idol');
+  const hasIdolOnBill = withEffective.some((c) => c.artist.status === 'idol');
 
   // Distant noise cutoff: keep the agenda clean of irrelevant far-away events
   // unless the user already marked the event as `interested`/`attended` or an `idol` is playing.
@@ -492,7 +519,7 @@ export function scoreEvent(
   const similarMatchedSet = new Set<string>();
   const similarMutedSet = new Set<string>();
   let eventSimilarDegree: 1 | 2 | undefined;
-  for (const c of rawContributions) {
+  for (const c of withEffective) {
     for (const tag of c.matchedTags) matchedTagsSet.add(tag);
     for (const tag of c.penalizedTags) penalizedTagsSet.add(tag);
     if (c.coBillingRelatedArtists) {
@@ -523,7 +550,7 @@ export function scoreEvent(
   const suggestedArtists: Artist[] = [];
   const otherArtists: Artist[] = [];
 
-  for (const c of rawContributions) {
+  for (const c of withEffective) {
     if (c.artist.status === 'idol') idolArtists.push(c.artist);
     else if (c.artist.status === 'love') loveArtists.push(c.artist);
     else if (c.artist.status === 'like') likeArtists.push(c.artist);
@@ -562,6 +589,7 @@ export function scoreEvent(
     attendedFestivalYears,
     distancePenaltyPoints,
     weekdayDistancePenaltyPoints,
+    formatDelta: formatDelta !== 0 ? formatDelta : undefined,
     travelEffortTier: effort.tier,
     travelEffortLabel: effort.label,
     ambientDistanceFactor:
@@ -569,12 +597,13 @@ export function scoreEvent(
     distanceKm,
     matchedTags: matchedTagsSet.size > 0 ? Array.from(matchedTagsSet) : undefined,
     penalizedTags: penalizedTagsSet.size > 0 ? Array.from(penalizedTagsSet) : undefined,
-    artistContributions: rawContributions.map(
+    artistContributions: withEffective.map(
       ({
         _artistIntentPoints: _,
         _sceneIntentPoints: __,
         _similarDirectPoints: ___,
         _similarSecondDegreePoints: ____,
+        _effectiveScore: _____,
         ...publicContrib
       }) => publicContrib
     ),
@@ -584,8 +613,8 @@ export function scoreEvent(
   return {
     event,
     venue,
-    primaryArtist: rawContributions[0].artist,
-    lineupArtists: rawContributions.map((c) => c.artist),
+    primaryArtist: withEffective[0].artist,
+    lineupArtists: withEffective.map((c) => c.artist),
     idolArtists,
     loveArtists,
     likeArtists,

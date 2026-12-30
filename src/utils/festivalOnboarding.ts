@@ -798,7 +798,6 @@ export function findLocalAffinityCandidates(
   const excludedNames = options?.excludedNames ?? new Set<string>();
 
   const prepared = context.prepared ?? prepareScoringData(context);
-  const ctxWithPrepared: ScoringContext = { ...context, prepared };
 
   // Check if user has at least one love/like anchor
   let hasPositiveAnchor = false;

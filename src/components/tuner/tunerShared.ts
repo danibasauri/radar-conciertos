@@ -76,13 +76,14 @@ export interface TunerRecommendation {
  * Suggests which of the 4 calibration modes will give the user the highest signal right now.
  */
 export function recommendTunerMode(input: {
+  idolCount?: number;
   loveCount: number;
   likeCount: number;
   mutedCount: number;
   mixedCount: number;
   noiseCount: number;
 }): TunerRecommendation {
-  const positiveCount = input.loveCount + input.likeCount;
+  const positiveCount = (input.idolCount ?? 0) + input.loveCount + input.likeCount;
   const ratedCount = positiveCount + input.mutedCount;
 
   if (ratedCount < 14 || positiveCount < 8) {
@@ -168,12 +169,6 @@ export const tunerSharedStyles = StyleSheet.create({
     lineHeight: 24,
     marginBottom: 6,
   },
-  sectionHeading: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: 4,
-  },
   sectionDesc: {
     fontSize: 13,
     color: COLORS.textMuted,
@@ -208,28 +203,6 @@ export const tunerSharedStyles = StyleSheet.create({
   },
   compactList: {
     gap: 8,
-  },
-  loadMoreBtn: {
-    marginTop: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  loadMoreBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#D8CEFF',
-  },
-  loadingBox: {
-    paddingVertical: 56,
-    alignItems: 'center',
-    gap: SPACING.sm,
   },
   loadingText: {
     color: COLORS.text,

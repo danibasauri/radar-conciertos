@@ -43,6 +43,8 @@ export interface EventsProvider {
   fetchUpcomingEvents(query?: EventsQuery): Promise<EventsProviderResult>;
 }
 
+export type FeedOrigin = 'remote' | 'offline_cache' | 'emergency_mock';
+
 /**
  * Unified data repository for events (concerts, club nights, and festivals),
  * venues, and catalog artists.
@@ -51,6 +53,9 @@ export interface EventsRepository {
   readonly sourceId: string;
   getFeed(query?: EventsQuery): Promise<EventsFeedPayload>;
   getCachedFeed?(): Promise<EventsFeedPayload | null>;
+  refresh?(): Promise<EventsFeedPayload>;
+  getLastOrigin?(): FeedOrigin | null;
+  getLastError?(): string | null;
   getEvents(query?: EventsQuery): Promise<Event[]>;
   getVenues(): Promise<Venue[]>;
 }

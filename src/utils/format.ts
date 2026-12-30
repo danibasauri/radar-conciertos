@@ -112,15 +112,6 @@ export function formatCompactDayHeader(
   return `${weekday} ${day} ${capMonth}`;
 }
 
-export function formatCompactMonthYear(
-  year: number,
-  month1To12: number
-): string {
-  const month = MONTHS_SHORT_ES[month1To12 - 1] ?? String(month1To12);
-  const capMonth = month.charAt(0).toUpperCase() + month.slice(1);
-  return `${capMonth} ${String(year).slice(-2)}`;
-}
-
 export function formatEventTime(isoString: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {
@@ -247,19 +238,26 @@ export function parseTicketInfo(
     };
   }
 
-  // Standardize free variants -> "Gratis"
+  // Standardize free variants -> "Gratis" ONLY when no positive numeric price is present
+  // (avoids misclassifying e.g. "15 € (niños gratis)" as free)
+  const hasPositivePrice = /(?:[€£$]\s*[1-9]\d*(?:[.,]\d+)?|[1-9]\d*(?:[.,]\d+)?\s*[€£$])/.test(
+    cleaned
+  );
   if (
-    FREE_PATTERN.test(cleaned) ||
-    /\b(?:entrada\s+libre|entrada\s+gratuita|gratis|gratuita|doan|dohainik)\b/i.test(raw)
+    !hasPositivePrice &&
+    (FREE_PATTERN.test(cleaned) ||
+      /\b(?:entrada\s+libre|entrada\s+gratuita|gratis|gratuita|doan|dohainik)\b/i.test(
+        raw
+      ))
   ) {
     return { label: 'Gratis', soldOut, isFree: true };
   }
 
-  if (/invitaci[oó]n|gonbidapen/i.test(raw)) {
+  if (!hasPositivePrice && /invitaci[oó]n|gonbidapen/i.test(raw)) {
     return { label: 'Invit.', soldOut, isFree: true };
   }
 
-  if (/voluntad|taquilla\s+inversa/i.test(raw)) {
+  if (!hasPositivePrice && /voluntad|taquilla\s+inversa/i.test(raw)) {
     return { label: 'Voluntad', soldOut, isFree: false };
   }
 
@@ -285,25 +283,30 @@ export function parseTicketInfo(
     return { label: `${a}/${b} ${currency}`, soldOut, isFree: false };
   }
 
-  // "a partir de 18 €" / "desde 18 €" -> "18 €+"
+  // "a partir de 18 €" / "desde 18 €" / "desde £20" -> "18 €+"
   const fromMatch = cleaned.match(
-    /(?:a\s+partir\s+de|desde)\s*(\d+(?:[.,]\d+)?)\s*([€£$])?/i
+    /(?:a\s+partir\s+de|desde)\s*(?:([€£$])\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*([€£$])?)/i
   );
   if (fromMatch) {
-    const val = stripTrailingZeroDecimals(fromMatch[1]);
-    const currency = fromMatch[2] || '€';
+    const rawVal = fromMatch[2] || fromMatch[3];
+    const currency = fromMatch[1] || fromMatch[4] || '€';
+    const val = stripTrailingZeroDecimals(rawVal);
     return { label: `${val} ${currency}+`, soldOut, isFree: false };
   }
 
-  // Single numeric price: "22,00 €" or "28 £" -> "22 €"
-  const singleMatch = cleaned.match(/(\d+(?:[.,]\d+)?)\s*([€£$])/);
+  // Single numeric price: "22,00 €", "28 £", "£28", "€20", "$35" -> "22 €"
+  const singleMatch = cleaned.match(
+    /(?:([€£$])\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*([€£$]))/
+  );
   if (singleMatch) {
-    const numVal = Number.parseFloat(singleMatch[1].replace(',', '.'));
+    const rawNum = singleMatch[2] || singleMatch[3];
+    const currency = singleMatch[1] || singleMatch[4] || '€';
+    const numVal = Number.parseFloat(rawNum.replace(',', '.'));
     if (numVal === 0) {
       return { label: 'Gratis', soldOut, isFree: true };
     }
-    const val = stripTrailingZeroDecimals(singleMatch[1]);
-    return { label: `${val} ${singleMatch[2]}`, soldOut, isFree: false };
+    const val = stripTrailingZeroDecimals(rawNum);
+    return { label: `${val} ${currency}`, soldOut, isFree: false };
   }
 
   return {

@@ -17,8 +17,6 @@ export const COLORS = {
   loveSoft: 'rgba(255, 77, 121, 0.16)',
   like: '#36C98A',
   likeSoft: 'rgba(54, 201, 138, 0.16)',
-  neutral: '#8B95AA',
-  neutralSoft: 'rgba(139, 149, 170, 0.16)',
   muted: '#E06C75',
   mutedSoft: 'rgba(224, 108, 117, 0.16)',
   going: '#2DD4BF',

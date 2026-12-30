@@ -14,7 +14,7 @@ const LATE_NIGHT_CLUB_HOUR = 23;
 
 interface EuropeanTravelHub {
   code: string;
-  countryGroup: 'iberia' | 'france' | 'uk_ie' | 'benelux' | 'central' | 'italy';
+  countryGroup: 'iberia' | 'france' | 'uk' | 'ie' | 'benelux' | 'central' | 'italy';
   lat: number;
   lng: number;
   /** Mega-hubs have direct flights across almost all major Western European hubs */
@@ -53,12 +53,12 @@ const EUROPEAN_TRAVEL_HUBS: readonly EuropeanTravelHub[] = [
   { code: 'PAR', countryGroup: 'france', lat: 48.8566, lng: 2.3522, megaHub: true },
   { code: 'LYS', countryGroup: 'france', lat: 45.764, lng: 4.8357, directTo: ['BIO', 'MAD', 'BCN', 'LIS', 'OPO', 'PAR', 'LON', 'MAN', 'AMS', 'BRU', 'BER', 'MUC', 'FRA', 'MIL', 'TRN', 'ROM'] },
   { code: 'BOD', countryGroup: 'france', lat: 44.8378, lng: -0.5792, directTo: ['BIO', 'MAD', 'BCN', 'LIS', 'OPO', 'PAR', 'LON', 'MAN', 'BRS', 'AMS', 'BRU', 'MIL', 'ROM'] },
-  // UK & Ireland
-  { code: 'LON', countryGroup: 'uk_ie', lat: 51.5074, lng: -0.1278, megaHub: true },
-  { code: 'MAN', countryGroup: 'uk_ie', lat: 53.4808, lng: -2.2426, megaHub: true },
-  { code: 'BRS', countryGroup: 'uk_ie', lat: 51.4545, lng: -2.5879, directTo: ['BIO', 'MAD', 'BCN', 'AGP', 'LIS', 'OPO', 'PAR', 'AMS', 'BER', 'MIL', 'ROM', 'DUB'] },
-  { code: 'EDI', countryGroup: 'uk_ie', lat: 55.9533, lng: -3.1883, directTo: ['BIO', 'MAD', 'BCN', 'AGP', 'LIS', 'PAR', 'LON', 'AMS', 'BRU', 'BER', 'MUC', 'FRA', 'MIL', 'ROM', 'DUB'] },
-  { code: 'DUB', countryGroup: 'uk_ie', lat: 53.3498, lng: -6.2603, megaHub: true },
+  // UK & Ireland (separate island groups so IE <-> UK is recognized as a sea crossing)
+  { code: 'LON', countryGroup: 'uk', lat: 51.5074, lng: -0.1278, megaHub: true },
+  { code: 'MAN', countryGroup: 'uk', lat: 53.4808, lng: -2.2426, megaHub: true },
+  { code: 'BRS', countryGroup: 'uk', lat: 51.4545, lng: -2.5879, directTo: ['BIO', 'MAD', 'BCN', 'AGP', 'LIS', 'OPO', 'PAR', 'AMS', 'BER', 'MIL', 'ROM', 'DUB'] },
+  { code: 'EDI', countryGroup: 'uk', lat: 55.9533, lng: -3.1883, directTo: ['BIO', 'MAD', 'BCN', 'AGP', 'LIS', 'PAR', 'LON', 'AMS', 'BRU', 'BER', 'MUC', 'FRA', 'MIL', 'ROM', 'DUB'] },
+  { code: 'DUB', countryGroup: 'ie', lat: 53.3498, lng: -6.2603, megaHub: true },
   // Benelux
   { code: 'AMS', countryGroup: 'benelux', lat: 52.3676, lng: 4.9041, megaHub: true },
   { code: 'BRU', countryGroup: 'benelux', lat: 50.8503, lng: 4.3517, megaHub: true },
@@ -117,16 +117,21 @@ function areHubsDirectlyConnected(
   dest: EuropeanTravelHub
 ): boolean {
   if (origin.code === dest.code) return true;
-  if (origin.megaHub || dest.megaHub) {
-    if (origin.megaHub && dest.megaHub) return true;
-    if (origin.directTo?.includes(dest.code)) return true;
-    if (dest.directTo?.includes(origin.code)) return true;
-    // Mega-hubs connect directly to virtually every Western European regional hub
-    if (origin.megaHub) return true;
-  }
+  if (origin.megaHub && dest.megaHub) return true;
   if (origin.directTo?.includes(dest.code)) return true;
   if (dest.directTo?.includes(origin.code)) return true;
+  // Symmetric: mega-hubs connect directly to virtually every Western European regional hub
+  if (origin.megaHub || dest.megaHub) return true;
   return false;
+}
+
+function isBalearicIsland(point: { lat: number; lng: number }): boolean {
+  return (
+    point.lat >= 38.6 &&
+    point.lat <= 40.2 &&
+    point.lng >= 1.1 &&
+    point.lng <= 4.4
+  );
 }
 
 /**
@@ -153,12 +158,17 @@ export function classifyTravelEffortTier(
   const homeHubMatch = findNearestHub(homeLocation, HOME_HUB_MAX_KM);
   const destHubMatch = findNearestHub(venue, DEST_HUB_MAX_KM);
 
-  const isSeaCrossing = Boolean(
-    homeHubMatch &&
-      destHubMatch &&
-      (homeHubMatch.hub.countryGroup === 'uk_ie') !==
-        (destHubMatch.hub.countryGroup === 'uk_ie')
-  );
+  const islandGroup = (
+    hubMatch: { hub: EuropeanTravelHub } | null,
+    point: { lat: number; lng: number }
+  ): 'uk' | 'ie' | 'balearic' | 'mainland' => {
+    if (hubMatch?.hub.countryGroup === 'uk') return 'uk';
+    if (hubMatch?.hub.countryGroup === 'ie') return 'ie';
+    if (isBalearicIsland(point)) return 'balearic';
+    return 'mainland';
+  };
+  const isSeaCrossing =
+    islandGroup(homeHubMatch, homeLocation) !== islandGroup(destHubMatch, venue);
 
   if (distanceKm <= tier2Max && !isSeaCrossing) {
     return 2;

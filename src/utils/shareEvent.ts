@@ -107,8 +107,12 @@ export async function shareEvent(payload: ShareEventPayload): Promise<void> {
       try {
         await nav.share({ title, text: message });
         return;
-      } catch {
-        // User cancelled or share unsupported in this context
+      } catch (err) {
+        // Respect explicit user cancellation without overwriting their clipboard
+        if (err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError') {
+          return;
+        }
+        // Otherwise fall back to clipboard copy
       }
     }
     if (nav?.clipboard?.writeText) {

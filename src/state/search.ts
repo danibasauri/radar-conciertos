@@ -477,14 +477,9 @@ export function buildSearchIndex(
     const distanceKm =
       venueDistances.get(venue.id) ?? haversineDistanceKm(homeLocation, venue);
 
-    const hasNonMutedArtist = event.lineup.some((entry) => {
-      const artist = artistsById[entry.artistId];
-      return Boolean(artist && artist.status !== 'muted');
-    });
-
     if (past) {
       venuePastCount.set(venue.id, (venuePastCount.get(venue.id) ?? 0) + 1);
-    } else if (event.intent !== 'passed' && hasNonMutedArtist) {
+    } else {
       venueUpcomingCount.set(
         venue.id,
         (venueUpcomingCount.get(venue.id) ?? 0) + 1
@@ -523,7 +518,7 @@ export function buildSearchIndex(
             artist.id,
             (artistPastCount.get(artist.id) ?? 0) + 1
           );
-        } else if (event.intent !== 'passed') {
+        } else {
           artistUpcomingCount.set(
             artist.id,
             (artistUpcomingCount.get(artist.id) ?? 0) + 1
@@ -1265,9 +1260,7 @@ export function executeGlobalSearch(
     totalArtists: matchedArtists.length,
     totalVenues: matchedVenues.length,
     totalEvents: rawEventMatches.length,
-    totalFestivals: shouldScoreEvents
-      ? allMatchedFestivals.length
-      : rawFestivalMatchesCount,
+    totalFestivals: rawFestivalMatchesCount,
     sectionOrder: sectionStrength.map((s) => s.key),
     hiddenPastEventCount,
     hiddenPastFestivalCount,

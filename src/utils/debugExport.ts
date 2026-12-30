@@ -55,6 +55,7 @@ export interface ScoringDebugExportPayload {
   scoringWeights: ScoringWeights;
   profileSummary: {
     counts: {
+      idol: number;
       love: number;
       like: number;
       muted: number;
@@ -64,6 +65,7 @@ export interface ScoringDebugExportPayload {
       passed: number;
     };
     dislikedStyles: string;
+    idolArtists: Array<{ name: string; tags: string[] }>;
     loveArtists: Array<{ name: string; tags: string[] }>;
     likeArtists: Array<{ name: string; tags: string[] }>;
     mutedArtists: Array<{ name: string; tags: string[] }>;
@@ -174,8 +176,12 @@ export function buildScoringDebugExport(
 
   const learnedTags = selectLearnedTagsProfile(input);
   const allArtists = Object.values(input.artistsById);
+  const idolArtists = allArtists
+    .filter((a) => a.status === 'idol')
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((a) => ({ name: a.name, tags: a.tags }));
   const loveArtists = allArtists
-    .filter((a) => a.status === 'idol' || a.status === 'love')
+    .filter((a) => a.status === 'love')
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((a) => ({ name: a.name, tags: a.tags }));
   const likeArtists = allArtists
@@ -318,6 +324,7 @@ export function buildScoringDebugExport(
     scoringWeights: weights,
     profileSummary: {
       counts: {
+        idol: idolArtists.length,
         love: loveArtists.length,
         like: likeArtists.length,
         muted: mutedArtists.length,
@@ -327,6 +334,7 @@ export function buildScoringDebugExport(
         passed,
       },
       dislikedStyles: input.dislikedStyles ?? '',
+      idolArtists,
       loveArtists,
       likeArtists,
       mutedArtists,

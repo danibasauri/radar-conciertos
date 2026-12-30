@@ -194,6 +194,7 @@ export class MockTunerProvider implements TunerProvider {
           tags: [...item.artist.tags],
         },
         matchedSeeds: request.selectedSeeds.slice(0, 3),
+        contextBadge: item.contextBadge ?? 'Demo (sin IA)',
         origin: 'ai' as const,
       }));
 

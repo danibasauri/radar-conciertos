@@ -55,7 +55,6 @@ interface EventCardProps {
   focusedArtistId?: string;
   onPressEvent?: (eventId: string, forDay?: string) => void;
   onPressArtist: (artistId: string) => void;
-  onPressVenue?: (venueId: string) => void;
   onToggleArtistStatus: (
     artistId: string,
     targetStatus: ToggleableArtistStatus
@@ -137,7 +136,6 @@ const EventCardInner: React.FC<EventCardProps> = ({
   focusedArtistId,
   onPressEvent,
   onPressArtist,
-  onPressVenue,
   onToggleArtistStatus,
   onToggleIntent,
 }) => {
@@ -172,7 +170,9 @@ const EventCardInner: React.FC<EventCardProps> = ({
     : COLORS.border;
   const isHighAffinity = !isDemoted && isFlameHeatIntensity(heatIntensity);
   const isWarmTier = !isDemoted && heatIntensity >= 0.5;
-  const hasIdol = !isDemoted && (scored.idolArtists?.length ?? 0) > 0;
+  const hasIdol =
+    !isDemoted &&
+    (primaryArtist.status === 'idol' || (scored.idolArtists?.length ?? 0) > 0);
 
   // Balatro-style tactile card kick (scale + micro-tilt), floating score chip, and single-shot foil sheen (0% idle GPU)
   const cardScale = useRef(new Animated.Value(isHighAffinity ? 0.985 : 1)).current;
@@ -189,8 +189,20 @@ const EventCardInner: React.FC<EventCardProps> = ({
     tiltDeg: number;
   }>({ key: 0, label: '', color: COLORS.going, tiltDeg: -5 });
   const [flameIgniteKey, setFlameIgniteKey] = useState(0);
-  const prevIntentRef = useRef(event.intent);
-  const prevPrimaryStatusRef = useRef(primaryArtist.status);
+  const prevIntentRef = useRef<{
+    eventId: string;
+    intent: EventIntent | undefined;
+  }>({
+    eventId: event.id,
+    intent: event.intent,
+  });
+  const prevPrimaryStatusRef = useRef<{
+    artistId: string;
+    status: Artist['status'];
+  }>({
+    artistId: primaryArtist.id,
+    status: primaryArtist.status,
+  });
   const prevScoreRef = useRef<{ eventId: string; score: number }>({
     eventId: event.id,
     score,
@@ -222,22 +234,44 @@ const EventCardInner: React.FC<EventCardProps> = ({
   }, [isHighAffinity, cardScale, cardTilt]);
 
   useEffect(() => {
-    const activatedCuadra =
-      event.intent === 'interested' && prevIntentRef.current !== 'interested';
-    const activatedAttended =
-      event.intent === 'attended' && prevIntentRef.current !== 'attended';
-    const activatedIdol =
-      primaryArtist.status === 'idol' &&
-      prevPrimaryStatusRef.current !== 'idol';
-    const activatedLove =
-      primaryArtist.status === 'love' &&
-      prevPrimaryStatusRef.current !== 'love';
-    const activatedLike =
-      primaryArtist.status === 'like' &&
-      prevPrimaryStatusRef.current !== 'like';
+    const prevIntent = prevIntentRef.current;
+    const prevStatus = prevPrimaryStatusRef.current;
+    prevIntentRef.current = { eventId: event.id, intent: event.intent };
+    prevPrimaryStatusRef.current = {
+      artistId: primaryArtist.id,
+      status: primaryArtist.status,
+    };
 
-    prevIntentRef.current = event.intent;
-    prevPrimaryStatusRef.current = primaryArtist.status;
+    const sameEvent = prevIntent.eventId === event.id;
+    const sameArtist = prevStatus.artistId === primaryArtist.id;
+    if (!sameEvent && !sameArtist) {
+      cardScale.stopAnimation();
+      cardTilt.stopAnimation();
+      cardScale.setValue(1);
+      cardTilt.setValue(0);
+      return;
+    }
+
+    const activatedCuadra =
+      sameEvent &&
+      event.intent === 'interested' &&
+      prevIntent.intent !== 'interested';
+    const activatedAttended =
+      sameEvent &&
+      event.intent === 'attended' &&
+      prevIntent.intent !== 'attended';
+    const activatedIdol =
+      sameArtist &&
+      primaryArtist.status === 'idol' &&
+      prevStatus.status !== 'idol';
+    const activatedLove =
+      sameArtist &&
+      primaryArtist.status === 'love' &&
+      prevStatus.status !== 'love';
+    const activatedLike =
+      sameArtist &&
+      primaryArtist.status === 'like' &&
+      prevStatus.status !== 'like';
 
     if (activatedCuadra || activatedAttended) {
       setCuadraBurstKey((k) => k + 1);
@@ -299,7 +333,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
         ]),
       ]).start();
     }
-  }, [event.intent, primaryArtist.status, cardScale, cardTilt]);
+  }, [event.id, event.intent, primaryArtist.id, primaryArtist.status, cardScale, cardTilt]);
 
   // Also kick multi-artist cards when voting on any co-billed lineup artist lifts the event score
   useEffect(() => {
@@ -734,7 +768,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
             <Pressable
               onPress={() => onToggleIntent(event.id, 'attended')}
               style={({ pressed }) => [
-                styles.intentBtnWide,
+                styles.intentBtnCompact,
                 event.intent === 'attended' && {
                   backgroundColor: COLORS.wouldGoSoft,
                   borderColor: COLORS.wouldGo,
@@ -827,7 +861,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
           <Pressable
             onPress={() => onToggleIntent(event.id, 'interested')}
             style={({ pressed }) => [
-              styles.intentBtnWide,
+              styles.intentBtnCompact,
               event.intent === 'interested' && {
                 backgroundColor: COLORS.goingSoft,
                 borderColor: COLORS.going,
@@ -934,7 +968,6 @@ function areEventCardPropsEqual(
     prev.focusedArtistId !== next.focusedArtistId ||
     prev.onPressEvent !== next.onPressEvent ||
     prev.onPressArtist !== next.onPressArtist ||
-    prev.onPressVenue !== next.onPressVenue ||
     prev.onToggleArtistStatus !== next.onToggleArtistStatus ||
     prev.onToggleIntent !== next.onToggleIntent
   ) {
@@ -1226,19 +1259,6 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  intentBtnWide: {
-    width: '48%',
-    height: 30,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: 'rgba(13, 15, 20, 0.6)',
-    paddingHorizontal: 8,
   },
   intentLabel: {
     fontSize: 11,

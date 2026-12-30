@@ -15,6 +15,16 @@ function createExpoCacheDirectoryDriver(): DiskFileDriver | null {
     const cacheDir = Paths.cache;
     if (!cacheDir || !cacheDir.uri) return null;
 
+    let writeSeq = 0;
+    const writeQueues = new Map<string, Promise<void>>();
+
+    const runSerialized = (filename: string, fn: () => Promise<void>): Promise<void> => {
+      const prev = writeQueues.get(filename) ?? Promise.resolve();
+      const next = prev.then(fn, fn);
+      writeQueues.set(filename, next.catch(() => {}));
+      return next;
+    };
+
     return {
       async readText(filename: string): Promise<string | null> {
         const file = new File(cacheDir, filename);
@@ -22,26 +32,50 @@ function createExpoCacheDirectoryDriver(): DiskFileDriver | null {
         return await file.text();
       },
       async writeTextAtomic(filename: string, contents: string): Promise<void> {
-        const target = new File(cacheDir, filename);
-        const tmp = new File(cacheDir, `${filename}.tmp`);
-        try {
-          if (tmp.exists) {
-            tmp.delete();
-          }
-          await tmp.write(contents);
-          if (target.exists) {
-            target.delete();
-          }
-          await tmp.move(target);
-        } catch {
-          // Fallback to direct overwrite if atomic move is unsupported on device FS
+        await runSerialized(filename, async () => {
+          writeSeq += 1;
+          const suffix = `${Date.now()}-${writeSeq}`;
+          const target = new File(cacheDir, filename);
+          const tmp = new File(cacheDir, `${filename}.${suffix}.tmp`);
+          const backup = new File(cacheDir, `${filename}.${suffix}.bak`);
+          let movedTargetToBackup = false;
+
           try {
-            if (tmp.exists) tmp.delete();
+            await tmp.write(contents);
+            if (target.exists) {
+              await target.move(backup);
+              movedTargetToBackup = true;
+            }
+            await tmp.move(target);
+            if (movedTargetToBackup && backup.exists) {
+              try {
+                backup.delete();
+              } catch {
+                // ignore backup cleanup failure
+              }
+            }
           } catch {
-            // ignore cleanup failure
+            // Restore backup if we moved the previous valid file out of the way
+            try {
+              if (tmp.exists) tmp.delete();
+            } catch {
+              // ignore cleanup failure
+            }
+            if (movedTargetToBackup && !target.exists && backup.exists) {
+              try {
+                await backup.move(target);
+              } catch {
+                // ignore restore failure; direct overwrite below will recover
+              }
+            }
+            await target.write(contents);
+            try {
+              if (backup.exists) backup.delete();
+            } catch {
+              // ignore cleanup failure
+            }
           }
-          await target.write(contents);
-        }
+        });
       },
     };
   } catch {

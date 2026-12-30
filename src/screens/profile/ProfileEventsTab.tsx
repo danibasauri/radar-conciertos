@@ -40,7 +40,6 @@ export interface ProfileEventsTabProps {
   bottomPadding: number;
   onOpenEvent: (eventId: string, forDay?: string) => void;
   onOpenArtist: (artistId: string) => void;
-  onOpenVenue: (venueId: string) => void;
   onToggleArtistStatus: (
     artistId: string,
     target: ToggleableArtistStatus
@@ -58,7 +57,6 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
   bottomPadding,
   onOpenEvent,
   onOpenArtist,
-  onOpenVenue,
   onToggleArtistStatus,
   onToggleEventIntent,
 }) => {
@@ -95,7 +93,6 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
         homeCity={homeCity}
         onPressEvent={onOpenEvent}
         onPressArtist={onOpenArtist}
-        onPressVenue={onOpenVenue}
         onToggleArtistStatus={onToggleArtistStatus}
         onToggleIntent={onToggleEventIntent}
       />
@@ -104,7 +101,6 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
       homeCity,
       onOpenEvent,
       onOpenArtist,
-      onOpenVenue,
       onToggleArtistStatus,
       onToggleEventIntent,
     ]

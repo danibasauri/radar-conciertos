@@ -23,6 +23,7 @@ import {
   isFlameHeatIntensity,
   isWeekdayDateKey,
   isWorkdayEvent,
+  normalizeArtistGraphKey,
   normalizeHeatIntensity,
   rankEvents,
   scoreEvent,
@@ -2144,4 +2145,126 @@ test('dynamic 5-tier travel effort model classifies Durango (0), Donostia (1), B
   assert.equal(localOnly.length, 1);
   assert.equal(localOnly[0].events.length, 1);
   assert.equal(localOnly[0].events[0].event.id, 'ev-durango-gig');
+});
+
+test('P0 scoring regressions: any_day clears Tier-0 weekday penalty, formatDelta in breakdown, sea-crossing IE/Balearics, graph key keeps The Smile distinct from Smile, and explainArtistScore surfaces distant European passes', () => {
+  // 1. Default preferences preserve reference equality with base weights
+  const defaultWeights = applyRadarPreferencesToWeights(
+    DEFAULT_SCORING_WEIGHTS,
+    DEFAULT_RADAR_PREFERENCES
+  );
+  assert.equal(defaultWeights, DEFAULT_SCORING_WEIGHTS);
+
+  // 2. weekdays: 'any_day' sets effortTier0WeekdayPenalty to 0 (Durango Tuesday = 0)
+  const anyDayWeights = applyRadarPreferencesToWeights(DEFAULT_SCORING_WEIGHTS, {
+    weekdays: 'any_day',
+  });
+  assert.equal(anyDayWeights.effortTier0WeekdayPenalty, 0);
+  const durango = { lat: 43.1712, lng: -2.6331, country: 'España' };
+  const basauri = { city: 'Basauri', lat: 43.2369, lng: -2.8858 };
+  const durangoTue = evaluateTravelEffort(
+    haversineDistanceKm(basauri, durango),
+    basauri,
+    durango,
+    '2027-05-18',
+    { kind: 'concert', startsAt: '2027-05-18T21:00:00+02:00' },
+    anyDayWeights
+  );
+  assert.equal(durangoTue.weekdayPenaltyPoints, 0);
+
+  // 3. Sea crossing: Dublin -> London (463 km) is NOT Tier 2 overland, and Barcelona -> Mallorca is NOT Tier 2 overland
+  const dublinHome = { city: 'Dublin', lat: 53.3498, lng: -6.2603 };
+  const londonVenue = { lat: 51.5074, lng: -0.1278, country: 'Reino Unido' };
+  assert.equal(
+    classifyTravelEffortTier(
+      haversineDistanceKm(dublinHome, londonVenue),
+      dublinHome,
+      londonVenue
+    ),
+    3
+  );
+  const barcelonaHome = { city: 'Barcelona', lat: 41.3874, lng: 2.1686 };
+  const mallorcaVenue = { lat: 39.5696, lng: 2.6502, country: 'España' };
+  assert.notEqual(
+    classifyTravelEffortTier(
+      haversineDistanceKm(barcelonaHome, mallorcaVenue),
+      barcelonaHome,
+      mallorcaVenue
+    ),
+    2
+  );
+
+  // 4. normalizeArtistGraphKey keeps "The Smile" distinct from "Smile" while collapsing multi-word "The Chemical Brothers"
+  assert.notEqual(
+    normalizeArtistGraphKey('The Smile'),
+    normalizeArtistGraphKey('Smile')
+  );
+  assert.equal(
+    normalizeArtistGraphKey('The Chemical Brothers'),
+    normalizeArtistGraphKey('Chemical Brothers')
+  );
+
+  // 5. formatDelta exposed in ScoreBreakdown + explainArtistScore probes >550km European travel passes
+  const clubWeights = applyRadarPreferencesToWeights(DEFAULT_SCORING_WEIGHTS, {
+    format: 'club_friendly',
+  });
+  const clubArtist: Artist = {
+    id: 'a-club-test',
+    name: 'Test DJ',
+    status: 'love',
+    source: 'manual',
+    tags: ['house'],
+  };
+  const bilbaoVenue: Venue = {
+    id: 'v-bilbao-club',
+    name: 'Club Bilbao',
+    city: 'Bilbao',
+    country: 'España',
+    lat: 43.263,
+    lng: -2.935,
+    followed: false,
+  };
+  const berlinVenue: Venue = {
+    id: 'v-berlin-club',
+    name: 'Berlin Club',
+    city: 'Berlin',
+    country: 'Alemania',
+    lat: 52.52,
+    lng: 13.405,
+    followed: false,
+  };
+  const localClub: Event = {
+    id: 'ev-local-club',
+    title: 'Test DJ',
+    kind: 'club',
+    venueId: 'v-bilbao-club',
+    startsAt: '2027-06-12T23:30:00+02:00',
+    source: 'mock',
+    lineup: [{ artistId: 'a-club-test' }],
+  };
+  const passedBerlin: Event = {
+    id: 'ev-berlin-pass',
+    title: 'Test DJ Berlin',
+    kind: 'club',
+    venueId: 'v-berlin-club',
+    startsAt: '2027-06-20T23:00:00+02:00',
+    source: 'mock',
+    intent: 'passed',
+    lineup: [{ artistId: 'a-club-test' }],
+  };
+  const ctx: ScoringContext = {
+    artistsById: { 'a-club-test': clubArtist },
+    venuesById: { 'v-bilbao-club': bilbaoVenue, 'v-berlin-club': berlinVenue },
+    allEvents: [localClub, passedBerlin],
+    homeLocation: basauri,
+  };
+  const scoredClub = scoreEvent(localClub, ctx, clubWeights)!;
+  assert.equal(scoredClub.breakdown.formatDelta, 8);
+  assert.equal(scoredClub.score, 108);
+
+  const explanation = explainArtistScore('a-club-test', ctx)!;
+  assert.ok(
+    explanation.travelPassPenaltyPoints < 0,
+    'explainArtistScore must surface passed European gigs >550km away'
+  );
 });

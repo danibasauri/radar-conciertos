@@ -1,17 +1,13 @@
 import {
   BROAD_UMBRELLA_TAGS,
-  buildMonthlyHeatmap,
   DEFAULT_SCORING_WEIGHTS,
   explainArtistScore,
-  filterDaySectionsByDistance,
   filterDaySectionsByEffort,
   groupEventsByDay,
-  haversineDistanceKm,
   MIN_SUBGENRE_MUTE_CONSENSUS,
   normalizeTag,
   parseExplicitDislikedTags,
   prepareScoringData,
-  rankEvents,
   scoreEvent,
   type ArtistScoreExplanation,
   type GroupByDayOptions,
@@ -19,12 +15,11 @@ import {
   type ScoringContext,
 } from '../scoring';
 
-export { filterDaySectionsByDistance, filterDaySectionsByEffort };
+export { filterDaySectionsByEffort };
 export type { ArtistScoreExplanation };
 import type {
   Artist,
   Event,
-  MonthHeatmapData,
   ProfileSlot,
   RadarDaySection,
   ScoredEvent,
@@ -188,41 +183,6 @@ export function selectRadarByDay(
   };
 
   return groupEventsByDay(ctx.allEvents, ctx, weights, groupOptions);
-}
-
-/**
- * Builds the blue -> red monthly heatmap for a given year & month (1..12).
- */
-export function selectMonthlyHeatmap(
-  input: SelectorInput,
-  year: number,
-  month1To12: number,
-  options?: {
-    filter?: RadarFilterMode;
-    maxDistanceKm?: number | null;
-    daySections?: RadarDaySection[];
-  }
-): MonthHeatmapData {
-  const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
-  const sections =
-    options?.daySections ??
-    selectRadarByDay(input, {
-      filter: options?.filter,
-      maxDistanceKm: options?.maxDistanceKm,
-    });
-  return buildMonthlyHeatmap(sections, year, month1To12, weights);
-}
-
-/**
- * Flat unified ranking across all eligible events.
- */
-export function selectRankedRadarEvents(input: SelectorInput): ScoredEvent[] {
-  const ctx = buildScoringContext(input);
-  return rankEvents(
-    ctx.allEvents,
-    ctx,
-    input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS
-  );
 }
 
 /**
@@ -567,45 +527,6 @@ export function selectLearnedTagsProfile(
   ignoredItems.sort((a, b) => a.label.localeCompare(b.label));
 
   return { positive, muted, ignored: ignoredItems };
-}
-
-export interface LocalVenueItem {
-  venue: Venue;
-  distanceKm: number;
-  upcomingCount: number;
-}
-
-/**
- * Returns local venues (Bilbao + Euskadi), ordered by proximity & upcoming count.
- */
-export function selectLocalVenues(input: SelectorInput): LocalVenueItem[] {
-  const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
-  const events = Object.values(input.eventsById);
-  const countByVenue: Record<string, number> = {};
-
-  for (const event of events) {
-    if (event.hidden || event.intent === 'passed') continue;
-    const hasNonMutedArtist = event.lineup.some((entry) => {
-      const artist = input.artistsById[entry.artistId];
-      return Boolean(artist && artist.status !== 'muted');
-    });
-    if (!hasNonMutedArtist) continue;
-    countByVenue[event.venueId] = (countByVenue[event.venueId] ?? 0) + 1;
-  }
-
-  return Object.values(input.venuesById)
-    .map((venue) => ({
-      venue,
-      distanceKm: haversineDistanceKm(input.homeLocation, venue),
-      upcomingCount: countByVenue[venue.id] ?? 0,
-    }))
-    .filter((item) => item.distanceKm <= weights.nearbyMaxDistanceKm)
-    .sort((a, b) => {
-      if (b.upcomingCount !== a.upcomingCount) {
-        return b.upcomingCount - a.upcomingCount;
-      }
-      return a.distanceKm - b.distanceKm;
-    });
 }
 
 export function selectEventsForVenue(

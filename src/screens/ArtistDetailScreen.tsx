@@ -275,12 +275,17 @@ const ArtistScoreBreakdownModal: React.FC<ArtistScoreBreakdownModalProps> = ({
                         {scoreExplanation.caps.maxCombinedAmbientAffinity})
                       </Text>
                     )}
+                    {scoreExplanation.neutralCapApplied && (
+                      <Text style={styles.scoreRowNote}>
+                        Acotado por debajo de un 👍 Me gusta explícito
+                      </Text>
+                    )}
                   </View>
                 ) : (
                   <Text style={styles.scoreRowDetail}>
                     {scoreExplanation.tagDetails.length === 0
                       ? 'Sin tags cargados todavía'
-                      : 'Ningún tag coincide con tus artistas love/like'}
+                      : 'Ningún tag coincide con tus artistas ídolo/love/like'}
                   </Text>
                 )}
               </View>
@@ -464,23 +469,41 @@ export const ArtistDetailScreen: React.FC = () => {
   const route = useRoute<DetailRoute>();
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
-  const { setArtistStatus, toggleArtistStatus, toggleEventIntent } =
-    useAppActions();
+  const {
+    setArtistStatus,
+    toggleArtistStatus,
+    rateTunerArtist,
+    toggleEventIntent,
+  } = useAppActions();
   const selectorInput = useScoringSelectorInput();
   const deferredSelectorInput = useDeferredValue(selectorInput);
   const { toggleArtistPreview } = useAudioPreviewActions();
   const audioPlayerActive = useIsAudioPreviewActive();
 
-  const artist =
+  const catalogArtist =
     useArtistById(route.params.artistId) ??
     selectorInput.artistsById[route.params.artistId];
+  const fallbackName = route.params.fallbackName?.trim();
+  const artist = useMemo<Artist | undefined>(() => {
+    if (catalogArtist) return catalogArtist;
+    if (!fallbackName) return undefined;
+    return {
+      id: route.params.artistId,
+      name: fallbackName,
+      status: 'neutral',
+      source: 'manual',
+      tags: [],
+    };
+  }, [catalogArtist, fallbackName, route.params.artistId]);
+  const isEphemeralArtist = !catalogArtist && Boolean(artist);
   const todayKey = useMemo(() => getTodayDateKey(), []);
   const [scoreModalVisible, setScoreModalVisible] = useState(false);
   const [bioExpanded, setBioExpanded] = useState(false);
   const [deezerPhotoUrl, setDeezerPhotoUrl] = useState<string | null>(() =>
     artist ? getCachedArtistImageUrl(artist.name) : null
   );
-  const [photoError, setPhotoError] = useState(false);
+  const [deezerPhotoError, setDeezerPhotoError] = useState(false);
+  const [fallbackPhotoError, setFallbackPhotoError] = useState(false);
   const [heroSheenState, setHeroSheenState] = useState<{
     key: number;
     color: string;
@@ -513,7 +536,8 @@ export const ArtistDetailScreen: React.FC = () => {
   const previewStatus = useArtistPreviewButtonStatus(artistPreviewKey);
 
   useEffect(() => {
-    setPhotoError(false);
+    setDeezerPhotoError(false);
+    setFallbackPhotoError(false);
     if (!artist?.name) {
       setDeezerPhotoUrl(null);
       return;
@@ -712,13 +736,6 @@ export const ArtistDetailScreen: React.FC = () => {
     [navigation, route.params.artistId]
   );
 
-  const handleOpenVenue = useCallback(
-    (venueId: string) => {
-      navigation.navigate('VenueDetail', { venueId });
-    },
-    [navigation]
-  );
-
   const keyExtractor = useCallback((item: ScoredEvent) => item.event.id, []);
 
   const renderEventItem = useCallback(
@@ -729,7 +746,6 @@ export const ArtistDetailScreen: React.FC = () => {
         focusedArtistId={route.params.artistId}
         onPressEvent={handleOpenEvent}
         onPressArtist={handleOpenArtist}
-        onPressVenue={handleOpenVenue}
         onToggleArtistStatus={toggleArtistStatus}
         onToggleIntent={toggleEventIntent}
       />
@@ -739,11 +755,19 @@ export const ArtistDetailScreen: React.FC = () => {
       route.params.artistId,
       handleOpenEvent,
       handleOpenArtist,
-      handleOpenVenue,
       toggleArtistStatus,
       toggleEventIntent,
     ]
   );
+
+  const fallbackEventPhotoUrl = useMemo(() => {
+    for (const item of [...upcomingEvents, ...pastEvents]) {
+      if (item.event.lineup.length === 1 && item.event.imageUrl) {
+        return item.event.imageUrl;
+      }
+    }
+    return null;
+  }, [upcomingEvents, pastEvents]);
 
   if (!artist) {
     return (
@@ -812,17 +836,11 @@ export const ArtistDetailScreen: React.FC = () => {
     ? 'Sin preview'
     : 'Escuchar preview';
 
-  const fallbackEventPhotoUrl = useMemo(() => {
-    for (const item of [...upcomingEvents, ...pastEvents]) {
-      if (item.event.lineup.length === 1 && item.event.imageUrl) {
-        return item.event.imageUrl;
-      }
-    }
-    return null;
-  }, [upcomingEvents, pastEvents]);
-
-  const artistPhotoUrl = !photoError
-    ? deezerPhotoUrl ?? fallbackEventPhotoUrl
+  const showingDeezerPhoto = Boolean(deezerPhotoUrl && !deezerPhotoError);
+  const artistPhotoUrl = showingDeezerPhoto
+    ? deezerPhotoUrl
+    : !fallbackPhotoError
+    ? fallbackEventPhotoUrl
     : null;
   const hasPastEvents = pastEvents.length > 0;
   const effectiveTab: EventsTab = hasPastEvents ? activeTab : 'upcoming';
@@ -874,7 +892,13 @@ export const ArtistDetailScreen: React.FC = () => {
                 contentFit="cover"
                 cachePolicy="memory-disk"
                 transition={150}
-                onError={() => setPhotoError(true)}
+                onError={() => {
+                  if (showingDeezerPhoto) {
+                    setDeezerPhotoError(true);
+                  } else {
+                    setFallbackPhotoError(true);
+                  }
+                }}
               />
             )}
 
@@ -1021,7 +1045,12 @@ export const ArtistDetailScreen: React.FC = () => {
             <View style={styles.externalLinksGroup}>
               <Pressable
                 onPress={() =>
-                  void openExternalUrl(buildSpotifySearchUrl(artist.name))
+                  void openExternalUrl(
+                    buildSpotifySearchUrl(
+                      artist.name,
+                      artist.externalIds?.spotifyId
+                    )
+                  )
                 }
                 style={({ pressed }) => [
                   styles.ghostLinkPill,
@@ -1063,7 +1092,13 @@ export const ArtistDetailScreen: React.FC = () => {
           <ArtistStatusBar
             compact
             status={artist.status}
-            onChange={(nextStatus) => setArtistStatus(artist.id, nextStatus)}
+            onChange={(nextStatus) => {
+              if (isEphemeralArtist) {
+                rateTunerArtist(artist, nextStatus);
+              } else {
+                setArtistStatus(artist.id, nextStatus);
+              }
+            }}
           />
         </Animated.View>
 

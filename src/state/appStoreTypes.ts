@@ -1,4 +1,5 @@
 import type { AppAdapters } from '../adapters';
+import type { FeedOrigin } from '../adapters/contracts';
 import type {
   Artist,
   ArtistStatus,
@@ -56,8 +57,14 @@ export interface AppDerivedIndices {
   readonly catalogVersion: number;
 }
 
+export interface FeedStatusSnapshot {
+  readonly origin: FeedOrigin;
+  readonly error: string | null;
+  readonly refreshing: boolean;
+}
+
 /**
- * Ephemeral UI domain (modals, hydration readiness, GPS spinner).
+ * Ephemeral UI domain (modals, hydration readiness, GPS spinner, feed status).
  * Changes here never trigger catalog, user, or scoring re-renders.
  */
 export interface AppUiSnapshot {
@@ -65,6 +72,7 @@ export interface AppUiSnapshot {
   readonly tunerModalVisible: boolean;
   readonly tunerInitialMode: TunerLaunchMode | null;
   readonly locationLoading: boolean;
+  readonly feedStatus: FeedStatusSnapshot;
 }
 
 /**
@@ -121,6 +129,7 @@ export interface AppState {
   tunerRoundIndex: number;
   tunerInitialMode: TunerLaunchMode | null;
   tunerModalVisible: boolean;
+  feedStatus: FeedStatusSnapshot;
   overrides: PersistedUserOverrides;
 }
 
@@ -176,7 +185,7 @@ export interface AppActions {
   completeOnboarding: () => void;
   markRadarTourSeen: () => void;
   refreshLocation: () => Promise<void>;
-  refreshFeed: () => Promise<void>;
+  refreshFeed: (options?: { force?: boolean }) => Promise<void>;
   loadPastEventsArchive: () => Promise<number>;
   importUserOverrides: (overrides: PersistedUserOverrides) => Promise<void>;
   resetUserOverrides: (options?: { reopenOnboarding?: boolean }) => Promise<void>;
@@ -212,7 +221,6 @@ export type AppAction =
   | { type: 'UPSERT_ARTIST'; artist: Artist }
   | { type: 'UPSERT_NORMALIZED_SEEDS'; artists: Artist[] }
   | { type: 'MERGE_SIMILAR_ARTISTS'; byKey: Record<string, string[]> }
-  | { type: 'SET_EVENT_INTENT'; eventId: string; intent: EventIntent | undefined }
   | { type: 'TOGGLE_EVENT_INTENT'; eventId: string; intent: EventIntent }
   | { type: 'SET_ONBOARDING_PROFILE'; profile: OnboardingProfile }
   | { type: 'TOGGLE_DISLIKED_STYLE_TAG'; tag: string }
@@ -223,6 +231,12 @@ export type AppAction =
     }
   | { type: 'SET_TUNER_ROUND'; roundIndex: number }
   | { type: 'SET_TUNER_VISIBLE'; visible: boolean; mode?: TunerLaunchMode }
+  | {
+      type: 'SET_FEED_STATUS';
+      origin: FeedOrigin;
+      error: string | null;
+      refreshing: boolean;
+    }
   | { type: 'REFRESH_FEED'; bundle: RawSeedBundle; todayKey?: string }
   | { type: 'MERGE_PAST_ARCHIVE'; events: Event[]; venues: Venue[] }
   | {

@@ -877,11 +877,33 @@ export function parseKafeAntzokiaFeedXml(
     } else if (pubDateMatch?.[1]) {
       const dt = new Date(pubDateMatch[1].trim());
       if (!Number.isNaN(dt.getTime())) {
-        year = dt.getUTCFullYear();
-        month = dt.getUTCMonth() + 1;
-        day = dt.getUTCDate();
-        hour = (dt.getUTCHours() + 1) % 24;
-        minute = dt.getUTCMinutes();
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Madrid',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).formatToParts(dt);
+        const partVal = (type: string) =>
+          Number.parseInt(parts.find((p) => p.type === type)?.value ?? '', 10);
+        const localY = partVal('year');
+        const localM = partVal('month');
+        const localD = partVal('day');
+        const localH = partVal('hour');
+        const localMin = partVal('minute');
+        if (
+          Number.isFinite(localY) &&
+          Number.isFinite(localM) &&
+          Number.isFinite(localD)
+        ) {
+          year = localY;
+          month = localM;
+          day = localD;
+          hour = Number.isFinite(localH) ? localH % 24 : 21;
+          minute = Number.isFinite(localMin) ? localMin : 0;
+        }
       }
     }
 
@@ -1689,11 +1711,11 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
   constructor(options?: BasqueKeyVenuesProviderOptions) {
     this.timeoutMs = options?.timeoutMs ?? 12_000;
     this.lumiereCachePath = options?.lumiereCachePath ?? DEFAULT_LUMIERE_CACHE_PATH;
-    this.lumiereCacheTtlMs = (options?.lumiereCacheTtlHours ?? 48) * 60 * 60 * 1000;
+    this.lumiereCacheTtlMs = (options?.lumiereCacheTtlHours ?? 72) * 60 * 60 * 1000;
     this.bilbaoClubsCachePath =
       options?.bilbaoClubsCachePath ?? DEFAULT_BILBAO_CLUBS_CACHE_PATH;
     this.bilbaoClubsCacheTtlMs =
-      (options?.bilbaoClubsCacheTtlHours ?? 48) * 60 * 60 * 1000;
+      (options?.bilbaoClubsCacheTtlHours ?? 72) * 60 * 60 * 1000;
     this.noizDaysAhead = options?.noizDaysAhead ?? 21;
     this.skipGrounding = options?.skipGrounding ?? false;
   }
@@ -1769,9 +1791,13 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
             `${JSON.stringify(nextCache, null, 2)}\n`,
             'utf8'
           );
+          console.log(
+            `[basque-venues] Grounding refreshed Bilbao clubs cache (${fresh.length} fresh, ${currentEvents.length} upcoming).`
+          );
         }
-      } catch {
-        // Non-fatal: keep cached club events
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[basque-venues] Bilbao clubs grounding skipped: ${msg}`);
       }
     }
 
@@ -1815,9 +1841,13 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
             `${JSON.stringify(nextCache, null, 2)}\n`,
             'utf8'
           );
+          console.log(
+            `[basque-venues] Grounding refreshed Lumiere cache (${fresh.length} fresh, ${currentEvents.length} upcoming).`
+          );
         }
-      } catch {
-        // Non-fatal: continue with cached Lumiere events
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[basque-venues] Lumiere grounding skipped: ${msg}`);
       }
     }
 

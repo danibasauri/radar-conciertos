@@ -53,6 +53,8 @@ export interface EnrichArtistsOptions {
   geminiBatchSize?: number;
   delayBetweenLookupsMs?: number;
   similarDelayMs?: number;
+  /** Polite pause between sequential Gemini batches (default 3500ms to respect free-tier RPM). */
+  geminiDelayMs?: number;
   onProgress?: (msg: string) => void;
   now?: Date;
 }
@@ -376,32 +378,18 @@ async function lookupDeezerTags(
 ): Promise<{ tags: string[]; deezerId?: string }> {
   try {
     const searchUrl = `https://api.deezer.com/search/artist?q=${encodeURIComponent(artistName)}&limit=3`;
-    const searchRes = await fetchWithRetry(searchUrl, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      userAgent: RADAR_BOT_USER_AGENT,
-      timeoutMs: 5_000,
-      maxRetries: 1,
-      baseBackoffMs: 500,
-    });
-    if (!searchRes.ok) return { tags: [] };
-    const searchJson = (await searchRes.json()) as RawDeezerArtistSearchResponse;
-    const match = extractDeezerArtistMatch(artistName, searchJson);
+    const searchResult =
+      await fetchDeezerJsonWithQuotaGuard<RawDeezerArtistSearchResponse>(searchUrl);
+    if (!searchResult.data) return { tags: [] };
+    const match = extractDeezerArtistMatch(artistName, searchResult.data);
     if (!match) return { tags: [] };
 
     const albumsUrl = `https://api.deezer.com/artist/${encodeURIComponent(match.deezerId)}/albums?limit=3`;
-    const albumsRes = await fetchWithRetry(albumsUrl, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      userAgent: RADAR_BOT_USER_AGENT,
-      timeoutMs: 5_000,
-      maxRetries: 1,
-      baseBackoffMs: 500,
-    });
-    if (!albumsRes.ok) return { tags: [], deezerId: match.deezerId };
-    const albumsJson = (await albumsRes.json()) as RawDeezerAlbumsResponse;
+    const albumsResult =
+      await fetchDeezerJsonWithQuotaGuard<RawDeezerAlbumsResponse>(albumsUrl);
+    if (!albumsResult.data) return { tags: [], deezerId: match.deezerId };
     return {
-      tags: extractDeezerTagsFromAlbums(albumsJson),
+      tags: extractDeezerTagsFromAlbums(albumsResult.data),
       deezerId: match.deezerId,
     };
   } catch {
@@ -583,6 +571,7 @@ export async function enrichFeedArtists(
   const geminiBatchSize = options?.geminiBatchSize ?? 28;
   const delayBetweenLookupsMs = options?.delayBetweenLookupsMs ?? 120;
   const similarDelayMs = options?.similarDelayMs ?? 220;
+  const geminiDelayMs = options?.geminiDelayMs ?? 3_500;
 
   const cache = readArtistsCache(cachePath);
   const artistsWithTagsBefore = payload.artists.filter((a) => a.tags.length > 0).length;
@@ -966,7 +955,18 @@ export async function enrichFeedArtists(
       batches.push(geminiCandidates.slice(i, i + geminiBatchSize));
     }
 
-    await runSequentially(batches, 650, async (batch) => {
+    if (batches.length > 0) {
+      options?.onProgress?.(
+        `[gemini-enrich] Enriching ${geminiCandidates.length}/${geminiCandidateMap.size} artists in ${batches.length} batch(es) (delay ${geminiDelayMs}ms)...`
+      );
+    }
+
+    let consecutiveGeminiErrors = 0;
+    let consecutiveGeminiRateLimits = 0;
+    let completedGeminiBatches = 0;
+
+    for (let batchIdx = 0; batchIdx < batches.length; batchIdx += 1) {
+      const batch = batches[batchIdx];
       try {
         const batchInput = batch.map((a) => ({
           name: a.name,
@@ -974,6 +974,10 @@ export async function enrichFeedArtists(
           existingTags: a.tags,
         }));
         const geminiMap = await enrichBatchWithGemini(batchInput);
+
+        consecutiveGeminiErrors = 0;
+        consecutiveGeminiRateLimits = 0;
+        completedGeminiBatches += 1;
 
         for (const artist of batch) {
           const { key, entry: existing } = resolveCacheLookup(artist.name);
@@ -1028,10 +1032,61 @@ export async function enrichFeedArtists(
               : {}),
           });
         }
-      } catch {
-        // Non-fatal: retain Deezer/iTunes/existing tags and retry uncached artists on next run
+
+        if (completedGeminiBatches % 4 === 0 && cacheDirty) {
+          cache.updatedAt = nowIso;
+          writeArtistsCache(cachePath, cache);
+          cacheDirty = false;
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        consecutiveGeminiErrors += 1;
+        options?.onProgress?.(
+          `[gemini-enrich] Batch ${batchIdx + 1}/${batches.length} failed: ${msg}`
+        );
+
+        if (msg.includes('HTTP 401') || msg.includes('HTTP 403')) {
+          options?.onProgress?.(
+            `[gemini-enrich] Stopping Gemini enrichment early (auth/permission error).`
+          );
+          break;
+        }
+
+        const isRateLimited =
+          msg.includes('HTTP 429') ||
+          /quota|rate\s*limit|resource_exhausted/i.test(msg);
+        if (isRateLimited) {
+          consecutiveGeminiRateLimits += 1;
+          if (consecutiveGeminiRateLimits >= 2) {
+            options?.onProgress?.(
+              `[gemini-enrich] Stopping Gemini enrichment early to respect rate limit (progress saved).`
+            );
+            break;
+          }
+          if (batchIdx + 1 < batches.length) {
+            await new Promise((resolve) => setTimeout(resolve, 10_000));
+          }
+          continue;
+        }
+
+        if (consecutiveGeminiErrors >= 3) {
+          options?.onProgress?.(
+            `[gemini-enrich] Stopping Gemini enrichment early after ${consecutiveGeminiErrors} consecutive failures (progress saved).`
+          );
+          break;
+        }
       }
-    });
+
+      if (batchIdx + 1 < batches.length && geminiDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, geminiDelayMs));
+      }
+    }
+
+    if (batches.length > 0) {
+      options?.onProgress?.(
+        `[gemini-enrich] Finished Gemini pass: completed=${completedGeminiBatches}/${batches.length} batch(es), tags=${geminiEnriched}, similar=${similarGeminiEnriched}`
+      );
+    }
   }
 
   if (cacheDirty) {
@@ -1185,6 +1240,9 @@ export async function enrichArtistNamesIntoCache(
         sources: mergeSources(cached?.sources ?? [], ['catalog']),
         deezerId: cached?.deezerId,
         spotifyId: cached?.spotifyId,
+        similarArtists: cached?.similarArtists,
+        similarSource: cached?.similarSource,
+        similarCheckedAt: cached?.similarCheckedAt,
         updatedAt: nowIso,
       };
       cacheDirty = true;

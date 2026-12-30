@@ -152,8 +152,14 @@ export function normalizeArtistGraphKey(name: string): string {
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  // Only strip leading "the " for multi-word names ("The Chemical Brothers" -> "chemical brothers")
+  // so single-word acts like "The Smile" never collide with distinct bands like "Smile".
   const result =
-    !base ? '' : base.startsWith('the ') && base.length > 7 ? base.slice(4) : base;
+    !base
+      ? ''
+      : base.startsWith('the ') && base.slice(4).includes(' ')
+      ? base.slice(4)
+      : base;
   if (normalizeGraphKeyCache.size >= NORMALIZE_GRAPH_KEY_CACHE_MAX) {
     normalizeGraphKeyCache.clear();
   }

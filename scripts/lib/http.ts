@@ -45,7 +45,7 @@ function computeBackoffWithJitterMs(
   retryAfterMs: number | null
 ): number {
   if (retryAfterMs !== null) {
-    return Math.min(Math.max(retryAfterMs, 250), Math.max(maxMs, retryAfterMs));
+    return Math.min(Math.max(retryAfterMs, 250), Math.max(maxMs, 30_000));
   }
   const exp = Math.min(maxMs, baseMs * Math.pow(2, attempt));
   const jitter = Math.round(exp * (0.2 + Math.random() * 0.3));

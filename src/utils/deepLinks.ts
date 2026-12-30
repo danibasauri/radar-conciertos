@@ -1,6 +1,13 @@
 import { Linking, Platform } from 'react-native';
 
-export function buildSpotifySearchUrl(artistName: string): string {
+export function buildSpotifySearchUrl(
+  artistName: string,
+  spotifyId?: string
+): string {
+  const cleanId = spotifyId?.trim();
+  if (cleanId) {
+    return `https://open.spotify.com/artist/${encodeURIComponent(cleanId)}`;
+  }
   return `https://open.spotify.com/search/${encodeURIComponent(artistName.trim())}`;
 }
 
@@ -45,6 +52,16 @@ export async function openVenueInMaps(venue: {
   lng: number;
 }): Promise<boolean> {
   const { primary, fallback } = buildVenueMapsUrls(venue);
+  // On Android 11+, `Linking.canOpenURL('geo:...')` returns false without manifest `<queries>`,
+  // so attempt `openURL` directly for native map URIs before falling back to web Google Maps.
+  if (primary.startsWith('geo:')) {
+    try {
+      await Linking.openURL(primary);
+      return true;
+    } catch {
+      return openExternalUrl(fallback);
+    }
+  }
   const openedPrimary = await openExternalUrl(primary);
   if (openedPrimary) return true;
   if (fallback !== primary) {

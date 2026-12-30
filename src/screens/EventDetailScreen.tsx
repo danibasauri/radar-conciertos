@@ -95,7 +95,6 @@ interface ResolvedLineupRow {
   role?: EventLineupEntry['role'];
   days: string[];
   contributionPoints?: number;
-  positiveTagPoints?: number;
 }
 
 function getSourceLabel(source: EventSource): string | null {
@@ -184,19 +183,32 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
       color: string;
       tiltDeg: number;
     }>({ key: 0, label: '', color: COLORS.like, tiltDeg: -4 });
-    const prevStatusRef = useRef<ArtistStatus>(liveArtist.status);
+    const prevStatusRef = useRef<{ artistId: string; status: ArtistStatus }>({
+      artistId: liveArtist.id,
+      status: liveArtist.status,
+    });
 
     useEffect(() => {
       const prev = prevStatusRef.current;
-      prevStatusRef.current = liveArtist.status;
+      prevStatusRef.current = {
+        artistId: liveArtist.id,
+        status: liveArtist.status,
+      };
+      if (prev.artistId !== liveArtist.id) {
+        cardScale.stopAnimation();
+        cardTilt.stopAnimation();
+        cardScale.setValue(1);
+        cardTilt.setValue(0);
+        return;
+      }
 
       let popup: { label: string; color: string; tiltDeg: number; boost: number } | null =
         null;
-      if (liveArtist.status === 'idol' && prev !== 'idol') {
+      if (liveArtist.status === 'idol' && prev.status !== 'idol') {
         popup = { label: '⭐ +215', color: COLORS.idol, tiltDeg: 6, boost: 1.04 };
-      } else if (liveArtist.status === 'love' && prev !== 'love') {
+      } else if (liveArtist.status === 'love' && prev.status !== 'love') {
         popup = { label: '❤️ +100', color: COLORS.love, tiltDeg: 6, boost: 1.032 };
-      } else if (liveArtist.status === 'like' && prev !== 'like') {
+      } else if (liveArtist.status === 'like' && prev.status !== 'like') {
         popup = { label: '👍 +55', color: COLORS.like, tiltDeg: -4, boost: 1.022 };
       }
 
@@ -240,7 +252,7 @@ const LineupArtistCard = React.memo<LineupArtistCardProps>(
           }),
         ]),
       ]).start();
-    }, [liveArtist.status, cardScale, cardTilt]);
+    }, [liveArtist.id, liveArtist.status, cardScale, cardTilt]);
 
     const cardRotate = cardTilt.interpolate({
       inputRange: [-1, 1],
@@ -439,8 +451,8 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
                 <Text style={styles.bkRowTitle}>Artistas valorados</Text>
                 <Text style={styles.bkRowDetail}>
                   {breakdown.explicitArtistPoints > 0
-                    ? 'Aporte directo de tus votos love / like en el cartel'
-                    : 'Sin artistas marcados como love o like'}
+                    ? 'Aporte directo de tus votos ídolo / love / like en el cartel'
+                    : 'Sin artistas marcados como ídolo, love o like'}
                 </Text>
               </View>
               <Text
@@ -652,6 +664,30 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
               </View>
             )}
 
+            {/* 9.5. Preferencia de formato (club / conciertos) */}
+            {(breakdown.formatDelta ?? 0) !== 0 && (
+              <View style={styles.bkRow}>
+                <View style={styles.bkRowLeft}>
+                  <Text style={styles.bkRowTitle}>Preferencia de formato</Text>
+                  <Text style={styles.bkRowDetail}>
+                    {(breakdown.formatDelta ?? 0) > 0
+                      ? 'Ajuste positivo para sesiones de club'
+                      : 'Ajuste por priorizar conciertos y festivales'}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.bkRowPts,
+                    (breakdown.formatDelta ?? 0) > 0
+                      ? styles.ptsPositive
+                      : styles.ptsNegative,
+                  ]}
+                >
+                  {formatSignedPoints(breakdown.formatDelta ?? 0)}
+                </Text>
+              </View>
+            )}
+
             {/* 10. Aporte por artista */}
             {isMultiArtist && contributingArtists.length > 0 && (
               <View style={styles.bkArtistsBlock}>
@@ -764,6 +800,15 @@ export const EventDetailScreen: React.FC = () => {
     }
     return null;
   });
+
+  useEffect(() => {
+    setSelectedDay(
+      route.params.forDay && dayTabs.includes(route.params.forDay)
+        ? route.params.forDay
+        : null
+    );
+    setScoreModalVisible(false);
+  }, [route.params.eventId, route.params.forDay, dayTabs]);
 
   const activeDayFilter =
     selectedDay && dayTabs.includes(selectedDay) ? selectedDay : null;
@@ -911,7 +956,10 @@ export const EventDetailScreen: React.FC = () => {
     const isIncrease = delta > 0;
     const nextHeatColor =
       nextScore > 0
-        ? heatIntensityToColor(normalizeHeatIntensity(nextScore), true)
+        ? heatIntensityToColor(
+            normalizeHeatIntensity(nextScore, selectorInput.scoringWeights),
+            true
+          )
         : COLORS.muted;
 
     if (isIncrease) {
@@ -995,7 +1043,6 @@ export const EventDetailScreen: React.FC = () => {
         role: entry.role,
         days: entry.day ? [entry.day] : [],
         contributionPoints: contrib?.rawScore,
-        positiveTagPoints: contrib?.positiveTagPoints,
       });
     }
 
@@ -1098,7 +1145,9 @@ export const EventDetailScreen: React.FC = () => {
   const breakdown = scored?.breakdown;
   const hasPositiveScore = typeof score === 'number' && score > 0;
   const heatIntensity =
-    typeof score === 'number' ? normalizeHeatIntensity(score) : 0;
+    typeof score === 'number'
+      ? normalizeHeatIntensity(score, selectorInput.scoringWeights)
+      : 0;
   const scoreColor = hasPositiveScore
     ? heatIntensityToColor(heatIntensity, true)
     : COLORS.border;
@@ -1778,9 +1827,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.bg,
-  },
-  intentBtnPass: {
-    flex: 0.85,
   },
   detailFloatingChip: {
     top: -16,

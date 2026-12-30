@@ -131,6 +131,7 @@ export function explainArtistScore(
 
   const tagDetails: ArtistTagScoreDetail[] = [];
   let negativeUncapped = 0;
+  let positiveTagUncappedFloat = 0;
 
   for (const [key, displayLabel] of targetTags.entries()) {
     const mutedCount = tagProfile.mutedCounts.get(key) ?? 0;
@@ -161,11 +162,12 @@ export function explainArtistScore(
       }
     }
 
-    const rawPositivePoints =
+    const rawPositiveFloat =
       !isExplicitlyRated && artist.status !== 'muted' && positiveStrength > 0
-        ? Math.round(Math.min(18, 8 + positiveStrength * 4) * specificity * 10) /
-          10
+        ? Math.min(18, 8 + positiveStrength * 4) * specificity
         : 0;
+    positiveTagUncappedFloat += rawPositiveFloat;
+    const rawPositivePoints = Math.round(rawPositiveFloat * 10) / 10;
 
     tagDetails.push({
       tag: displayLabel,
@@ -181,10 +183,6 @@ export function explainArtistScore(
     });
   }
 
-  const positiveTagUncappedFloat = tagDetails.reduce(
-    (sum, d) => sum + d.rawPositivePoints,
-    0
-  );
   const positiveTagUncapped = Math.round(positiveTagUncappedFloat);
   const positiveTagPoints =
     positiveTagUncappedFloat > 0
@@ -256,25 +254,26 @@ export function explainArtistScore(
   // Keep total inferred discovery signals for a neutral artist strictly below explicit `artistLike`
   // so rating an artist 👍 Me gusta always increases their score (never neutral > like).
   const maxNeutralDiscovery = Math.max(0, weights.artistLike - 5);
+  let neutralCapApplied = false;
   if (artist.status === 'neutral') {
     const budgetAfterSuggested = Math.max(0, maxNeutralDiscovery - explicitPoints);
     if (effectiveSimilarPoints > budgetAfterSuggested) {
       effectiveSimilarPoints = budgetAfterSuggested;
-      ambientCombinedCapped = true;
+      neutralCapApplied = true;
     }
     const remAfterSimilar = Math.max(0, budgetAfterSuggested - effectiveSimilarPoints);
     if (effectiveCoBillingPoints > remAfterSimilar) {
       effectiveCoBillingPoints = remAfterSimilar;
-      ambientCombinedCapped = true;
+      neutralCapApplied = true;
     }
     const remAfterCoBilling = Math.max(0, remAfterSimilar - effectiveCoBillingPoints);
     if (effectivePositiveTagPoints > remAfterCoBilling) {
       effectivePositiveTagPoints = remAfterCoBilling;
-      ambientCombinedCapped = true;
+      neutralCapApplied = true;
     }
   }
 
-  // Local (0 km) and travel (500 km) intent calibration signals
+  // Local (0 km) and travel (probed past any European travel pass distance) intent calibration signals
   const localIntent =
     artist.status === 'muted'
       ? {
@@ -285,6 +284,12 @@ export function explainArtistScore(
         }
       : computeArtistIntentCalibration(artist, 0, effectiveContext, weights);
 
+  let maxPassedSignalKm = 500;
+  for (const sig of prepared.passedSignals) {
+    if (sig.artistIds.has(artist.id) && sig.distanceKm > maxPassedSignalKm) {
+      maxPassedSignalKm = sig.distanceKm;
+    }
+  }
   const travelIntent =
     artist.status === 'muted'
       ? {
@@ -295,7 +300,7 @@ export function explainArtistScore(
         }
       : computeArtistIntentCalibration(
           artist,
-          Math.max(weights.travelSignalMinDistanceKm + 100, 500),
+          Math.max(weights.travelSignalMinDistanceKm + 100, maxPassedSignalKm),
           effectiveContext,
           weights
         );
@@ -337,6 +342,7 @@ export function explainArtistScore(
     coBillingUncapped,
     coBillingRelatedArtists,
     ambientCombinedCapped,
+    neutralCapApplied,
     effectivePositiveTagPoints,
     localIntentPoints: localIntent.intentPoints,
     localArtistIntentPoints: localIntent.artistIntentPoints,

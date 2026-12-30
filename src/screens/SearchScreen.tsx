@@ -311,7 +311,6 @@ interface EventResultRowProps {
   homeCity: string;
   onPressEvent: (eventId: string, forDay?: string) => void;
   onPressArtist: (artistId: string) => void;
-  onPressVenue: (venueId: string) => void;
   onToggleArtistStatus: (
     artistId: string,
     targetStatus: ToggleableArtistStatus
@@ -325,7 +324,6 @@ const EventResultRow = React.memo<EventResultRowProps>(
     homeCity,
     onPressEvent,
     onPressArtist,
-    onPressVenue,
     onToggleArtistStatus,
     onToggleIntent,
   }) => {
@@ -364,7 +362,6 @@ const EventResultRow = React.memo<EventResultRowProps>(
           homeCity={homeCity}
           onPressEvent={onPressEvent}
           onPressArtist={onPressArtist}
-          onPressVenue={onPressVenue}
           onToggleArtistStatus={onToggleArtistStatus}
           onToggleIntent={onToggleIntent}
         />
@@ -523,7 +520,7 @@ export const SearchScreen: React.FC = () => {
   );
 
   // If the user explicitly types a past 4-digit year (e.g. "bbk 2019", "primavera 2022"),
-  // automatically include historical results without needing an extra tap.
+  // automatically include historical results unless the user explicitly toggles the chip off.
   const queriedPastYear = useMemo(() => {
     const match = deferredQuery.match(/\b(19[7-9]\d|20\d{2})\b/);
     if (!match) return null;
@@ -531,7 +528,27 @@ export const SearchScreen: React.FC = () => {
     return !Number.isNaN(year) && year <= currentYear ? year : null;
   }, [deferredQuery, currentYear]);
 
-  const effectiveIncludePast = includePast || queriedPastYear !== null;
+  const [pastYearDismissed, setPastYearDismissed] = useState(false);
+  useEffect(() => {
+    setPastYearDismissed(false);
+  }, [queriedPastYear]);
+
+  const effectiveIncludePast =
+    includePast || (queriedPastYear !== null && !pastYearDismissed);
+
+  const handleToggleIncludePast = useCallback(() => {
+    if (queriedPastYear !== null) {
+      if (effectiveIncludePast) {
+        setIncludePast(false);
+        setPastYearDismissed(true);
+      } else {
+        setPastYearDismissed(false);
+        setIncludePast(true);
+      }
+      return;
+    }
+    setIncludePast((prev) => !prev);
+  }, [queriedPastYear, effectiveIncludePast]);
 
   // On-demand fetch of compact `public/past-events.json` when user searches past events
   useEffect(() => {
@@ -715,11 +732,13 @@ export const SearchScreen: React.FC = () => {
   const handleOpenRemoteArtist = useCallback(
     (name: string) => {
       const artist = buildManualArtistFromName(name);
-      rateTunerArtist(artist, 'neutral');
       recordHistoryTerm(name);
-      navigation.navigate('ArtistDetail', { artistId: artist.id });
+      navigation.navigate('ArtistDetail', {
+        artistId: artist.id,
+        fallbackName: artist.name,
+      });
     },
-    [buildManualArtistFromName, rateTunerArtist, recordHistoryTerm, navigation]
+    [buildManualArtistFromName, recordHistoryTerm, navigation]
   );
 
   const handleEnablePast = useCallback(() => {
@@ -941,9 +960,7 @@ export const SearchScreen: React.FC = () => {
       items.push({
         type: 'section_header',
         id: 'hdr-scope-festivals',
-        title: hasQuery
-          ? `Festivales (${totalFestivals})`
-          : `Festivales (${totalFestivals})`,
+        title: `Festivales (${totalFestivals})`,
         subtitle: 'Ordenados por afinidad con tu perfil',
       });
       if (festivals.length === 0) {
@@ -1184,7 +1201,6 @@ export const SearchScreen: React.FC = () => {
               homeCity={selectorInput.homeLocation.city}
               onPressEvent={handleOpenEvent}
               onPressArtist={handleOpenArtist}
-              onPressVenue={handleOpenVenue}
               onToggleArtistStatus={toggleArtistStatus}
               onToggleIntent={toggleEventIntent}
             />
@@ -1389,7 +1405,7 @@ export const SearchScreen: React.FC = () => {
           <View style={styles.filterDivider} />
 
           <Pressable
-            onPress={() => setIncludePast((prev) => !prev)}
+            onPress={handleToggleIncludePast}
             style={({ pressed }) => [
               styles.pastChip,
               effectiveIncludePast && styles.pastChipActive,
@@ -1759,30 +1775,6 @@ const styles = StyleSheet.create({
   venueMeta: {
     fontSize: 12,
     color: COLORS.textMuted,
-  },
-  followBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surfaceElevated,
-  },
-  followBtnActive: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderColor: COLORS.wouldGo,
-  },
-  followText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  followTextActive: {
-    color: COLORS.wouldGo,
-    fontWeight: '700',
   },
   eventRowAnnotated: {
     gap: 4,

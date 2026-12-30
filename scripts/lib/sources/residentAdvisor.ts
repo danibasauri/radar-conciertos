@@ -702,13 +702,14 @@ export function mapResidentAdvisorListings(
     venuesById.set(venue.id, venue);
 
     const rawGenres = (rawEvent.genres ?? []).map((g) => g?.name);
-    const inferredTags = normalizeGenreTags(rawGenres, {
+    const explicitGenreTags = normalizeGenreTags(rawGenres, {
       addElectronicIfClub: true,
       maxTags: 6,
     });
-    if (inferredTags.length === 0) {
-      inferredTags.push('electronic', 'club');
-    }
+    const inferredTags =
+      explicitGenreTags.length > 0
+        ? explicitGenreTags
+        : ['electronic', 'club'];
 
     const lineupNames =
       cleanedArtists.length > 0
@@ -726,6 +727,12 @@ export function mapResidentAdvisorListings(
       tags: inferredTags,
       lineupCount: resolvedNames.length,
     });
+    // Avoid polluting individual artists with generic fallback ['electronic', 'club']
+    // or giant multi-artist bill genres so downstream iTunes/Deezer/Gemini enrichment runs.
+    const artistSeedTags =
+      explicitGenreTags.length > 0 && resolvedNames.length <= 3
+        ? explicitGenreTags.slice(0, 4)
+        : [];
     const lineup: EventLineupEntry[] = resolvedNames.map((name, idx) => {
       const artistId = `a-live-${slugify(name) || 'artist'}`;
       if (!artistsById.has(artistId)) {
@@ -734,7 +741,7 @@ export function mapResidentAdvisorListings(
           name,
           status: 'neutral',
           source: 'manual',
-          tags: inferredTags.slice(0, 4),
+          tags: [...artistSeedTags],
         });
       }
       return {
@@ -755,7 +762,12 @@ export function mapResidentAdvisorListings(
       .map((img) => img?.filename?.trim())
       .find((u): u is string => Boolean(u && /^https?:\/\/\S+$/i.test(u)));
 
-    const { priceLabel, soldOut } = formatRaPrice(rawEvent.cost, area.currency);
+    const effectiveCurrency: '€' | '£' =
+      isCrossCountryPromoted &&
+      (rawEvent.venue?.area?.country?.urlCode ?? '').toUpperCase() !== 'UK'
+        ? '€'
+        : area.currency;
+    const { priceLabel, soldOut } = formatRaPrice(rawEvent.cost, effectiveCurrency);
 
     events.push({
       id: `ra-${raEventId}`,
@@ -845,7 +857,7 @@ export class ResidentAdvisorEventsProvider implements EventsProvider {
     now: Date
   ): Promise<RawResidentAdvisorListing[]> {
     const windows = buildRaAreaListingQueries(area, now);
-    const combined: RawResidentAdvisorListing[] = [];
+    const rowsByWindow: RawResidentAdvisorListing[][] = [];
     let succeededWindows = 0;
     let firstWindowError: unknown = null;
 
@@ -853,7 +865,7 @@ export class ResidentAdvisorEventsProvider implements EventsProvider {
       try {
         const rows = await this.fetchListingWindow(win);
         succeededWindows += 1;
-        combined.push(...rows);
+        rowsByWindow.push(rows);
       } catch (err) {
         if (!firstWindowError) firstWindowError = err;
       }
@@ -863,6 +875,18 @@ export class ResidentAdvisorEventsProvider implements EventsProvider {
       throw firstWindowError instanceof Error
         ? firstWindowError
         : new Error(`RA GraphQL failed for area ${area.areaId}`);
+    }
+
+    // Round-robin interleave returned time windows so near-term passes never
+    // starve the +121d+ horizon before `area.maxEvents` is reached.
+    const combined: RawResidentAdvisorListing[] = [];
+    const maxLen = rowsByWindow.reduce((acc, list) => Math.max(acc, list.length), 0);
+    for (let i = 0; i < maxLen; i += 1) {
+      for (const list of rowsByWindow) {
+        if (i < list.length) {
+          combined.push(list[i]);
+        }
+      }
     }
 
     return combined;

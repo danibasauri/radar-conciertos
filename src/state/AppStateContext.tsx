@@ -8,7 +8,7 @@ import React, {
   useRef,
   useSyncExternalStore,
 } from 'react';
-import { AppState as RNAppState } from 'react-native';
+import { AppState as RNAppState, Platform } from 'react-native';
 import { createDefaultAdapters, type AppAdapters } from '../adapters';
 import { normalizeArtistGraphKey } from '../scoring';
 import type {
@@ -20,10 +20,8 @@ import type {
   PersistedUserOverrides,
   ProfileSlot,
   RadarPreferences,
-  ScoringWeights,
   TagPreferenceOverride,
   TunerLaunchMode,
-  UserLocation,
   Venue,
 } from '../types';
 import {
@@ -66,6 +64,7 @@ import type {
   AppStoreChannel,
   AppUiSnapshot,
   AppUserSnapshot,
+  FeedStatusSnapshot,
   RatedArtistCounts,
   RawSeedBundle,
 } from './appStoreTypes';
@@ -159,6 +158,11 @@ export const AppStateProvider: React.FC<{
 
   const lastBundleRef = useRef<RawSeedBundle | null>(null);
   const lastFeedRefreshAtRef = useRef<number>(Date.now());
+  const mergedPastArchiveRef = useRef<{ events: Event[]; venues: Venue[] } | null>(
+    null
+  );
+  const pastArchiveMergedCatalogVersionRef = useRef<number>(-1);
+  const switchingSlotRef = useRef(false);
 
   // Persistence refs
   const pendingOverridesRef = useRef<{
@@ -203,27 +207,68 @@ export const AppStateProvider: React.FC<{
     });
   }, []);
 
-  const refreshFeed = useCallback(async () => {
-    try {
-      const feed = await adapters.eventsRepository.getFeed();
-      lastFeedRefreshAtRef.current = Date.now();
-      if (!lastBundleRef.current) return;
-      if (
-        lastBundleRef.current.feed.generatedAt === feed.generatedAt &&
-        lastBundleRef.current.feed.events.length === feed.events.length
-      ) {
-        return;
+  const refreshFeed = useCallback(
+    async (options?: { force?: boolean }) => {
+      const currentStatus = store.getUiSnapshot().feedStatus;
+      store.dispatch({
+        type: 'SET_FEED_STATUS',
+        origin: currentStatus.origin,
+        error: currentStatus.error,
+        refreshing: true,
+      });
+      try {
+        const feed =
+          options?.force && adapters.eventsRepository.refresh
+            ? await adapters.eventsRepository.refresh()
+            : await adapters.eventsRepository.getFeed();
+        lastFeedRefreshAtRef.current = Date.now();
+        const origin = adapters.eventsRepository.getLastOrigin?.() ?? 'remote';
+        const repoError = adapters.eventsRepository.getLastError?.() ?? null;
+        store.dispatch({
+          type: 'SET_FEED_STATUS',
+          origin,
+          error: repoError,
+          refreshing: false,
+        });
+        if (!lastBundleRef.current) return;
+        if (
+          lastBundleRef.current.feed.generatedAt === feed.generatedAt &&
+          lastBundleRef.current.feed.events.length === feed.events.length
+        ) {
+          return;
+        }
+        const nextBundle: RawSeedBundle = {
+          ...lastBundleRef.current,
+          feed,
+        };
+        lastBundleRef.current = nextBundle;
+        store.dispatch({ type: 'REFRESH_FEED', bundle: nextBundle });
+        if (mergedPastArchiveRef.current) {
+          store.dispatch({
+            type: 'MERGE_PAST_ARCHIVE',
+            events: mergedPastArchiveRef.current.events,
+            venues: mergedPastArchiveRef.current.venues,
+          });
+          pastArchiveMergedCatalogVersionRef.current =
+            store.getCatalogSnapshot().indices.catalogVersion;
+        }
+      } catch (err) {
+        const fallbackOrigin =
+          adapters.eventsRepository.getLastOrigin?.() ?? currentStatus.origin;
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'No se pudo actualizar el catálogo.';
+        store.dispatch({
+          type: 'SET_FEED_STATUS',
+          origin: fallbackOrigin,
+          error: message,
+          refreshing: false,
+        });
       }
-      const nextBundle: RawSeedBundle = {
-        ...lastBundleRef.current,
-        feed,
-      };
-      lastBundleRef.current = nextBundle;
-      store.dispatch({ type: 'REFRESH_FEED', bundle: nextBundle });
-    } catch {
-      // Non-fatal: keep current cached feed
-    }
-  }, [adapters.eventsRepository, store]);
+    },
+    [adapters.eventsRepository, store]
+  );
 
   const refreshLocationInternal = useCallback(
     async (silent: boolean) => {
@@ -235,7 +280,8 @@ export const AppStateProvider: React.FC<{
         userSnap.locationSource === 'gps' ? userSnap.homeLocation : undefined;
       const result = await detectUserLocation(
         BASAURI_HOME_LOCATION,
-        previousLocation
+        previousLocation,
+        { silent }
       );
       store.dispatch({
         type: 'SET_HOME_LOCATION',
@@ -265,54 +311,102 @@ export const AppStateProvider: React.FC<{
       });
 
     async function hydrate() {
-      const slotAndOverridesPromise = loadActiveProfileSlot().then(
-        async (slot) => ({
-          slot,
-          overrides: await loadPersistedOverrides(slot),
-        })
-      );
+      try {
+        const slotAndOverridesPromise = loadActiveProfileSlot().then(
+          async (slot) => ({
+            slot,
+            overrides: await loadPersistedOverrides(slot),
+          })
+        );
 
-      const [seedArtists, seedOptions, cachedFeed, { slot: activeSlot, overrides }] =
-        await Promise.all([
-          adapters.artistSeedProvider.getSeedArtists(),
-          adapters.artistSeedProvider.getOnboardingSeedOptions(),
-          adapters.eventsRepository.getCachedFeed
-            ? adapters.eventsRepository.getCachedFeed().catch(() => null)
-            : Promise.resolve(null),
-          slotAndOverridesPromise,
-        ]);
+        const [seedArtists, seedOptions, cachedFeed, { slot: activeSlot, overrides }] =
+          await Promise.all([
+            adapters.artistSeedProvider.getSeedArtists(),
+            adapters.artistSeedProvider.getOnboardingSeedOptions(),
+            adapters.eventsRepository.getCachedFeed
+              ? adapters.eventsRepository.getCachedFeed().catch(() => null)
+              : Promise.resolve(null),
+            slotAndOverridesPromise,
+          ]);
 
-      if (!active) return;
+        if (!active) return;
 
-      // Instant startup when offline cache exists; revalidate via ETag in background
-      if (cachedFeed) {
+        // Instant startup when offline cache exists; revalidate via ETag in background
+        if (cachedFeed) {
+          const bundle: RawSeedBundle = {
+            seedArtists,
+            seedOptions,
+            feed: cachedFeed,
+          };
+          lastBundleRef.current = bundle;
+          lastPersistedOverridesRef.current = overrides;
+          await yieldForFirstPaint();
+          if (!active) return;
+          store.dispatch({ type: 'HYDRATE', bundle, overrides, slot: activeSlot });
+          store.dispatch({
+            type: 'SET_FEED_STATUS',
+            origin: 'offline_cache',
+            error: null,
+            refreshing: true,
+          });
+          void refreshFeed();
+          return;
+        }
+
+        const feed = await adapters.eventsRepository.getFeed();
+        if (!active) return;
+        lastFeedRefreshAtRef.current = Date.now();
+        const origin = adapters.eventsRepository.getLastOrigin?.() ?? 'remote';
+        const repoError = adapters.eventsRepository.getLastError?.() ?? null;
         const bundle: RawSeedBundle = {
           seedArtists,
           seedOptions,
-          feed: cachedFeed,
+          feed,
         };
         lastBundleRef.current = bundle;
         lastPersistedOverridesRef.current = overrides;
         await yieldForFirstPaint();
         if (!active) return;
         store.dispatch({ type: 'HYDRATE', bundle, overrides, slot: activeSlot });
-        void refreshFeed();
-        return;
+        store.dispatch({
+          type: 'SET_FEED_STATUS',
+          origin,
+          error: repoError,
+          refreshing: false,
+        });
+      } catch (err) {
+        if (!active) return;
+        const fallbackOverrides = createEmptyOverrides();
+        const fallbackBundle: RawSeedBundle = {
+          seedArtists: [],
+          seedOptions: [],
+          feed: {
+            schemaVersion: 1,
+            generatedAt: new Date().toISOString(),
+            sources: [],
+            venues: [],
+            artists: [],
+            events: [],
+          },
+        };
+        lastBundleRef.current = fallbackBundle;
+        lastPersistedOverridesRef.current = fallbackOverrides;
+        store.dispatch({
+          type: 'HYDRATE',
+          bundle: fallbackBundle,
+          overrides: fallbackOverrides,
+          slot: 'main',
+        });
+        store.dispatch({
+          type: 'SET_FEED_STATUS',
+          origin: 'emergency_mock',
+          error:
+            err instanceof Error && err.message
+              ? err.message
+              : 'No se pudo cargar el catálogo inicial.',
+          refreshing: false,
+        });
       }
-
-      const feed = await adapters.eventsRepository.getFeed();
-      if (!active) return;
-      lastFeedRefreshAtRef.current = Date.now();
-      const bundle: RawSeedBundle = {
-        seedArtists,
-        seedOptions,
-        feed,
-      };
-      lastBundleRef.current = bundle;
-      lastPersistedOverridesRef.current = overrides;
-      await yieldForFirstPaint();
-      if (!active) return;
-      store.dispatch({ type: 'HYDRATE', bundle, overrides, slot: activeSlot });
     }
     void hydrate();
     return () => {
@@ -460,6 +554,7 @@ export const AppStateProvider: React.FC<{
     };
 
     const triggerSimilarSyncIfNeeded = () => {
+      if (Platform.OS === 'web') return;
       const ui = store.getUiSnapshot();
       if (!ui.ready) return;
       const catalog = store.getCatalogSnapshot();
@@ -549,6 +644,9 @@ export const AppStateProvider: React.FC<{
               similarInFlightRef.current.delete(item.key);
               consecutiveFailures += 1;
               if (consecutiveFailures >= 4) {
+                for (const dropped of similarQueueRef.current) {
+                  similarInFlightRef.current.delete(dropped.key);
+                }
                 similarQueueRef.current = [];
                 break;
               }
@@ -749,38 +847,58 @@ export const AppStateProvider: React.FC<{
       targetSlot: ProfileSlot,
       options?: { openOnboardingIfEmpty?: boolean }
     ) => {
+      if (switchingSlotRef.current) return;
       const curUser = store.getUserSnapshot();
       if (targetSlot === curUser.activeProfileSlot) return;
-      flushPersistedOverrides();
-      // Ensure current slot's latest overrides are flushed cleanly before switching
-      const currentSlot = curUser.activeProfileSlot;
-      const currentOverrides = curUser.overrides;
-      await AsyncStorage.setItem(
-        getStorageKeyForSlot(currentSlot),
-        JSON.stringify(currentOverrides)
-      ).catch(() => {});
+      switchingSlotRef.current = true;
+      try {
+        // Cancel any pending debounced write and persist current slot exactly once
+        if (persistTimerRef.current !== null) {
+          clearTimeout(persistTimerRef.current);
+          persistTimerRef.current = null;
+        }
+        pendingOverridesRef.current = null;
 
-      const targetOverrides = await loadPersistedOverrides(targetSlot);
-      await AsyncStorage.setItem(ACTIVE_PROFILE_SLOT_KEY, targetSlot).catch(
-        () => {}
-      );
+        const currentSlot = curUser.activeProfileSlot;
+        const currentOverrides = curUser.overrides;
+        await AsyncStorage.setItem(
+          getStorageKeyForSlot(currentSlot),
+          JSON.stringify(currentOverrides)
+        ).catch(() => {});
 
-      // Reset change-tracking refs so switching profiles never fires fake toasts or writes
-      lastPersistedOverridesRef.current = targetOverrides;
-      lastKnownRadarLevelRef.current = null;
-      lastKnownCountsRef.current = null;
+        const targetOverrides = await loadPersistedOverrides(targetSlot);
+        await AsyncStorage.setItem(ACTIVE_PROFILE_SLOT_KEY, targetSlot).catch(
+          () => {}
+        );
 
-      if (lastBundleRef.current) {
-        store.dispatch({
-          type: 'SWITCH_PROFILE_SLOT',
-          bundle: lastBundleRef.current,
-          overrides: targetOverrides,
-          slot: targetSlot,
-          openOnboardingIfEmpty: options?.openOnboardingIfEmpty ?? true,
-        });
+        // Reset change-tracking refs so switching profiles never fires fake toasts or writes
+        lastPersistedOverridesRef.current = targetOverrides;
+        lastKnownRadarLevelRef.current = null;
+        lastKnownCountsRef.current = null;
+
+        if (lastBundleRef.current) {
+          store.dispatch({
+            type: 'SWITCH_PROFILE_SLOT',
+            bundle: lastBundleRef.current,
+            overrides: targetOverrides,
+            slot: targetSlot,
+            openOnboardingIfEmpty: options?.openOnboardingIfEmpty ?? true,
+          });
+          if (mergedPastArchiveRef.current) {
+            store.dispatch({
+              type: 'MERGE_PAST_ARCHIVE',
+              events: mergedPastArchiveRef.current.events,
+              venues: mergedPastArchiveRef.current.venues,
+            });
+            pastArchiveMergedCatalogVersionRef.current =
+              store.getCatalogSnapshot().indices.catalogVersion;
+          }
+        }
+      } finally {
+        switchingSlotRef.current = false;
       }
     },
-    [flushPersistedOverrides, store]
+    [store]
   );
 
   const toggleDislikedStyleTag = useCallback(
@@ -828,15 +946,26 @@ export const AppStateProvider: React.FC<{
   }, [store]);
 
   const loadPastEventsArchive = useCallback(async (): Promise<number> => {
-    const archive = await fetchRemotePastEventsArchive();
+    const currentVersion = store.getCatalogSnapshot().indices.catalogVersion;
+    if (
+      mergedPastArchiveRef.current &&
+      pastArchiveMergedCatalogVersionRef.current === currentVersion
+    ) {
+      return 0;
+    }
+    const archive =
+      mergedPastArchiveRef.current ?? (await fetchRemotePastEventsArchive());
     if (!archive || archive.events.length === 0) return 0;
+    mergedPastArchiveRef.current = archive;
     const beforeCount = Object.keys(store.getCatalogSnapshot().eventsById).length;
     store.dispatch({
       type: 'MERGE_PAST_ARCHIVE',
       events: archive.events,
       venues: archive.venues,
     });
-    const afterCount = Object.keys(store.getCatalogSnapshot().eventsById).length;
+    const afterSnap = store.getCatalogSnapshot();
+    pastArchiveMergedCatalogVersionRef.current = afterSnap.indices.catalogVersion;
+    const afterCount = Object.keys(afterSnap.eventsById).length;
     return Math.max(0, afterCount - beforeCount);
   }, [store]);
 
@@ -865,6 +994,15 @@ export const AppStateProvider: React.FC<{
           bundle: lastBundleRef.current,
           overrides,
         });
+        if (mergedPastArchiveRef.current) {
+          store.dispatch({
+            type: 'MERGE_PAST_ARCHIVE',
+            events: mergedPastArchiveRef.current.events,
+            venues: mergedPastArchiveRef.current.venues,
+          });
+          pastArchiveMergedCatalogVersionRef.current =
+            store.getCatalogSnapshot().indices.catalogVersion;
+        }
       }
     },
     [store]
@@ -895,6 +1033,17 @@ export const AppStateProvider: React.FC<{
           bundle: lastBundleRef.current,
           reopenOnboarding: options?.reopenOnboarding ?? true,
         });
+        // Prevent schedulePersistenceCheck from writing empty overrides back right after removal
+        lastPersistedOverridesRef.current = store.getUserSnapshot().overrides;
+        if (mergedPastArchiveRef.current) {
+          store.dispatch({
+            type: 'MERGE_PAST_ARCHIVE',
+            events: mergedPastArchiveRef.current.events,
+            venues: mergedPastArchiveRef.current.venues,
+          });
+          pastArchiveMergedCatalogVersionRef.current =
+            store.getCatalogSnapshot().indices.catalogVersion;
+        }
       }
     },
     [store]
@@ -1030,6 +1179,15 @@ export function useLocationLoading(): boolean {
   );
 }
 
+/** Referentially stable feed origin/error snapshot (never triggers scoring/catalog re-renders). */
+export function useFeedStatus(): FeedStatusSnapshot {
+  const store = useAppStore();
+  return useSyncExternalStore(
+    store.subscribeUi,
+    () => store.getUiSnapshot().feedStatus
+  );
+}
+
 /** Catalog slice (entities + O(1) derived indices). */
 export function useAppCatalog(): AppCatalogSnapshot {
   const store = useAppStore();
@@ -1060,14 +1218,6 @@ export function useActiveProfileSlot(): ProfileSlot {
   );
 }
 
-export function useHomeLocation(): UserLocation {
-  const store = useAppStore();
-  return useSyncExternalStore(
-    store.subscribeUser,
-    () => store.getUserSnapshot().homeLocation
-  );
-}
-
 export function useRadarPreferences(): RadarPreferences {
   const store = useAppStore();
   return useSyncExternalStore(
@@ -1076,11 +1226,12 @@ export function useRadarPreferences(): RadarPreferences {
   );
 }
 
-export function useScoringWeights(): ScoringWeights {
+/** Primitive boolean selector for whether initial onboarding has been completed. */
+export function useOnboardingCompleted(): boolean {
   const store = useAppStore();
   return useSyncExternalStore(
     store.subscribeUser,
-    () => store.getUserSnapshot().scoringWeights
+    () => store.getUserSnapshot().onboardingCompleted
   );
 }
 
@@ -1128,15 +1279,6 @@ export function useEventById(eventId: string): Event | undefined {
   );
 }
 
-/** Entity selector — only re-renders when THIS venue reference changes. */
-export function useVenueById(venueId: string): Venue | undefined {
-  const store = useAppStore();
-  return useSyncExternalStore(
-    store.subscribeCatalog,
-    () => store.getCatalogSnapshot().venuesById[venueId]
-  );
-}
-
 /**
  * Stable `SelectorInput` subscription for screens that run scoring selectors.
  * When `pauseWhileTunerOpen` is true, returns the last frozen snapshot while
@@ -1178,14 +1320,4 @@ export function useScoringSelectorInput(options?: {
   }, [store, pauseWhileTunerOpen]);
 
   return useSyncExternalStore(subscribe, getSnapshot);
-}
-
-/**
- * Backwards-compatible full-state hook (prefer granular hooks above).
- */
-export function useAppState(): AppContextValue {
-  const store = useAppStore();
-  const actions = useAppActions();
-  const state = useSyncExternalStore(store.subscribeAll, store.getSnapshot);
-  return useMemo(() => ({ state, ...actions }), [state, actions]);
 }

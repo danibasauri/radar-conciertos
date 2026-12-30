@@ -29,6 +29,10 @@ export function useIdolChargePress(
   const tick2TimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wobbleLoopRef = useRef<Animated.CompositeAnimation | null>(null);
   const longPressCompletedRef = useRef(false);
+  const chargeStartedRef = useRef(false);
+  const clearCompletedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const onActivateIdolRef = useRef(onActivateIdol);
   onActivateIdolRef.current = onActivateIdol;
 
@@ -48,6 +52,10 @@ export function useIdolChargePress(
     if (tick2TimerRef.current) {
       clearTimeout(tick2TimerRef.current);
       tick2TimerRef.current = null;
+    }
+    if (clearCompletedTimerRef.current !== null) {
+      clearTimeout(clearCompletedTimerRef.current);
+      clearCompletedTimerRef.current = null;
     }
     if (wobbleLoopRef.current) {
       wobbleLoopRef.current.stop();
@@ -92,12 +100,14 @@ export function useIdolChargePress(
 
   const handlePressIn = useCallback(() => {
     longPressCompletedRef.current = false;
+    chargeStartedRef.current = false;
     if (status === 'idol') return;
 
     clearTimers();
 
     deadzoneTimerRef.current = setTimeout(() => {
       deadzoneTimerRef.current = null;
+      chargeStartedRef.current = true;
       setIsCharging(true);
 
       Animated.parallel([
@@ -150,6 +160,7 @@ export function useIdolChargePress(
     completeTimerRef.current = setTimeout(() => {
       clearTimers();
       longPressCompletedRef.current = true;
+      chargeStartedRef.current = false;
       setIsCharging(false);
       chargeWobble.stopAnimation();
       chargeWobble.setValue(0);
@@ -180,8 +191,18 @@ export function useIdolChargePress(
 
   const handlePressOut = useCallback(() => {
     const completed = longPressCompletedRef.current;
+    const hadStartedCharging = chargeStartedRef.current;
+    chargeStartedRef.current = false;
     clearTimers();
-    if (!completed) {
+    if (completed) {
+      // Auto-reset if the user dragged off the button so onPress never fires
+      clearCompletedTimerRef.current = setTimeout(() => {
+        clearCompletedTimerRef.current = null;
+        longPressCompletedRef.current = false;
+      }, 120);
+      return;
+    }
+    if (hadStartedCharging) {
       resetVisuals(true);
     }
   }, [clearTimers, resetVisuals]);

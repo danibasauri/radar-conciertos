@@ -15,18 +15,18 @@
     "test:search": "node --import ./scripts/lib/ts-loader.mjs --test src/state/search.test.ts",
     "test:store": "node --import ./scripts/lib/ts-loader.mjs --test src/state/appStore.test.ts",
     "test:feed": "node --import ./scripts/lib/ts-loader.mjs --test scripts/build-feed.test.ts",
-    "test": "npm run test:scoring && npm run test:search && npm run test:store && npm run test:feed",
+    "test:worker": "node --import ./scripts/lib/ts-loader.mjs --test workers/api/src/worker.test.ts",
+    "test": "npm run test:scoring && npm run test:search && npm run test:store && npm run test:feed && npm run test:worker",
     "build:feed": "node --import ./scripts/lib/ts-loader.mjs scripts/build-feed.ts",
     "backfill:similar": "node --import ./scripts/lib/ts-loader.mjs scripts/backfill-similar.ts",
+    "enrich:priority": "node --import ./scripts/lib/ts-loader.mjs scripts/enrich-priority-artists.ts",
     "build:archive": "node --import ./scripts/lib/ts-loader.mjs scripts/build-past-festivals.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "@react-navigation/bottom-tabs": "^7.24.0",
     "@react-navigation/native": "^7.5.5",
     "@react-navigation/native-stack": "^7.22.0",
-    "@types/react": "~19.3.0",
     "expo": "^58.1.5",
     "expo-audio": "~58.0.12",
     "expo-file-system": "~58.0.18",
@@ -43,6 +43,7 @@
     "react-native-web": "^0.21.0"
   },
   "devDependencies": {
+    "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   }
 }

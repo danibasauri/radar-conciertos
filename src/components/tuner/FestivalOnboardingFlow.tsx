@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { COLORS, RADIUS, SPACING } from '../../theme';
@@ -382,6 +383,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
   onOpenFinalNoise,
   onFinish,
 }) => {
+  const { height: viewportHeight } = useWindowDimensions();
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
@@ -780,7 +782,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
             ListEmptyComponent={
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyCardText}>
-                  No hemos detectado más ruido claro. ¡Tu Radar ya está listo!
+                  No hemos detectado más ruido claro. ¡Pulsa Siguiente para elegir tus ⭐ Ídolos!
                 </Text>
               </View>
             }
@@ -798,7 +800,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
               ) : finalNoiseItems.length > 0 ? (
                 <View style={styles.infiniteFooterRow}>
                   <Text style={styles.infiniteFooterText}>
-                    Has llegado al final · Ya puedes abrir tu Radar
+                    Has llegado al final · Pulsa Siguiente para elegir tus ⭐ Ídolos
                   </Text>
                 </View>
               ) : undefined
@@ -1206,53 +1208,74 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
             ]}
           />
 
-          {/* Tooltip con flecha apuntando directamente al botón ▶ */}
-          <View
-            style={[
-              styles.spotlightTooltipWrap,
-              { top: holeTop + holeSize + 12 },
-            ]}
-          >
-            <View
-              style={[
-                styles.spotlightArrow,
-                { left: Math.max(18, holeLeft + holeSize / 2 - SPACING.lg - 7) },
-              ]}
-            />
-            <View style={styles.playOverlayCard}>
-              <View style={styles.playOverlayHeader}>
-                <View style={styles.playOverlayBadge}>
-                  <Ionicons name="headset-outline" size={12} color="#D8CEFF" />
-                  <Text style={styles.playOverlayBadgeText}>Escucha rápida</Text>
+          {/* Tooltip con flecha apuntando directamente al botón ▶ (voltea arriba si está cerca del borde inferior) */}
+          {(() => {
+            const flipAbove = holeTop + holeSize + 210 > viewportHeight;
+            const tooltipPositionStyle = flipAbove
+              ? { bottom: Math.max(12, viewportHeight - holeTop + 12) }
+              : { top: holeTop + holeSize + 12 };
+            return (
+              <View style={[styles.spotlightTooltipWrap, tooltipPositionStyle]}>
+                {!flipAbove && (
+                  <View
+                    style={[
+                      styles.spotlightArrow,
+                      {
+                        left: Math.max(
+                          18,
+                          holeLeft + holeSize / 2 - SPACING.lg - 7
+                        ),
+                      },
+                    ]}
+                  />
+                )}
+                <View style={styles.playOverlayCard}>
+                  <View style={styles.playOverlayHeader}>
+                    <View style={styles.playOverlayBadge}>
+                      <Ionicons
+                        name="headset-outline"
+                        size={12}
+                        color="#D8CEFF"
+                      />
+                      <Text style={styles.playOverlayBadgeText}>
+                        Escucha rápida
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => setPlayOverlayDismissed(true)}
+                      hitSlop={10}
+                      accessibilityLabel="Cerrar sugerencia"
+                    >
+                      <Ionicons
+                        name="close"
+                        size={18}
+                        color={COLORS.textMuted}
+                      />
+                    </Pressable>
+                  </View>
+
+                  <Text style={styles.playOverlayTitle}>
+                    ¿No te suena {verifiedPlayTarget.artistName}?
+                  </Text>
+                  <Text style={styles.playOverlayBody}>
+                    Toca ese botón ▶ para escuchar cómo suena al instante y
+                    decidir si te encaja. Lo tienes junto a cada artista en toda
+                    la app.
+                  </Text>
+
+                  <Pressable
+                    onPress={() => setPlayOverlayDismissed(true)}
+                    style={({ pressed }) => [
+                      styles.spotlightDismissBtn,
+                      pressed && tunerSharedStyles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.spotlightDismissText}>Entendido</Text>
+                  </Pressable>
                 </View>
-                <Pressable
-                  onPress={() => setPlayOverlayDismissed(true)}
-                  hitSlop={10}
-                  accessibilityLabel="Cerrar sugerencia"
-                >
-                  <Ionicons name="close" size={18} color={COLORS.textMuted} />
-                </Pressable>
               </View>
-
-              <Text style={styles.playOverlayTitle}>
-                ¿No te suena {verifiedPlayTarget.artistName}?
-              </Text>
-              <Text style={styles.playOverlayBody}>
-                Toca ese botón ▶ para escuchar cómo suena al instante y decidir
-                si te encaja. Lo tienes junto a cada artista en toda la app.
-              </Text>
-
-              <Pressable
-                onPress={() => setPlayOverlayDismissed(true)}
-                style={({ pressed }) => [
-                  styles.spotlightDismissBtn,
-                  pressed && tunerSharedStyles.pressed,
-                ]}
-              >
-                <Text style={styles.spotlightDismissText}>Entendido</Text>
-              </Pressable>
-            </View>
-          </View>
+            );
+          })()}
         </View>
       )}
     </View>
@@ -1398,28 +1421,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     color: COLORS.text,
-  },
-  finalStepHint: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-  },
-  playNudgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.accentSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.35)',
-  },
-  playNudgeText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#E5DEFF',
-    lineHeight: 16.5,
   },
   footerWrap: {
     gap: 7,

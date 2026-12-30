@@ -544,7 +544,7 @@ export function parseFeverBilbaoHtml(
 
   // Each Fever block starts with `<a href="..." target="_top"><img ...></a><strong style="color: #e60003;">V28 ENERO</strong><br /><strong>TITLE</strong>`
   const blockRegex =
-    /<a[^>]+href=["']([^"']+)["'][^>]*>\s*<img[^>]+src=["']([^"']+)["'][^>]*>\s*<\/a>\s*<strong[^>]*>\s*[LMXJVS]\s*(\d{1,2})\s+([A-ZÁÉÍÓÚÑ]+)\s*<\/strong>\s*<br\s*\/?>\s*<strong[^>]*>([\s\S]*?)<\/strong>([\s\S]*?)(?=<a[^>]+href=["'][^"']+["'][^>]*>\s*<img[^>]+src=["']\/images\/|<\/article>)/gi;
+    /<a[^>]+href=["']([^"']+)["'][^>]*>\s*<img[^>]+src=["']([^"']+)["'][^>]*>\s*<\/a>\s*<strong[^>]*>\s*[LMXJVSD]\s*(\d{1,2})\s+([A-ZÁÉÍÓÚÑ]+)\s*<\/strong>\s*<br\s*\/?>\s*<strong[^>]*>([\s\S]*?)<\/strong>([\s\S]*?)(?=<a[^>]+href=["'][^"']+["'][^>]*>\s*<img[^>]+src=["']\/images\/|<\/article>)/gi;
 
   let match: RegExpExecArray | null;
   while ((match = blockRegex.exec(clubHtml)) !== null) {
@@ -606,11 +606,14 @@ export function parseFeverBilbaoHtml(
       ? `${priceMatch[1].replace('.', ',')} €`
       : undefined;
 
-    const imageUrl = rawImg.startsWith('http')
+    const rawImageUrl = rawImg.startsWith('http://www.fever.es/')
+      ? `https://www.fever.es/${rawImg.slice('http://www.fever.es/'.length)}`
+      : rawImg.startsWith('http')
       ? rawImg
       : rawImg.startsWith('/')
-      ? `http://www.fever.es${rawImg}`
+      ? `https://www.fever.es${rawImg}`
       : undefined;
+    const imageUrl = rawImageUrl ? encodeURI(rawImageUrl) : undefined;
     const url = /^https?:\/\/\S+$/i.test(rawUrl) ? rawUrl : FEVER_BILBAO_URL;
 
     const tags = normalizeGenreTags(

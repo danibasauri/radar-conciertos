@@ -183,14 +183,12 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
       return;
     }
     const manual = buildFallbackManualArtist(displayArtist);
-    rateTunerArtist(manual, 'neutral');
-    navigateToArtist(manual.id);
+    navigateToArtist(manual.id, manual.name);
   }, [
     canOpenArtistDetail,
     displayArtist,
     liveArtist,
     buildFallbackManualArtist,
-    rateTunerArtist,
   ]);
 
   const dockBottomInset = Math.max(insets.bottom, 12);

@@ -1,46 +1,3 @@
-const LOCAL_FESTIVALS: string[] = [
-  'Primavera Sound',
-  'Bilbao BBK Live',
-  'Sónar',
-  'Azkena Rock Festival',
-  'Dekmantel',
-  'Mad Cool',
-  'FIB Benicàssim',
-  'CanelaParty',
-  'Tomavistas',
-  'Vida Festival',
-  'Cala Mijas',
-  'Kalorama',
-  'BIME',
-  'Dantz Festival',
-  'Resurrection Fest',
-  'Viña Rock',
-  'Sonorama Ribera',
-  'Low Festival',
-  'Arenal Sound',
-  'Cruïlla',
-  'Festival Noroeste',
-  'Monkey Week',
-  'MIRA Festival',
-  'Mutek',
-  'Glastonbury',
-  'Rock Werchter',
-  'Pukkelpop',
-  'Lowlands',
-  'All Points East',
-  'Field Day',
-  'Best Kept Secret',
-  'NOS Alive',
-  'NOS Primavera Sound Porto',
-  'Le Guess Who?',
-  'Time Warp',
-  'Awakenings',
-  'Melt Festival',
-  'Way Out West',
-  'Øya Festival',
-  'Coachella',
-];
-
 const LOCAL_ARTISTS: string[] = [
   'Radiohead',
   'Arctic Monkeys',
@@ -184,57 +141,12 @@ function rankLocalMatches(
   return [...startsWith, ...includes].slice(0, limit);
 }
 
-const LOCAL_STYLES: string[] = [
-  'Reggaeton comercial',
-  'Pop comercial',
-  'Metal extremo',
-  'Heavy metal',
-  'Death metal',
-  'Hard techno',
-  'EDM comercial',
-  'Trap mainstream',
-  'Tributos',
-  'Bachata',
-  'Salsa',
-  'Cumbia',
-  'Flamenco pop',
-  'Rumba',
-  'Música latina comercial',
-  'Country',
-  'Dubstep',
-  'Psytrance',
-  'Hardstyle',
-  'Punk hardcore',
-  'Ska',
-  'Ópera',
-  'Música clásica',
-  'Jazz fusión',
-  'K-pop',
-  'Indie mainstream',
-];
-
 export function getLocalArtistSuggestions(
   query: string,
   extraArtistNames: string[] = [],
   limit = 6
 ): string[] {
   return rankLocalMatches(query, [...extraArtistNames, ...LOCAL_ARTISTS], limit);
-}
-
-export function getLocalFestivalSuggestions(query: string, limit = 6): string[] {
-  return rankLocalMatches(query, LOCAL_FESTIVALS, limit);
-}
-
-export function getLocalDislikedSuggestions(
-  query: string,
-  extraArtistNames: string[] = [],
-  limit = 6
-): string[] {
-  return rankLocalMatches(
-    query,
-    [...LOCAL_STYLES, ...extraArtistNames, ...LOCAL_ARTISTS],
-    limit
-  );
 }
 
 interface ITunesSearchResponse {

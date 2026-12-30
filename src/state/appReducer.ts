@@ -1,3 +1,4 @@
+import { canonicalArtistKey } from '../adapters/shared/artistCanonicalization';
 import {
   applyRadarPreferencesToWeights,
   DEFAULT_RADAR_PREFERENCES,
@@ -21,6 +22,7 @@ import {
   DEFAULT_HOME_LOCATION,
   findArtistByIdOrName,
   mergeSeedWithOverridesAndIndices,
+  normalizeArtistName,
   updateIndicesForArtistChange,
   updateIndicesForEventIntentChange,
 } from './appCatalogMerge';
@@ -44,6 +46,7 @@ function composeFullState(
     tunerModalVisible: ui.tunerModalVisible,
     tunerInitialMode: ui.tunerInitialMode,
     locationLoading: ui.locationLoading,
+    feedStatus: ui.feedStatus,
     artistsById: catalog.artistsById,
     venuesById: catalog.venuesById,
     eventsById: catalog.eventsById,
@@ -134,6 +137,11 @@ export function createInitialStoreState(): AppStoreState {
     tunerModalVisible: false,
     tunerInitialMode: null,
     locationLoading: false,
+    feedStatus: {
+      origin: 'remote',
+      error: null,
+      refreshing: false,
+    },
   };
   const catalog: AppCatalogSnapshot = {
     artistsById: {},
@@ -249,6 +257,12 @@ export function appStoreReducer(
         ...state.user,
         activeProfileSlot: action.slot,
         overrides: action.overrides,
+        ...(action.overrides.lastLocation
+          ? {
+              homeLocation: action.overrides.lastLocation,
+              locationSource: 'gps' as const,
+            }
+          : {}),
         radarPreferences: prefs,
         scoringWeights: applyRadarPreferencesToWeights(
           DEFAULT_SCORING_WEIGHTS,
@@ -345,14 +359,42 @@ export function appStoreReducer(
         state.catalog.indices
       );
       const targetId = existing ? existing.id : action.artist.id;
+      const mergedSimilar =
+        existing?.similarArtists && existing.similarArtists.length > 0
+          ? existing.similarArtists
+          : action.artist.similarArtists;
+      const mergedTags =
+        existing && existing.tags.length > 0
+          ? existing.tags
+          : action.artist.tags;
+      const mergedBio = existing ? existing.bio ?? action.artist.bio : action.artist.bio;
       const mergedArtist: Artist = existing
         ? {
             ...existing,
             status: action.artist.status,
-            tags: existing.tags.length > 0 ? existing.tags : action.artist.tags,
-            bio: existing.bio ?? action.artist.bio,
+            tags: mergedTags,
+            ...(mergedBio ? { bio: mergedBio } : {}),
+            ...(mergedSimilar && mergedSimilar.length > 0
+              ? { similarArtists: mergedSimilar }
+              : {}),
           }
         : action.artist;
+
+      if (
+        existing &&
+        existing.status === mergedArtist.status &&
+        existing.tags === mergedArtist.tags &&
+        existing.bio === mergedArtist.bio &&
+        existing.similarArtists === mergedArtist.similarArtists &&
+        state.user.overrides.artistStatuses[targetId] === mergedArtist.status
+      ) {
+        return state;
+      }
+
+      const shouldPersistSnapshot =
+        !existing ||
+        targetId.startsWith('a-live-') ||
+        Boolean(state.user.overrides.addedArtists[targetId]);
 
       const nextOverrides: PersistedUserOverrides = {
         ...state.user.overrides,
@@ -360,12 +402,12 @@ export function appStoreReducer(
           ...state.user.overrides.artistStatuses,
           [targetId]: mergedArtist.status,
         },
-        addedArtists: existing
-          ? state.user.overrides.addedArtists
-          : {
+        addedArtists: shouldPersistSnapshot
+          ? {
               ...state.user.overrides.addedArtists,
               [targetId]: mergedArtist,
-            },
+            }
+          : state.user.overrides.addedArtists,
       };
 
       const nextIndices = updateIndicesForArtistChange(
@@ -412,6 +454,12 @@ export function appStoreReducer(
             };
             nextArtistsById[existing.id] = updated;
             nextStatuses[existing.id] = 'love';
+            if (
+              existing.id.startsWith('a-live-') ||
+              Boolean(nextAdded[existing.id])
+            ) {
+              nextAdded[existing.id] = updated;
+            }
             nextIndices = updateIndicesForArtistChange(
               nextIndices,
               updated,
@@ -451,42 +499,36 @@ export function appStoreReducer(
 
     case 'MERGE_SIMILAR_ARTISTS': {
       let changed = false;
-      const nextArtistsById = { ...state.catalog.artistsById };
+      let nextArtistsById = state.catalog.artistsById;
       for (const [id, artist] of Object.entries(state.catalog.artistsById)) {
         if (artist.similarArtists && artist.similarArtists.length > 0) continue;
         const key = normalizeArtistGraphKey(artist.name);
         const incoming = key ? action.byKey[key] : undefined;
         if (incoming && incoming.length > 0) {
+          if (!changed) {
+            nextArtistsById = { ...state.catalog.artistsById };
+            changed = true;
+          }
           nextArtistsById[id] = {
             ...artist,
             similarArtists: incoming,
           };
-          changed = true;
         }
       }
       if (!changed) return state;
       const nextCatalog: AppCatalogSnapshot = {
         ...state.catalog,
         artistsById: nextArtistsById,
-        indices: {
-          ...state.catalog.indices,
-          catalogVersion: state.catalog.indices.catalogVersion + 1,
-        },
       };
       return commitSlices(state, state.ui, nextCatalog, state.user);
     }
 
-    case 'SET_EVENT_INTENT':
     case 'TOGGLE_EVENT_INTENT': {
       const existing = state.catalog.eventsById[action.eventId];
       if (!existing) return state;
 
       const nextIntent: EventIntent | undefined =
-        action.type === 'TOGGLE_EVENT_INTENT'
-          ? existing.intent === action.intent
-            ? undefined
-            : action.intent
-          : action.intent;
+        existing.intent === action.intent ? undefined : action.intent;
 
       if (existing.intent === nextIntent) return state;
 
@@ -685,6 +727,26 @@ export function appStoreReducer(
       return commitSlices(state, nextUi, state.catalog, state.user);
     }
 
+    case 'SET_FEED_STATUS': {
+      const prev = state.ui.feedStatus;
+      if (
+        prev.origin === action.origin &&
+        prev.error === action.error &&
+        prev.refreshing === action.refreshing
+      ) {
+        return state;
+      }
+      const nextUi: AppUiSnapshot = {
+        ...state.ui,
+        feedStatus: {
+          origin: action.origin,
+          error: action.error,
+          refreshing: action.refreshing,
+        },
+      };
+      return commitSlices(state, nextUi, state.catalog, state.user);
+    }
+
     case 'REFRESH_FEED': {
       const nextCatalogVersion = state.catalog.indices.catalogVersion + 1;
       const merged = mergeSeedWithOverridesAndIndices(
@@ -818,11 +880,19 @@ export function appStoreReducer(
       if (action.events.length === 0) return state;
 
       let addedAny = false;
-      const nextEventsById: Record<string, Event> = { ...state.catalog.eventsById };
+      let nextEventsById = state.catalog.eventsById;
+      let eventsCloned = false;
       let nextVenuesById = state.catalog.venuesById;
       let venuesCloned = false;
       let nextArtistsById = state.catalog.artistsById;
       let artistsCloned = false;
+      let nextNormMap: Map<string, string> | null = null;
+      let nextCanonMap: Map<string, string> | null = null;
+      let addedArtistsCount = 0;
+
+      let nextAttended: Set<string> | null = null;
+      let nextInterested: Set<string> | null = null;
+      let nextPassed: Set<string> | null = null;
 
       for (const venue of action.venues) {
         if (!venue?.id || nextVenuesById[venue.id]) continue;
@@ -833,6 +903,14 @@ export function appStoreReducer(
         nextVenuesById[venue.id] = venue;
       }
 
+      const lookupIndices: {
+        artistIdByNormName: ReadonlyMap<string, string>;
+        artistIdByCanonKey: ReadonlyMap<string, string>;
+      } = {
+        artistIdByNormName: state.catalog.indices.artistIdByNormName,
+        artistIdByCanonKey: state.catalog.indices.artistIdByCanonKey,
+      };
+
       for (const pastEvent of action.events) {
         if (!pastEvent?.id || nextEventsById[pastEvent.id]) continue;
         const resolvedLineup = pastEvent.lineup.map((entry) => {
@@ -841,7 +919,8 @@ export function appStoreReducer(
             findArtistByIdOrName(
               nextArtistsById,
               { id: entry.artistId, name: entry.artistName },
-              state.catalog.indices
+              lookupIndices,
+              { skipTypoScan: true }
             );
           if (existingArtist) {
             return {
@@ -853,25 +932,59 @@ export function appStoreReducer(
           if (entry.artistName) {
             if (!artistsCloned) {
               nextArtistsById = { ...state.catalog.artistsById };
+              nextNormMap = new Map(state.catalog.indices.artistIdByNormName);
+              nextCanonMap = new Map(state.catalog.indices.artistIdByCanonKey);
+              lookupIndices.artistIdByNormName = nextNormMap;
+              lookupIndices.artistIdByCanonKey = nextCanonMap;
               artistsCloned = true;
             }
-            nextArtistsById[entry.artistId] = {
+            const newArtist: Artist = {
               id: entry.artistId,
               name: entry.artistName,
               status: 'neutral',
               source: 'manual',
               tags: [],
             };
+            nextArtistsById[entry.artistId] = newArtist;
+            addedArtistsCount += 1;
+            const norm = normalizeArtistName(newArtist.name);
+            if (norm && nextNormMap && !nextNormMap.has(norm)) {
+              nextNormMap.set(norm, newArtist.id);
+            }
+            const canon = canonicalArtistKey(newArtist.name);
+            if (canon && nextCanonMap && !nextCanonMap.has(canon)) {
+              nextCanonMap.set(canon, newArtist.id);
+            }
           }
           return entry;
         });
 
         const persistedIntent = state.user.overrides.eventIntents[pastEvent.id];
+        if (!eventsCloned) {
+          nextEventsById = { ...state.catalog.eventsById };
+          eventsCloned = true;
+        }
         nextEventsById[pastEvent.id] = {
           ...pastEvent,
           lineup: resolvedLineup,
           ...(persistedIntent ? { intent: persistedIntent } : {}),
         };
+        if (persistedIntent === 'attended') {
+          if (!nextAttended) {
+            nextAttended = new Set(state.catalog.indices.attendedEventIds);
+          }
+          nextAttended.add(pastEvent.id);
+        } else if (persistedIntent === 'interested') {
+          if (!nextInterested) {
+            nextInterested = new Set(state.catalog.indices.interestedEventIds);
+          }
+          nextInterested.add(pastEvent.id);
+        } else if (persistedIntent === 'passed') {
+          if (!nextPassed) {
+            nextPassed = new Set(state.catalog.indices.passedEventIds);
+          }
+          nextPassed.add(pastEvent.id);
+        }
         addedAny = true;
       }
 
@@ -884,6 +997,13 @@ export function appStoreReducer(
         eventsById: nextEventsById,
         indices: {
           ...state.catalog.indices,
+          artistIdByNormName: nextNormMap ?? state.catalog.indices.artistIdByNormName,
+          artistIdByCanonKey: nextCanonMap ?? state.catalog.indices.artistIdByCanonKey,
+          catalogArtistCount:
+            state.catalog.indices.catalogArtistCount + addedArtistsCount,
+          attendedEventIds: nextAttended ?? state.catalog.indices.attendedEventIds,
+          interestedEventIds: nextInterested ?? state.catalog.indices.interestedEventIds,
+          passedEventIds: nextPassed ?? state.catalog.indices.passedEventIds,
           catalogVersion: state.catalog.indices.catalogVersion + 1,
         },
       };

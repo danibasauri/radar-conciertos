@@ -40,9 +40,17 @@ export interface FeedCacheWriteInput extends PersistedRemoteFeedEnvelope {
   rawPayloadJson?: string;
 }
 
+export interface FeedCacheMetaUpdate {
+  fetchedAt: number;
+  etag?: string;
+  lastModified?: string;
+}
+
 export interface FeedCacheStore {
   read(): Promise<PersistedRemoteFeedEnvelope | null>;
   write(input: FeedCacheWriteInput): Promise<void>;
+  /** Optional metadata-only update (e.g. rotated ETag on HTTP 304) without rewriting payload. */
+  writeMeta?: (meta: FeedCacheMetaUpdate) => Promise<void>;
 }
 
 export interface DiskFileDriver {
@@ -96,6 +104,84 @@ export function isValidFeedPayload(raw: unknown): raw is EventsFeedPayload {
   );
 }
 
+export function hydrateFeedPayload(payload: EventsFeedPayload): EventsFeedPayload {
+  const venues = payload.venues.map((venue) =>
+    venue.followed === undefined ? { ...venue, followed: false } : venue
+  );
+  const venuesById = new Map<string, Venue>();
+  for (const venue of venues) {
+    venuesById.set(venue.id, venue);
+  }
+
+  const artists = payload.artists.map((artist) => {
+    const needsStatus = !artist.status;
+    const needsSource = !artist.source;
+    const needsTags = !Array.isArray(artist.tags);
+    if (!needsStatus && !needsSource && !needsTags) {
+      return artist;
+    }
+    return {
+      ...artist,
+      status: artist.status ?? 'neutral',
+      source: artist.source ?? 'manual',
+      tags: Array.isArray(artist.tags) ? artist.tags : [],
+    };
+  });
+  const artistsById = new Map<string, string>();
+  for (const artist of artists) {
+    artistsById.set(artist.id, artist.name);
+  }
+
+  const events = payload.events.map((event) => {
+    const venue = venuesById.get(event.venueId);
+    let lineupChanged = false;
+    const hydratedLineup = event.lineup.map((entry) => {
+      const resolvedName = entry.artistName ?? artistsById.get(entry.artistId);
+      const resolvedRole = entry.role ?? 'artist';
+      if (resolvedName === entry.artistName && resolvedRole === entry.role) {
+        return entry;
+      }
+      lineupChanged = true;
+      return {
+        ...entry,
+        ...(resolvedName ? { artistName: resolvedName } : {}),
+        role: resolvedRole,
+      };
+    });
+
+    const nextVenueName = event.venueName ?? venue?.name;
+    const nextMunicipality = event.municipality ?? venue?.city;
+    const nextVenueLat = event.venueLat ?? venue?.lat;
+    const nextVenueLng = event.venueLng ?? venue?.lng;
+
+    if (
+      !lineupChanged &&
+      nextVenueName === event.venueName &&
+      nextMunicipality === event.municipality &&
+      nextVenueLat === event.venueLat &&
+      nextVenueLng === event.venueLng
+    ) {
+      return event;
+    }
+
+    return {
+      ...event,
+      ...(nextVenueName ? { venueName: nextVenueName } : {}),
+      ...(nextMunicipality ? { municipality: nextMunicipality } : {}),
+      ...(typeof nextVenueLat === 'number' ? { venueLat: nextVenueLat } : {}),
+      ...(typeof nextVenueLng === 'number' ? { venueLng: nextVenueLng } : {}),
+      lineup: lineupChanged ? hydratedLineup : event.lineup,
+    };
+  });
+
+  return {
+    ...payload,
+    venues,
+    artists,
+    events,
+  };
+}
+
 function parseEnvelopeJson(raw: string): PersistedRemoteFeedEnvelope | null {
   try {
     const parsed = JSON.parse(raw) as Partial<PersistedRemoteFeedEnvelope>;
@@ -107,7 +193,7 @@ function parseEnvelopeJson(raw: string): PersistedRemoteFeedEnvelope | null {
           typeof parsed.lastModified === 'string'
             ? parsed.lastModified
             : undefined,
-        payload: parsed.payload,
+        payload: hydrateFeedPayload(parsed.payload),
       };
     }
     return null;
@@ -173,6 +259,13 @@ export function createFileBackedFeedCacheStore(
   const legacyStorage = options?.legacyStorage;
   const legacyKey = options?.legacyKey ?? REMOTE_FEED_CACHE_STORAGE_KEY;
   let legacyCleanedUp = false;
+  let writeQueue: Promise<void> = Promise.resolve();
+
+  const enqueueWrite = (task: () => Promise<void>): Promise<void> => {
+    const next = writeQueue.then(task, task);
+    writeQueue = next.catch(() => {});
+    return next;
+  };
 
   const cleanupLegacyKeyOnce = () => {
     if (legacyCleanedUp || !legacyStorage?.removeItem) return;
@@ -182,18 +275,30 @@ export function createFileBackedFeedCacheStore(
     });
   };
 
-  const writeToDisk = async (input: FeedCacheWriteInput): Promise<void> => {
-    const payloadText = input.rawPayloadJson ?? JSON.stringify(input.payload);
-    const meta: DiskFeedMeta = {
-      version: 1,
-      fetchedAt: input.fetchedAt,
-      ...(input.etag ? { etag: input.etag } : {}),
-      ...(input.lastModified ? { lastModified: input.lastModified } : {}),
-    };
-    await driver.writeTextAtomic(payloadFilename, payloadText);
-    await driver.writeTextAtomic(metaFilename, JSON.stringify(meta));
-    cleanupLegacyKeyOnce();
-  };
+  const writeToDisk = (input: FeedCacheWriteInput): Promise<void> =>
+    enqueueWrite(async () => {
+      const payloadText = input.rawPayloadJson ?? JSON.stringify(input.payload);
+      const meta: DiskFeedMeta = {
+        version: 1,
+        fetchedAt: input.fetchedAt,
+        ...(input.etag ? { etag: input.etag } : {}),
+        ...(input.lastModified ? { lastModified: input.lastModified } : {}),
+      };
+      await driver.writeTextAtomic(payloadFilename, payloadText);
+      await driver.writeTextAtomic(metaFilename, JSON.stringify(meta));
+      cleanupLegacyKeyOnce();
+    });
+
+  const writeMetaToDisk = (input: FeedCacheMetaUpdate): Promise<void> =>
+    enqueueWrite(async () => {
+      const meta: DiskFeedMeta = {
+        version: 1,
+        fetchedAt: input.fetchedAt,
+        ...(input.etag ? { etag: input.etag } : {}),
+        ...(input.lastModified ? { lastModified: input.lastModified } : {}),
+      };
+      await driver.writeTextAtomic(metaFilename, JSON.stringify(meta));
+    });
 
   return {
     async read(): Promise<PersistedRemoteFeedEnvelope | null> {
@@ -223,7 +328,7 @@ export function createFileBackedFeedCacheStore(
                 typeof meta.lastModified === 'string'
                   ? meta.lastModified
                   : undefined,
-              payload: parsedPayload,
+              payload: hydrateFeedPayload(parsedPayload),
             };
           }
         }
@@ -259,6 +364,14 @@ export function createFileBackedFeedCacheStore(
         // Non-fatal in storage-constrained environments
       }
     },
+
+    async writeMeta(meta: FeedCacheMetaUpdate): Promise<void> {
+      try {
+        await writeMetaToDisk(meta);
+      } catch {
+        // Non-fatal in storage-constrained environments
+      }
+    },
   };
 }
 
@@ -283,6 +396,7 @@ export class RemoteEventsRepository implements EventsRepository {
   ) => Promise<Response>;
   private memoryCache: MemoryFeedSnapshot | null = null;
   private inflight: Promise<MemoryFeedSnapshot> | null = null;
+  private lastError: string | null = null;
 
   constructor(options?: RemoteEventsRepositoryOptions) {
     this.feedUrl =
@@ -303,6 +417,10 @@ export class RemoteEventsRepository implements EventsRepository {
 
   getLastOrigin(): RemoteFeedOrigin | null {
     return this.memoryCache?.origin ?? null;
+  }
+
+  getLastError(): string | null {
+    return this.lastError;
   }
 
   private async fetchRemotePayload(cached?: {
@@ -328,7 +446,8 @@ export class RemoteEventsRepository implements EventsRepository {
     const response = await this.fetcher(this.feedUrl, {
       timeoutMs: this.timeoutMs,
       headers,
-    });
+      cache: 'no-cache',
+    } as { timeoutMs?: number; headers?: Record<string, string>; cache?: RequestCache });
 
     if (response.status === 304 && cached) {
       return {
@@ -351,7 +470,7 @@ export class RemoteEventsRepository implements EventsRepository {
     }
 
     return {
-      payload: parsed,
+      payload: hydrateFeedPayload(parsed),
       rawPayloadJson: rawText,
       etag: response.headers?.get('etag') ?? undefined,
       lastModified: response.headers?.get('last-modified') ?? undefined,
@@ -431,6 +550,19 @@ export class RemoteEventsRepository implements EventsRepository {
           lastModified: remoteRes.lastModified,
           rawPayloadJson: remoteRes.rawPayloadJson,
         });
+      } else if (
+        remoteRes.notModified &&
+        this.cacheStore?.writeMeta &&
+        (remoteRes.etag !== existingCache?.etag ||
+          remoteRes.lastModified !== existingCache?.lastModified)
+      ) {
+        void this.cacheStore
+          .writeMeta({
+            fetchedAt: Date.now(),
+            etag: remoteRes.etag,
+            lastModified: remoteRes.lastModified,
+          })
+          .catch(() => {});
       }
 
       const snapshot: MemoryFeedSnapshot = {
@@ -440,9 +572,14 @@ export class RemoteEventsRepository implements EventsRepository {
         etag: remoteRes.etag,
         lastModified: remoteRes.lastModified,
       };
+      this.lastError = null;
       this.memoryCache = snapshot;
       return snapshot;
-    } catch {
+    } catch (err) {
+      this.lastError =
+        err instanceof Error && err.message
+          ? err.message
+          : 'No se pudo conectar con el catálogo remoto.';
       // Network failed: serve last known real feed from offline cache
       if (existingCache) {
         const snapshot: MemoryFeedSnapshot = {
@@ -469,12 +606,21 @@ export class RemoteEventsRepository implements EventsRepository {
   }
 
   private async loadSnapshot(forceRefresh = false): Promise<MemoryFeedSnapshot> {
-    if (
-      !forceRefresh &&
-      this.memoryCache &&
-      Date.now() - this.memoryCache.loadedAt < this.memoryCacheTtlMs
-    ) {
-      return this.memoryCache;
+    if (!forceRefresh && this.memoryCache) {
+      // Never lock the app into emergency_mock when connectivity may have returned;
+      // and retry offline_cache after a short 30s cooldown instead of waiting 5 min.
+      const effectiveTtlMs =
+        this.memoryCache.origin === 'emergency_mock'
+          ? 0
+          : this.memoryCache.origin === 'offline_cache'
+          ? Math.min(this.memoryCacheTtlMs, 30_000)
+          : this.memoryCacheTtlMs;
+      if (
+        effectiveTtlMs > 0 &&
+        Date.now() - this.memoryCache.loadedAt < effectiveTtlMs
+      ) {
+        return this.memoryCache;
+      }
     }
 
     if (this.inflight) {

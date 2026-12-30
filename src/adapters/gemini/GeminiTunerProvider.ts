@@ -8,6 +8,7 @@ import type {
   TunerSuggestion,
 } from '../../types';
 import type { TunerProvider } from '../contracts';
+import { canonicalArtistKey } from '../shared/artistCanonicalization';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -94,10 +95,20 @@ interface GeminiGenerateContentResponse {
 }
 
 export interface GeminiTunerProviderOptions {
+  /**
+   * Recommended production path: Cloudflare Workers backend URL
+   * (base URL like `https://radar-conciertos-api.<subdomain>.workers.dev`
+   * or full `/v1/tuner/batch` URL). Keeps `GEMINI_API_KEY` off the APK.
+   */
+  proxyUrl?: string;
+  /** Optional shared app token sent via `X-Radar-App-Token` header to the proxy. */
+  proxyToken?: string;
+  /** Local-dev fallback: direct Gemini API key (never set in production builds). */
   apiKey?: string;
   model?: string;
   timeoutMs?: number;
   maxRetries?: number;
+  fetcher?: typeof fetch;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -244,8 +255,12 @@ function buildAdaptiveRoundStrategy(request: TunerRequest): string {
 }
 
 function buildTunerPrompt(request: TunerRequest): string {
+  const idolArtists = request.ratedArtists
+    .filter((a) => a.status === 'idol')
+    .map((a) => a.name);
+
   const loveArtists = request.ratedArtists
-    .filter((a) => a.status === 'idol' || a.status === 'love')
+    .filter((a) => a.status === 'love')
     .map((a) => a.name);
 
   const likeArtists = request.ratedArtists
@@ -267,14 +282,16 @@ function buildTunerPrompt(request: TunerRequest): string {
     return `- ${signal.artistName} (${intentLabel}${place ? ` · ${place}` : ''})${tagsText}`;
   });
 
+  // Prioritize rated artists first so truncation never drops idol/love/like/muted names
   const existingProfileNames = Array.from(
     new Set([
+      ...idolArtists,
       ...loveArtists,
       ...likeArtists,
       ...mutedArtists,
       ...(request.knownArtistNames ?? []),
     ])
-  ).slice(-MAX_KNOWN_NAMES_IN_PROMPT);
+  ).slice(0, MAX_KNOWN_NAMES_IN_PROMPT);
 
   const profileLines = formatProfileContext(request.onboardingProfile);
   const recentLines: string[] = [];
@@ -304,12 +321,15 @@ function buildTunerPrompt(request: TunerRequest): string {
       ? profileLines
       : [`Semillas elegidas: ${formatList(request.selectedSeeds)}`]),
     '',
+    ...(idolArtists.length > 0
+      ? [`Artistas ÍDOLO (favoritos absolutos, viajaría por verlos): ${formatList(idolArtists)}`]
+      : []),
     `Artistas LOVE acumulados (ancla principal): ${formatList(loveArtists)}`,
     `Artistas LIKE acumulados (contexto secundario): ${formatList(likeArtists)}`,
     mutedLine,
     ...(recentLines.length > 0 ? ['', 'Feedback inmediato de la ronda anterior:', ...recentLines] : []),
     '',
-    'Señales reales de conciertos en directo (going / would_go):',
+    'Señales reales de conciertos en directo (Me encaja / Fui):',
     liveSignals.length > 0 ? liveSignals.join('\n') : '(sin señales de directo todavía)',
     '',
     `Artistas ya vistos o en el perfil del usuario (NO repetir ninguno de estos): ${formatList(existingProfileNames)}`,
@@ -331,12 +351,25 @@ function buildTunerPrompt(request: TunerRequest): string {
 export class GeminiTunerProvider implements TunerProvider {
   readonly providerId = 'gemini' as const;
 
+  private readonly proxyUrl: string;
+  private readonly proxyToken: string;
   private readonly apiKey: string;
   private readonly model: string;
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
+  private readonly fetcher: typeof fetch;
 
   constructor(options?: GeminiTunerProviderOptions) {
+    this.proxyUrl = (
+      options?.proxyUrl ??
+      process.env.EXPO_PUBLIC_TUNER_PROXY_URL ??
+      ''
+    ).trim();
+    this.proxyToken = (
+      options?.proxyToken ??
+      process.env.EXPO_PUBLIC_TUNER_PROXY_TOKEN ??
+      ''
+    ).trim();
     this.apiKey = (
       options?.apiKey ??
       process.env.EXPO_PUBLIC_GEMINI_API_KEY ??
@@ -347,6 +380,7 @@ export class GeminiTunerProvider implements TunerProvider {
       DEFAULT_GEMINI_MODEL;
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxRetries = options?.maxRetries ?? DEFAULT_MAX_RETRIES;
+    this.fetcher = options?.fetcher ?? fetch;
   }
 
   /** Null indicates unlimited dynamic rounds until the user chooses to stop. */
@@ -354,44 +388,24 @@ export class GeminiTunerProvider implements TunerProvider {
     return null;
   }
 
+  private resolveProxyEndpoint(): string {
+    const trimmed = this.proxyUrl.replace(/\/+$/, '');
+    if (/\/v1\/tuner\/batch$/i.test(trimmed)) {
+      return trimmed;
+    }
+    return `${trimmed}/v1/tuner/batch`;
+  }
+
   async getBatch(request: TunerRequest): Promise<TunerBatch> {
-    if (!this.apiKey) {
+    if (!this.proxyUrl && !this.apiKey) {
       throw new Error(
-        'Falta EXPO_PUBLIC_GEMINI_API_KEY para consultar Gemini.'
+        'Falta EXPO_PUBLIC_TUNER_PROXY_URL (o EXPO_PUBLIC_GEMINI_API_KEY en desarrollo) para consultar la IA.'
       );
     }
 
-    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(this.model)}:generateContent`;
-    const prompt = buildTunerPrompt(request);
-    const body = JSON.stringify({
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: prompt }],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.75,
-        responseMimeType: 'application/json',
-        responseSchema: TUNER_RESPONSE_SCHEMA,
-      },
-    });
-
-    const data = await this.fetchWithRetry(endpoint, body);
-
-    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-      throw new Error('Gemini devolvió una respuesta vacía. Pulsa Reintentar.');
-    }
-
-    let parsed: RawGeminiPayload;
-    try {
-      parsed = JSON.parse(rawText) as RawGeminiPayload;
-    } catch {
-      throw new Error(
-        'No se pudo interpretar el JSON estructurado de Gemini. Pulsa Reintentar.'
-      );
-    }
+    const parsed = this.proxyUrl
+      ? await this.fetchBatchViaProxy(request)
+      : await this.fetchBatchDirect(request);
 
     const mode: TunerMode = request.mode ?? 'affinity';
     const normalizedSeedArtists =
@@ -423,7 +437,7 @@ export class GeminiTunerProvider implements TunerProvider {
       mixed:
         'Artistas en la frontera entre lo que te encaja y lo que descartas: un voto aquí afina el algoritmo más rápido.',
       noise:
-        'Sospechamos que esto es ruido para ti. Confirma con Alehese (o rescata con Like/Love si nos equivocamos).',
+        'Sospechamos que esto es ruido para ti. Confirma con No me interesa (o rescata con Like/Love si nos equivocamos).',
     };
 
     const roundFocus =
@@ -444,6 +458,147 @@ export class GeminiTunerProvider implements TunerProvider {
     };
   }
 
+  private async fetchBatchViaProxy(
+    request: TunerRequest
+  ): Promise<RawGeminiPayload> {
+    const endpoint = this.resolveProxyEndpoint();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    };
+    if (this.proxyToken) {
+      headers['X-Radar-App-Token'] = this.proxyToken;
+    }
+
+    // Keep payload compact and strictly typed for the Worker's body-size guard
+    const body = JSON.stringify({
+      roundIndex: request.roundIndex,
+      mode: request.mode ?? 'affinity',
+      selectedSeeds: request.selectedSeeds.slice(0, 20),
+      onboardingProfile: request.onboardingProfile,
+      ratedArtists: request.ratedArtists.slice(0, 120).map((a) => ({
+        artistId: a.artistId,
+        name: a.name,
+        status: a.status,
+        tags: a.tags.slice(0, 5),
+      })),
+      excludedArtistIds: request.excludedArtistIds.slice(0, 120),
+      knownArtistNames: (request.knownArtistNames ?? []).slice(
+        0,
+        MAX_KNOWN_NAMES_IN_PROMPT
+      ),
+      liveIntentSignals: (request.liveIntentSignals ?? []).slice(0, 25),
+      recentRoundSummary: request.recentRoundSummary,
+    });
+
+    let lastError: Error | null = null;
+    for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+
+      let response: Response;
+      try {
+        response = await this.fetcher(endpoint, {
+          method: 'POST',
+          headers,
+          body,
+          signal: controller.signal,
+        });
+      } catch (error) {
+        const isTimeout = error instanceof Error && error.name === 'AbortError';
+        lastError = new Error(
+          isTimeout
+            ? `El proxy IA superó el tiempo límite (${Math.round(this.timeoutMs / 1000)}s). Reintenta en unos segundos.`
+            : 'No se pudo conectar con el proxy IA. Revisa tu conexión a internet e inténtalo de nuevo.'
+        );
+        if (attempt < this.maxRetries) {
+          await sleep(computeRetryDelayMs(attempt));
+          continue;
+        }
+        throw lastError;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      let data: (RawGeminiPayload & { error?: string }) | null = null;
+      try {
+        data = (await response.json()) as RawGeminiPayload & { error?: string };
+      } catch {
+        if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < this.maxRetries) {
+          await sleep(computeRetryDelayMs(attempt, response.headers.get('retry-after')));
+          continue;
+        }
+        throw new Error(`Respuesta inválida del proxy IA (HTTP ${response.status}).`);
+      }
+
+      if (response.ok && data) {
+        return data;
+      }
+
+      if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < this.maxRetries) {
+        await sleep(computeRetryDelayMs(attempt, response.headers.get('retry-after')));
+        continue;
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(
+          'Token del proxy IA inválido o sin permisos. Revisa EXPO_PUBLIC_TUNER_PROXY_TOKEN.'
+        );
+      }
+      if (response.status === 429) {
+        throw new Error(
+          'Demasiadas peticiones seguidas al proxy IA. Espera unos segundos y pulsa Reintentar.'
+        );
+      }
+      const apiMsg = typeof data?.error === 'string' ? data.error : undefined;
+      throw new Error(
+        apiMsg
+          ? `Error del proxy IA (${response.status}): ${apiMsg}`
+          : `Error del proxy IA (HTTP ${response.status}).`
+      );
+    }
+
+    throw (
+      lastError ??
+      new Error('No se pudo obtener respuesta del proxy IA. Pulsa Reintentar.')
+    );
+  }
+
+  private async fetchBatchDirect(
+    request: TunerRequest
+  ): Promise<RawGeminiPayload> {
+    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(this.model)}:generateContent`;
+    const prompt = buildTunerPrompt(request);
+    const body = JSON.stringify({
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: prompt }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.75,
+        responseMimeType: 'application/json',
+        responseSchema: TUNER_RESPONSE_SCHEMA,
+      },
+    });
+
+    const data = await this.fetchWithRetry(endpoint, body);
+
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      throw new Error('Gemini devolvió una respuesta vacía. Pulsa Reintentar.');
+    }
+
+    try {
+      return JSON.parse(rawText) as RawGeminiPayload;
+    } catch {
+      throw new Error(
+        'No se pudo interpretar el JSON estructurado de Gemini. Pulsa Reintentar.'
+      );
+    }
+  }
+
   private async fetchWithRetry(
     endpoint: string,
     body: string
@@ -456,7 +611,7 @@ export class GeminiTunerProvider implements TunerProvider {
 
       let response: Response;
       try {
-        response = await fetch(endpoint, {
+        response = await this.fetcher(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -564,19 +719,25 @@ export class GeminiTunerProvider implements TunerProvider {
     }
 
     const blockedNames = new Set<string>();
+    const addBlocked = (rawName: string) => {
+      const norm = normalizeName(rawName);
+      if (norm) blockedNames.add(norm);
+      const canon = canonicalArtistKey(rawName);
+      if (canon) blockedNames.add(canon);
+    };
     for (const artist of request.ratedArtists) {
-      blockedNames.add(normalizeName(artist.name));
+      addBlocked(artist.name);
     }
     for (const name of request.knownArtistNames ?? []) {
-      blockedNames.add(normalizeName(name));
+      addBlocked(name);
     }
     for (const seedArtist of normalizedSeeds) {
-      blockedNames.add(normalizeName(seedArtist.name));
+      addBlocked(seedArtist.name);
     }
     if (request.onboardingProfile?.favoriteArtists) {
       for (const raw of request.onboardingProfile.favoriteArtists.split(/[,;\n]+/)) {
         const trimmed = raw.trim();
-        if (trimmed) blockedNames.add(normalizeName(trimmed));
+        if (trimmed) addBlocked(trimmed);
       }
     }
 
@@ -590,7 +751,13 @@ export class GeminiTunerProvider implements TunerProvider {
       if (!cleanName) continue;
 
       const normalized = normalizeName(cleanName);
-      if (blockedNames.has(normalized) || seenBatchNames.has(normalized)) {
+      const canon = canonicalArtistKey(cleanName);
+      if (
+        blockedNames.has(normalized) ||
+        (canon && blockedNames.has(canon)) ||
+        seenBatchNames.has(normalized) ||
+        (canon && seenBatchNames.has(canon))
+      ) {
         continue;
       }
 
@@ -598,6 +765,9 @@ export class GeminiTunerProvider implements TunerProvider {
       if (blockedIds.has(id)) {
         continue;
       }
+
+      seenBatchNames.add(normalized);
+      if (canon) seenBatchNames.add(canon);
 
       const tags = normalizeTags(item.tags);
       const mode: TunerMode = request.mode ?? 'affinity';

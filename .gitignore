@@ -4,4 +4,9 @@ dist/
 web-build/
 *.log
 .DS_Store
+.env
 .env.local
+.dev.vars
+workers/api/.cf/
+workers/api/.cloudflare/
+workers/api/.wrangler/

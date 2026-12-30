@@ -12,13 +12,19 @@ import {
   areArtistLabelsEquivalent,
   deduplicateEventsWithStats,
 } from '../src/adapters/shared/deduplication';
-import { inferEventTags } from '../src/adapters/shared/normalization';
+import {
+  inferEventTags,
+  resolveVenue,
+} from '../src/adapters/shared/normalization';
 import {
   mapKulturklikItems,
   type RawKulturklikEvent,
 } from '../src/adapters/kulturklik/KulturklikEventsProvider';
+import { GeminiTunerProvider } from '../src/adapters/gemini/GeminiTunerProvider';
+import { formatPositiveArtistsExport } from '../src/utils/profileBackup';
 import {
   createFileBackedFeedCacheStore,
+  hydrateFeedPayload,
   REMOTE_FEED_CACHE_STORAGE_KEY,
   REMOTE_FEED_DISK_META_FILENAME,
   REMOTE_FEED_DISK_PAYLOAD_FILENAME,
@@ -32,6 +38,7 @@ import {
   applyPreviousFeedFallback,
   assembleEventsFeed,
   collectRecentPastSnapshots,
+  compactFeedPayloadForWire,
   mergePastEventsArchive,
 } from './lib/catalog';
 import {
@@ -2927,4 +2934,344 @@ test('14-day recent past retention and compact past-events.json archive preserve
   });
   assert.equal(secondMerge.addedCount, 0);
   assert.equal(secondMerge.archive.events.length, 2);
+});
+
+test('P0 regressions: festivalSeriesId/editionYear survive feed assembly & dedupe, Prime Meridian & Hell Dorado resolve cleanly, Fever handles Sundays + HTTPS, and RemoteEventsRepository recovers immediately from emergency_mock', async () => {
+  // 1. festivalSeriesId & editionYear preserved across sanitizeEventForFeed + dedupe
+  const wlEvent: Event = {
+    id: 'wl-bbk-2027',
+    title: 'Bilbao BBK Live 2027',
+    kind: 'festival',
+    venueId: 'v-kobetamendi',
+    venueName: 'Kobetamendi',
+    municipality: 'Bilbao',
+    startsAt: '2027-07-08T16:00:00+02:00',
+    endsAt: '2027-07-10T23:59:00+02:00',
+    lineup: [{ artistId: 'a-live-bicep', artistName: 'Bicep', role: 'headliner' }],
+    source: 'gemini_search',
+    festivalSeriesId: 'bbk-live',
+    editionYear: 2027,
+  };
+  const kkDuplicate: Event = {
+    id: 'kk-bbk-2027',
+    title: 'Bilbao BBK Live 2027',
+    kind: 'festival',
+    venueId: 'v-kobetamendi',
+    venueName: 'Kobetamendi',
+    municipality: 'Bilbao',
+    startsAt: '2027-07-08T17:00:00+02:00',
+    endsAt: '2027-07-10T23:59:00+02:00',
+    lineup: [{ artistId: 'a-live-bicep', artistName: 'Bicep', role: 'headliner' }],
+    source: 'kulturklik',
+  };
+  const assembled = assembleEventsFeed(
+    [
+      {
+        sourceId: 'gemini_search',
+        events: [wlEvent],
+        venues: [],
+        artists: [{ id: 'a-live-bicep', name: 'Bicep', status: 'neutral', source: 'manual', tags: ['electronic'] }],
+      },
+      {
+        sourceId: 'kulturklik',
+        events: [kkDuplicate],
+        venues: [],
+      },
+    ],
+    { now: new Date('2027-02-01T10:00:00Z') }
+  );
+  assert.equal(assembled.payload.events.length, 1);
+  assert.equal(assembled.payload.events[0].festivalSeriesId, 'bbk-live');
+  assert.equal(assembled.payload.events[0].editionYear, 2027);
+
+  // 2. Prime Meridian coords (East London / Benicàssim) not overwritten with Bilbao, and "Hell Dorado" -> Vitoria-Gasteiz
+  const eastLondon = resolveVenue({
+    rawVenueName: 'Fold London',
+    municipality: 'London',
+    lat: 51.5245,
+    lng: 0.0085,
+  });
+  assert.equal(eastLondon.lat, 51.5245);
+  assert.equal(eastLondon.lng, 0.0085);
+
+  const hellDorado = resolveVenue({ rawVenueName: 'Hell Dorado' });
+  assert.equal(hellDorado.city, 'Vitoria-Gasteiz');
+
+  // 3. Fever Bilbao parses Sunday ("D") blocks and upgrades image URLs to encoded HTTPS
+  const feverHtml = `
+    <article>
+      <a href="/evento/sunday-club" target="_top"><img src="/images/RadaЯ.jpeg" /></a>
+      <strong style="color: #e60003;">D14 MARZO</strong><br />
+      <strong>SUNDAY RAVE</strong>
+      <span>Entrada 15 €</span>
+    </article>
+  `;
+  const feverParsed = parseFeverBilbaoHtml(feverHtml, new Date('2027-03-01T10:00:00Z'));
+  assert.equal(feverParsed.events.length, 1);
+  assert.ok(feverParsed.events[0].imageUrl?.startsWith('https://www.fever.es/images/'));
+  assert.ok(!feverParsed.events[0].imageUrl?.includes('Я'), 'non-ASCII image path must be URL-encoded');
+
+  // 4. RemoteEventsRepository does NOT cache emergency_mock for 5 minutes when network returns
+  let online = false;
+  const realFeed: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2027-03-01T06:00:00Z',
+    sources: ['kulturklik'],
+    venues: [
+      {
+        id: 'v-kafe',
+        name: 'Kafe Antzokia',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.2646,
+        lng: -2.9277,
+        followed: false,
+      },
+    ],
+    artists: [{ id: 'a-live-test', name: 'Test Band', status: 'neutral', source: 'manual', tags: ['rock'] }],
+    events: [
+      {
+        id: 'kk-recover-1',
+        title: 'Test Band',
+        kind: 'concert',
+        venueId: 'v-kafe',
+        startsAt: '2027-04-01T21:00:00+02:00',
+        lineup: [{ artistId: 'a-live-test', artistName: 'Test Band' }],
+        source: 'kulturklik',
+      },
+    ],
+  };
+  const repo = new RemoteEventsRepository({
+    feedUrl: 'https://example.test/events.json',
+    memoryCacheTtlMs: 300_000,
+    fetcher: async () => {
+      if (!online) throw new Error('offline');
+      return new Response(JSON.stringify(realFeed), { status: 200 });
+    },
+  });
+  await repo.getFeed();
+  assert.equal(repo.getLastOrigin(), 'emergency_mock');
+
+  online = true;
+  const recovered = await repo.getFeed();
+  assert.equal(repo.getLastOrigin(), 'remote');
+  assert.equal(recovered.events[0].id, 'kk-recover-1');
+});
+
+test('compactFeedPayloadForWire strips redundant fields losslessly and hydrateFeedPayload restores them identically', () => {
+  const full: EventsFeedPayload = {
+    schemaVersion: 1,
+    generatedAt: '2027-03-01T06:00:00Z',
+    sources: ['kulturklik'],
+    venues: [
+      {
+        id: 'v-kafe',
+        name: 'Kafe Antzokia',
+        city: 'Bilbao',
+        country: 'España',
+        lat: 43.2646,
+        lng: -2.9277,
+        followed: false,
+      },
+    ],
+    artists: [
+      {
+        id: 'a-live-belako',
+        name: 'Belako',
+        status: 'neutral',
+        source: 'manual',
+        tags: ['post-punk'],
+      },
+      {
+        id: 'a-live-opener',
+        name: 'Opener Band',
+        status: 'neutral',
+        source: 'manual',
+        tags: ['rock'],
+      },
+    ],
+    events: [
+      {
+        id: 'kk-compact-1',
+        title: 'Belako + Opener Band',
+        kind: 'concert',
+        venueId: 'v-kafe',
+        venueName: 'Kafe Antzokia',
+        municipality: 'Bilbao',
+        venueLat: 43.2646,
+        venueLng: -2.9277,
+        startsAt: '2027-04-10T21:00:00+02:00',
+        source: 'kulturklik',
+        lineup: [
+          { artistId: 'a-live-belako', artistName: 'Belako', role: 'headliner' },
+          { artistId: 'a-live-opener', artistName: 'Opener Band', role: 'artist' },
+        ],
+      },
+    ],
+  };
+
+  const wire = compactFeedPayloadForWire(full);
+  assert.equal('venueName' in wire.events[0], false);
+  assert.equal('municipality' in wire.events[0], false);
+  assert.equal('venueLat' in wire.events[0], false);
+  assert.equal('artistName' in wire.events[0].lineup[0], false);
+  assert.equal(wire.events[0].lineup[0].role, 'headliner');
+  assert.equal('role' in wire.events[0].lineup[1], false);
+  assert.equal('followed' in wire.venues[0], false);
+  assert.ok(JSON.stringify(wire).length < JSON.stringify(full).length);
+
+  // Validated directly on wire payload too (backwards-compatible schema)
+  assert.equal(validateEventsFeedPayload(wire).valid, true);
+
+  // Round-trip hydration restores every single field cleanly
+  const hydrated = hydrateFeedPayload(wire);
+  assert.equal(hydrated.venues[0].followed, false);
+  assert.equal(hydrated.events[0].venueName, 'Kafe Antzokia');
+  assert.equal(hydrated.events[0].municipality, 'Bilbao');
+  assert.equal(hydrated.events[0].venueLat, 43.2646);
+  assert.equal(hydrated.events[0].venueLng, -2.9277);
+  assert.equal(hydrated.events[0].lineup[0].artistName, 'Belako');
+  assert.equal(hydrated.events[0].lineup[0].role, 'headliner');
+  assert.equal(hydrated.events[0].lineup[1].artistName, 'Opener Band');
+  assert.equal(hydrated.events[0].lineup[1].role, 'artist');
+});
+
+test('GeminiTunerProvider proxy mode posts to /v1/tuner/batch with X-Radar-App-Token and maps response', async () => {
+  let calledUrl = '';
+  let sentToken = '';
+  let sentBody = '';
+
+  const provider = new GeminiTunerProvider({
+    proxyUrl: 'https://radar-conciertos-api.example.workers.dev/',
+    proxyToken: 'app-secret-token',
+    maxRetries: 0,
+    fetcher: async (input, init) => {
+      calledUrl = String(input);
+      const headers = new Headers(init?.headers);
+      sentToken = headers.get('X-Radar-App-Token') ?? '';
+      sentBody = typeof init?.body === 'string' ? init.body : '';
+      return new Response(
+        JSON.stringify({
+          roundFocus: 'Directos post-punk y electrónica',
+          normalizedSeedArtists: [],
+          suggestions: [
+            {
+              name: 'Bicep',
+              reason: 'Directo audiovisual afín a Overmono',
+              tags: ['electronic', 'breakbeat'],
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    },
+  });
+
+  const batch = await provider.getBatch({
+    roundIndex: 1,
+    mode: 'affinity',
+    selectedSeeds: ['electronic'],
+    ratedArtists: [
+      { artistId: 'a-1', name: 'Overmono', status: 'idol', tags: ['uk-garage'] },
+    ],
+    excludedArtistIds: [],
+  });
+
+  assert.equal(
+    calledUrl,
+    'https://radar-conciertos-api.example.workers.dev/v1/tuner/batch'
+  );
+  assert.equal(sentToken, 'app-secret-token');
+  assert.ok(sentBody.includes('Overmono'));
+  assert.equal(batch.provider, 'gemini');
+  assert.equal(batch.suggestions.length, 1);
+  assert.equal(batch.suggestions[0].artist.name, 'Bicep');
+});
+
+test('RemoteEventsRepository records getLastError on failure and clears it on remote recovery', async () => {
+  let shouldFail = true;
+  const repo = new RemoteEventsRepository({
+    feedUrl: 'https://example.test/events.json',
+    fetcher: async () => {
+      if (shouldFail) {
+        throw new Error('Network offline');
+      }
+      return new Response(
+        JSON.stringify({
+          schemaVersion: 1,
+          generatedAt: '2027-02-10T09:00:00Z',
+          sources: ['kulturklik'],
+          venues: [
+            {
+              id: 'v-kafe',
+              name: 'Kafe Antzokia',
+              city: 'Bilbao',
+              country: 'España',
+              lat: 43.2646,
+              lng: -2.9277,
+              followed: false,
+            },
+          ],
+          artists: [
+            {
+              id: 'a-live-belako',
+              name: 'Belako',
+              status: 'neutral',
+              source: 'manual',
+              tags: ['post-punk'],
+            },
+          ],
+          events: [
+            {
+              id: 'kk-test-1',
+              title: 'Belako',
+              kind: 'concert',
+              venueId: 'v-kafe',
+              startsAt: '2027-03-10T21:00:00+01:00',
+              source: 'kulturklik',
+              lineup: [{ artistId: 'a-live-belako', artistName: 'Belako' }],
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    },
+  });
+
+  await repo.getFeed();
+  assert.equal(repo.getLastOrigin(), 'emergency_mock');
+  assert.equal(repo.getLastError(), 'Network offline');
+
+  shouldFail = false;
+  await repo.refresh();
+  assert.equal(repo.getLastOrigin(), 'remote');
+  assert.equal(repo.getLastError(), null);
+});
+
+test('formatPositiveArtistsExport emits clean ordered plain text for idol/love/like only', () => {
+  const catalog = {
+    a1: { id: 'a1', name: 'Bicep', status: 'like' as const, source: 'manual' as const, tags: [] },
+    a2: { id: 'a2', name: 'Overmono', status: 'idol' as const, source: 'manual' as const, tags: [] },
+    a3: { id: 'a3', name: 'Fontaines D.C.', status: 'love' as const, source: 'manual' as const, tags: [] },
+    a4: { id: 'a4', name: 'Melendi', status: 'muted' as const, source: 'manual' as const, tags: [] },
+    a5: { id: 'a5', name: 'Neutral Band', status: 'neutral' as const, source: 'manual' as const, tags: [] },
+    a6: { id: 'a6', name: 'overmono', status: 'love' as const, source: 'manual' as const, tags: [] },
+  };
+  const res = formatPositiveArtistsExport(catalog);
+
+  assert.deepEqual(res.counts, { idol: 1, love: 1, like: 1, total: 3 });
+  assert.ok(res.text.includes('# IDOL (1)\nOvermono'));
+  assert.ok(res.text.includes('# LOVE (1)\nFontaines D.C.'));
+  assert.ok(res.text.includes('# LIKE (1)\nBicep'));
+  assert.ok(!res.text.includes('Melendi'));
+  assert.ok(!res.text.includes('Neutral Band'));
+
+  // Fast O(1) index-set path returns the exact same output
+  const indexed = formatPositiveArtistsExport(catalog, {
+    idolArtistIds: new Set(['a2']),
+    loveArtistIds: new Set(['a3', 'a6']),
+    likeArtistIds: new Set(['a1']),
+  });
+  assert.equal(indexed.text, res.text);
+  assert.deepEqual(indexed.counts, res.counts);
 });

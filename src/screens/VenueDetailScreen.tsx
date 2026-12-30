@@ -100,8 +100,6 @@ export const VenueDetailScreen: React.FC = () => {
     [navigation]
   );
 
-  const noopPressVenue = useCallback(() => {}, []);
-
   const keyExtractor = useCallback((item: ScoredEvent) => item.event.id, []);
 
   const renderEventItem = useCallback(
@@ -111,7 +109,6 @@ export const VenueDetailScreen: React.FC = () => {
         homeCity={selectorInput.homeLocation.city}
         onPressEvent={handleOpenEvent}
         onPressArtist={handleOpenArtist}
-        onPressVenue={noopPressVenue}
         onToggleArtistStatus={toggleArtistStatus}
         onToggleIntent={toggleEventIntent}
       />
@@ -120,7 +117,6 @@ export const VenueDetailScreen: React.FC = () => {
       selectorInput.homeLocation.city,
       handleOpenEvent,
       handleOpenArtist,
-      noopPressVenue,
       toggleArtistStatus,
       toggleEventIntent,
     ]

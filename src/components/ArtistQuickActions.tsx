@@ -172,7 +172,6 @@ export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
           hitSlop={6}
           style={({ pressed }) => [
             isLabeled ? styles.labeledBtn : styles.iconBtnPositive,
-            styles.chargeableBtn,
             isPositive && {
               backgroundColor: positiveSoftBg,
               borderColor: positiveColor,
@@ -194,19 +193,20 @@ export const ArtistQuickActions: React.FC<ArtistQuickActionsProps> = ({
               : 'Me gusta. Mantén pulsado para marcar como Ídolo'
           }
         >
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.chargeFillOverlay,
-              {
-                opacity: chargeProgress.interpolate({
-                  inputRange: [0, 0.05, 1],
-                  outputRange: [0, 0.28, 0.52],
-                }),
-                transform: [{ scaleX: chargeProgress }],
-              },
-            ]}
-          />
+          <View pointerEvents="none" style={styles.chargeFillClip}>
+            <Animated.View
+              style={[
+                styles.chargeFillOverlay,
+                {
+                  opacity: chargeProgress.interpolate({
+                    inputRange: [0, 0.05, 1],
+                    outputRange: [0, 0.28, 0.52],
+                  }),
+                  transform: [{ scaleX: chargeProgress }],
+                },
+              ]}
+            />
+          </View>
           <View style={styles.positiveInner}>
             <PopScale active={isPositive} triggerKey={popTriggerKey}>
               <Ionicons
@@ -299,7 +299,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chargeableBtn: {
+  chargeFillClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: RADIUS.sm,
     overflow: 'hidden',
   },
   chargeFillOverlay: {

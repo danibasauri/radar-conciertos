@@ -60,6 +60,10 @@ export interface TunerRoundsViewProps {
   loadingMore: boolean;
   hasMoreSuggestions: boolean;
   errorMessage: string | null;
+  fallbackNotice?: {
+    kind: 'mock' | 'local_after_error';
+    message: string;
+  } | null;
   suggestions: TunerSuggestion[];
   normalizedToastCount: number;
   explicitDislikedTagSet: Set<string>;
@@ -107,6 +111,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
   loadingMore,
   hasMoreSuggestions,
   errorMessage,
+  fallbackNotice,
   suggestions,
   normalizedToastCount,
   explicitDislikedTagSet,
@@ -572,12 +577,51 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
 
   // 2. Vista activa: 4 selectores prominentes arriba, sin header/títulos redundantes, Terminar claro abajo
   const listHeader =
-    normalizedToastCount > 0 ? (
-      <View style={styles.infoBanner}>
-        <Ionicons name="checkmark-circle" size={15} color={COLORS.like} />
-        <Text style={styles.infoBannerText}>
-          Guardados {normalizedToastCount} artistas de tus semillas como LOVE.
-        </Text>
+    normalizedToastCount > 0 || fallbackNotice ? (
+      <View style={styles.listHeaderStack}>
+        {fallbackNotice && (
+          <View
+            style={[
+              styles.fallbackBanner,
+              fallbackNotice.kind === 'mock'
+                ? styles.fallbackBannerMock
+                : styles.fallbackBannerWarn,
+            ]}
+          >
+            <Ionicons
+              name={
+                fallbackNotice.kind === 'mock'
+                  ? 'flask-outline'
+                  : 'cloud-offline-outline'
+              }
+              size={15}
+              color={fallbackNotice.kind === 'mock' ? '#F5B942' : '#FFB4B4'}
+            />
+            <Text style={styles.fallbackBannerText}>
+              {fallbackNotice.message}
+            </Text>
+            {fallbackNotice.kind === 'local_after_error' && (
+              <Pressable
+                onPress={onRetryBatch}
+                hitSlop={6}
+                style={({ pressed }) => [
+                  styles.fallbackRetryChip,
+                  pressed && tunerSharedStyles.pressed,
+                ]}
+              >
+                <Text style={styles.fallbackRetryText}>Reintentar</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+        {normalizedToastCount > 0 && (
+          <View style={styles.infoBanner}>
+            <Ionicons name="checkmark-circle" size={15} color={COLORS.like} />
+            <Text style={styles.infoBannerText}>
+              Guardados {normalizedToastCount} artistas de tus semillas como LOVE.
+            </Text>
+          </View>
+        )}
       </View>
     ) : undefined;
 
@@ -781,6 +825,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
         </View>
       ) : (
         <FlatList
+          key={mode}
           style={styles.list}
           contentContainerStyle={styles.feedScrollContent}
           data={suggestions}
@@ -980,6 +1025,45 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textMuted,
   },
+  listHeaderStack: {
+    gap: SPACING.xs,
+    marginBottom: SPACING.md,
+  },
+  fallbackBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 8,
+  },
+  fallbackBannerMock: {
+    backgroundColor: 'rgba(245, 185, 66, 0.12)',
+    borderColor: 'rgba(245, 185, 66, 0.42)',
+  },
+  fallbackBannerWarn: {
+    backgroundColor: 'rgba(224, 108, 117, 0.14)',
+    borderColor: 'rgba(224, 108, 117, 0.45)',
+  },
+  fallbackBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.text,
+    lineHeight: 16,
+  },
+  fallbackRetryChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  fallbackRetryText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
   infoBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -990,7 +1074,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
     paddingVertical: 8,
-    marginBottom: SPACING.md,
   },
   infoBannerText: {
     flex: 1,

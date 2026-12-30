@@ -30,22 +30,18 @@ export interface MilestoneBannerEvent {
 export type FirstActionKey = 'like' | 'love' | 'muted' | 'play';
 
 const PREFS_STORAGE_KEY = 'radar-conciertos:feedback-prefs:v1';
-const STREAK_WINDOW_MS = 8_000;
-const STREAK_MILESTONES = new Set([5, 10, 20]);
 
 let prefs: FeedbackPreferences = {
   hapticsEnabled: true,
 };
 let prefsLoaded = false;
+let prefsTouchedByUser = false;
 const prefsListeners = new Set<() => void>();
 
 let currentMilestone: MilestoneBannerEvent | null = null;
 let milestoneSeq = 0;
 let milestoneClearTimer: ReturnType<typeof setTimeout> | null = null;
 const milestoneListeners = new Set<() => void>();
-
-let streakCount = 0;
-let lastStreakAt = 0;
 
 // Once-only tracker for first-time educational toasts (never re-fires on untoggle/retoggle)
 const triggeredFirstActions = new Set<FirstActionKey>();
@@ -105,16 +101,22 @@ export function notifyFirstPlayPreview(): void {
   );
 }
 
+function subscribePlayFlag(listener: () => void): () => void {
+  playFlagListeners.add(listener);
+  return () => {
+    playFlagListeners.delete(listener);
+  };
+}
+
+function getPlayFlagSnapshot(): boolean {
+  return hasPlayedPreviewFlag;
+}
+
 export function useHasPlayedPreview(): boolean {
   return useSyncExternalStore(
-    (listener) => {
-      playFlagListeners.add(listener);
-      return () => {
-        playFlagListeners.delete(listener);
-      };
-    },
-    () => hasPlayedPreviewFlag,
-    () => hasPlayedPreviewFlag
+    subscribePlayFlag,
+    getPlayFlagSnapshot,
+    getPlayFlagSnapshot
   );
 }
 
@@ -135,7 +137,7 @@ export function hydrateFeedbackPreferences(): void {
   prefsLoaded = true;
   AsyncStorage.getItem(PREFS_STORAGE_KEY)
     .then((raw) => {
-      if (!raw) return;
+      if (!raw || prefsTouchedByUser) return;
       const parsed = JSON.parse(raw) as Partial<FeedbackPreferences>;
       const next: FeedbackPreferences = {
         hapticsEnabled:
@@ -154,6 +156,7 @@ export function hydrateFeedbackPreferences(): void {
 export function setFeedbackPreferences(
   patch: Partial<FeedbackPreferences>
 ): void {
+  prefsTouchedByUser = true;
   const next: FeedbackPreferences = {
     hapticsEnabled: patch.hapticsEnabled ?? prefs.hapticsEnabled,
   };
@@ -165,28 +168,38 @@ export function setFeedbackPreferences(
   AsyncStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
 }
 
+function subscribePrefs(listener: () => void): () => void {
+  hydrateFeedbackPreferences();
+  prefsListeners.add(listener);
+  return () => {
+    prefsListeners.delete(listener);
+  };
+}
+
+function getPrefsSnapshot(): FeedbackPreferences {
+  return prefs;
+}
+
 export function useFeedbackPreferences(): FeedbackPreferences {
-  return useSyncExternalStore(
-    (listener) => {
-      hydrateFeedbackPreferences();
-      prefsListeners.add(listener);
-      return () => {
-        prefsListeners.delete(listener);
-      };
-    },
-    () => prefs
-  );
+  return useSyncExternalStore(subscribePrefs, getPrefsSnapshot, getPrefsSnapshot);
+}
+
+function subscribeMilestone(listener: () => void): () => void {
+  milestoneListeners.add(listener);
+  return () => {
+    milestoneListeners.delete(listener);
+  };
+}
+
+function getMilestoneSnapshot(): MilestoneBannerEvent | null {
+  return currentMilestone;
 }
 
 export function useMilestoneBanner(): MilestoneBannerEvent | null {
   return useSyncExternalStore(
-    (listener) => {
-      milestoneListeners.add(listener);
-      return () => {
-        milestoneListeners.delete(listener);
-      };
-    },
-    () => currentMilestone
+    subscribeMilestone,
+    getMilestoneSnapshot,
+    getMilestoneSnapshot
   );
 }
 
@@ -280,32 +293,15 @@ function triggerHaptic(kind: FeedbackKind): void {
 }
 
 /**
- * Triggers tactile haptic feedback and optional streak milestone banners
- * for calibration/intent actions (no UI audio SFX so music previews stay uninterrupted).
+ * Triggers tactile haptic feedback for calibration/intent actions
+ * (no UI audio SFX so music previews stay uninterrupted).
  */
 export function triggerInteractionFeedback(
   kind: FeedbackKind,
-  options?: { countTowardsStreak?: boolean }
-): { streakCount: number; hitStreakMilestone: boolean } {
+  _options?: { countTowardsStreak?: boolean }
+): void {
   hydrateFeedbackPreferences();
-
-  let hitStreakMilestone = false;
-  if (options?.countTowardsStreak) {
-    const now = Date.now();
-    if (now - lastStreakAt <= STREAK_WINDOW_MS) {
-      streakCount += 1;
-    } else {
-      streakCount = 1;
-    }
-    lastStreakAt = now;
-    if (STREAK_MILESTONES.has(streakCount)) {
-      hitStreakMilestone = true;
-    }
-  }
-
   triggerHaptic(kind);
-
-  return { streakCount, hitStreakMilestone: false };
 }
 
 export function triggerLevelUpCelebration(

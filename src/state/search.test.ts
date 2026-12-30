@@ -20,6 +20,7 @@ import {
   suggestOppositeFestivals,
 } from '../utils/festivalOnboarding';
 import { computeRadarLevel } from '../utils/radarLevel';
+import { parseTicketInfo } from '../utils/format';
 import {
   buildSearchIndex,
   executeGlobalSearch,
@@ -751,4 +752,22 @@ test('buildSearchIndex caches by catalogVersion while executeGlobalSearch resolv
   // Structural catalog change increments catalogVersion and rebuilds index
   const index3 = buildSearchIndex({ ...input2, catalogVersion: 43 }, TODAY_KEY);
   assert.notEqual(index2, index3, 'SearchIndex must rebuild when catalogVersion increments');
+});
+
+test('parseTicketInfo avoids misclassifying mixed free notes and parses prefix currencies', () => {
+  const kidsFree = parseTicketInfo('15 € (niños gratis)');
+  assert.equal(kidsFree?.isFree, false);
+  assert.equal(kidsFree?.label, '15 €');
+
+  const ukPound = parseTicketInfo('£28');
+  assert.equal(ukPound?.isFree, false);
+  assert.equal(ukPound?.label, '28 £');
+
+  const euroPrefix = parseTicketInfo('€20,00');
+  assert.equal(euroPrefix?.isFree, false);
+  assert.equal(euroPrefix?.label, '20 €');
+
+  const actuallyFree = parseTicketInfo('Entrada libre / Gratis');
+  assert.equal(actuallyFree?.isFree, true);
+  assert.equal(actuallyFree?.label, 'Gratis');
 });

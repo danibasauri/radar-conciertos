@@ -3,6 +3,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -44,6 +45,7 @@ import { getTodayDateKey } from '../utils/format';
 import { clearArtistPreviewCache } from '../utils/musicPreview';
 import {
   formatBackupSummaryText,
+  formatPositiveArtistsExport,
   parseProfileBackupJson,
   serializeProfileBackup,
   summarizeOverridesForBackup,
@@ -97,13 +99,20 @@ export const ProfileScreen: React.FC = () => {
   );
   const [lastDebugJson, setLastDebugJson] = useState<string | null>(null);
   const [settingsSubView, setSettingsSubView] = useState<
-    'main' | 'debug_json' | 'backup_json' | 'restore_backup'
+    'main' | 'debug_json' | 'backup_json' | 'positive_artists' | 'restore_backup'
   >('main');
   const [exportingBackup, setExportingBackup] = useState(false);
   const [backupStatusMessage, setBackupStatusMessage] = useState<string | null>(
     null
   );
   const [lastBackupJson, setLastBackupJson] = useState<string | null>(null);
+  const [exportingPositiveArtists, setExportingPositiveArtists] =
+    useState(false);
+  const [positiveArtistsStatusMessage, setPositiveArtistsStatusMessage] =
+    useState<string | null>(null);
+  const [lastPositiveArtistsText, setLastPositiveArtistsText] = useState<
+    string | null
+  >(null);
   const [restoreInput, setRestoreInput] = useState('');
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [restoringBackup, setRestoringBackup] = useState(false);
@@ -231,6 +240,7 @@ export const ProfileScreen: React.FC = () => {
   const recommendation = useMemo(
     () =>
       recommendTunerMode({
+        idolCount: artistBuckets.idol.length,
         loveCount: artistBuckets.love.length,
         likeCount: artistBuckets.like.length,
         mutedCount: artistBuckets.muted.length,
@@ -238,6 +248,7 @@ export const ProfileScreen: React.FC = () => {
         noiseCount: calibrationCounts.noise,
       }),
     [
+      artistBuckets.idol.length,
       artistBuckets.love.length,
       artistBuckets.like.length,
       artistBuckets.muted.length,
@@ -260,13 +271,6 @@ export const ProfileScreen: React.FC = () => {
   const handleOpenArtist = useCallback(
     (artistId: string) => {
       navigation.navigate('ArtistDetail', { artistId });
-    },
-    [navigation]
-  );
-
-  const handleOpenVenue = useCallback(
-    (venueId: string) => {
-      navigation.navigate('VenueDetail', { venueId });
     },
     [navigation]
   );
@@ -339,6 +343,73 @@ export const ProfileScreen: React.FC = () => {
       setExportingBackup(false);
     }
   }, [exportingBackup, store]);
+
+  const handleExportPositiveArtists = useCallback(async () => {
+    if (exportingPositiveArtists) return;
+    setExportingPositiveArtists(true);
+    setPositiveArtistsStatusMessage(null);
+    try {
+      const catalogSnap = store.getCatalogSnapshot();
+      const { text, counts } = formatPositiveArtistsExport(
+        catalogSnap.artistsById,
+        {
+          idolArtistIds: catalogSnap.indices.idolArtistIds,
+          loveArtistIds: catalogSnap.indices.loveArtistIds,
+          likeArtistIds: catalogSnap.indices.likeArtistIds,
+        }
+      );
+      if (counts.total === 0) {
+        setPositiveArtistsStatusMessage(
+          'Todavía no tienes artistas marcados como Ídolo, Love o Like.'
+        );
+        return;
+      }
+      setLastPositiveArtistsText(text);
+      setPositiveArtistsStatusMessage(
+        `Lista lista (${counts.total} artistas · ${counts.idol} ídolo, ${counts.love} love, ${counts.like} like).`
+      );
+      // Open the selectable viewer immediately so nothing stalls behind a nested native share sheet
+      setSettingsSubView('positive_artists');
+    } catch (err) {
+      setPositiveArtistsStatusMessage(
+        err instanceof Error
+          ? `Error al exportar artistas: ${err.message}`
+          : 'No se pudo generar la lista de artistas.'
+      );
+    } finally {
+      setExportingPositiveArtists(false);
+    }
+  }, [exportingPositiveArtists, store]);
+
+  const handleShareTextPayload = useCallback(
+    async (title: string, text: string) => {
+      if (!text) return;
+      if (Platform.OS === 'web') {
+        try {
+          const nav = (
+            globalThis as {
+              navigator?: {
+                clipboard?: { writeText?: (s: string) => Promise<void> };
+              };
+            }
+          ).navigator;
+          if (nav?.clipboard?.writeText) {
+            await nav.clipboard.writeText(text);
+            setPositiveArtistsStatusMessage('Copiado al portapapeles.');
+          }
+        } catch {
+          // Text stays selectable on screen
+        }
+        return;
+      }
+      try {
+        await Share.share({ title, message: text });
+      } catch {
+        // User dismissed share sheet; text stays selectable on screen
+      }
+    },
+    []
+  );
 
   const handleRestoreProfileBackup = useCallback(async () => {
     if (restoringBackup) return;
@@ -532,7 +603,6 @@ export const ProfileScreen: React.FC = () => {
             bottomPadding={listBottomPadding}
             onOpenEvent={handleOpenEvent}
             onOpenArtist={handleOpenArtist}
-            onOpenVenue={handleOpenVenue}
             onToggleArtistStatus={toggleArtistStatus}
             onToggleEventIntent={toggleEventIntent}
           />
@@ -549,25 +619,31 @@ export const ProfileScreen: React.FC = () => {
       />
 
       {/* Modal: Ajustes (accesible desde la cabecera sin saturar las pestañas) */}
-      <Modal
-        visible={settingsModalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => {
-          if (settingsSubView !== 'main') {
-            setSettingsSubView('main');
-            setRestoreError(null);
-          } else {
-            handleCloseSettingsModal();
-          }
-        }}
-      >
-        <View
-          style={[
-            styles.settingsModalRoot,
-            { paddingTop: Math.max(insets.top, SPACING.md) },
-          ]}
+      {settingsModalVisible && (
+        <Modal
+          visible={settingsModalVisible}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => {
+            if (settingsSubView !== 'main') {
+              setSettingsSubView('main');
+              setRestoreError(null);
+            } else {
+              handleCloseSettingsModal();
+            }
+          }}
         >
+          <View
+            style={[
+              styles.settingsModalRoot,
+              {
+                paddingTop:
+                  Platform.OS === 'ios'
+                    ? SPACING.md
+                    : Math.max(insets.top, SPACING.md),
+              },
+            ]}
+          >
           <View style={styles.settingsModalHeader}>
             <View style={styles.settingsModalHeaderLeft}>
               {settingsSubView !== 'main' ? (
@@ -597,6 +673,8 @@ export const ProfileScreen: React.FC = () => {
                   ? 'JSON de diagnóstico'
                   : settingsSubView === 'backup_json'
                   ? 'Copia de seguridad (JSON)'
+                  : settingsSubView === 'positive_artists'
+                  ? 'Artistas positivos (lista)'
                   : settingsSubView === 'restore_backup'
                   ? 'Restaurar copia'
                   : 'Ajustes del Radar'}
@@ -611,79 +689,129 @@ export const ProfileScreen: React.FC = () => {
             </Pressable>
           </View>
 
-          {settingsSubView === 'debug_json' || settingsSubView === 'backup_json' ? (
+          {settingsSubView === 'debug_json' ||
+          settingsSubView === 'backup_json' ||
+          settingsSubView === 'positive_artists' ? (
             <View
               style={[
                 styles.debugInlineBody,
                 { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
               ]}
             >
-              <Text style={styles.debugModalHint}>
-                Mantén pulsado sobre el texto para seleccionar todo y copiarlo.
-              </Text>
-              <TextInput
-                value={
-                  settingsSubView === 'backup_json'
+              <View style={styles.viewerActionRow}>
+                <Text style={styles.debugModalHint}>
+                  Mantén pulsado sobre el texto para seleccionar y copiar, o usa
+                  Compartir:
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    const activeText =
+                      settingsSubView === 'positive_artists'
+                        ? lastPositiveArtistsText ?? ''
+                        : settingsSubView === 'backup_json'
+                        ? lastBackupJson ?? ''
+                        : lastDebugJson ?? '';
+                    const dateTag = new Date().toISOString().slice(0, 10);
+                    const title =
+                      settingsSubView === 'positive_artists'
+                        ? `radar-artistas-positivos-${dateTag}.txt`
+                        : settingsSubView === 'backup_json'
+                        ? `radar-conciertos-backup-${dateTag}.json`
+                        : `radar-conciertos-debug-${dateTag}.json`;
+                    void handleShareTextPayload(title, activeText);
+                  }}
+                  style={({ pressed }) => [
+                    styles.restoreConfirmBtn,
+                    pressed && profileSharedStyles.pressed,
+                  ]}
+                >
+                  <Ionicons name="share-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.restoreConfirmBtnText}>
+                    {Platform.OS === 'web'
+                      ? 'Copiar al portapapeles'
+                      : 'Compartir / guardar texto'}
+                  </Text>
+                </Pressable>
+              </View>
+              <ScrollView
+                style={styles.viewerScrollBox}
+                contentContainerStyle={styles.viewerScrollContent}
+                nestedScrollEnabled
+              >
+                <Text
+                  selectable
+                  style={[
+                    styles.viewerSelectableText,
+                    settingsSubView === 'positive_artists' &&
+                      styles.viewerSelectableListText,
+                  ]}
+                >
+                  {settingsSubView === 'positive_artists'
+                    ? lastPositiveArtistsText ?? ''
+                    : settingsSubView === 'backup_json'
                     ? lastBackupJson ?? ''
-                    : lastDebugJson ?? ''
-                }
-                multiline
-                editable={false}
-                selectTextOnFocus
-                scrollEnabled
-                style={styles.debugModalInput}
-              />
+                    : lastDebugJson ?? ''}
+                </Text>
+              </ScrollView>
             </View>
           ) : settingsSubView === 'restore_backup' ? (
-            <View
-              style={[
-                styles.debugInlineBody,
-                { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
-              ]}
+            <KeyboardAvoidingView
+              style={styles.debugInlineBody}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             >
-              <Text style={styles.debugModalHint}>
-                Pega aquí el JSON de tu copia de seguridad. Reemplazará los
-                datos del perfil activo ({isSandboxProfile ? 'Pruebas' : 'Principal'}).
-              </Text>
-              <TextInput
-                value={restoreInput}
-                onChangeText={(text) => {
-                  setRestoreInput(text);
-                  if (restoreError) setRestoreError(null);
-                }}
-                placeholder='{"schemaVersion": 1, "app": "radar-conciertos", ...}'
-                placeholderTextColor={COLORS.textSubtle}
-                multiline
-                autoCapitalize="none"
-                autoCorrect={false}
-                scrollEnabled
-                style={styles.debugModalInput}
-              />
-              {restoreError && (
-                <Text style={styles.restoreErrorText}>{restoreError}</Text>
-              )}
-              <Pressable
-                onPress={() => {
-                  void handleRestoreProfileBackup();
-                }}
-                disabled={restoringBackup}
-                style={({ pressed }) => [
-                  styles.restoreConfirmBtn,
-                  pressed && profileSharedStyles.pressed,
+              <View
+                style={[
+                  styles.debugInlineBody,
+                  {
+                    paddingHorizontal: 0,
+                    paddingBottom: Math.max(insets.bottom, SPACING.lg),
+                  },
                 ]}
               >
-                <Ionicons
-                  name="checkmark-circle-outline"
-                  size={16}
-                  color="#FFFFFF"
-                />
-                <Text style={styles.restoreConfirmBtnText}>
-                  {restoringBackup
-                    ? 'Restaurando...'
-                    : 'Restaurar copia en este perfil'}
+                <Text style={styles.debugModalHint}>
+                  Pega aquí el JSON de tu copia de seguridad. Reemplazará los
+                  datos del perfil activo ({isSandboxProfile ? 'Pruebas' : 'Principal'}).
                 </Text>
-              </Pressable>
-            </View>
+                <TextInput
+                  value={restoreInput}
+                  onChangeText={(text) => {
+                    setRestoreInput(text);
+                    if (restoreError) setRestoreError(null);
+                  }}
+                  placeholder='{"schemaVersion": 1, "app": "radar-conciertos", ...}'
+                  placeholderTextColor={COLORS.textSubtle}
+                  multiline
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  scrollEnabled
+                  style={styles.debugModalInput}
+                />
+                {restoreError && (
+                  <Text style={styles.restoreErrorText}>{restoreError}</Text>
+                )}
+                <Pressable
+                  onPress={() => {
+                    void handleRestoreProfileBackup();
+                  }}
+                  disabled={restoringBackup}
+                  style={({ pressed }) => [
+                    styles.restoreConfirmBtn,
+                    pressed && profileSharedStyles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name="checkmark-circle-outline"
+                    size={16}
+                    color="#FFFFFF"
+                  />
+                  <Text style={styles.restoreConfirmBtnText}>
+                    {restoringBackup
+                      ? 'Restaurando...'
+                      : 'Restaurar copia en este perfil'}
+                  </Text>
+                </Pressable>
+              </View>
+            </KeyboardAvoidingView>
           ) : (
             <ScrollView
               contentContainerStyle={[
@@ -703,11 +831,18 @@ export const ProfileScreen: React.FC = () => {
                 backupStatusMessage={backupStatusMessage}
                 lastBackupJson={lastBackupJson}
                 backupCountsLabel={`${totalArtistsCount} artistas, ${totalEventsCount} eventos`}
+                exportingPositiveArtists={exportingPositiveArtists}
+                positiveArtistsStatusMessage={positiveArtistsStatusMessage}
+                lastPositiveArtistsText={lastPositiveArtistsText}
                 onSwitchProfileSlot={handleSwitchProfileSlotFromSettings}
                 onChangeRadarPreferences={setRadarPreferences}
                 onRefreshLocation={refreshLocation}
                 onExportProfileBackup={handleExportProfileBackup}
                 onOpenBackupJsonModal={() => setSettingsSubView('backup_json')}
+                onExportPositiveArtists={handleExportPositiveArtists}
+                onOpenPositiveArtistsModal={() =>
+                  setSettingsSubView('positive_artists')
+                }
                 onOpenRestoreBackupModal={() => {
                   setRestoreError(null);
                   setSettingsSubView('restore_backup');
@@ -719,8 +854,9 @@ export const ProfileScreen: React.FC = () => {
               />
             </ScrollView>
           )}
-        </View>
-      </Modal>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 };
@@ -900,6 +1036,28 @@ const styles = StyleSheet.create({
   debugModalHint: {
     fontSize: 12,
     color: COLORS.textMuted,
+  },
+  viewerActionRow: {
+    gap: SPACING.sm,
+  },
+  viewerScrollBox: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  viewerScrollContent: {
+    padding: SPACING.md,
+  },
+  viewerSelectableText: {
+    color: COLORS.text,
+    fontSize: 11.5,
+    lineHeight: 16,
+  },
+  viewerSelectableListText: {
+    fontSize: 13.5,
+    lineHeight: 20,
   },
   debugModalInput: {
     flex: 1,

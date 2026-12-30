@@ -883,7 +883,7 @@ const KNOWN_EXTRA_VENUES: Array<{
     lng: -2.2654,
   },
   {
-    patterns: ['helldorado'],
+    patterns: ['helldorado', 'hell dorado'],
     canonicalName: 'Helldorado',
     city: 'Vitoria-Gasteiz',
     lat: 42.8427,
@@ -1040,8 +1040,10 @@ export function resolveVenue(params: {
     Number.isFinite(params.lat) &&
     typeof params.lng === 'number' &&
     Number.isFinite(params.lng) &&
-    Math.abs(params.lat) > 1 &&
-    Math.abs(params.lng) > 0.1;
+    Math.abs(params.lat) <= 90 &&
+    Math.abs(params.lng) <= 180 &&
+    !(Math.abs(params.lat) < 0.01 && Math.abs(params.lng) < 0.01) &&
+    Math.abs(params.lat) > 1;
 
   const lat = hasValidCoords
     ? params.lat!

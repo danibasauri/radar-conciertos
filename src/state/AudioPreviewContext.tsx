@@ -49,20 +49,9 @@ export interface AudioPreviewActions {
       forceRefresh?: boolean;
     }
   ) => Promise<void>;
-  /** Start playing a specific track from an already-loaded list. */
-  playArtistTrackAt: (
-    artistName: string,
-    tracks: PreviewTrack[],
-    index: number
-  ) => void;
   nextTrack: () => void;
-  previousTrack: () => void;
   stop: () => void;
 }
-
-export interface AudioPreviewControlValue
-  extends AudioPreviewControlSnapshot,
-    AudioPreviewActions {}
 
 export interface AudioPreviewMotionSnapshot {
   trackKey: string;
@@ -108,6 +97,7 @@ const IDLE_PLAYER_RELEASE_MS = 15_000;
 const PLAYER_UPDATE_INTERVAL_MS = 500;
 const MOTION_DRIFT_RESYNC_SEC = 1.4;
 const PLAYBACK_START_TIMEOUT_MS = 8_000;
+const DEEZER_SIGNED_URL_SAFE_TTL_MS = 10 * 60_000;
 
 const AudioPreviewStoreContext = createContext<AudioPreviewStore | null>(null);
 const AudioPreviewActionsContext = createContext<AudioPreviewActions | null>(
@@ -134,6 +124,8 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
   const fetchAbortRef = useRef<AbortController | null>(null);
   const activeUrlRef = useRef<string | null>(null);
   const pausedPositionSecRef = useRef(0);
+  const pendingSeekSecRef = useRef<number | null>(null);
+  const tracksFetchedAtRef = useRef<number>(0);
   const motionSyncSeqRef = useRef(0);
 
   const emitControl = useCallback((next: AudioPreviewControlSnapshot) => {
@@ -170,11 +162,18 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       const nextDur = patch.durationSec > 0 ? patch.durationSec : 30;
       const now = Date.now();
 
+      const prevEffectivePos = prev.isMoving
+        ? Math.min(
+            prev.durationSec,
+            prev.positionSec + Math.max(0, (now - prev.startedAtMs) / 1000)
+          )
+        : prev.positionSec;
+
       if (
         prev.trackKey === nextTrackKey &&
         prev.isMoving === patch.isMoving &&
         Math.abs(prev.durationSec - nextDur) < 0.1 &&
-        Math.abs(prev.positionSec - nextPos) < 0.05
+        Math.abs(prevEffectivePos - nextPos) < 0.05
       ) {
         return;
       }
@@ -297,6 +296,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         snapshot.activeArtistKey &&
         snapshot.activeArtistName
       ) {
+        requestSeqRef.current += 1;
         loadAndPlayTrackRef.current(
           snapshot.activeArtistKey,
           snapshot.activeArtistName,
@@ -305,6 +305,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         );
         return;
       }
+      pendingSeekSecRef.current = null;
       activeUrlRef.current = null;
       pausedPositionSecRef.current = 0;
       emitMotion({ positionSec: 0, durationSec: 30, isMoving: false });
@@ -337,6 +338,16 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
           'No se pudo reproducir el audio. Pulsa para reintentar.'
         );
         return;
+      }
+
+      if (audioStatus.isLoaded && pendingSeekSecRef.current !== null) {
+        const targetSec = pendingSeekSecRef.current;
+        pendingSeekSecRef.current = null;
+        try {
+          void playerRef.current?.seekTo(targetSec).catch(() => {});
+        } catch {
+          // ignore
+        }
       }
 
       if (audioStatus.didJustFinish) {
@@ -502,9 +513,13 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         try {
           const player = ensurePlayer();
+          pendingSeekSecRef.current =
+            startPositionSec > 0.5 ? startPositionSec : null;
           player.replace({ uri: track.previewUrl });
-          if (startPositionSec > 0.5) {
-            void player.seekTo(startPositionSec).catch(() => {});
+          if (pendingSeekSecRef.current !== null && player.isLoaded) {
+            const targetSec = pendingSeekSecRef.current;
+            pendingSeekSecRef.current = null;
+            void player.seekTo(targetSec).catch(() => {});
           }
           player.play();
 
@@ -562,6 +577,8 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       'change',
       (nextState: AppStateStatus) => {
         if (nextState !== 'active') {
+          requestSeqRef.current += 1;
+          pendingSeekSecRef.current = null;
           abortPendingFetch();
           clearPlaybackWatchdog();
           const current = controlRef.current;
@@ -642,6 +659,8 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
   ]);
 
   const pauseCurrentPlayback = useCallback(() => {
+    requestSeqRef.current += 1;
+    pendingSeekSecRef.current = null;
     clearPlaybackWatchdog();
     const elapsedSec = motionRef.current.isMoving
       ? Math.max(0, (Date.now() - motionRef.current.startedAtMs) / 1000)
@@ -685,14 +704,38 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
       const existing = playerRef.current;
       if (existing && activeUrlRef.current) {
         clearIdleReleaseTimer();
+        clearPlaybackWatchdog();
+        const resumeSeq = requestSeqRef.current + 1;
+        requestSeqRef.current = resumeSeq;
+        const expectedUrl = activeUrlRef.current;
         try {
           existing.play();
           updateControl((prev) => ({ ...prev, status: 'playing' }));
+          const startPos = pausedPositionSecRef.current;
+          playbackWatchdogRef.current = setTimeout(() => {
+            playbackWatchdogRef.current = null;
+            if (
+              requestSeqRef.current !== resumeSeq ||
+              activeUrlRef.current !== expectedUrl ||
+              controlRef.current.status !== 'playing' ||
+              motionRef.current.isMoving
+            ) {
+              return;
+            }
+            const currentPos = playerRef.current?.currentTime ?? 0;
+            if (Number.isFinite(currentPos) && currentPos > startPos + 0.1) {
+              return;
+            }
+            handleTrackPlaybackFailure(
+              'El preview no pudo reanudarse. Comprueba tu conexión o reintenta.'
+            );
+          }, PLAYBACK_START_TIMEOUT_MS);
           return;
         } catch {
           // fall through to reload
         }
       }
+      requestSeqRef.current += 1;
       loadAndPlayTrack(
         artistKey,
         artistName,
@@ -701,41 +744,12 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         pausedPositionSecRef.current
       );
     },
-    [clearIdleReleaseTimer, loadAndPlayTrack, updateControl]
-  );
-
-  const playArtistTrackAt = useCallback(
-    (artistName: string, tracks: PreviewTrack[], index: number) => {
-      const artistKey = normalizeArtistPreviewKey(artistName);
-      if (!artistKey) return;
-      requestSeqRef.current += 1;
-      abortPendingFetch();
-
-      const current = controlRef.current;
-      const isSameArtistAndTrack =
-        current.activeArtistKey === artistKey && current.trackIndex === index;
-
-      if (isSameArtistAndTrack && current.status === 'playing') {
-        pauseCurrentPlayback();
-        return;
-      }
-
-      if (
-        isSameArtistAndTrack &&
-        current.status === 'paused' &&
-        activeUrlRef.current
-      ) {
-        resumeCurrentPlayback(artistKey, artistName.trim(), tracks, index);
-        return;
-      }
-
-      loadAndPlayTrack(artistKey, artistName.trim(), tracks, index);
-    },
     [
-      abortPendingFetch,
+      clearIdleReleaseTimer,
+      clearPlaybackWatchdog,
+      handleTrackPlaybackFailure,
       loadAndPlayTrack,
-      pauseCurrentPlayback,
-      resumeCurrentPlayback,
+      updateControl,
     ]
   );
 
@@ -787,6 +801,17 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
           return;
         }
         if (current.status === 'paused' && activeUrlRef.current) {
+          const isStaleDeezer =
+            current.tracks.some((t) => t.source === 'deezer') &&
+            tracksFetchedAtRef.current > 0 &&
+            Date.now() - tracksFetchedAtRef.current > DEEZER_SIGNED_URL_SAFE_TTL_MS;
+          if (isStaleDeezer) {
+            await toggleArtistPreview(trimmed, {
+              trackIndex: current.trackIndex,
+              forceRefresh: true,
+            });
+            return;
+          }
           resumeCurrentPlayback(
             artistKey,
             trimmed,
@@ -815,6 +840,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         options?.preloadedTracks &&
         options.preloadedTracks.length > 0
       ) {
+        tracksFetchedAtRef.current = Date.now();
         requestSeqRef.current += 1;
         loadAndPlayTrack(
           artistKey,
@@ -884,6 +910,7 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
+      tracksFetchedAtRef.current = Date.now();
       loadAndPlayTrack(
         artistKey,
         trimmed,
@@ -923,25 +950,6 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   }, [abortPendingFetch, loadAndPlayTrack]);
 
-  const previousTrack = useCallback(() => {
-    const current = controlRef.current;
-    if (
-      !current.activeArtistKey ||
-      !current.activeArtistName ||
-      current.tracks.length <= 1
-    ) {
-      return;
-    }
-    requestSeqRef.current += 1;
-    abortPendingFetch();
-    loadAndPlayTrack(
-      current.activeArtistKey,
-      current.activeArtistName,
-      current.tracks,
-      (current.trackIndex - 1 + current.tracks.length) % current.tracks.length
-    );
-  }, [abortPendingFetch, loadAndPlayTrack]);
-
   const store = useMemo<AudioPreviewStore>(
     () => ({
       getControlSnapshot: () => controlRef.current,
@@ -965,12 +973,10 @@ export const AudioPreviewProvider: React.FC<{ children: React.ReactNode }> = ({
   const actions = useMemo<AudioPreviewActions>(
     () => ({
       toggleArtistPreview,
-      playArtistTrackAt,
       nextTrack,
-      previousTrack,
       stop,
     }),
-    [toggleArtistPreview, playArtistTrackAt, nextTrack, previousTrack, stop]
+    [toggleArtistPreview, nextTrack, stop]
   );
 
   return (
@@ -1021,42 +1027,6 @@ export function useArtistPreviewButtonStatus(
 }
 
 /**
- * Selective subscription for a card's inline preview bar.
- * Returns `null` (referentially stable) unless one of `artistKeys` is actively playing/loading/paused.
- */
-export function useArtistPreviewInlineSnapshot(
-  artistKeys: string[]
-): AudioPreviewControlSnapshot | null {
-  const store = useAudioPreviewStore();
-  return useSyncExternalStore(store.subscribeControl, () => {
-    const snap = store.getControlSnapshot();
-    if (
-      !snap.activeArtistKey ||
-      snap.status === 'idle' ||
-      !artistKeys.includes(snap.activeArtistKey)
-    ) {
-      return null;
-    }
-    return snap;
-  });
-}
-
-/**
- * Selective subscription for an artist's track list screen.
- * Returns `null` unless `artistKey` is currently active.
- */
-export function useArtistActivePreviewSnapshot(
-  artistKey: string
-): AudioPreviewControlSnapshot | null {
-  const store = useAudioPreviewStore();
-  return useSyncExternalStore(store.subscribeControl, () => {
-    if (!artistKey) return null;
-    const snap = store.getControlSnapshot();
-    return snap.activeArtistKey === artistKey ? snap : null;
-  });
-}
-
-/**
  * Low-frequency motion anchor for native-driver Animated progress bars
  * (0 React re-renders while a track plays smoothly).
  */
@@ -1082,17 +1052,4 @@ export function useIsAudioPreviewActive(): boolean {
 export function useAudioPreviewSnapshot(): AudioPreviewControlSnapshot {
   const store = useAudioPreviewStore();
   return useSyncExternalStore(store.subscribeControl, store.getControlSnapshot);
-}
-
-/**
- * Full control state + actions (prefer selective hooks above in list items).
- */
-export function useAudioPreviewControl(): AudioPreviewControlValue {
-  const store = useAudioPreviewStore();
-  const actions = useAudioPreviewActions();
-  const snapshot = useSyncExternalStore(
-    store.subscribeControl,
-    store.getControlSnapshot
-  );
-  return useMemo(() => ({ ...snapshot, ...actions }), [snapshot, actions]);
 }

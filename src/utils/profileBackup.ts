@@ -1,5 +1,5 @@
 import { hydrateOverridesPayload } from '../state/appCatalogMerge';
-import type { PersistedUserOverrides, ProfileSlot } from '../types';
+import type { Artist, PersistedUserOverrides, ProfileSlot } from '../types';
 
 export interface ProfileBackupSummary {
   idolArtists: number;
@@ -74,7 +74,7 @@ export function serializeProfileBackup(
   slot: ProfileSlot = 'main',
   now: Date = new Date()
 ): string {
-  return JSON.stringify(buildProfileBackupPayload(overrides, slot, now), null, 2);
+  return JSON.stringify(buildProfileBackupPayload(overrides, slot, now));
 }
 
 export type ParseProfileBackupResult =
@@ -115,7 +115,9 @@ export function parseProfileBackupJson(rawJson: string): ParseProfileBackupResul
 
   const obj = parsed as Record<string, unknown>;
   const rawOverrides =
-    obj.overrides && typeof obj.overrides === 'object'
+    obj.overrides &&
+    typeof obj.overrides === 'object' &&
+    !Array.isArray(obj.overrides)
       ? (obj.overrides as Partial<PersistedUserOverrides>)
       : 'artistStatuses' in obj || 'eventIntents' in obj
       ? (obj as Partial<PersistedUserOverrides>)
@@ -150,4 +152,106 @@ export function formatBackupSummaryText(
     summary.likeArtists +
     summary.mutedArtists;
   return `Copia lista (${kb} KB · ${totalArtists} artistas, ${summary.attendedEvents} fui, ${summary.interestedEvents} me cuadra).`;
+}
+
+export interface PositiveArtistsExportResult {
+  text: string;
+  counts: {
+    idol: number;
+    love: number;
+    like: number;
+    total: number;
+  };
+}
+
+export interface PositiveArtistsExportOptions {
+  idolArtistIds?: ReadonlySet<string>;
+  loveArtistIds?: ReadonlySet<string>;
+  likeArtistIds?: ReadonlySet<string>;
+}
+
+/**
+ * Formats all positive-rated artists (`idol`, `love`, `like`) as a compact,
+ * human-readable plain-text list compatible with `scripts/enrich-priority-artists.ts --file`.
+ * Uses O(1) derived index sets when provided so Hermes never scans/sorts all ~8,800 catalog artists.
+ */
+export function formatPositiveArtistsExport(
+  artistsById: Record<string, Artist>,
+  indices?: PositiveArtistsExportOptions
+): PositiveArtistsExportResult {
+  const buckets: Record<'idol' | 'love' | 'like', string[]> = {
+    idol: [],
+    love: [],
+    like: [],
+  };
+  const seenNorm = new Set<string>();
+
+  const pushArtist = (
+    status: 'idol' | 'love' | 'like',
+    artist: Artist | undefined
+  ) => {
+    if (!artist) return;
+    const clean = artist.name.replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+    const norm = clean
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (seenNorm.has(norm)) return;
+    seenNorm.add(norm);
+    buckets[status].push(clean);
+  };
+
+  if (indices?.idolArtistIds && indices?.loveArtistIds && indices?.likeArtistIds) {
+    for (const id of indices.idolArtistIds) pushArtist('idol', artistsById[id]);
+    for (const id of indices.loveArtistIds) pushArtist('love', artistsById[id]);
+    for (const id of indices.likeArtistIds) pushArtist('like', artistsById[id]);
+  } else {
+    for (const artist of Object.values(artistsById)) {
+      if (
+        artist.status === 'idol' ||
+        artist.status === 'love' ||
+        artist.status === 'like'
+      ) {
+        pushArtist(artist.status, artist);
+      }
+    }
+  }
+
+  // Fast ASCII-friendly sort only on the small rated buckets (never on full catalog)
+  const fastSort = (a: string, b: string) =>
+    a.toLowerCase() < b.toLowerCase()
+      ? -1
+      : a.toLowerCase() > b.toLowerCase()
+      ? 1
+      : 0;
+  buckets.idol.sort(fastSort);
+  buckets.love.sort(fastSort);
+  buckets.like.sort(fastSort);
+
+  const total =
+    buckets.idol.length + buckets.love.length + buckets.like.length;
+  const lines: string[] = [
+    `# Radar Conciertos · Artistas positivos (${total})`,
+  ];
+
+  if (buckets.idol.length > 0) {
+    lines.push('', `# IDOL (${buckets.idol.length})`, ...buckets.idol);
+  }
+  if (buckets.love.length > 0) {
+    lines.push('', `# LOVE (${buckets.love.length})`, ...buckets.love);
+  }
+  if (buckets.like.length > 0) {
+    lines.push('', `# LIKE (${buckets.like.length})`, ...buckets.like);
+  }
+
+  return {
+    text: `${lines.join('\n')}\n`,
+    counts: {
+      idol: buckets.idol.length,
+      love: buckets.love.length,
+      like: buckets.like.length,
+      total,
+    },
+  };
 }

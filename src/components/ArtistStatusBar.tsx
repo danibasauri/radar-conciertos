@@ -154,7 +154,6 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
           style={({ pressed }) => [
             styles.button,
             styles.buttonFull,
-            styles.chargeableBtn,
             compact && styles.buttonCompact,
             isPositive && {
               backgroundColor: positiveSoftBg,
@@ -177,19 +176,20 @@ export const ArtistStatusBar: React.FC<ArtistStatusBarProps> = ({
               : 'Me gusta. Mantén pulsado para marcar como Ídolo'
           }
         >
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.chargeFillOverlay,
-              {
-                opacity: chargeProgress.interpolate({
-                  inputRange: [0, 0.05, 1],
-                  outputRange: [0, 0.28, 0.52],
-                }),
-                transform: [{ scaleX: chargeProgress }],
-              },
-            ]}
-          />
+          <View pointerEvents="none" style={styles.chargeFillClip}>
+            <Animated.View
+              style={[
+                styles.chargeFillOverlay,
+                {
+                  opacity: chargeProgress.interpolate({
+                    inputRange: [0, 0.05, 1],
+                    outputRange: [0, 0.28, 0.52],
+                  }),
+                  transform: [{ scaleX: chargeProgress }],
+                },
+              ]}
+            />
+          </View>
           <PopScale active={isPositive} triggerKey={popTriggerKey}>
             <Ionicons
               name={positiveIcon}
@@ -270,7 +270,13 @@ const styles = StyleSheet.create({
   buttonFull: {
     width: '100%',
   },
-  chargeableBtn: {
+  chargeFillClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: RADIUS.sm,
     overflow: 'hidden',
   },
   chargeFillOverlay: {
