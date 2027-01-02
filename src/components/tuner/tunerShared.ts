@@ -1,6 +1,6 @@
 import type { Ionicons } from '@expo/vector-icons';
 import { StyleSheet } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme';
+import { COLORS, FONT_FAMILIES, RADIUS, SPACING, TABULAR_NUMS } from '../../theme';
 import type { Artist, TunerLaunchMode } from '../../types';
 
 export type TunerPhase = 'onboarding' | 'rounds';
@@ -28,7 +28,7 @@ export const TUNER_MODE_OPTIONS: TunerModeOption[] = [
     label: 'Afinidad',
     fullTitle: 'Descubrir por afinidad',
     description:
-      'Artistas muy cercanos a tus favoritos por grafo de similares y carteles compartidos.',
+      'Artistas muy cercanos a tus favoritos por artistas en común y carteles compartidos.',
     icon: 'sparkles',
     color: COLORS.love,
     softBg: COLORS.loveSoft,
@@ -125,7 +125,7 @@ export function recommendTunerMode(input: {
     mode: 'affinity',
     shortLabel: 'Afinidad',
     reason:
-      'Tu perfil está bien equilibrado: descubre artistas cercanos a tu grafo para captar más conciertos afines.',
+      'Tu perfil está bien equilibrado: descubre artistas cercanos a tus gustos para captar más conciertos afines.',
   };
 }
 
@@ -162,24 +162,25 @@ export const tunerSharedStyles = StyleSheet.create({
     paddingBottom: SPACING.xl,
   },
   questionTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: COLORS.text,
-    lineHeight: 24,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 27,
+    lineHeight: 30,
+    letterSpacing: 0.35,
+    color: COLORS.textPrimary,
     marginBottom: 6,
   },
   sectionDesc: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    lineHeight: 18.5,
+    fontSize: 14.5,
+    color: COLORS.textSecondary,
+    lineHeight: 20.5,
     marginBottom: SPACING.md,
   },
   subSectionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.textSubtle,
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 14,
+    color: COLORS.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.9,
     marginBottom: SPACING.sm,
     marginTop: SPACING.xs,
   },
@@ -190,28 +191,28 @@ export const tunerSharedStyles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 12,
-    height: 42,
+    height: 44,
     marginBottom: SPACING.md,
   },
   searchInput: {
     flex: 1,
-    color: COLORS.text,
-    fontSize: 14,
+    color: COLORS.textPrimary,
+    fontSize: 15,
   },
   compactList: {
-    gap: 8,
+    gap: 10,
   },
   loadingText: {
-    color: COLORS.text,
-    fontSize: 14,
+    color: COLORS.textPrimary,
+    fontSize: 15,
     fontWeight: '600',
     textAlign: 'center',
   },
   loadingSubtext: {
-    color: COLORS.textSubtle,
-    fontSize: 12,
+    color: COLORS.textMuted,
+    fontSize: 13.5,
     textAlign: 'center',
   },
   footer: {
@@ -221,7 +222,7 @@ export const tunerSharedStyles = StyleSheet.create({
     paddingVertical: SPACING.md,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.background,
   },
   secondaryBtn: {
     flexDirection: 'row',
@@ -232,32 +233,45 @@ export const tunerSharedStyles = StyleSheet.create({
     paddingVertical: 13,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
   },
   secondaryBtnText: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: COLORS.textMuted,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 15.5,
+    lineHeight: 18,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: COLORS.textSecondary,
   },
   primaryBtn: {
     flex: 1,
     flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
+    gap: 7,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
     backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryBtnDisabled: {
-    opacity: 0.45,
+    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.border,
   },
   primaryBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 16.5,
+    lineHeight: 20,
+    letterSpacing: 1.0,
+    textTransform: 'uppercase',
+    color: COLORS.onAccent,
+    ...TABULAR_NUMS,
+  },
+  primaryBtnTextDisabled: {
+    color: COLORS.textMuted,
   },
   pressed: {
     opacity: 0.78,

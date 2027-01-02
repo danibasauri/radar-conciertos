@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { COLORS, FONT_FAMILIES, RADIUS, SPACING } from '../theme';
 
 interface AppErrorBoundaryProps {
   children: React.ReactNode;
@@ -54,11 +54,11 @@ export class AppErrorBoundary extends React.Component<
           <View style={styles.iconWrap}>
             <Ionicons
               name="alert-circle-outline"
-              size={32}
-              color={COLORS.muted}
+              size={30}
+              color={COLORS.discardFeedback}
             />
           </View>
-          <Text style={styles.title}>Algo ha ido mal</Text>
+          <Text style={styles.title}>ALGO HA IDO MAL</Text>
           <Text style={styles.subtitle}>
             Se ha producido un error inesperado en la interfaz. Tus gustos y
             eventos guardados están a salvo.
@@ -72,13 +72,13 @@ export class AppErrorBoundary extends React.Component<
             onPress={this.handleReset}
             style={({ pressed }) => [
               styles.retryBtn,
-              pressed && { opacity: 0.85 },
+              pressed && { opacity: 0.82 },
             ]}
             accessibilityRole="button"
             accessibilityLabel="Reintentar cargar la aplicación"
           >
-            <Ionicons name="refresh" size={16} color="#FFFFFF" />
-            <Text style={styles.retryBtnText}>Volver a intentar</Text>
+            <Ionicons name="refresh" size={16} color={COLORS.onAccent} />
+            <Text style={styles.retryBtnText}>VOLVER A INTENTAR</Text>
           </Pressable>
         </View>
       </View>
@@ -89,7 +89,7 @@ export class AppErrorBoundary extends React.Component<
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING.xl,
@@ -98,58 +98,65 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
     padding: SPACING.xl,
     alignItems: 'center',
-    gap: SPACING.sm,
+    gap: SPACING.md,
   },
   iconWrap: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: COLORS.mutedSoft,
+    width: 52,
+    height: 52,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.discardFeedbackSoft,
+    borderWidth: 1,
+    borderColor: COLORS.discardFeedback,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 22,
+    lineHeight: 26,
+    letterSpacing: 0.8,
+    color: COLORS.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 13.5,
-    color: COLORS.textMuted,
+    fontSize: 14.5,
+    color: COLORS.textSecondary,
     textAlign: 'center',
-    lineHeight: 19,
+    lineHeight: 21,
   },
   detail: {
-    fontSize: 11.5,
-    color: COLORS.textSubtle,
+    fontSize: 12.5,
+    color: COLORS.textMuted,
     textAlign: 'center',
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     borderRadius: RADIUS.sm,
     paddingHorizontal: SPACING.sm,
-    paddingVertical: 6,
+    paddingVertical: 8,
     width: '100%',
   },
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: SPACING.sm,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: RADIUS.pill,
+    gap: 7,
+    marginTop: SPACING.xs,
+    paddingHorizontal: 20,
+    height: 44,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.accent,
   },
   retryBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 16,
+    letterSpacing: 0.9,
+    color: COLORS.onAccent,
   },
 });

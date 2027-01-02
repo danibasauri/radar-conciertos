@@ -40,6 +40,7 @@ export interface SelectorInput {
   dislikedStyles?: string;
   onboardingProfile?: { dislikedStyles?: string };
   tagOverrides?: Record<string, TagPreferenceOverride>;
+  favoriteVenueIds?: readonly string[];
   activeProfileSlot?: ProfileSlot;
   ratedArtistIds?: ReadonlySet<string>;
   interestedEventIds?: ReadonlySet<string>;
@@ -64,15 +65,29 @@ interface CachedPreparedEntry {
   scoringWeights: ScoringWeights;
   dislikedStyles: string | undefined;
   tagOverrides: Record<string, TagPreferenceOverride> | undefined;
+  favoriteVenueIds: readonly string[] | undefined;
   activeProfileSlot: ProfileSlot | undefined;
   allEvents: Event[];
   prepared: PreparedScoringData;
 }
 
+interface CachedRadarByDayEntry {
+  prepared: PreparedScoringData;
+  scoringWeights: ScoringWeights;
+  filter: RadarFilterMode;
+  maxDistanceKm: number | null;
+  fromDateKey: string | undefined;
+  includeDistantNoise: boolean | undefined;
+  includeMuted: boolean | undefined;
+  result: RadarDaySection[];
+}
+
 let cachedPreparedEntry: CachedPreparedEntry | null = null;
+let cachedRadarByDayEntry: CachedRadarByDayEntry | null = null;
 
 export function resetScoringContextCache(): void {
   cachedPreparedEntry = null;
+  cachedRadarByDayEntry = null;
 }
 
 export function buildScoringContext(input: SelectorInput): ScoringContext {
@@ -89,6 +104,7 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     cachedPreparedEntry.scoringWeights === scoringWeights &&
     cachedPreparedEntry.dislikedStyles === dislikedStyles &&
     cachedPreparedEntry.tagOverrides === input.tagOverrides &&
+    cachedPreparedEntry.favoriteVenueIds === input.favoriteVenueIds &&
     cachedPreparedEntry.activeProfileSlot === activeProfileSlot
   ) {
     return {
@@ -98,6 +114,7 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
       homeLocation: input.homeLocation,
       dislikedStyles,
       tagOverrides: input.tagOverrides,
+      favoriteVenueIds: input.favoriteVenueIds,
       prepared: cachedPreparedEntry.prepared,
     };
   }
@@ -116,6 +133,7 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     homeLocation: input.homeLocation,
     dislikedStyles,
     tagOverrides: input.tagOverrides,
+    favoriteVenueIds: input.favoriteVenueIds,
     ratedArtistIds: input.ratedArtistIds,
     interestedEventIds: input.interestedEventIds,
     attendedEventIds: input.attendedEventIds,
@@ -133,6 +151,7 @@ export function buildScoringContext(input: SelectorInput): ScoringContext {
     scoringWeights,
     dislikedStyles,
     tagOverrides: input.tagOverrides,
+    favoriteVenueIds: input.favoriteVenueIds,
     activeProfileSlot,
     allEvents,
     prepared,
@@ -152,16 +171,35 @@ export function selectRadarByDay(
     maxDistanceKm?: number | null;
     fromDateKey?: string;
     includeDistantNoise?: boolean;
+    includeMuted?: boolean;
   }
 ): RadarDaySection[] {
   const ctx = buildScoringContext(input);
   const weights = input.scoringWeights ?? DEFAULT_SCORING_WEIGHTS;
   const filter = options?.filter ?? 'all';
   const maxDistanceKm = options?.maxDistanceKm ?? null;
+  const fromDateKey = options?.fromDateKey;
+  const includeDistantNoise = options?.includeDistantNoise;
+  const includeMuted = options?.includeMuted;
+
+  if (
+    ctx.prepared &&
+    cachedRadarByDayEntry &&
+    cachedRadarByDayEntry.prepared === ctx.prepared &&
+    cachedRadarByDayEntry.scoringWeights === weights &&
+    cachedRadarByDayEntry.filter === filter &&
+    cachedRadarByDayEntry.maxDistanceKm === maxDistanceKm &&
+    cachedRadarByDayEntry.fromDateKey === fromDateKey &&
+    cachedRadarByDayEntry.includeDistantNoise === includeDistantNoise &&
+    cachedRadarByDayEntry.includeMuted === includeMuted
+  ) {
+    return cachedRadarByDayEntry.result;
+  }
 
   const groupOptions: GroupByDayOptions = {
-    fromDateKey: options?.fromDateKey,
-    includeDistantNoise: options?.includeDistantNoise,
+    fromDateKey,
+    includeDistantNoise,
+    includeMuted,
     filterItem: (item) => {
       if (maxDistanceKm !== null && item.distanceKm > maxDistanceKm) {
         return false;
@@ -182,7 +220,20 @@ export function selectRadarByDay(
     },
   };
 
-  return groupEventsByDay(ctx.allEvents, ctx, weights, groupOptions);
+  const result = groupEventsByDay(ctx.allEvents, ctx, weights, groupOptions);
+  if (ctx.prepared) {
+    cachedRadarByDayEntry = {
+      prepared: ctx.prepared,
+      scoringWeights: weights,
+      filter,
+      maxDistanceKm,
+      fromDateKey,
+      includeDistantNoise,
+      includeMuted,
+      result,
+    };
+  }
+  return result;
 }
 
 /**

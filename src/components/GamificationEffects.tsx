@@ -1,5 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useRef, useState } from 'react';
+import { NavigationContext } from '@react-navigation/native';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -16,107 +16,26 @@ import {
   launchFloatingReaction,
   type FloatingChipIconSpec,
 } from './FloatingReactionOverlay';
-import { IdolChargeSurface } from './IdolChargeContext';
 
 export type { FloatingChipIconSpec };
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-const SPARK_ANGLES = [-160, -128, -96, -64, -32, 8, 42, 145].map(
-  (deg) => (deg * Math.PI) / 180
-);
-const SPARK_DISTANCES = [22, 30, 26, 32, 24, 21, 18, 19];
-
 interface MicroSparkBurstProps {
-  /** Increment to trigger a 420ms radial Balatro-style spark burst; renders null when idle. */
   burstKey: number;
   color: string;
 }
 
 /**
- * Zero-idle-cost Balatro-inspired radial spark burst (8 tiny dots/diamonds that
- * pop outward in 420ms via native driver and unmount completely back to null).
+ * Intentionally silenced in the Industrial Monochrome system (Turn 2) to eliminate
+ * arcade confetti clutter while keeping legacy call sites compiling cleanly until Turn 4.
  */
 export const MicroSparkBurst: React.FC<MicroSparkBurstProps> = React.memo(
-  ({ burstKey, color }) => {
-    const [visible, setVisible] = useState(false);
-    const anim = useRef(new Animated.Value(0)).current;
-    const lastKeyRef = useRef(burstKey);
-
-    useEffect(() => {
-      if (burstKey <= 0 || burstKey === lastKeyRef.current) return;
-      lastKeyRef.current = burstKey;
-      setVisible(true);
-      anim.stopAnimation();
-      anim.setValue(0);
-
-      const running = Animated.timing(anim, {
-        toValue: 1,
-        duration: 420,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      });
-      running.start(({ finished }) => {
-        if (finished) {
-          setVisible(false);
-        }
-      });
-
-      return () => {
-        running.stop();
-      };
-    }, [burstKey, anim]);
-
-    if (!visible) return null;
-
-    const opacity = anim.interpolate({
-      inputRange: [0, 0.18, 0.72, 1],
-      outputRange: [1, 0.95, 0.65, 0],
-    });
-    const scale = anim.interpolate({
-      inputRange: [0, 0.28, 1],
-      outputRange: [0.4, 1.25, 0.15],
-    });
-
-    return (
-      <View pointerEvents="none" style={styles.burstAnchor}>
-        {SPARK_ANGLES.map((rad, idx) => {
-          const dist = SPARK_DISTANCES[idx];
-          const isDiamond = idx % 2 === 0;
-          const tx = anim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0, Math.cos(rad) * dist],
-          });
-          const ty = anim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0, Math.sin(rad) * dist],
-          });
-          return (
-            <Animated.View
-              key={idx}
-              style={[
-                isDiamond ? styles.sparkDiamond : styles.sparkDot,
-                {
-                  backgroundColor: color,
-                  opacity,
-                  transform: [
-                    { translateX: tx },
-                    { translateY: ty },
-                    { scale },
-                    ...(isDiamond ? [{ rotate: '45deg' }] : []),
-                  ],
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
-    );
-  }
+  () => null
 );
 
 interface PopScaleProps {
-  /** Animates a crisp Balatro elastic spring pop + micro-tilt whenever `active` transitions false -> true or `triggerKey` increments. */
+  /** Crisp Balatro elastic spring pop + micro-tilt whenever `active` activates or `triggerKey` increments. */
   active: boolean;
   triggerKey?: number;
   children: React.ReactNode;
@@ -148,7 +67,7 @@ export const PopScale: React.FC<PopScaleProps> = React.memo(
         Animated.spring(scale, {
           toValue: 1,
           friction: 4.5,
-          tension: 290,
+          tension: 300,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.spring(tilt, {
@@ -167,7 +86,7 @@ export const PopScale: React.FC<PopScaleProps> = React.memo(
 
     const rotate = tilt.interpolate({
       inputRange: [-1, 1],
-      outputRange: ['-11deg', '11deg'],
+      outputRange: ['-10deg', '10deg'],
     });
 
     return (
@@ -179,7 +98,7 @@ export const PopScale: React.FC<PopScaleProps> = React.memo(
 );
 
 interface FloatingScoreChipProps {
-  /** Increment to launch a single-shot Balatro floating chip badge in the root top-level overlay. */
+  /** Increment to launch a single-shot sharp industrial stamp chip in the root overlay. */
   triggerKey: number;
   label?: string;
   icon?: FloatingChipIconSpec;
@@ -190,8 +109,8 @@ interface FloatingScoreChipProps {
 }
 
 /**
- * Lightweight invisible anchor that dispatches floating action/delta icons into
- * the root `FloatingReactionOverlay` so they always render above sibling cards & FlatLists.
+ * Lightweight invisible anchor that dispatches floating action/delta stamps into
+ * the root `FloatingReactionOverlay` so they render cleanly above FlatLists.
  */
 export const FloatingScoreChip: React.FC<FloatingScoreChipProps> = React.memo(
   ({
@@ -199,17 +118,19 @@ export const FloatingScoreChip: React.FC<FloatingScoreChipProps> = React.memo(
     label,
     icon,
     color,
-    bgColor = '#11131B',
-    tiltDeg = -5,
+    bgColor = COLORS.surface,
+    tiltDeg = -4,
     style,
   }) => {
     const anchorRef = useRef<React.ComponentRef<typeof View> | null>(null);
     const lastKeyRef = useRef(triggerKey);
+    const navigation = useContext(NavigationContext);
 
     useEffect(() => {
       if (triggerKey <= 0 || triggerKey === lastKeyRef.current) return;
       lastKeyRef.current = triggerKey;
       if (!label && !icon) return;
+      if (navigation && !navigation.isFocused()) return;
 
       const node = anchorRef.current;
       if (!node) return;
@@ -226,7 +147,7 @@ export const FloatingScoreChip: React.FC<FloatingScoreChipProps> = React.memo(
           tiltDeg,
         });
       });
-    }, [triggerKey, label, icon, color, bgColor, tiltDeg]);
+    }, [triggerKey, label, icon, color, bgColor, tiltDeg, navigation]);
 
     return (
       <View
@@ -239,41 +160,38 @@ export const FloatingScoreChip: React.FC<FloatingScoreChipProps> = React.memo(
   }
 );
 
-interface CardFoilSheenProps {
-  /** Only renders a single-shot diagonal holographic highlight sweep for top-affinity cards, then unmounts. */
-  enabled: boolean;
-  replayKey?: number;
-  tintColor: string;
+interface ThermalBarFoilProps {
+  /** Increment to run a single-shot crisp vertical specular sweep strictly inside the 4px thermal bar. */
+  triggerKey: number;
+  /** Optional play-once-on-mount for peak (+3 / IMPERDIBLE) cards. */
+  playOnMount?: boolean;
 }
 
 /**
- * Single-shot Balatro-inspired holographic foil sheen sweep for clearly high-affinity cards.
- * Runs ONCE on mount (or on explicit positive replay) and unmounts immediately so
- * resting cards keep 0% GPU / battery overhead.
+ * Industrial Balatro specular foil flash constrained strictly inside the 4px left
+ * thermal bar (0% idle GPU cost — unmounts completely when idle).
  */
-export const CardFoilSheen: React.FC<CardFoilSheenProps> = React.memo(
-  ({ enabled, replayKey = 0, tintColor }) => {
+export const ThermalBarFoil: React.FC<ThermalBarFoilProps> = React.memo(
+  ({ triggerKey, playOnMount = false }) => {
     const [running, setRunning] = useState(false);
     const progress = useRef(new Animated.Value(0)).current;
-    const hasRunOnceRef = useRef(false);
-    const lastReplayRef = useRef(replayKey);
+    const lastKeyRef = useRef(triggerKey);
+    const didMountPlayRef = useRef(false);
 
     useEffect(() => {
-      if (!enabled) {
-        setRunning(false);
-        return;
+      const explicitTrigger =
+        triggerKey > 0 && triggerKey !== lastKeyRef.current;
+      lastKeyRef.current = triggerKey;
+
+      const mountTrigger = playOnMount && !didMountPlayRef.current;
+      if (mountTrigger) {
+        didMountPlayRef.current = true;
       }
 
-      const isExplicitReplay = replayKey !== lastReplayRef.current && replayKey > 0;
-      lastReplayRef.current = replayKey;
-
-      if (hasRunOnceRef.current && !isExplicitReplay) {
-        return;
-      }
-      hasRunOnceRef.current = true;
+      if (!explicitTrigger && !mountTrigger) return;
 
       let active = true;
-      const delayMs = isExplicitReplay ? 0 : 120;
+      const delayMs = explicitTrigger ? 0 : 90;
       const timer = setTimeout(() => {
         if (!active) return;
         setRunning(true);
@@ -281,8 +199,8 @@ export const CardFoilSheen: React.FC<CardFoilSheenProps> = React.memo(
         progress.setValue(0);
         Animated.timing(progress, {
           toValue: 1,
-          duration: 740,
-          easing: Easing.inOut(Easing.quad),
+          duration: 520,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start(({ finished }) => {
           if (active && finished) {
@@ -296,308 +214,72 @@ export const CardFoilSheen: React.FC<CardFoilSheenProps> = React.memo(
         clearTimeout(timer);
         progress.stopAnimation();
       };
-    }, [enabled, replayKey, progress]);
+    }, [triggerKey, playOnMount, progress]);
 
     if (!running) return null;
 
-    const translateX = progress.interpolate({
+    const translateY = progress.interpolate({
       inputRange: [0, 1],
-      outputRange: [-150, 460],
+      outputRange: [-36, 130],
     });
     const opacity = progress.interpolate({
-      inputRange: [0, 0.3, 0.72, 1],
-      outputRange: [0, 0.28, 0.2, 0],
+      inputRange: [0, 0.2, 0.78, 1],
+      outputRange: [0, 0.95, 0.85, 0],
     });
 
     return (
-      <View pointerEvents="none" style={styles.sheenClip}>
+      <View pointerEvents="none" style={styles.barFoilClip}>
         <Animated.View
           style={[
-            styles.sheenBeamWrap,
+            styles.barFoilBeam,
             {
               opacity,
-              transform: [{ translateX }, { rotate: '20deg' }],
+              transform: [{ translateY }],
             },
           ]}
-        >
-          <View style={[styles.sheenBeamWide, { backgroundColor: tintColor }]} />
-          <View style={styles.sheenBeamCore} />
-        </Animated.View>
+        />
       </View>
     );
   }
 );
 
+interface CardFoilSheenProps {
+  enabled: boolean;
+  replayKey?: number;
+  tintColor: string;
+}
+
+/**
+ * Legacy full-card holographic sheen removed in the Industrial Monochrome system;
+ * replaced by `ThermalBarFoil` on the 4px left thermal strip.
+ */
+export const CardFoilSheen: React.FC<CardFoilSheenProps> = React.memo(
+  () => null
+);
+
 interface HotDayEntrancePopProps {
-  /** Single-shot staggered Balatro spring-pop for blazing hot calendar cells; 0% idle cost once settled. */
   enabled: boolean;
   delayMs?: number;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
 
+/** Legacy calendar bounce wrapper simplified to a static container. */
 export const HotDayEntrancePop: React.FC<HotDayEntrancePopProps> = React.memo(
-  ({ enabled, delayMs = 0, style, children }) => {
-    const scale = useRef(new Animated.Value(enabled ? 0.88 : 1)).current;
-    const tilt = useRef(new Animated.Value(enabled ? -1 : 0)).current;
-    const hasPlayedRef = useRef(false);
-
-    useEffect(() => {
-      if (!enabled || hasPlayedRef.current) return;
-      hasPlayedRef.current = true;
-      const timer = setTimeout(() => {
-        Animated.parallel([
-          Animated.spring(scale, {
-            toValue: 1,
-            friction: 5,
-            tension: 250,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.spring(tilt, {
-            toValue: 0,
-            friction: 5.5,
-            tension: 240,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-        ]).start();
-      }, delayMs);
-
-      return () => {
-        clearTimeout(timer);
-        scale.stopAnimation();
-        tilt.stopAnimation();
-      };
-    }, [enabled, delayMs, scale, tilt]);
-
-    if (!enabled) {
-      return <View style={style}>{children}</View>;
-    }
-
-    const rotate = tilt.interpolate({
-      inputRange: [-1, 0],
-      outputRange: ['-3.5deg', '0deg'],
-    });
-
-    return (
-      <Animated.View style={[style, { transform: [{ scale }, { rotate }] }]}>
-        {children}
-      </Animated.View>
-    );
-  }
+  ({ style, children }) => <View style={style}>{children}</View>
 );
 
 interface FlickerFlameProps {
   size?: number;
   color: string;
   coreColor?: string;
-  /** Increment to re-ignite the brief 2-beat Balatro flame flicker; 0% idle GPU once settled. */
   igniteKey?: number;
-  /** Optional stagger delay (ms) on initial mount */
   delayMs?: number;
   style?: StyleProp<ViewStyle>;
 }
 
-/**
- * Zero-idle-cost Balatro-style lively flame: plays a crisp ~950ms 2-beat flicker
- * + tiny rising ember on mount and whenever `igniteKey` increments, then rests
- * completely idle with 0% CPU/GPU/battery overhead.
- */
-export const FlickerFlame: React.FC<FlickerFlameProps> = React.memo(
-  ({
-    size = 13,
-    color,
-    coreColor = '#FFE69C',
-    igniteKey = 0,
-    delayMs = 0,
-    style,
-  }) => {
-    const scaleY = useRef(new Animated.Value(1)).current;
-    const scaleX = useRef(new Animated.Value(1)).current;
-    const sway = useRef(new Animated.Value(0)).current;
-    const ember = useRef(new Animated.Value(0)).current;
-    const [showEmber, setShowEmber] = useState(false);
-
-    useEffect(() => {
-      let active = true;
-      const timer = setTimeout(() => {
-        if (!active) return;
-        setShowEmber(true);
-        scaleY.stopAnimation();
-        scaleX.stopAnimation();
-        sway.stopAnimation();
-        ember.stopAnimation();
-        scaleY.setValue(0.92);
-        scaleX.setValue(1.06);
-        sway.setValue(0);
-        ember.setValue(0);
-
-        const anim = Animated.parallel([
-          Animated.sequence([
-            Animated.timing(scaleY, {
-              toValue: 1.24,
-              duration: 150,
-              easing: Easing.out(Easing.quad),
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.timing(scaleY, {
-              toValue: 0.94,
-              duration: 140,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.timing(scaleY, {
-              toValue: 1.16,
-              duration: 160,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.spring(scaleY, {
-              toValue: 1,
-              friction: 6,
-              tension: 220,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-          ]),
-          Animated.sequence([
-            Animated.timing(scaleX, {
-              toValue: 0.9,
-              duration: 150,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.timing(scaleX, {
-              toValue: 1.08,
-              duration: 140,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.spring(scaleX, {
-              toValue: 1,
-              friction: 6,
-              tension: 220,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-          ]),
-          Animated.sequence([
-            Animated.timing(sway, {
-              toValue: -1,
-              duration: 140,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.timing(sway, {
-              toValue: 0.85,
-              duration: 180,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.timing(sway, {
-              toValue: -0.45,
-              duration: 160,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.spring(sway, {
-              toValue: 0,
-              friction: 6,
-              tension: 220,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-          ]),
-          Animated.timing(ember, {
-            toValue: 1,
-            duration: 680,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-        ]);
-
-        anim.start(({ finished }) => {
-          if (active && finished) {
-            setShowEmber(false);
-          }
-        });
-      }, delayMs);
-
-      return () => {
-        active = false;
-        clearTimeout(timer);
-        scaleY.stopAnimation();
-        scaleX.stopAnimation();
-        sway.stopAnimation();
-        ember.stopAnimation();
-      };
-    }, [igniteKey, delayMs, scaleY, scaleX, sway, ember]);
-
-    const rotate = sway.interpolate({
-      inputRange: [-1, 1],
-      outputRange: ['-9deg', '9deg'],
-    });
-    const emberY = ember.interpolate({
-      inputRange: [0, 1],
-      outputRange: [0, -Math.max(9, size * 0.95)],
-    });
-    const emberX = ember.interpolate({
-      inputRange: [0, 0.5, 1],
-      outputRange: [0, 2.5, -1.5],
-    });
-    const emberOpacity = ember.interpolate({
-      inputRange: [0, 0.25, 0.8, 1],
-      outputRange: [0, 0.95, 0.7, 0],
-    });
-    const emberScale = ember.interpolate({
-      inputRange: [0, 0.3, 1],
-      outputRange: [0.4, 1, 0.2],
-    });
-
-    const emberSize = Math.max(2.5, Math.round(size * 0.24));
-
-    return (
-      <View
-        pointerEvents="none"
-        style={[
-          styles.flameWrap,
-          { width: size, height: size },
-          style,
-        ]}
-      >
-        {showEmber && (
-          <Animated.View
-            style={[
-              styles.flameEmber,
-              {
-                width: emberSize,
-                height: emberSize,
-                borderRadius: emberSize / 2,
-                backgroundColor: coreColor,
-                opacity: emberOpacity,
-                transform: [
-                  { translateY: emberY },
-                  { translateX: emberX },
-                  { scale: emberScale },
-                ],
-              },
-            ]}
-          />
-        )}
-        <Animated.View
-          style={{
-            alignItems: 'center',
-            justifyContent: 'center',
-            transform: [{ scaleX }, { scaleY }, { rotate }],
-          }}
-        >
-          <Ionicons name="flame" size={size} color={color} />
-          <View
-            style={[
-              styles.flameCore,
-              {
-                width: Math.max(3, size * 0.28),
-                height: Math.max(3, size * 0.34),
-                borderRadius: size * 0.2,
-                backgroundColor: coreColor,
-                bottom: Math.max(1.5, size * 0.14),
-              },
-            ]}
-          />
-        </Animated.View>
-      </View>
-    );
-  }
-);
+/** Legacy flickering flame icon removed in the Industrial Monochrome system. */
+export const FlickerFlame: React.FC<FlickerFlameProps> = React.memo(() => null);
 
 interface BalatroVoteCardProps {
   /** Stable entity ID so FlatList recycling never fires false vote animations. */
@@ -610,33 +292,16 @@ interface BalatroVoteCardProps {
 }
 
 /**
- * Zero-idle-cost Balatro vote wrapper + 1s ⭐ Ídolo charge host for artist cards:
- * - 👍 `like`: upbeat tilt + bounce + green foil sheen + floating 👍 icon
- * - ❤️ `love`: punchy tilt + bounce + pink foil sheen + floating ❤️ icon
- * - ⭐ `idol`: golden burst + foil sheen + floating ⭐ icon
- * - 👎 `muted`: crisp horizontal shake + subtle dip + floating 👎 icon
+ * Zero-idle-cost tactile Balatro vote wrapper for artist rows/cards:
+ * - +1 `like` / +2 `love` / +3 `idol`: dry crisp scale pulse + micro-tilt (no legacy flying icon)
+ * - -1 `muted`: dry 140ms horizontal micro-shake
  */
 export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
-  ({
-    entityId,
-    status,
-    style,
-    borderRadius = RADIUS.md,
-    chargeIntensity = 'row',
-    children,
-  }) => {
+  ({ entityId, status, style, children }) => {
     const scale = useRef(new Animated.Value(1)).current;
     const tilt = useRef(new Animated.Value(0)).current;
     const shakeX = useRef(new Animated.Value(0)).current;
-    const [sheenState, setSheenState] = useState<{ key: number; color: string }>(
-      { key: 0, color: COLORS.like }
-    );
-    const [chipPopup, setChipPopup] = useState<{
-      key: number;
-      icon?: FloatingChipIconSpec;
-      color: string;
-      tiltDeg: number;
-    }>({ key: 0, color: COLORS.like, tiltDeg: -4 });
+    const navigation = useContext(NavigationContext);
     const prevRef = useRef<{ entityId: string; status: ArtistStatus }>({
       entityId,
       status,
@@ -652,17 +317,10 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
         scale.setValue(1);
         tilt.setValue(0);
         shakeX.setValue(0);
-        setSheenState((s) => (s.key === 0 ? s : { key: 0, color: COLORS.like }));
-        setChipPopup((c) =>
-          c.key === 0
-            ? c
-            : { key: 0, color: COLORS.like, tiltDeg: -4 }
-        );
         return;
       }
-      if (prev.status === status) {
-        return;
-      }
+      if (prev.status === status) return;
+      if (navigation && !navigation.isFocused()) return;
 
       scale.stopAnimation();
       tilt.stopAnimation();
@@ -671,101 +329,67 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
       if (status === 'idol' || status === 'love' || status === 'like') {
         const isIdol = status === 'idol';
         const isLove = status === 'love';
-        const color = isIdol
-          ? COLORS.idol
-          : isLove
-          ? COLORS.love
-          : COLORS.like;
         const tiltDir = isIdol || isLove ? 1 : -1;
-        setSheenState((s) => ({ key: s.key + 1, color }));
-        setChipPopup((c) => ({
-          key: c.key + 1,
-          icon: {
-            name: isIdol ? 'star' : isLove ? 'heart' : 'thumbs-up',
-            size: isIdol ? 20 : 19,
-          },
-          color,
-          tiltDeg: isIdol ? 6 : isLove ? 5 : -4,
-        }));
         Animated.sequence([
           Animated.parallel([
             Animated.timing(scale, {
-              toValue: isIdol ? 1.045 : isLove ? 1.03 : 1.022,
-              duration: 75,
+              toValue: isIdol ? 1.026 : isLove ? 1.018 : 1.012,
+              duration: 55,
+              easing: Easing.out(Easing.quad),
               useNativeDriver: USE_NATIVE_DRIVER,
             }),
             Animated.timing(tilt, {
               toValue: tiltDir,
-              duration: 75,
+              duration: 55,
+              easing: Easing.out(Easing.quad),
               useNativeDriver: USE_NATIVE_DRIVER,
             }),
           ]),
           Animated.parallel([
-            Animated.spring(scale, {
+            Animated.timing(scale, {
               toValue: 1,
-              friction: 5.2,
-              tension: 260,
+              duration: 135,
+              easing: Easing.out(Easing.cubic),
               useNativeDriver: USE_NATIVE_DRIVER,
             }),
-            Animated.spring(tilt, {
+            Animated.timing(tilt, {
               toValue: 0,
-              friction: 5.2,
-              tension: 240,
+              duration: 135,
+              easing: Easing.out(Easing.cubic),
               useNativeDriver: USE_NATIVE_DRIVER,
             }),
           ]),
         ]).start();
       } else if (status === 'muted') {
-        setChipPopup((c) => ({
-          key: c.key + 1,
-          icon: { name: 'thumbs-down', size: 19 },
-          color: COLORS.muted,
-          tiltDeg: -6,
-        }));
-        Animated.parallel([
-          Animated.sequence([
-            Animated.timing(scale, {
-              toValue: 0.972,
-              duration: 70,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.spring(scale, {
-              toValue: 1,
-              friction: 6,
-              tension: 240,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-          ]),
-          Animated.sequence([
-            Animated.timing(shakeX, {
-              toValue: -6,
-              duration: 50,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.timing(shakeX, {
-              toValue: 5,
-              duration: 55,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.timing(shakeX, {
-              toValue: -3,
-              duration: 50,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-            Animated.spring(shakeX, {
-              toValue: 0,
-              friction: 6,
-              tension: 260,
-              useNativeDriver: USE_NATIVE_DRIVER,
-            }),
-          ]),
+        // Dry 140ms horizontal micro-shake
+        Animated.sequence([
+          Animated.timing(shakeX, {
+            toValue: -4.5,
+            duration: 36,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(shakeX, {
+            toValue: 4,
+            duration: 36,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(shakeX, {
+            toValue: -2,
+            duration: 34,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(shakeX, {
+            toValue: 0,
+            duration: 34,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
         ]).start();
       }
-    }, [entityId, status, scale, tilt, shakeX]);
+    }, [entityId, status, scale, tilt, shakeX, navigation]);
 
     const rotate = tilt.interpolate({
       inputRange: [-1, 1],
-      outputRange: ['-1.4deg', '1.4deg'],
+      outputRange: ['-0.85deg', '0.85deg'],
     });
 
     return (
@@ -774,53 +398,13 @@ export const BalatroVoteCard: React.FC<BalatroVoteCardProps> = React.memo(
           transform: [{ translateX: shakeX }, { scale }, { rotate }],
         }}
       >
-        <IdolChargeSurface
-          style={style}
-          borderRadius={borderRadius}
-          intensity={chargeIntensity}
-        >
-          <CardFoilSheen
-            enabled={sheenState.key > 0}
-            replayKey={sheenState.key}
-            tintColor={sheenState.color}
-          />
-          <FloatingScoreChip
-            triggerKey={chipPopup.key}
-            icon={chipPopup.icon}
-            color={chipPopup.color}
-            tiltDeg={chipPopup.tiltDeg}
-          />
-          {children}
-        </IdolChargeSurface>
+        <View style={style}>{children}</View>
       </Animated.View>
     );
   }
 );
 
 const styles = StyleSheet.create({
-  burstAnchor: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    width: 0,
-    height: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'visible',
-    zIndex: 12,
-  },
-  sparkDot: {
-    position: 'absolute',
-    width: 4.5,
-    height: 4.5,
-    borderRadius: 2.5,
-  },
-  sparkDiamond: {
-    position: 'absolute',
-    width: 5,
-    height: 5,
-    borderRadius: 1,
-  },
   floatingAnchor: {
     position: 'absolute',
     top: -4,
@@ -828,46 +412,20 @@ const styles = StyleSheet.create({
     width: 1,
     height: 1,
   },
-  sheenClip: {
+  barFoilClip: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    borderRadius: RADIUS.md,
     overflow: 'hidden',
   },
-  sheenBeamWrap: {
+  barFoilBeam: {
     position: 'absolute',
-    top: -45,
-    bottom: -45,
-    width: 78,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    justifyContent: 'center',
-  },
-  sheenBeamWide: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
     left: 0,
     right: 0,
-  },
-  sheenBeamCore: {
-    width: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
-  },
-  flameWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'visible',
-  },
-  flameCore: {
-    position: 'absolute',
-    opacity: 0.85,
-  },
-  flameEmber: {
-    position: 'absolute',
-    top: 1,
+    height: 36,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderRadius: RADIUS.xs,
   },
 });

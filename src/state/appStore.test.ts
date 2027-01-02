@@ -20,12 +20,23 @@ import { createAppStore } from './appStore';
 import type { RawSeedBundle } from './appStoreTypes';
 import {
   buildScoringContext,
+  filterDaySectionsByEffort,
   resetScoringContextCache,
   selectAttendedEvents,
   selectInterestedEvents,
   selectLearnedTagsProfile,
   selectPassedEvents,
+  selectRadarByDay,
 } from './selectors';
+import {
+  AFFINITY_PALETTE_LIST,
+  getEventAffinityMetaForTiers,
+  parseAffinityPaletteId,
+} from '../themePalettes';
+import {
+  findTightestScopeForEffort,
+  getMaxEffortTierForScope,
+} from './radarScopes';
 
 function createFixtureBundle(): RawSeedBundle {
   const venueBilbao: Venue = {
@@ -697,5 +708,167 @@ test('P0 store regressions: MERGE_PAST_ARCHIVE updates derived indices, UPSERT_A
     assert.equal(corruptRes.overrides.artistStatuses['a-bad'], undefined);
     assert.equal(corruptRes.overrides.addedArtists['a-broken'], undefined);
     assert.deepEqual(corruptRes.overrides.addedArtists['a-valid']?.tags, ['indie']);
+  }
+});
+
+test('Radar scope effort filter is strictly cumulative from LOCAL to EUROPA and selectRadarByDay caches identical queries', () => {
+  resetScoringContextCache();
+
+  // Regression guard: EUROPA (scopeIndex 3) must return `null` (unlimited), never coalesce to `0` (LOCAL)
+  assert.equal(getMaxEffortTierForScope(0), 0);
+  assert.equal(getMaxEffortTierForScope(1), 1);
+  assert.equal(getMaxEffortTierForScope(2), 2);
+  assert.equal(getMaxEffortTierForScope(3), null);
+  assert.equal(findTightestScopeForEffort(0), 0);
+  assert.equal(findTightestScopeForEffort(2), 2);
+  assert.equal(findTightestScopeForEffort(3), 3);
+  assert.equal(findTightestScopeForEffort(4), 3);
+
+  const venuesById: Record<string, Venue> = {
+    'v-bilbao': {
+      id: 'v-bilbao',
+      name: 'Kafe Antzokia',
+      city: 'Bilbao',
+      country: 'España',
+      lat: 43.2646,
+      lng: -2.9277,
+      followed: false,
+    },
+    'v-donostia': {
+      id: 'v-donostia',
+      name: 'Dabadaba',
+      city: 'Donostia',
+      country: 'España',
+      lat: 43.3215,
+      lng: -1.9765,
+      followed: false,
+    },
+    'v-madrid': {
+      id: 'v-madrid',
+      name: 'La Riviera',
+      city: 'Madrid',
+      country: 'España',
+      lat: 40.4167,
+      lng: -3.722,
+      followed: false,
+    },
+    'v-london': {
+      id: 'v-london',
+      name: 'Brixton Academy',
+      city: 'London',
+      country: 'UK',
+      lat: 51.4651,
+      lng: -0.1149,
+      followed: false,
+    },
+  };
+  const artist: Artist = {
+    id: 'a-headliner',
+    name: 'Headliner',
+    status: 'idol',
+    source: 'manual',
+    tags: ['electronic'],
+  };
+  const eventsById: Record<string, Event> = {
+    'ev-local': {
+      id: 'ev-local',
+      title: 'Local Gig',
+      kind: 'concert',
+      venueId: 'v-bilbao',
+      startsAt: '2027-06-20T21:00:00+02:00',
+      lineup: [{ artistId: artist.id }],
+      source: 'kulturklik',
+    },
+    'ev-near': {
+      id: 'ev-near',
+      title: 'Near Gig',
+      kind: 'concert',
+      venueId: 'v-donostia',
+      startsAt: '2027-06-20T21:00:00+02:00',
+      lineup: [{ artistId: artist.id }],
+      source: 'kulturklik',
+    },
+    'ev-weekend': {
+      id: 'ev-weekend',
+      title: 'Weekend Gig',
+      kind: 'concert',
+      venueId: 'v-madrid',
+      startsAt: '2027-06-20T21:00:00+02:00',
+      lineup: [{ artistId: artist.id }],
+      source: 'kulturklik',
+    },
+    'ev-europe': {
+      id: 'ev-europe',
+      title: 'Europe Gig',
+      kind: 'concert',
+      venueId: 'v-london',
+      startsAt: '2027-06-20T21:00:00+02:00',
+      lineup: [{ artistId: artist.id }],
+      source: 'skiddle',
+    },
+  };
+
+  const input = {
+    artistsById: { [artist.id]: artist },
+    venuesById,
+    eventsById,
+    homeLocation: { city: 'Bilbao', lat: 43.263, lng: -2.935 },
+    scoringWeights: DEFAULT_SCORING_WEIGHTS,
+  };
+
+  const opts = {
+    filter: 'all' as const,
+    maxDistanceKm: null,
+    fromDateKey: '2027-06-01',
+    includeDistantNoise: true,
+  };
+  const first = selectRadarByDay(input, opts);
+  const second = selectRadarByDay(input, opts);
+  assert.equal(first, second, 'Identical selectRadarByDay call should hit O(1) cache');
+
+  const countForScope = (idx: 0 | 1 | 2 | 3) =>
+    filterDaySectionsByEffort(
+      first,
+      getMaxEffortTierForScope(idx),
+      DEFAULT_SCORING_WEIGHTS
+    )[0]?.events.length ?? 0;
+
+  assert.equal(countForScope(0), 1); // LOCAL
+  assert.equal(countForScope(1), 2); // LOCAL + CERCA
+  assert.equal(countForScope(2), 3); // LOCAL + CERCA + ESCAPADA
+  assert.equal(countForScope(3), 4); // LOCAL + CERCA + ESCAPADA + EUROPA
+});
+
+test('all 5 affinity palettes define calibrated tiers and map scores cleanly', () => {
+  assert.equal(AFFINITY_PALETTE_LIST.length, 5);
+  assert.equal(parseAffinityPaletteId('pulso'), 'pulso');
+  assert.equal(parseAffinityPaletteId('espectro'), 'espectro');
+  assert.equal(parseAffinityPaletteId('sonar'), 'sonar');
+  assert.equal(parseAffinityPaletteId('minimal'), 'minimal');
+  assert.equal(parseAffinityPaletteId('brasa'), 'brasa');
+  assert.equal(parseAffinityPaletteId('unknown'), null);
+
+  for (const palette of AFFINITY_PALETTE_LIST) {
+    assert.equal(
+      getEventAffinityMetaForTiers(0, palette.affinityTiers).label,
+      'SIN SEÑAL'
+    );
+    assert.equal(
+      getEventAffinityMetaForTiers(25, palette.affinityTiers).label,
+      'EN RADAR'
+    );
+    assert.equal(
+      getEventAffinityMetaForTiers(60, palette.affinityTiers).label,
+      'PINTA BIEN'
+    );
+    assert.equal(
+      getEventAffinityMetaForTiers(120, palette.affinityTiers).label,
+      'PLANAZO'
+    );
+    const peak = getEventAffinityMetaForTiers(250, palette.affinityTiers);
+    assert.equal(peak.label, 'IMPERDIBLE');
+    assert.equal(peak.barColor, palette.thermal.peak.solid);
+    assert.ok(peak.cellBg.startsWith('#'));
+    assert.ok(peak.cellBorder.startsWith('#'));
   }
 });

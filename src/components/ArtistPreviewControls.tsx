@@ -21,8 +21,8 @@ import { normalizeArtistPreviewKey } from '../utils/musicPreview';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 /**
- * Native-driver GPU-animated progress bar (translateX inside overflow:hidden).
- * Zero React re-renders and zero Yoga layout passes during the entire 30s preview.
+ * Native-driver GPU-animated progress hairline in Stark White (#FFFFFF).
+ * Zero React re-renders and zero Yoga layout passes during the 30s preview.
  */
 export const PreviewProgressBar: React.FC<{ active: boolean }> = React.memo(
   ({ active }) => {
@@ -120,7 +120,7 @@ interface ArtistPreviewButtonProps {
 }
 
 /**
- * Compact circular Play / Pause / Spinner button for an artist.
+ * Compact sharp square monochrome Play / Pause / Spinner control (24/26/32px).
  * Subscribes ONLY to its own `artistKey` so tapping Play never re-renders sibling cards.
  */
 export const ArtistPreviewButton: React.FC<ArtistPreviewButtonProps> =
@@ -146,7 +146,7 @@ export const ArtistPreviewButton: React.FC<ArtistPreviewButtonProps> =
         : size === 'md'
         ? styles.playBtnMd
         : styles.playBtnSm;
-    const iconSize = size === 'xs' ? 11 : size === 'md' ? 15 : 13;
+    const iconSize = size === 'xs' ? 13 : size === 'md' ? 17 : 14;
 
     return (
       <Pressable
@@ -175,7 +175,7 @@ export const ArtistPreviewButton: React.FC<ArtistPreviewButtonProps> =
         accessibilityState={{ busy: isLoading, selected: isPlaying }}
       >
         {isLoading ? (
-          <ActivityIndicator size="small" color="#D8CEFF" />
+          <ActivityIndicator size="small" color={COLORS.accent} />
         ) : (
           <Ionicons
             name={
@@ -190,12 +190,12 @@ export const ArtistPreviewButton: React.FC<ArtistPreviewButtonProps> =
             size={iconSize}
             color={
               isPlaying
-                ? '#FFFFFF'
+                ? COLORS.onAccent
                 : isError
-                ? COLORS.wouldGo
+                ? COLORS.textPrimary
                 : isEmpty
-                ? COLORS.textSubtle
-                : '#D8CEFF'
+                ? COLORS.textMuted
+                : COLORS.textPrimary
             }
             style={
               !isPlaying && !isEmpty && !isError
@@ -210,25 +210,25 @@ export const ArtistPreviewButton: React.FC<ArtistPreviewButtonProps> =
 
 const styles = StyleSheet.create({
   playBtnBase: {
-    borderRadius: RADIUS.pill,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
-    borderColor: 'rgba(124, 92, 255, 0.42)',
-    backgroundColor: 'rgba(124, 92, 255, 0.14)',
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   playBtnXs: {
-    width: 24,
-    height: 24,
-  },
-  playBtnSm: {
     width: 28,
     height: 28,
   },
+  playBtnSm: {
+    width: 30,
+    height: 30,
+  },
   playBtnMd: {
-    width: 32,
-    height: 32,
+    width: 36,
+    height: 36,
   },
   playBtnPlaying: {
     backgroundColor: COLORS.accent,
@@ -239,28 +239,26 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accent,
   },
   playBtnEmpty: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
     borderColor: COLORS.border,
   },
   playBtnError: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderColor: COLORS.wouldGo,
+    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.borderStrong,
   },
   playIconOpticalShift: {
     marginLeft: 1.5,
   },
   progressTrack: {
-    height: 2.5,
-    borderRadius: 2,
+    height: 2,
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 2,
     backgroundColor: COLORS.accent,
   },
   pressed: {
-    opacity: 0.74,
+    opacity: 0.72,
   },
 });

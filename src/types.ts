@@ -203,6 +203,10 @@ export interface ScoringWeights {
   attendedRecurringFestivalBonus: number;
   attendedRecurringFestivalCap: number;
 
+  // Venue affinity (explicit favorite venues + organic history of `interested`/`attended` nights)
+  favoriteVenueBonus?: number;
+  venueHistoryBonusSteps?: [number, number, number];
+
   // Continuous distance penalty curve (legacy) + dynamic 5-tier travel effort model (0..4)
   distanceFreeRadiusKm: number;
   distanceNearRadiusKm: number;
@@ -290,6 +294,10 @@ export interface ScoreBreakdown {
   travelPassPenaltyPoints: number;
   attendedFestivalPoints?: number;
   attendedFestivalYears?: number[];
+  /** Bonus from explicit favorite venue or organic history of `interested`/`attended` events at the same venue */
+  venueAffinityPoints?: number;
+  venueAffinitySource?: 'favorite' | 'history';
+  venueAffinityCount?: number;
   distancePenaltyPoints: number;
   weekdayDistancePenaltyPoints: number;
   /** Optional format preference adjustment (e.g. club_friendly +8 or concerts_festivals -10 on clubs) */
@@ -513,6 +521,8 @@ export interface PersistedUserOverrides {
   radarPreferences?: RadarPreferences;
   /** Optional per-tag overrides from Profile ("neutral" = ignore learned boost/penalty, "muted" = force penalize) */
   tagOverrides?: Record<string, TagPreferenceOverride>;
+  /** Opt-in favorite venue IDs marked by the user (e.g. trusted clubs/rooms where lineups are often unknown DJs) */
+  favoriteVenueIds?: string[];
   /** Local snapshots of events the user marked (`interested` / `attended`) so personal history never disappears when events expire from `events.json` */
   savedEvents?: Record<string, Event>;
   /** True once the brief 3-step Radar UI tour after onboarding has been seen/dismissed */

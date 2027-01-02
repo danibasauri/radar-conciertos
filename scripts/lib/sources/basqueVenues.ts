@@ -19,9 +19,12 @@ import type { Artist, Event, EventKind, EventLineupEntry, Venue } from '../../..
 import {
   generateGroundedJson,
   getGeminiApiKey,
+  isSearchGroundingCircuitOpen,
   isSearchGroundingEnabled,
+  isVenueGroundingEnabled,
 } from '../geminiGrounding';
 import { fetchWithRetry, sleep } from '../http';
+import type { SubSourceRunSummary } from '../quality';
 import {
   ATABAL_CONCERTS_URL,
   DEFAULT_BILBAO_CLUBS_CACHE_PATH,
@@ -744,6 +747,13 @@ export interface BasqueKeyVenuesProviderOptions {
   bilbaoClubsCacheTtlHours?: number;
   noizDaysAhead?: number;
   skipGrounding?: boolean;
+  /**
+   * Opt-in Gemini Search Grounding refresh for Lumiere & Bilbao clubs caches.
+   * Defaults to `isVenueGroundingEnabled()` (`false` unless `GEMINI_ENABLE_VENUE_GROUNDING=1`),
+   * because live structured sources (WHAN, Planomato, Fever, Noiz) already cover them
+   * without consuming Gemini Search Grounding quota.
+   */
+  enableVenueGrounding?: boolean;
 }
 
 /**
@@ -1698,6 +1708,46 @@ export function parsePrimaveraToursHtml(
  * 7. Dantz Point & Dantz Festival (`dantz.eu/agenda`)
  * 8. Bar Lumière Bilbao (`data/lumiere-cache.json`)
  */
+interface FetchDiagnostic<T> {
+  data: T | null;
+  httpStatus?: number;
+  wafBlocked?: boolean;
+  error?: string;
+  durationMs: number;
+}
+
+function detectWafChallenge(
+  response: Response,
+  bodySnippet: string
+): { blocked: boolean; reason?: string } {
+  const cfMitigated = response.headers.get('cf-mitigated');
+  if (cfMitigated) {
+    return { blocked: true, reason: `HTTP ${response.status} Cloudflare (${cfMitigated})` };
+  }
+  const wafAction = response.headers.get('x-amzn-waf-action');
+  if (wafAction && /challenge|captcha/i.test(wafAction)) {
+    return { blocked: true, reason: `HTTP ${response.status} AWS WAF (${wafAction})` };
+  }
+  const server = response.headers.get('server') ?? '';
+  const ct = response.headers.get('content-type') ?? '';
+  if (response.status === 202 && !bodySnippet.trim() && /text\/html/i.test(ct)) {
+    return { blocked: true, reason: `HTTP 202 WAF challenge (${server || 'empty html'})` };
+  }
+  if (
+    (response.status === 403 || response.status === 503) &&
+    (/cloudflare/i.test(server) ||
+      /just a moment|cf-browser-verification|challenges\.cloudflare\.com|attention required/i.test(
+        bodySnippet
+      ))
+  ) {
+    return {
+      blocked: true,
+      reason: `HTTP ${response.status} Cloudflare challenge`,
+    };
+  }
+  return { blocked: false };
+}
+
 export class BasqueKeyVenuesProvider implements EventsProvider {
   readonly sourceId = 'venues_json' as const;
   private readonly timeoutMs: number;
@@ -1707,20 +1757,29 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
   private readonly bilbaoClubsCacheTtlMs: number;
   private readonly noizDaysAhead: number;
   private readonly skipGrounding: boolean;
+  private readonly enableVenueGrounding: boolean;
+  private lastSubSourceSummaries: SubSourceRunSummary[] = [];
 
   constructor(options?: BasqueKeyVenuesProviderOptions) {
     this.timeoutMs = options?.timeoutMs ?? 12_000;
     this.lumiereCachePath = options?.lumiereCachePath ?? DEFAULT_LUMIERE_CACHE_PATH;
-    this.lumiereCacheTtlMs = (options?.lumiereCacheTtlHours ?? 72) * 60 * 60 * 1000;
+    this.lumiereCacheTtlMs = (options?.lumiereCacheTtlHours ?? 336) * 60 * 60 * 1000;
     this.bilbaoClubsCachePath =
       options?.bilbaoClubsCachePath ?? DEFAULT_BILBAO_CLUBS_CACHE_PATH;
     this.bilbaoClubsCacheTtlMs =
-      (options?.bilbaoClubsCacheTtlHours ?? 72) * 60 * 60 * 1000;
+      (options?.bilbaoClubsCacheTtlHours ?? 336) * 60 * 60 * 1000;
     this.noizDaysAhead = options?.noizDaysAhead ?? 21;
     this.skipGrounding = options?.skipGrounding ?? false;
+    this.enableVenueGrounding =
+      options?.enableVenueGrounding ?? isVenueGroundingEnabled();
   }
 
-  private async fetchHtml(url: string): Promise<string | null> {
+  getLastSubSourceSummaries(): SubSourceRunSummary[] {
+    return [...this.lastSubSourceSummaries];
+  }
+
+  private async fetchHtmlWithDiag(url: string): Promise<FetchDiagnostic<string>> {
+    const startedAt = Date.now();
     try {
       const response = await fetchWithRetry(url, {
         method: 'GET',
@@ -1728,14 +1787,38 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
         timeoutMs: this.timeoutMs,
         maxRetries: 1,
       });
-      if (!response.ok) return null;
-      return await response.text();
-    } catch {
-      return null;
+      const text = await response.text().catch(() => '');
+      const durationMs = Date.now() - startedAt;
+      const waf = detectWafChallenge(response, text.slice(0, 2000));
+      if (waf.blocked) {
+        return {
+          data: null,
+          httpStatus: response.status,
+          wafBlocked: true,
+          error: waf.reason,
+          durationMs,
+        };
+      }
+      if (!response.ok) {
+        return {
+          data: null,
+          httpStatus: response.status,
+          error: `HTTP ${response.status}`,
+          durationMs,
+        };
+      }
+      return { data: text, httpStatus: response.status, durationMs };
+    } catch (err) {
+      return {
+        data: null,
+        error: err instanceof Error ? err.message : String(err),
+        durationMs: Date.now() - startedAt,
+      };
     }
   }
 
-  private async fetchJson<T>(url: string): Promise<T | null> {
+  private async fetchJsonWithDiag<T>(url: string): Promise<FetchDiagnostic<T>> {
+    const startedAt = Date.now();
     try {
       const response = await fetchWithRetry(url, {
         method: 'GET',
@@ -1746,10 +1829,46 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
         timeoutMs: this.timeoutMs,
         maxRetries: 1,
       });
-      if (!response.ok) return null;
-      return (await response.json()) as T;
-    } catch {
-      return null;
+      const rawText = await response.text().catch(() => '');
+      const durationMs = Date.now() - startedAt;
+      const waf = detectWafChallenge(response, rawText.slice(0, 2000));
+      if (waf.blocked) {
+        return {
+          data: null,
+          httpStatus: response.status,
+          wafBlocked: true,
+          error: waf.reason,
+          durationMs,
+        };
+      }
+      if (!response.ok) {
+        return {
+          data: null,
+          httpStatus: response.status,
+          error: `HTTP ${response.status}`,
+          durationMs,
+        };
+      }
+      try {
+        return {
+          data: JSON.parse(rawText) as T,
+          httpStatus: response.status,
+          durationMs,
+        };
+      } catch {
+        return {
+          data: null,
+          httpStatus: response.status,
+          error: 'Invalid JSON response',
+          durationMs,
+        };
+      }
+    } catch (err) {
+      return {
+        data: null,
+        error: err instanceof Error ? err.message : String(err),
+        durationMs: Date.now() - startedAt,
+      };
     }
   }
 
@@ -1763,8 +1882,10 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
 
     if (
       isStale &&
+      this.enableVenueGrounding &&
       !this.skipGrounding &&
       isSearchGroundingEnabled() &&
+      !isSearchGroundingCircuitOpen() &&
       getGeminiApiKey()
     ) {
       try {
@@ -1814,8 +1935,10 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
 
     if (
       isStale &&
+      this.enableVenueGrounding &&
       !this.skipGrounding &&
       isSearchGroundingEnabled() &&
+      !isSearchGroundingCircuitOpen() &&
       getGeminiApiKey()
     ) {
       try {
@@ -1859,6 +1982,7 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
     const allEvents: Event[] = [];
     const venuesById = new Map<string, Venue>();
     const artistsById = new Map<string, Artist>();
+    const subSources: SubSourceRunSummary[] = [];
 
     const mergeResult = (res: EventsProviderResult) => {
       for (const venue of res.venues) venuesById.set(venue.id, venue);
@@ -1868,141 +1992,331 @@ export class BasqueKeyVenuesProvider implements EventsProvider {
       allEvents.push(...res.events);
     };
 
+    const recordSubSource = (summary: SubSourceRunSummary) => {
+      subSources.push(summary);
+      if (summary.status === 'waf_blocked' || summary.status === 'error') {
+        console.warn(
+          `[basque-venues] Sub-source "${summary.id}" ${
+            summary.status === 'waf_blocked' ? 'WAF-blocked' : 'failed'
+          }: ${summary.detail ?? 'unknown'} (${summary.durationMs}ms)`
+        );
+      }
+    };
+
+    const recordSingleFetchSubSource = <T>(
+      id: string,
+      label: string,
+      diag: FetchDiagnostic<T>,
+      parse: (data: T) => EventsProviderResult
+    ): void => {
+      if (diag.data !== null) {
+        const parsed = parse(diag.data);
+        mergeResult(parsed);
+        recordSubSource({
+          id,
+          label,
+          status: parsed.events.length > 0 ? 'ok' : 'empty',
+          events: parsed.events.length,
+          durationMs: diag.durationMs,
+          httpStatus: diag.httpStatus,
+          detail: parsed.events.length === 0 ? 'HTTP 200 but 0 upcoming events parsed' : undefined,
+        });
+      } else {
+        recordSubSource({
+          id,
+          label,
+          status: diag.wafBlocked ? 'waf_blocked' : 'error',
+          events: 0,
+          durationMs: diag.durationMs,
+          httpStatus: diag.httpStatus,
+          detail: diag.error,
+        });
+      }
+    };
+
     // 1. Stereorocks + Kafe Antzokia full agenda (RSS feed + page 1 thumbnails)
-    const srHtml = await this.fetchHtml(STEREOROCKS_URL);
+    const srDiag = await this.fetchHtmlWithDiag(STEREOROCKS_URL);
     await sleep(250);
-    const kaHtml = await this.fetchHtml(KAFE_ANTZOKIA_AGENDA_URL);
-    if (srHtml || kaHtml) {
-      mergeResult(parseStereorocksHtml(srHtml ?? '', kaHtml ?? undefined, now));
+    const kaDiag = await this.fetchHtmlWithDiag(KAFE_ANTZOKIA_AGENDA_URL);
+    if (srDiag.data !== null || kaDiag.data !== null) {
+      const srParsed = parseStereorocksHtml(
+        srDiag.data ?? '',
+        kaDiag.data ?? undefined,
+        now
+      );
+      mergeResult(srParsed);
+      recordSubSource({
+        id: 'stereorocks',
+        label: 'Stereorocks',
+        status: srParsed.events.length > 0 ? 'ok' : 'empty',
+        events: srParsed.events.length,
+        durationMs: srDiag.durationMs,
+        httpStatus: srDiag.httpStatus,
+        detail: srDiag.data === null ? `stereorocks.eus failed (${srDiag.error}); used KA agenda` : undefined,
+      });
+    } else {
+      recordSubSource({
+        id: 'stereorocks',
+        label: 'Stereorocks',
+        status: srDiag.wafBlocked ? 'waf_blocked' : 'error',
+        events: 0,
+        durationMs: srDiag.durationMs,
+        httpStatus: srDiag.httpStatus,
+        detail: srDiag.error,
+      });
     }
     await sleep(250);
-    const kaFeedXml = await this.fetchHtml(KAFE_ANTZOKIA_FEED_URL);
-    if (kaFeedXml) {
-      mergeResult(parseKafeAntzokiaFeedXml(kaFeedXml, kaHtml ?? undefined, now));
-    }
+    const kaFeedDiag = await this.fetchHtmlWithDiag(KAFE_ANTZOKIA_FEED_URL);
+    recordSingleFetchSubSource('kafe_antzokia', 'Kafe Antzokia RSS', kaFeedDiag, (xml) =>
+      parseKafeAntzokiaFeedXml(xml, kaDiag.data ?? undefined, now)
+    );
 
     // 2. Santana 27 full concert agenda (Bilbao)
     await sleep(250);
-    const santanaHtml = await this.fetchHtml(SANTANA27_CONCIERTOS_URL);
-    if (santanaHtml) {
-      mergeResult(parseSantana27Html(santanaHtml, now));
-    }
+    const santanaDiag = await this.fetchHtmlWithDiag(SANTANA27_CONCIERTOS_URL);
+    recordSingleFetchSubSource('santana27', 'Santana 27', santanaDiag, (html) =>
+      parseSantana27Html(html, now)
+    );
 
     // 3. Dabadaba Donostia (paginated schema.org JSON-LD agenda, up to 5 pages)
-    for (let page = 1; page <= 5; page += 1) {
-      await sleep(200);
-      const url =
-        page === 1
-          ? DABADABA_EVENTS_URL
-          : `${DABADABA_EVENTS_URL}/page/${page}`;
-      const dabadabaHtml = await this.fetchHtml(url);
-      if (!dabadabaHtml) break;
-      const parsedPage = parseDabadabaEventsHtml(dabadabaHtml, now);
-      if (parsedPage.events.length === 0) break;
-      mergeResult(parsedPage);
+    {
+      const t0 = Date.now();
+      let dabadabaEvents = 0;
+      let firstFail: FetchDiagnostic<string> | null = null;
+      for (let page = 1; page <= 5; page += 1) {
+        await sleep(200);
+        const url =
+          page === 1
+            ? DABADABA_EVENTS_URL
+            : `${DABADABA_EVENTS_URL}/page/${page}`;
+        const diag = await this.fetchHtmlWithDiag(url);
+        if (diag.data === null) {
+          if (page === 1) firstFail = diag;
+          break;
+        }
+        const parsedPage = parseDabadabaEventsHtml(diag.data, now);
+        if (parsedPage.events.length === 0) break;
+        mergeResult(parsedPage);
+        dabadabaEvents += parsedPage.events.length;
+      }
+      recordSubSource({
+        id: 'dabadaba',
+        label: 'Dabadaba Donostia',
+        status:
+          dabadabaEvents > 0
+            ? 'ok'
+            : firstFail
+            ? firstFail.wafBlocked
+              ? 'waf_blocked'
+              : 'error'
+            : 'empty',
+        events: dabadabaEvents,
+        durationMs: Date.now() - t0,
+        httpStatus: firstFail?.httpStatus,
+        detail: firstFail?.error,
+      });
     }
 
     // 4. Last Tour agenda (Euskadi + Madrid/BCN/Lisbon/Porto/London tours)
     await sleep(250);
-    const lastTourHtml = await this.fetchHtml(LAST_TOUR_AGENDA_URL);
-    if (lastTourHtml) {
-      mergeResult(parseLastTourAgendaHtml(lastTourHtml, now));
-    }
+    const lastTourDiag = await this.fetchHtmlWithDiag(LAST_TOUR_AGENDA_URL);
+    recordSingleFetchSubSource('last_tour', 'Last Tour', lastTourDiag, (html) =>
+      parseLastTourAgendaHtml(html, now)
+    );
 
     // 5. Primavera Tours (Spain / Bilbao / Madrid / Barcelona tours)
     await sleep(250);
-    const primaveraToursHtml = await this.fetchHtml(PRIMAVERA_TOURS_URL);
-    if (primaveraToursHtml) {
-      mergeResult(parsePrimaveraToursHtml(primaveraToursHtml, now));
-    }
+    const primaveraDiag = await this.fetchHtmlWithDiag(PRIMAVERA_TOURS_URL);
+    recordSingleFetchSubSource('primavera_tours', 'Primavera Tours', primaveraDiag, (html) =>
+      parsePrimaveraToursHtml(html, now)
+    );
 
     // 6. Dantz Agenda (Dantz Point + Dantz Festival)
     await sleep(250);
-    const dantzHtml = await this.fetchHtml(DANTZ_AGENDA_URL);
-    if (dantzHtml) {
-      mergeResult(parseDantzAgendaHtml(dantzHtml, now));
-    }
+    const dantzDiag = await this.fetchHtmlWithDiag(DANTZ_AGENDA_URL);
+    recordSingleFetchSubSource('dantz', 'Dantz Agenda', dantzDiag, (html) =>
+      parseDantzAgendaHtml(html, now)
+    );
 
-    // 7. Bar Lumière Bilbao (cached Gemini grounding + live WHAN public JSON:API for DJs & concerts)
-    mergeResult(await this.loadLumiereEvents(now));
-    await sleep(200);
-    const whanLumiereJson = await this.fetchJson<RawWhanClubPayload>(WHAN_LUMIERE_API_URL);
-    if (whanLumiereJson) {
-      mergeResult(
-        parseWhanClubEventsJson(
-          whanLumiereJson,
-          { venueName: 'Lumiere', municipality: 'Bilbao', clubSlug: 'lumiere' },
-          now
-        )
-      );
+    // 7. Bar Lumière Bilbao (curated cache + live WHAN public JSON:API for DJs & concerts)
+    {
+      const t0 = Date.now();
+      const lumiereCached = await this.loadLumiereEvents(now);
+      mergeResult(lumiereCached);
+      recordSubSource({
+        id: 'lumiere_cache',
+        label: 'Lumiere Cache',
+        status: lumiereCached.events.length > 0 ? 'ok' : 'empty',
+        events: lumiereCached.events.length,
+        durationMs: Date.now() - t0,
+      });
     }
+    await sleep(200);
+    const whanDiag = await this.fetchJsonWithDiag<RawWhanClubPayload>(WHAN_LUMIERE_API_URL);
+    recordSingleFetchSubSource('whan_lumiere', 'WHAN Lumiere', whanDiag, (payload) =>
+      parseWhanClubEventsJson(
+        payload,
+        { venueName: 'Lumiere', municipality: 'Bilbao', clubSlug: 'lumiere' },
+        now
+      )
+    );
 
     // 8. Planomato Bilbao club & underground venue pages (Lumière, Sala Sonora, Fever, Kremlin)
-    for (const target of PLANOMATO_BILBAO_VENUE_SLUGS) {
-      await sleep(200);
-      const pmHtml = await this.fetchHtml(
-        `https://www.planomato.com/es/bilbao/v/${target.slug}`
-      );
-      if (pmHtml) {
-        mergeResult(
-          parsePlanomatoVenueHtml(
-            pmHtml,
+    {
+      const t0 = Date.now();
+      let pmEvents = 0;
+      let pmFailures = 0;
+      let lastErr: string | undefined;
+      let wafBlocked = false;
+      for (const target of PLANOMATO_BILBAO_VENUE_SLUGS) {
+        await sleep(200);
+        const diag = await this.fetchHtmlWithDiag(
+          `https://www.planomato.com/es/bilbao/v/${target.slug}`
+        );
+        if (diag.data !== null) {
+          const parsed = parsePlanomatoVenueHtml(
+            diag.data,
             {
               venueName: target.venueName,
               municipality: target.municipality,
               defaultClub: target.defaultClub,
             },
             now
-          )
-        );
+          );
+          mergeResult(parsed);
+          pmEvents += parsed.events.length;
+        } else {
+          pmFailures += 1;
+          lastErr = diag.error;
+          if (diag.wafBlocked) wafBlocked = true;
+        }
       }
+      recordSubSource({
+        id: 'planomato',
+        label: 'Planomato Bilbao',
+        status:
+          pmEvents > 0
+            ? 'ok'
+            : pmFailures === PLANOMATO_BILBAO_VENUE_SLUGS.length
+            ? wafBlocked
+              ? 'waf_blocked'
+              : 'error'
+            : 'empty',
+        events: pmEvents,
+        durationMs: Date.now() - t0,
+        detail: pmFailures > 0 ? `${pmFailures}/${PLANOMATO_BILBAO_VENUE_SLUGS.length} slugs failed (${lastErr ?? 'error'})` : undefined,
+      });
     }
 
     // 9. Fever Bilbao / Santana 27 Club (Sala Blue, Gold, Pink)
     await sleep(200);
-    const feverHtml = await this.fetchHtml(FEVER_BILBAO_URL);
-    if (feverHtml) {
-      mergeResult(parseFeverBilbaoHtml(feverHtml, now));
-    }
+    const feverDiag = await this.fetchHtmlWithDiag(FEVER_BILBAO_URL);
+    recordSingleFetchSubSource('fever_bilbao', 'Fever Bilbao', feverDiag, (html) =>
+      parseFeverBilbaoHtml(html, now)
+    );
 
     // 10. Jimmy Jazz Gasteiz + JJ Klub DJ sessions (WordPress REST API)
     await sleep(200);
-    const jimmyPosts = await this.fetchJson<RawJimmyJazzWpPost[]>(JIMMY_JAZZ_WP_API_URL);
-    if (Array.isArray(jimmyPosts)) {
-      mergeResult(parseJimmyJazzWpPosts(jimmyPosts, now));
-    }
+    const jimmyDiag = await this.fetchJsonWithDiag<RawJimmyJazzWpPost[]>(JIMMY_JAZZ_WP_API_URL);
+    recordSingleFetchSubSource('jimmy_jazz', 'Jimmy Jazz WP', jimmyDiag, (posts) =>
+      Array.isArray(posts)
+        ? parseJimmyJazzWpPosts(posts, now)
+        : { events: [], venues: [], artists: [] }
+    );
 
     // 11. Zentral Pamplona + Zentral Club (Drupal Views paginated agenda)
-    for (let page = 0; page <= 3; page += 1) {
-      await sleep(200);
-      const url = page === 0 ? ZENTRAL_AGENDA_URL : `${ZENTRAL_AGENDA_URL}?page=${page}`;
-      const zentralHtml = await this.fetchHtml(url);
-      if (!zentralHtml) break;
-      const parsedPage = parseZentralAgendaHtml(zentralHtml, now);
-      if (parsedPage.events.length === 0) break;
-      mergeResult(parsedPage);
+    {
+      const t0 = Date.now();
+      let zentralEvents = 0;
+      let firstFail: FetchDiagnostic<string> | null = null;
+      for (let page = 0; page <= 3; page += 1) {
+        await sleep(200);
+        const url = page === 0 ? ZENTRAL_AGENDA_URL : `${ZENTRAL_AGENDA_URL}?page=${page}`;
+        const diag = await this.fetchHtmlWithDiag(url);
+        if (diag.data === null) {
+          if (page === 0) firstFail = diag;
+          break;
+        }
+        const parsedPage = parseZentralAgendaHtml(diag.data, now);
+        if (parsedPage.events.length === 0) break;
+        mergeResult(parsedPage);
+        zentralEvents += parsedPage.events.length;
+      }
+      recordSubSource({
+        id: 'zentral',
+        label: 'Zentral Pamplona',
+        status:
+          zentralEvents > 0
+            ? 'ok'
+            : firstFail
+            ? firstFail.wafBlocked
+              ? 'waf_blocked'
+              : 'error'
+            : 'empty',
+        events: zentralEvents,
+        durationMs: Date.now() - t0,
+        httpStatus: firstFail?.httpStatus,
+        detail: firstFail?.error,
+      });
     }
 
     // 12. Atabal Biarritz (Iparralde concerts & electronic nights)
     await sleep(200);
-    const atabalHtml = await this.fetchHtml(ATABAL_CONCERTS_URL);
-    if (atabalHtml) {
-      mergeResult(parseAtabalAgendaHtml(atabalHtml, now));
-    }
+    const atabalDiag = await this.fetchHtmlWithDiag(ATABAL_CONCERTS_URL);
+    recordSingleFetchSubSource('atabal', 'Atabal Biarritz', atabalDiag, (html) =>
+      parseAtabalAgendaHtml(html, now)
+    );
 
     // 13. Noiz Agenda Musika (underground Bizkaia/Euskadi — Pájaro Peligro, Kremlin, collectives)
-    for (let dayOffset = 0; dayOffset < this.noizDaysAhead; dayOffset += 1) {
-      const dt = new Date(now.getTime() + dayOffset * 24 * 60 * 60 * 1000);
-      const dateKey = dt.toISOString().slice(0, 10);
-      await sleep(120);
-      const noizHtml = await this.fetchHtml(`${NOIZ_MUSIKA_BASE_URL}&d=${dateKey}`);
-      if (noizHtml) {
-        mergeResult(parseNoizAgendaHtml(noizHtml, now));
+    {
+      const t0 = Date.now();
+      let noizEvents = 0;
+      let noizFailures = 0;
+      let lastErr: string | undefined;
+      for (let dayOffset = 0; dayOffset < this.noizDaysAhead; dayOffset += 1) {
+        const dt = new Date(now.getTime() + dayOffset * 24 * 60 * 60 * 1000);
+        const dateKey = dt.toISOString().slice(0, 10);
+        await sleep(120);
+        const diag = await this.fetchHtmlWithDiag(`${NOIZ_MUSIKA_BASE_URL}&d=${dateKey}`);
+        if (diag.data !== null) {
+          const parsed = parseNoizAgendaHtml(diag.data, now);
+          mergeResult(parsed);
+          noizEvents += parsed.events.length;
+        } else {
+          noizFailures += 1;
+          lastErr = diag.error;
+        }
       }
+      recordSubSource({
+        id: 'noiz',
+        label: 'Noiz Agenda',
+        status:
+          noizEvents > 0
+            ? 'ok'
+            : noizFailures === this.noizDaysAhead
+            ? 'error'
+            : 'empty',
+        events: noizEvents,
+        durationMs: Date.now() - t0,
+        detail: noizFailures > 0 ? `${noizFailures}/${this.noizDaysAhead} days failed (${lastErr ?? 'error'})` : undefined,
+      });
     }
 
     // 14. Bilbao electronic & underground clubs cache (Sala Sonora, Pájaro Peligro, Kremlin)
-    mergeResult(await this.loadBilbaoClubsEvents(now));
+    {
+      const t0 = Date.now();
+      const clubsCached = await this.loadBilbaoClubsEvents(now);
+      mergeResult(clubsCached);
+      recordSubSource({
+        id: 'bilbao_clubs_cache',
+        label: 'Bilbao Clubs Cache',
+        status: clubsCached.events.length > 0 ? 'ok' : 'empty',
+        events: clubsCached.events.length,
+        durationMs: Date.now() - t0,
+      });
+    }
+
+    this.lastSubSourceSummaries = subSources;
 
     const filteredEvents = filterEventsByQuery(allEvents, venuesById, query);
     return {

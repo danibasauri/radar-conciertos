@@ -10,11 +10,24 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTunerModalVisible } from '../state/AppStateContext';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { useAffinityPalette } from '../state/paletteState';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  LAYOUT,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+  type ThermalLevel,
+  type ThermalTierSpec,
+} from '../theme';
+import type { ArtistStatus } from '../types';
 import {
   dismissMilestoneBanner,
   useMilestoneBanner,
+  type MilestoneBannerEvent,
 } from '../utils/feedback';
+import { SignalBarsIcon } from './SignalBarsIcon';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -23,14 +36,67 @@ interface MilestoneToastProps {
   insideModal?: boolean;
 }
 
+function resolveToneSpec(
+  tone: MilestoneBannerEvent['tone'],
+  isLarge: boolean,
+  thermal: Record<ThermalLevel, ThermalTierSpec>
+): {
+  accentColor: string;
+  borderColor: string;
+  signalStatus?: ArtistStatus;
+  iconName?: keyof typeof Ionicons.glyphMap;
+} {
+  switch (tone) {
+    case 'idol':
+      return {
+        accentColor: thermal.peak.solid,
+        borderColor: COLORS.borderStrong,
+        signalStatus: 'idol',
+      };
+    case 'love':
+      return {
+        accentColor: thermal.hot.solid,
+        borderColor: COLORS.borderStrong,
+        signalStatus: 'love',
+      };
+    case 'like':
+      return {
+        accentColor: thermal.warm.solid,
+        borderColor: COLORS.borderStrong,
+        signalStatus: 'like',
+      };
+    case 'muted':
+      return {
+        accentColor: COLORS.discardFeedback,
+        borderColor: COLORS.borderStrong,
+        signalStatus: 'muted',
+      };
+    case 'going':
+      return {
+        accentColor: COLORS.accent,
+        borderColor: COLORS.borderStrong,
+        iconName: 'checkmark-sharp',
+      };
+    case 'accent':
+    default:
+      return {
+        accentColor: COLORS.accent,
+        borderColor: COLORS.borderStrong,
+        iconName: isLarge ? 'radio-outline' : 'musical-notes-outline',
+      };
+  }
+}
+
 /**
- * Floating top toast for streaks (compact) and Radar trait / level unlocks (large rich card).
+ * Industrial floating top toast for progressive actions (compact) and Radar
+ * trait / level unlocks (large card: #15151B, 1px hairline border, Barlow Condensed).
  * Renders null when idle (0 views, 0 GPU overhead).
  */
 export const MilestoneToast: React.FC<MilestoneToastProps> = ({
   insideModal = false,
 }) => {
   const tunerModalVisible = useTunerModalVisible();
+  const { thermal } = useAffinityPalette();
   const banner = useMilestoneBanner();
   const insets = useSafeAreaInsets();
   const anim = useRef(new Animated.Value(0)).current;
@@ -51,14 +117,14 @@ export const MilestoneToast: React.FC<MilestoneToastProps> = ({
     const sequence = Animated.sequence([
       Animated.spring(anim, {
         toValue: 1,
-        friction: 7,
-        tension: 120,
+        friction: 8,
+        tension: 140,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.delay(holdMs),
       Animated.timing(anim, {
         toValue: 0,
-        duration: 280,
+        duration: 240,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]);
@@ -72,39 +138,22 @@ export const MilestoneToast: React.FC<MilestoneToastProps> = ({
   if (!banner || suppressedByModal) return null;
 
   const isLarge = banner.size === 'large';
-  const accentColor =
-    banner.tone === 'idol'
-      ? COLORS.idol
-      : banner.tone === 'love'
-      ? COLORS.love
-      : banner.tone === 'going'
-      ? COLORS.going
-      : COLORS.accent;
-  const softAccentBg =
-    banner.tone === 'idol'
-      ? COLORS.idolSoft
-      : banner.tone === 'love'
-      ? COLORS.loveSoft
-      : banner.tone === 'going'
-      ? COLORS.goingSoft
-      : COLORS.accentSoft;
-  const iconName: keyof typeof Ionicons.glyphMap =
-    banner.tone === 'idol'
-      ? 'star'
-      : banner.tone === 'love'
-      ? 'sparkles'
-      : banner.tone === 'going'
-      ? 'checkmark-circle'
-      : 'flame';
+  const { accentColor, borderColor, signalStatus, iconName } = resolveToneSpec(
+    banner.tone,
+    isLarge,
+    thermal
+  );
 
   const translateY = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [-26, 0],
+    outputRange: [-22, 0],
   });
   const scale = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.95, 1],
+    outputRange: [0.97, 1],
   });
+
+  const iconSize = isLarge ? 19 : 15;
 
   return (
     <View
@@ -115,27 +164,35 @@ export const MilestoneToast: React.FC<MilestoneToastProps> = ({
         style={[
           isLarge ? styles.cardLarge : styles.pillCompact,
           {
-            borderColor: accentColor,
+            borderColor,
             opacity: anim,
             transform: [{ translateY }, { scale }],
           },
         ]}
       >
+        <View
+          style={[styles.leftAccentBar, { backgroundColor: accentColor }]}
+        />
         <Pressable
           onPress={dismissMilestoneBanner}
           style={isLarge ? styles.cardLargeInner : styles.pillCompactInner}
+          accessibilityRole="button"
+          accessibilityLabel={banner.title}
         >
           <View
             style={[
-              isLarge ? styles.iconCircleLarge : styles.iconCircleCompact,
-              { backgroundColor: softAccentBg },
+              isLarge ? styles.iconBoxLarge : styles.iconBoxCompact,
             ]}
           >
-            <Ionicons
-              name={iconName}
-              size={isLarge ? 22 : 16}
-              color={accentColor}
-            />
+            {signalStatus ? (
+              <SignalBarsIcon status={signalStatus} size="sm" />
+            ) : (
+              <Ionicons
+                name={iconName ?? 'radio-outline'}
+                size={iconSize}
+                color={accentColor}
+              />
+            )}
           </View>
 
           <View style={isLarge ? styles.textColLarge : styles.textColCompact}>
@@ -177,56 +234,65 @@ const styles = StyleSheet.create({
     zIndex: 999,
   },
   pillCompact: {
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceFloating,
-    borderWidth: 1.5,
-    maxWidth: '95%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 16,
+    flexDirection: 'row',
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    maxWidth: '96%',
+    overflow: 'hidden',
+    elevation: 10,
   },
   pillCompactInner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 10,
+    flexShrink: 1,
   },
   cardLarge: {
+    flexDirection: 'row',
     width: '100%',
     maxWidth: 440,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceFloating,
-    borderWidth: 1.5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.55,
-    shadowRadius: 20,
-    elevation: 18,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    overflow: 'hidden',
+    elevation: 12,
   },
   cardLargeInner: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
-  iconCircleCompact: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+  leftAccentBar: {
+    width: LAYOUT.thermalBarWidth,
+  },
+  iconBoxCompact: {
+    width: 28,
+    height: 28,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  iconCircleLarge: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  iconBoxLarge: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginTop: 1,
+    flexShrink: 0,
   },
   textColLarge: {
     flex: 1,
@@ -234,34 +300,39 @@ const styles = StyleSheet.create({
   },
   textColCompact: {
     flexShrink: 1,
-    gap: 2,
+    gap: 1,
   },
   badgeText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 11.5,
+    lineHeight: 14,
+    letterSpacing: 1.0,
+    textTransform: 'uppercase',
+    ...TABULAR_NUMS,
   },
   titleCompact: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 16,
+    lineHeight: 19,
+    letterSpacing: 0.35,
+    color: COLORS.textPrimary,
   },
   titleLarge: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.text,
-    lineHeight: 20,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 19,
+    lineHeight: 22,
+    letterSpacing: 0.35,
+    color: COLORS.textPrimary,
   },
   subtitleCompact: {
-    fontSize: 11.5,
-    color: COLORS.textMuted,
-    fontWeight: '500',
+    fontSize: 12,
+    lineHeight: 16.5,
+    color: COLORS.textSecondary,
   },
   subtitleLarge: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    lineHeight: 18,
-    fontWeight: '500',
+    fontSize: 12.5,
+    lineHeight: 17.5,
+    color: COLORS.textSecondary,
     marginTop: 2,
   },
 });

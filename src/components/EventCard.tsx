@@ -1,21 +1,26 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { NavigationContext } from '@react-navigation/native';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Easing,
   Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import {
-  heatIntensityToColor,
-  isFlameHeatIntensity,
-  isUnannouncedLineupEvent,
-  normalizeHeatIntensity,
-} from '../scoring';
+import { isUnannouncedLineupEvent } from '../scoring';
 import { useArtistById, useEventById } from '../state/AppStateContext';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { useAffinityPalette } from '../state/paletteState';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  LAYOUT,
+  RADIUS,
+  TABULAR_NUMS,
+  TYPOGRAPHY,
+} from '../theme';
 import type {
   Artist,
   EventIntent,
@@ -23,7 +28,6 @@ import type {
   ScoredEvent,
 } from '../types';
 import { openExternalUrl } from '../utils/deepLinks';
-import { shareEvent } from '../utils/shareEvent';
 import {
   formatEventDate,
   formatEventTime,
@@ -34,29 +38,29 @@ import {
 import { useTodayDateKey } from '../utils/useTodayDateKey';
 import { ArtistPreviewButton } from './ArtistPreviewControls';
 import {
-  ArtistQuickActions,
+  RatingControls,
   type ToggleableArtistStatus,
-} from './ArtistQuickActions';
+} from './RatingControls';
 import {
   BalatroVoteCard,
-  CardFoilSheen,
-  FlickerFlame,
   FloatingScoreChip,
-  MicroSparkBurst,
-  PopScale,
+  ThermalBarFoil,
   type FloatingChipIconSpec,
 } from './GamificationEffects';
-import { IdolChargeSurface } from './IdolChargeContext';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-
+const ROW_ACTION_HIT_SLOP = { top: 4, bottom: 4, left: 4, right: 4 } as const;
 const MAX_INLINE_LINEUP_ARTISTS = 3;
 
-interface EventCardProps {
+export interface EventCardProps {
   scored: ScoredEvent | RadarDayEventItem;
   homeCity?: string;
-  /** When rendered inside ArtistDetailScreen, omits duplicate controls for this artist while keeping them for co-billed acts. */
+  /** When rendered inside ArtistDetailScreen, omits duplicate controls for this artist while keeping co-billed acts. */
   focusedArtistId?: string;
+  /** Hides artist rating controls on the card (used in ArtistDetailScreen). */
+  hideRating?: boolean;
+  /** Hides venue name in the meta row (used in VenueDetailScreen). */
+  hideVenue?: boolean;
   onPressEvent?: (eventId: string, forDay?: string) => void;
   onPressArtist: (artistId: string) => void;
   onToggleArtistStatus: (
@@ -72,46 +76,43 @@ function isRadarDayItem(
   return 'dateKey' in scored && 'dayIndex' in scored && 'totalDays' in scored;
 }
 
-function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return COLORS.surface;
-  const r = Number.parseInt(clean.slice(0, 2), 16);
-  const g = Number.parseInt(clean.slice(2, 4), 16);
-  const b = Number.parseInt(clean.slice(4, 6), 16);
-  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
-    return COLORS.surface;
-  }
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function getStatusDotColor(artist: Artist): string | null {
-  if (artist.status === 'idol') return COLORS.idol;
-  if (artist.status === 'love') return COLORS.love;
-  if (artist.status === 'like') return COLORS.like;
-  if (artist.source === 'suggested') return COLORS.accent;
-  return null;
-}
-
 interface EventCardLineupRowProps {
   artist: Artist;
+  hideRating?: boolean;
   onOpenEventDetail: () => void;
   onToggleArtistStatus: (
     artistId: string,
     targetStatus: ToggleableArtistStatus
   ) => void;
+  onIdolActivated: () => void;
 }
 
 const EventCardLineupRow = React.memo<EventCardLineupRowProps>(
-  ({ artist, onOpenEventDetail, onToggleArtistStatus }) => {
+  ({
+    artist,
+    hideRating = false,
+    onOpenEventDetail,
+    onToggleArtistStatus,
+    onIdolActivated,
+  }) => {
     const liveArtist = useArtistById(artist.id) ?? artist;
-    const dotColor = getStatusDotColor(liveArtist);
+    const prevStatusRef = useRef(liveArtist.status);
+
+    useEffect(() => {
+      if (liveArtist.status === 'idol' && prevStatusRef.current !== 'idol') {
+        onIdolActivated();
+      }
+      prevStatusRef.current = liveArtist.status;
+    }, [liveArtist.status, onIdolActivated]);
+
     return (
       <BalatroVoteCard
         entityId={liveArtist.id}
         status={liveArtist.status}
-        style={styles.lineupRow}
-        borderRadius={RADIUS.sm}
-        chargeIntensity="row"
+        style={[
+          styles.lineupRow,
+          liveArtist.status === 'muted' && styles.lineupRowMuted,
+        ]}
       >
         <ArtistPreviewButton artistName={liveArtist.name} size="xs" />
 
@@ -122,19 +123,19 @@ const EventCardLineupRow = React.memo<EventCardLineupRowProps>(
             pressed && styles.pressed,
           ]}
         >
-          {dotColor && (
-            <View style={[styles.miniDot, { backgroundColor: dotColor }]} />
-          )}
           <Text style={styles.lineupArtistName} numberOfLines={1}>
             {liveArtist.name}
           </Text>
         </Pressable>
 
-        <ArtistQuickActions
-          status={liveArtist.status}
-          onToggle={(target) => onToggleArtistStatus(liveArtist.id, target)}
-          variant="icons"
-        />
+        {!hideRating && (
+          <RatingControls
+            status={liveArtist.status}
+            onToggle={(target) => onToggleArtistStatus(liveArtist.id, target)}
+            artistName={liveArtist.name}
+            variant="icons"
+          />
+        )}
       </BalatroVoteCard>
     );
   }
@@ -144,6 +145,8 @@ const EventCardInner: React.FC<EventCardProps> = ({
   scored,
   homeCity = 'Bilbao',
   focusedArtistId,
+  hideRating = false,
+  hideVenue = false,
   onPressEvent,
   onPressArtist,
   onToggleArtistStatus,
@@ -180,35 +183,33 @@ const EventCardInner: React.FC<EventCardProps> = ({
       focusedArtistId &&
       primaryArtist.id === focusedArtistId
   );
-  const isDemoted = (breakdown?.negativeTagPoints ?? 0) < 0 && score <= 0;
 
-  const heatIntensity = normalizeHeatIntensity(score);
-  const hasPositiveScore = score > 0;
-  const heatColor = hasPositiveScore
-    ? heatIntensityToColor(heatIntensity, true)
-    : COLORS.border;
-  const isHighAffinity = !isDemoted && isFlameHeatIntensity(heatIntensity);
-  const isWarmTier = !isDemoted && heatIntensity >= 0.5;
-  const hasIdol =
-    !isDemoted &&
-    (primaryArtist.status === 'idol' || (scored.idolArtists?.length ?? 0) > 0);
+  const isSoloMuted =
+    !isMultiArtist && !isUnannounced && primaryArtist.status === 'muted';
 
-  // Balatro-style tactile card kick (scale + micro-tilt + dislike shake), floating icon chip, and single-shot foil sheen (0% idle GPU)
-  const cardScale = useRef(new Animated.Value(isHighAffinity ? 0.985 : 1)).current;
-  const cardTilt = useRef(new Animated.Value(isHighAffinity ? -0.45 : 0)).current;
+  const { thermal, getEventAffinityMeta } = useAffinityPalette();
+  const affinity = getEventAffinityMeta(score);
+  const barColor = isSoloMuted
+    ? thermal.discard.solid
+    : !isMultiArtist && primaryArtist.status === 'idol'
+    ? thermal.peak.solid
+    : affinity.barColor;
+  const isPeak = !isSoloMuted && affinity.level === 'peak';
+
+  // Tactile Balatro physics (scale + micro-tilt + 150ms dry discard shake) + 4px thermal bar foil
+  const cardScale = useRef(new Animated.Value(1)).current;
+  const cardTilt = useRef(new Animated.Value(0)).current;
   const cardShakeX = useRef(new Animated.Value(0)).current;
-  const [cuadraBurstKey, setCuadraBurstKey] = useState(0);
-  const [sheenState, setSheenState] = useState<{ key: number; color: string }>({
-    key: 0,
-    color: heatColor,
-  });
+  const navigation = useContext(NavigationContext);
+  const [barFoilKey, setBarFoilKey] = useState(0);
   const [chipPopup, setChipPopup] = useState<{
     key: number;
+    label?: string;
     icon?: FloatingChipIconSpec;
     color: string;
     tiltDeg: number;
-  }>({ key: 0, color: COLORS.going, tiltDeg: -5 });
-  const [flameIgniteKey, setFlameIgniteKey] = useState(0);
+  }>({ key: 0, color: COLORS.accent, tiltDeg: -4 });
+
   const prevIntentRef = useRef<{
     eventId: string;
     intent: EventIntent | undefined;
@@ -223,31 +224,11 @@ const EventCardInner: React.FC<EventCardProps> = ({
     artistId: primaryArtist.id,
     status: primaryArtist.status,
   });
-  const hasPlayedHotDealRef = useRef(false);
 
-  // One-shot crisp Balatro deal-in settle on high-affinity cards (0% idle GPU once settled)
-  useEffect(() => {
-    if (!isHighAffinity || hasPlayedHotDealRef.current) return;
-    hasPlayedHotDealRef.current = true;
-    const anim = Animated.parallel([
-      Animated.spring(cardScale, {
-        toValue: 1,
-        friction: 6,
-        tension: 240,
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.spring(cardTilt, {
-        toValue: 0,
-        friction: 6,
-        tension: 240,
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-    ]);
-    anim.start();
-    return () => {
-      anim.stop();
-    };
-  }, [isHighAffinity, cardScale, cardTilt]);
+  const handleLineupIdolActivated = useMemo(
+    () => () => setBarFoilKey((k) => k + 1),
+    []
+  );
 
   useEffect(() => {
     const prevIntent = prevIntentRef.current;
@@ -269,16 +250,20 @@ const EventCardInner: React.FC<EventCardProps> = ({
       cardShakeX.setValue(0);
       return;
     }
+    if (navigation && !navigation.isFocused()) {
+      return;
+    }
 
-    const activatedCuadra =
+    const activatedVoy =
       sameEvent &&
       event.intent === 'interested' &&
       prevIntent.intent !== 'interested';
-    const activatedAttended =
+    const activatedFui =
       sameEvent &&
       event.intent === 'attended' &&
       prevIntent.intent !== 'attended';
-    const trackPrimaryArtist = !isMultiArtist && !isFocusedSolo && !isUnannounced;
+    const trackPrimaryArtist =
+      !isMultiArtist && !isFocusedSolo && !isUnannounced && !hideRating;
     const activatedIdol =
       trackPrimaryArtist &&
       sameArtist &&
@@ -300,140 +285,124 @@ const EventCardInner: React.FC<EventCardProps> = ({
       primaryArtist.status === 'muted' &&
       prevStatus.status !== 'muted';
 
-    if (activatedCuadra || activatedAttended) {
-      setCuadraBurstKey((k) => k + 1);
-    }
-
     if (activatedMuted) {
-      setChipPopup((c) => ({
-        key: c.key + 1,
-        icon: { name: 'thumbs-down', size: 19 },
-        color: COLORS.muted,
-        tiltDeg: -6,
-      }));
       cardScale.stopAnimation();
       cardShakeX.stopAnimation();
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(cardScale, {
-            toValue: 0.972,
-            duration: 70,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.spring(cardScale, {
-            toValue: 1,
-            friction: 6,
-            tension: 240,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-        ]),
-        Animated.sequence([
-          Animated.timing(cardShakeX, {
-            toValue: -6,
-            duration: 50,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.timing(cardShakeX, {
-            toValue: 5,
-            duration: 55,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.timing(cardShakeX, {
-            toValue: -3,
-            duration: 50,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.spring(cardShakeX, {
-            toValue: 0,
-            friction: 6,
-            tension: 260,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-        ]),
+      // Dry 140ms horizontal micro-shake (no legacy flying chip)
+      Animated.sequence([
+        Animated.timing(cardShakeX, {
+          toValue: -4.5,
+          duration: 36,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(cardShakeX, {
+          toValue: 4,
+          duration: 36,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(cardShakeX, {
+          toValue: -2,
+          duration: 34,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(cardShakeX, {
+          toValue: 0,
+          duration: 34,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
       ]).start();
       return;
     }
 
     let popup: {
-      icon: FloatingChipIconSpec;
+      label?: string;
+      icon?: FloatingChipIconSpec;
       color: string;
       tiltDeg: number;
       boost: number;
+      flashBar?: boolean;
+      showFloatingChip?: boolean;
     } | null = null;
-    if (activatedCuadra) {
+
+    if (activatedVoy) {
       popup = {
-        icon: { family: 'mci', name: 'horse-variant', size: 19 },
-        color: COLORS.going,
-        tiltDeg: -5,
-        boost: 1.03,
+        label: 'VOY',
+        color: COLORS.accent,
+        tiltDeg: -4,
+        boost: 1.02,
+        showFloatingChip: true,
       };
-    } else if (activatedAttended) {
+    } else if (activatedFui) {
       popup = {
-        icon: { name: 'checkmark-circle', size: 19 },
-        color: COLORS.wouldGo,
+        label: 'FUI',
+        color: COLORS.accent,
         tiltDeg: 4,
-        boost: 1.026,
+        boost: 1.02,
+        showFloatingChip: true,
       };
     } else if (activatedIdol) {
       popup = {
-        icon: { name: 'star', size: 20 },
-        color: COLORS.idol,
-        tiltDeg: 6,
-        boost: 1.04,
+        color: thermal.peak.solid,
+        tiltDeg: 4,
+        boost: 1.026,
+        flashBar: true,
       };
     } else if (activatedLove) {
       popup = {
-        icon: { name: 'heart', size: 19 },
-        color: COLORS.love,
-        tiltDeg: 6,
-        boost: 1.032,
+        color: thermal.hot.solid,
+        tiltDeg: 3,
+        boost: 1.018,
       };
     } else if (activatedLike) {
       popup = {
-        icon: { name: 'thumbs-up', size: 19 },
-        color: COLORS.like,
-        tiltDeg: -4,
-        boost: 1.022,
+        color: thermal.warm.solid,
+        tiltDeg: -3,
+        boost: 1.012,
       };
     }
 
     if (popup) {
-      const nextColor = popup.color;
+      if (popup.flashBar) {
+        setBarFoilKey((k) => k + 1);
+      }
       const tiltDir = popup.tiltDeg >= 0 ? 1 : -1;
-      setSheenState((s) => ({ key: s.key + 1, color: nextColor }));
-      setFlameIgniteKey((k) => k + 1);
-      setChipPopup((c) => ({
-        key: c.key + 1,
-        icon: popup!.icon,
-        color: nextColor,
-        tiltDeg: popup!.tiltDeg,
-      }));
+      if (popup.showFloatingChip) {
+        setChipPopup((c) => ({
+          key: c.key + 1,
+          label: popup!.label,
+          icon: popup!.icon,
+          color: popup!.color,
+          tiltDeg: popup!.tiltDeg,
+        }));
+      }
       cardScale.stopAnimation();
       cardTilt.stopAnimation();
       Animated.sequence([
         Animated.parallel([
           Animated.timing(cardScale, {
             toValue: popup.boost,
-            duration: 75,
+            duration: 55,
+            easing: Easing.out(Easing.quad),
             useNativeDriver: USE_NATIVE_DRIVER,
           }),
           Animated.timing(cardTilt, {
             toValue: tiltDir,
-            duration: 75,
+            duration: 55,
+            easing: Easing.out(Easing.quad),
             useNativeDriver: USE_NATIVE_DRIVER,
           }),
         ]),
         Animated.parallel([
-          Animated.spring(cardScale, {
+          Animated.timing(cardScale, {
             toValue: 1,
-            friction: 5.2,
-            tension: 260,
+            duration: 135,
+            easing: Easing.out(Easing.cubic),
             useNativeDriver: USE_NATIVE_DRIVER,
           }),
-          Animated.spring(cardTilt, {
+          Animated.timing(cardTilt, {
             toValue: 0,
-            friction: 5.2,
-            tension: 240,
+            duration: 135,
+            easing: Easing.out(Easing.cubic),
             useNativeDriver: USE_NATIVE_DRIVER,
           }),
         ]),
@@ -444,31 +413,21 @@ const EventCardInner: React.FC<EventCardProps> = ({
     event.intent,
     isMultiArtist,
     isFocusedSolo,
+    isUnannounced,
+    hideRating,
     primaryArtist.id,
     primaryArtist.status,
     cardScale,
     cardTilt,
     cardShakeX,
+    navigation,
+    thermal,
   ]);
 
   const cardRotate = cardTilt.interpolate({
     inputRange: [-1, 1],
-    outputRange: ['-1.5deg', '1.5deg'],
+    outputRange: ['-1.2deg', '1.2deg'],
   });
-
-  // Subtle tint scaled gently with intensity so red/orange stands out without shouting
-  const cardTintBg = isDemoted
-    ? COLORS.surface
-    : hasPositiveScore
-    ? hexToRgba(heatColor, 0.06 + heatIntensity * 0.08)
-    : COLORS.surface;
-  const cardBorderColor = isHighAffinity
-    ? hexToRgba(heatColor, 0.6)
-    : hasIdol
-    ? hexToRgba(COLORS.idol, 0.55)
-    : isWarmTier
-    ? hexToRgba(heatColor, 0.34)
-    : COLORS.border;
 
   const displayLineupSource = useMemo(
     () =>
@@ -559,7 +518,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
 
   const dayCounterLabel =
     dayItem && dayItem.totalDays > 1
-      ? `(${dayItem.dayIndex}/${dayItem.totalDays})`
+      ? `${dayItem.dayIndex}/${dayItem.totalDays}`
       : null;
 
   const timeLabel = useMemo(() => {
@@ -597,41 +556,67 @@ const EventCardInner: React.FC<EventCardProps> = ({
   const hasTicketInfo = Boolean(ticketInfo.label || ticketInfo.soldOut || hasUrl);
   const ticketText = ticketInfo.label ?? (hasUrl ? 'Info' : '');
 
-  const renderTicketControl = () => {
-    if (!hasTicketInfo || !ticketText) return null;
+  const showSoloPlay = !isMultiArtist && !isUnannounced;
+  const showSoloRating =
+    !isMultiArtist && !isFocusedSolo && !isUnannounced && !hideRating;
+  const showEventTitle = isMultiArtist || isUnannounced;
+  const isInterested = event.intent === 'interested';
+  const isAttended = event.intent === 'attended';
+
+  const renderSaveButton = () => {
+    const active = isPast ? isAttended : isInterested;
+    const label = isPast ? 'FUI' : 'VOY';
+    const targetIntent: EventIntent = isPast ? 'attended' : 'interested';
+
+    return (
+      <Pressable
+        onPress={(e) => {
+          e.stopPropagation();
+          onToggleIntent(event.id, targetIntent);
+        }}
+        hitSlop={ROW_ACTION_HIT_SLOP}
+        style={({ pressed }) => [
+          styles.voyBtn,
+          active && styles.voyBtnActive,
+          pressed && styles.pressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        accessibilityLabel={
+          isPast
+            ? active
+              ? 'Quitar Fui'
+              : 'Marcar Fui'
+            : active
+            ? 'Quitar Voy'
+            : 'Marcar Voy'
+        }
+      >
+        {active && (
+          <Ionicons name="checkmark" size={12.5} color={COLORS.textPrimary} />
+        )}
+        <Text style={[styles.voyText, active && styles.voyTextActive]}>
+          {label}
+        </Text>
+      </Pressable>
+    );
+  };
+
+  const renderPriceInline = () => {
+    if (isPast || !hasTicketInfo || !ticketText) return null;
     const isSoldOut = ticketInfo.soldOut;
     const isClickable = hasUrl && !isSoldOut;
 
-    const inner = (
-      <View
-        style={[
-          styles.ticketPill,
-          !isSoldOut && hasUrl && styles.ticketPillLink,
-          isSoldOut && styles.ticketPillSoldOut,
-        ]}
+    const content = (
+      <Text
+        style={[styles.metaPrice, isSoldOut && styles.metaPriceSoldOut]}
+        numberOfLines={1}
       >
-        <Text
-          style={[
-            styles.ticketText,
-            isSoldOut && styles.ticketTextSoldOut,
-          ]}
-          numberOfLines={1}
-        >
-          {ticketText}
-        </Text>
-        {isClickable && (
-          <Ionicons
-            name="open-outline"
-            size={10}
-            color={COLORS.textMuted}
-          />
-        )}
-      </View>
+        {ticketText}
+      </Text>
     );
 
-    if (!isClickable) {
-      return inner;
-    }
+    if (!isClickable) return content;
 
     return (
       <Pressable
@@ -639,311 +624,15 @@ const EventCardInner: React.FC<EventCardProps> = ({
           e.stopPropagation();
           void openExternalUrl(event.url!);
         }}
-        hitSlop={6}
+        hitSlop={ROW_ACTION_HIT_SLOP}
         style={({ pressed }) => [pressed && styles.pressed]}
         accessibilityRole="link"
         accessibilityLabel={`${ticketText}. Abrir entradas`}
       >
-        {inner}
+        {content}
       </Pressable>
     );
   };
-
-  const showSoloQuickActions = !isMultiArtist && !isFocusedSolo && !isUnannounced;
-  const showEventTitle = isMultiArtist || isUnannounced;
-  const isInterested = event.intent === 'interested';
-  const isAttended = event.intent === 'attended';
-
-  const renderCompactIntentControl = () => {
-    if (isPast) {
-      return (
-        <Pressable
-          onPress={(e) => {
-            e.stopPropagation();
-            onToggleIntent(event.id, 'attended');
-          }}
-          hitSlop={6}
-          style={({ pressed }) => [
-            isAttended ? styles.intentPillActive : styles.intentIconBtn,
-            isAttended && {
-              backgroundColor: COLORS.wouldGoSoft,
-              borderColor: COLORS.wouldGo,
-            },
-            pressed && styles.pressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ selected: isAttended }}
-          accessibilityLabel={isAttended ? 'Fui a este evento' : 'Marcar que fui'}
-        >
-          <PopScale active={isAttended}>
-            <Ionicons
-              name={isAttended ? 'checkmark-circle' : 'checkmark-circle-outline'}
-              size={14}
-              color={isAttended ? COLORS.wouldGo : COLORS.textSubtle}
-            />
-          </PopScale>
-          <MicroSparkBurst burstKey={cuadraBurstKey} color={COLORS.wouldGo} />
-          {isAttended && (
-            <Text
-              style={[styles.intentPillText, { color: COLORS.wouldGo }]}
-              numberOfLines={1}
-            >
-              Fui
-            </Text>
-          )}
-        </Pressable>
-      );
-    }
-
-    return (
-      <Pressable
-        onPress={(e) => {
-          e.stopPropagation();
-          onToggleIntent(event.id, 'interested');
-        }}
-        hitSlop={6}
-        style={({ pressed }) => [
-          isInterested ? styles.intentPillActive : styles.intentIconBtn,
-          isInterested && {
-            backgroundColor: COLORS.goingSoft,
-            borderColor: COLORS.going,
-          },
-          pressed && styles.pressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityState={{ selected: isInterested }}
-        accessibilityLabel={isInterested ? 'Quitar Me cuadra' : 'Me cuadra'}
-      >
-        <PopScale active={isInterested}>
-          <MaterialCommunityIcons
-            name="horse-variant"
-            size={14}
-            color={isInterested ? COLORS.going : COLORS.textSubtle}
-          />
-        </PopScale>
-        <MicroSparkBurst burstKey={cuadraBurstKey} color={COLORS.going} />
-        {isInterested && (
-          <Text
-            style={[styles.intentPillText, { color: COLORS.going }]}
-            numberOfLines={1}
-          >
-            Me cuadra
-          </Text>
-        )}
-      </Pressable>
-    );
-  };
-
-  const cardInner = (
-    <>
-      {/* Destello foil de 1 sola pasada para eventos próximos muy afines o al votar (0% GPU en reposo) */}
-      <CardFoilSheen
-        enabled={(!isPast && isHighAffinity) || sheenState.key > 0}
-        replayKey={sheenState.key}
-        tintColor={sheenState.key > 0 ? sheenState.color : heatColor}
-      />
-
-      {/* Icono flotante estilo Balatro al dar Me cuadra / 👍 / ❤️ / ⭐ / 👎 (se desmonta al terminar) */}
-      <FloatingScoreChip
-        triggerKey={chipPopup.key}
-        icon={chipPopup.icon}
-        color={chipPopup.color}
-        tiltDeg={chipPopup.tiltDeg}
-      />
-
-      {/* Cabecera tocable -> EventDetailScreen */}
-      <View style={styles.mainArea}>
-        <View style={styles.topRow}>
-          {showSoloQuickActions && (
-            <View style={styles.soloPlayWrap}>
-              <ArtistPreviewButton artistName={primaryArtist.name} size="sm" />
-            </View>
-          )}
-          <Pressable
-            onPress={handleOpenEventDetail}
-            style={({ pressed }) => [styles.titleCol, pressed && styles.pressed]}
-          >
-            <View style={styles.titleRow}>
-              {!isPast && isHighAffinity && (
-                <FlickerFlame
-                  size={13}
-                  color={heatColor}
-                  igniteKey={flameIgniteKey}
-                  style={styles.highAffinityFlame}
-                />
-              )}
-              {!isPast && hasIdol && (
-                <Ionicons
-                  name="star"
-                  size={12.5}
-                  color={COLORS.idol}
-                  style={styles.highAffinityFlame}
-                />
-              )}
-              {!showEventTitle && getStatusDotColor(primaryArtist) && (
-                <View
-                  style={[
-                    styles.statusDot,
-                    { backgroundColor: getStatusDotColor(primaryArtist)! },
-                  ]}
-                />
-              )}
-              <Text style={styles.title} numberOfLines={2}>
-                {showEventTitle ? event.title : primaryArtist.name}
-                {dayCounterLabel ? (
-                  <Text style={styles.dayCounterInline}>
-                    {' '}
-                    {dayCounterLabel}
-                  </Text>
-                ) : null}
-              </Text>
-            </View>
-
-            {isUnannounced ? (
-              <View style={styles.unannouncedRow}>
-                <Ionicons
-                  name="time-outline"
-                  size={12}
-                  color={COLORS.textSubtle}
-                />
-                <Text style={styles.unannouncedText} numberOfLines={1}>
-                  Sin confirmaciones
-                  {displayTags.length > 0
-                    ? ` · ${displayTags.slice(0, 3).join(' · ')}`
-                    : ''}
-                </Text>
-              </View>
-            ) : !isMultiArtist &&
-              (similarSubtitleArtists ? (
-                <Text style={styles.similarSubtitle} numberOfLines={1}>
-                  ≈ {similarSubtitleArtists.join(' · ')}
-                </Text>
-              ) : displayTags.length > 0 ? (
-                <Text style={styles.tags} numberOfLines={1}>
-                  {displayTags.slice(0, 4).join(' · ')}
-                </Text>
-              ) : null)}
-          </Pressable>
-
-          {showSoloQuickActions ? (
-            <View style={styles.topRightCol}>
-              <ArtistQuickActions
-                status={primaryArtist.status}
-                onToggle={(target) => onToggleArtistStatus(primaryArtist.id, target)}
-                variant="icons"
-              />
-            </View>
-          ) : null}
-        </View>
-
-        {/* Sala y hora + acciones compactas unificadas del evento (entradas, Me cuadra/Fui, compartir) */}
-        <View style={styles.venueLine}>
-          <Pressable
-            onPress={handleOpenEventDetail}
-            style={({ pressed }) => [
-              styles.venueLineLeft,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Ionicons
-              name="location-outline"
-              size={12}
-              color={COLORS.textSubtle}
-            />
-            <Text style={styles.venueText} numberOfLines={1}>
-              {locationLabel}
-              {timeLabel ? ` · ${timeLabel}` : ''}
-            </Text>
-          </Pressable>
-
-          <View style={styles.venueLineActions}>
-            {!isPast && hasTicketInfo && ticketText
-              ? renderTicketControl()
-              : null}
-
-            {renderCompactIntentControl()}
-
-            <Pressable
-              onPress={(e) => {
-                e.stopPropagation();
-                void shareEvent({
-                  event,
-                  venue,
-                  primaryArtist,
-                  lineupArtists,
-                  forDay:
-                    dayItem && dayItem.totalDays > 1
-                      ? dayItem.dateKey
-                      : undefined,
-                });
-              }}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.shareInlineBtn,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={`Compartir ${
-                isMultiArtist ? event.title : primaryArtist.name
-              }`}
-            >
-              <Ionicons
-                name="share-outline"
-                size={14}
-                color={COLORS.textSubtle}
-              />
-            </Pressable>
-          </View>
-        </View>
-      </View>
-
-      {/* Bloque multi-artista compacto (en ArtistDetail muestra solo los demás artistas del cartel) */}
-      {isMultiArtist && (visibleLineup.length > 0 || remainingActs > 0) && (
-        <View style={styles.lineupBox}>
-          {focusedArtistId && visibleLineup.length > 0 && (
-            <Text style={styles.coBilledHeader}>
-              {visibleLineup.length === 1 && remainingActs === 0
-                ? 'También toca'
-                : 'También en el cartel'}
-            </Text>
-          )}
-          {visibleLineup.map((artist) => (
-            <EventCardLineupRow
-              key={artist.id}
-              artist={artist}
-              onOpenEventDetail={handleOpenEventDetail}
-              onToggleArtistStatus={onToggleArtistStatus}
-            />
-          ))}
-
-          {onPressEvent && remainingActs > 0 && (
-            <Pressable
-              onPress={handleOpenEventDetail}
-              style={({ pressed }) => [
-                styles.moreLineupInline,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.moreLineupText}>
-                +{remainingActs} {remainingActs === 1 ? 'artista' : 'artistas'} más
-              </Text>
-              <Ionicons name="chevron-forward" size={12} color={COLORS.accent} />
-            </Pressable>
-          )}
-        </View>
-      )}
-    </>
-  );
-
-  const cardSurfaceStyle = [
-    styles.card,
-    {
-      backgroundColor: cardTintBg,
-      borderColor: cardBorderColor,
-      borderLeftColor: isDemoted ? COLORS.passed : heatColor,
-    },
-    isDemoted && styles.cardDemoted,
-  ];
 
   return (
     <Animated.View
@@ -955,17 +644,141 @@ const EventCardInner: React.FC<EventCardProps> = ({
         ],
       }}
     >
-      {showSoloQuickActions ? (
-        <IdolChargeSurface
-          style={cardSurfaceStyle}
-          borderRadius={RADIUS.md}
-          intensity="card"
+      <View style={[styles.card, isSoloMuted && styles.cardDemoted]}>
+        {/* First child: 4px flush vertical thermal bar (with foil flash on +3 Ídolo / peak) */}
+        <View style={[styles.thermalBar, { backgroundColor: barColor }]}>
+          <ThermalBarFoil
+            triggerKey={barFoilKey}
+            playOnMount={!isPast && isPeak}
+          />
+        </View>
+
+        <FloatingScoreChip
+          triggerKey={chipPopup.key}
+          label={chipPopup.label}
+          icon={chipPopup.icon}
+          color={chipPopup.color}
+          tiltDeg={chipPopup.tiltDeg}
+        />
+
+        <Pressable
+          onPress={handleOpenEventDetail}
+          style={({ pressed }) => [
+            styles.cardBody,
+            pressed && styles.cardPressed,
+          ]}
         >
-          {cardInner}
-        </IdolChargeSurface>
-      ) : (
-        <View style={cardSurfaceStyle}>{cardInner}</View>
-      )}
+          {/* Header row: compact inline square Play + Title + ghost RatingControls */}
+          <View style={styles.headerBlock}>
+            <View style={styles.titleLine}>
+              <View style={styles.titleLeft}>
+                {showSoloPlay && (
+                  <ArtistPreviewButton artistName={primaryArtist.name} size="sm" />
+                )}
+                <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
+                  {showEventTitle ? event.title : primaryArtist.name}
+                </Text>
+                {dayCounterLabel && (
+                  <Text style={styles.dayCounter}>{dayCounterLabel}</Text>
+                )}
+              </View>
+
+              {showSoloRating && (
+                <View style={styles.ratingWrap}>
+                  <RatingControls
+                    status={primaryArtist.status}
+                    onToggle={(target) =>
+                      onToggleArtistStatus(primaryArtist.id, target)
+                    }
+                    artistName={primaryArtist.name}
+                    variant="icons"
+                  />
+                </View>
+              )}
+            </View>
+
+            {/* Subtitle: unannounced / similar / genre tags (aligned flush left, zero empty left column) */}
+            {isUnannounced ? (
+              <Text style={styles.unannouncedText} numberOfLines={1}>
+                Sin confirmaciones
+                {displayTags.length > 0
+                  ? ` · ${displayTags.slice(0, 3).join(' · ')}`
+                  : ''}
+              </Text>
+            ) : !isMultiArtist &&
+              (similarSubtitleArtists ? (
+                <Text style={styles.similarSubtitle} numberOfLines={1}>
+                  ≈ {similarSubtitleArtists.join(' · ')}
+                </Text>
+              ) : displayTags.length > 0 ? (
+                <Text style={styles.tags} numberOfLines={1}>
+                  {displayTags.slice(0, 4).join(' · ')}
+                </Text>
+              ) : null)}
+          </View>
+
+          {/* Single unified meta + VOY row: Sala · Hora · Precio (left) | VOY (right) */}
+          <View style={styles.metaRow}>
+            <View style={styles.metaLeft}>
+              {!hideVenue && (
+                <>
+                  <Text style={styles.metaVenue} numberOfLines={1}>
+                    {locationLabel}
+                  </Text>
+                  <Text style={styles.metaSep}>·</Text>
+                </>
+              )}
+              <Text style={styles.metaTime} numberOfLines={1}>
+                {timeLabel || 'Hora TBA'}
+              </Text>
+              {!isPast && hasTicketInfo && ticketText ? (
+                <>
+                  <Text style={styles.metaSep}>·</Text>
+                  {renderPriceInline()}
+                </>
+              ) : null}
+            </View>
+
+            {renderSaveButton()}
+          </View>
+
+          {/* Compact multi-artist lineup */}
+          {isMultiArtist && (visibleLineup.length > 0 || remainingActs > 0) && (
+            <View style={styles.lineupBox}>
+              {focusedArtistId && visibleLineup.length > 0 && (
+                <Text style={styles.coBilledHeader}>
+                  {visibleLineup.length === 1 && remainingActs === 0
+                    ? 'TAMBIÉN TOCA'
+                    : 'TAMBIÉN EN EL CARTEL'}
+                </Text>
+              )}
+              {visibleLineup.map((artist) => (
+                <EventCardLineupRow
+                  key={artist.id}
+                  artist={artist}
+                  hideRating={hideRating}
+                  onOpenEventDetail={handleOpenEventDetail}
+                  onToggleArtistStatus={onToggleArtistStatus}
+                  onIdolActivated={handleLineupIdolActivated}
+                />
+              ))}
+
+              {onPressEvent && remainingActs > 0 && (
+                <View style={styles.moreLineupInline}>
+                  <Text style={styles.moreLineupText}>
+                    +{remainingActs} {remainingActs === 1 ? 'artista' : 'artistas'} más
+                  </Text>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={14}
+                    color={COLORS.textMuted}
+                  />
+                </View>
+              )}
+            </View>
+          )}
+        </Pressable>
+      </View>
     </Animated.View>
   );
 };
@@ -991,6 +804,8 @@ function areEventCardPropsEqual(
   if (
     prev.homeCity !== next.homeCity ||
     prev.focusedArtistId !== next.focusedArtistId ||
+    prev.hideRating !== next.hideRating ||
+    prev.hideVenue !== next.hideVenue ||
     prev.onPressEvent !== next.onPressEvent ||
     prev.onPressArtist !== next.onPressArtist ||
     prev.onToggleArtistStatus !== next.onToggleArtistStatus ||
@@ -1014,8 +829,6 @@ function areEventCardPropsEqual(
     (a.idolArtists?.length ?? 0) !== (b.idolArtists?.length ?? 0) ||
     a.loveArtists.length !== b.loveArtists.length ||
     a.distanceKm !== b.distanceKm ||
-    (a.breakdown?.negativeTagPoints ?? 0) < 0 !==
-      ((b.breakdown?.negativeTagPoints ?? 0) < 0) ||
     (a.breakdown?.similarPoints ?? 0) !== (b.breakdown?.similarPoints ?? 0) ||
     !areStringArraysEqual(
       a.breakdown?.similarMatchedArtists,
@@ -1069,187 +882,161 @@ export const EventCard = React.memo(EventCardInner, areEventCardPropsEqual);
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: RADIUS.md,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderLeftWidth: 3.5,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    marginBottom: 12,
-    gap: 10,
+    borderRadius: RADIUS.md,
+    marginBottom: 14,
   },
   cardDemoted: {
-    opacity: 0.68,
+    opacity: 0.52,
   },
-  mainArea: {
-    gap: 9,
+  thermalBar: {
+    width: LAYOUT.thermalBarWidth,
+    alignSelf: 'stretch',
+    overflow: 'hidden',
   },
-  topRow: {
+  cardBody: {
+    flex: 1,
+    paddingHorizontal: 15,
+    paddingVertical: 14,
+    gap: 10,
+  },
+  cardPressed: {
+    opacity: 0.85,
+  },
+  headerBlock: {
+    gap: 4,
+  },
+  titleLine: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
   },
-  soloPlayWrap: {
-    paddingTop: 2,
-    flexShrink: 0,
-  },
-  highAffinityFlame: {
-    flexShrink: 0,
-  },
-  titleCol: {
+  titleLeft: {
     flex: 1,
-    gap: 3,
-  },
-  topRightCol: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    flexShrink: 0,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    flexShrink: 0,
+    gap: 10,
+    minWidth: 0,
   },
   title: {
-    flex: 1,
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: COLORS.text,
-    lineHeight: 20,
+    ...TYPOGRAPHY.cardTitle,
+    color: COLORS.textPrimary,
+    flexShrink: 1,
   },
-  dayCounterInline: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#D8CEFF',
-  },
-  tags: {
-    fontSize: 12,
+  dayCounter: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 14.5,
     color: COLORS.textMuted,
-  },
-  similarSubtitle: {
-    fontSize: 12,
-    color: '#B8A8FF',
-    fontWeight: '600',
-  },
-  unannouncedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  unannouncedText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textSubtle,
-    fontStyle: 'italic',
-  },
-  ticketPill: {
-    height: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    borderRadius: RADIUS.sm,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    ...TABULAR_NUMS,
     flexShrink: 0,
   },
-  ticketPillLink: {
-    borderColor: 'rgba(255, 255, 255, 0.18)',
+  ratingWrap: {
+    flexShrink: 0,
   },
-  ticketPillSoldOut: {
-    backgroundColor: 'rgba(100, 116, 139, 0.12)',
-    borderColor: 'rgba(100, 116, 139, 0.25)',
-    opacity: 0.52,
+  tags: {
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: COLORS.textSecondary,
   },
-  ticketText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: COLORS.text,
+  similarSubtitle: {
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: COLORS.textSecondary,
   },
-  ticketTextSoldOut: {
-    color: COLORS.textSubtle,
-    textDecorationLine: 'line-through',
+  unannouncedText: {
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: COLORS.textMuted,
+    fontStyle: 'italic',
   },
-  venueLine: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 10,
+    minHeight: 28,
   },
-  venueLineLeft: {
+  metaLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     minWidth: 0,
   },
-  venueLineActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    flexShrink: 0,
-  },
-  venueText: {
-    flexShrink: 1,
-    fontSize: 12.5,
-    color: COLORS.textMuted,
+  metaVenue: {
+    flexShrink: 2,
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: COLORS.textSecondary,
     fontWeight: '500',
   },
-  intentIconBtn: {
-    width: 30,
-    height: 26,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    backgroundColor: 'rgba(13, 15, 20, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  metaSep: {
+    fontSize: 12.5,
+    color: COLORS.textMuted,
     flexShrink: 0,
   },
-  intentPillActive: {
-    height: 26,
+  metaTime: {
+    flexShrink: 1,
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: COLORS.textMuted,
+    ...TABULAR_NUMS,
+  },
+  metaPrice: {
+    flexShrink: 0,
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: COLORS.textPrimary,
+    fontWeight: '600',
+    ...TABULAR_NUMS,
+  },
+  metaPriceSoldOut: {
+    color: COLORS.textMuted,
+    textDecorationLine: 'line-through',
+  },
+  voyBtn: {
+    height: 28,
+    paddingHorizontal: 11,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: 'transparent',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
     flexShrink: 0,
   },
-  intentPillText: {
-    fontSize: 11,
-    fontWeight: '700',
+  voyBtnActive: {
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.accentSoft,
   },
-  shareInlineBtn: {
-    width: 26,
-    height: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
+  voyText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    letterSpacing: 0.9,
+    color: COLORS.textMuted,
+    includeFontPadding: false,
+  },
+  voyTextActive: {
+    color: COLORS.textPrimary,
   },
   lineupBox: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: COLORS.border,
     paddingTop: 10,
-    gap: 6,
+    gap: 7,
   },
   coBilledHeader: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.textSubtle,
-    letterSpacing: 0.2,
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 12.5,
+    letterSpacing: 0.85,
+    color: COLORS.textMuted,
     marginBottom: 2,
   },
   lineupRow: {
@@ -1257,42 +1044,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    marginHorizontal: -6,
-    borderRadius: RADIUS.sm,
+    paddingVertical: 3,
+  },
+  lineupRowMuted: {
+    opacity: 0.45,
   },
   lineupArtistBtn: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  miniDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    flexShrink: 0,
+    minWidth: 0,
   },
   lineupArtistName: {
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '600',
-    color: COLORS.text,
-    flexShrink: 1,
+    color: COLORS.textPrimary,
   },
   moreLineupInline: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 3,
-    paddingTop: 3,
+    paddingTop: 4,
   },
   moreLineupText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.68,
   },
 });

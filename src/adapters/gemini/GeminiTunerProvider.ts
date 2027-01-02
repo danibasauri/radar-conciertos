@@ -437,7 +437,7 @@ export class GeminiTunerProvider implements TunerProvider {
       mixed:
         'Artistas en la frontera entre lo que te encaja y lo que descartas: un voto aquí afina el algoritmo más rápido.',
       noise:
-        'Sospechamos que esto es ruido para ti. Confirma con No me interesa (o rescata con Like/Love si nos equivocamos).',
+        'Sospechamos que esto es ruido para ti. Confirma con OFF (o sube señal si nos equivocamos).',
     };
 
     const roundFocus =

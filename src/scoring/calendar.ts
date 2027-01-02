@@ -27,19 +27,19 @@ export function isFlameHeatIntensity(intensity: number): boolean {
 }
 
 // Piecewise anchor points mapping linear score ratio `u` in [0, 1] (for default 15..260)
-// to perceptual heat intensity so local `Love` gigs (~105 pts) stay warm orange/red
-// while multi-love festivals (220..600+ pts) rise into the top `Love` pink + flame tier.
+// to perceptual heat intensity in the "Brasa Calibrada" thermal scale:
+// neutral slate (#64748b) -> warm amber (#eab308) -> hot orange (#f95a14) -> peak crimson (#ff244c).
 const HEAT_INTENSITY_KNOTS: ReadonlyArray<{ u: number; intensity: number }> = [
-  { u: 0.0, intensity: 0.0 },        // 15 pts  -> cool blue (#1e40af)
-  { u: 40 / 245, intensity: 0.25 },  // 55 pts  -> violet (#7c5cff, 1 local Like)
-  { u: 90 / 245, intensity: 0.55 },  // 105 pts -> warm orange (#f97316, 1 local Love)
-  { u: 165 / 245, intensity: 0.8 },  // 180 pts -> intense red (#ef4444, 2 Loves / EYOE)
-  { u: 1.0, intensity: 1.0 },        // 260+ pts -> love pink (#ff4d79, Evento del año 🔥)
+  { u: 0.0, intensity: 0.0 },        // 15 pts  -> neutral slate (#64748b)
+  { u: 40 / 245, intensity: 0.25 },  // 55 pts  -> warm amber (#eab308, 1 local Like)
+  { u: 90 / 245, intensity: 0.55 },  // 105 pts -> hot orange (#f95a14, 1 local Love)
+  { u: 165 / 245, intensity: 0.8 },  // 180 pts -> deep ember (#fc3f30, 2 Loves / EYOE)
+  { u: 1.0, intensity: 1.0 },        // 260+ pts -> peak crimson (#ff244c, Imperdible)
 ];
 
 /**
- * Normalizes an event or day's heat score to `[0, 1]` using a 5-tier piecewise ramp
- * (cool blue -> violet -> warm orange -> intense red -> love pink).
+ * Normalizes an event or day's heat score to `[0, 1]` using the 5-tier "Brasa Calibrada"
+ * piecewise ramp (neutral slate -> warm amber -> hot orange -> deep ember -> peak crimson).
  */
 export function normalizeHeatIntensity(
   heatScore: number,
@@ -72,21 +72,21 @@ function rgbToHex(r: number, g: number, b: number): string {
 }
 
 /**
- * Smooth 5-tier dark-UI perceptual color ramp:
- * cool blue (0.0) -> violet (0.25) -> warm orange (0.55) -> intense red (0.80) -> love pink (1.0).
+ * Smooth 5-tier "Brasa Calibrada" dark-UI perceptual color ramp:
+ * neutral slate (0.0) -> warm amber (0.25) -> hot orange (0.55) -> deep ember (0.80) -> peak crimson (1.0).
  */
 export function heatIntensityToColor(intensity: number, hasEvents = true): string {
   if (!hasEvents) {
-    return '#141B2D';
+    return '#0f0f13';
   }
   const t = Math.min(1, Math.max(0, intensity));
 
   const stops: Array<{ pos: number; rgb: [number, number, number] }> = [
-    { pos: 0.0, rgb: [30, 64, 175] },   // #1e40af cool blue
-    { pos: 0.25, rgb: [124, 92, 255] }, // #7c5cff violet (COLORS.accent)
-    { pos: 0.55, rgb: [249, 115, 22] }, // #f97316 warm orange
-    { pos: 0.8, rgb: [239, 68, 68] },   // #ef4444 intense red
-    { pos: 1.0, rgb: [255, 77, 121] },  // #ff4d79 love pink (COLORS.love)
+    { pos: 0.0, rgb: [100, 116, 139] },  // #64748b neutral slate
+    { pos: 0.25, rgb: [234, 179, 8] },   // #eab308 warm amber (+1)
+    { pos: 0.55, rgb: [249, 90, 20] },   // #f95a14 hot orange (+2)
+    { pos: 0.8, rgb: [252, 63, 48] },    // #fc3f30 deep ember
+    { pos: 1.0, rgb: [255, 36, 76] },    // #ff244c peak crimson (+3)
   ];
 
   for (let i = 0; i < stops.length - 1; i += 1) {
@@ -102,7 +102,7 @@ export function heatIntensityToColor(intensity: number, hasEvents = true): strin
     }
   }
 
-  return '#ff4d79';
+  return '#ff244c';
 }
 
 function buildRadarDaySection(

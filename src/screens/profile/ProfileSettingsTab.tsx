@@ -11,8 +11,35 @@ import {
   useLocationLoading,
   type FeedStatusSnapshot,
 } from '../../state/AppStateContext';
-import { COLORS, RADIUS, SPACING } from '../../theme';
+import {
+  setSignalFaderSettings,
+  useSignalFaderSettings,
+  type FaderActivationSpeed,
+  type FaderHapticMode,
+  type FaderHapticStrength,
+  type FaderPlacement,
+  type FaderStepPreset,
+  type FaderVisualStyle,
+  type SignalIconStyle,
+} from '../../state/faderSettings';
+import {
+  setAffinityPaletteId,
+  useAffinityPaletteId,
+} from '../../state/paletteState';
+import {
+  RatingControls,
+  type ToggleableArtistStatus,
+} from '../../components/RatingControls';
+import {
+  AFFINITY_PALETTE_LIST,
+  COLORS,
+  FONT_FAMILIES,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '../../theme';
 import type {
+  ArtistStatus,
   DiscoveryPreference,
   FormatPreference,
   MobilityPreference,
@@ -56,21 +83,66 @@ const FORMAT_OPTIONS: Array<{ id: FormatPreference; label: string }> = [
   { id: 'club_friendly', label: 'Pro club' },
 ];
 
+const FADER_STEP_OPTIONS: Array<{ id: FaderStepPreset; label: string }> = [
+  { id: 'short', label: 'Corto (24 px)' },
+  { id: 'medium', label: 'Medio (34 px)' },
+  { id: 'long', label: 'Largo (46 px)' },
+];
+
+const FADER_HAPTIC_MODE_OPTIONS: Array<{ id: FaderHapticMode; label: string }> = [
+  { id: 'notches', label: 'Dial + muescas' },
+  { id: 'clack_only', label: 'Solo saltos' },
+  { id: 'off', label: 'Silencio' },
+];
+
+const FADER_HAPTIC_STRENGTH_OPTIONS: Array<{
+  id: FaderHapticStrength;
+  label: string;
+}> = [
+  { id: 'subtle', label: 'Suave' },
+  { id: 'balanced', label: 'Progresiva' },
+  { id: 'strong', label: 'Intensa' },
+];
+
+const FADER_ACTIVATION_OPTIONS: Array<{
+  id: FaderActivationSpeed;
+  label: string;
+}> = [
+  { id: 'instant', label: 'Rápida (95 ms)' },
+  { id: 'balanced', label: 'Pausada (155 ms)' },
+];
+
+const FADER_ICON_STYLE_OPTIONS: Array<{
+  id: SignalIconStyle;
+  label: string;
+}> = [
+  { id: 'vu-uniform', label: 'Vúmetro (V-A)' },
+  { id: 'vu-pyramid', label: 'Ampli (V-B)' },
+  { id: 'column-meter', label: 'Columna (V-D)' },
+];
+
+const FADER_VISUAL_STYLE_OPTIONS: Array<{
+  id: FaderVisualStyle;
+  label: string;
+}> = [
+  { id: 'panel', label: 'Panel 5 filas (S1)' },
+  { id: 'drum', label: 'Tambor dial (S2)' },
+];
+
+const FADER_PLACEMENT_OPTIONS: Array<{
+  id: FaderPlacement;
+  label: string;
+}> = [
+  { id: 'center', label: 'HUD centrado' },
+  { id: 'side', label: 'Lateral al dedo' },
+];
+
 export interface ProfileSettingsTabProps {
   isSandboxProfile: boolean;
   radarPreferences: RadarPreferences;
   homeCity: string;
   locationSource: 'gps' | 'fallback';
-  exportingDebug: boolean;
-  debugStatusMessage: string | null;
-  lastDebugJson: string | null;
-  exportingBackup: boolean;
-  backupStatusMessage: string | null;
-  lastBackupJson: string | null;
-  backupCountsLabel: string;
-  exportingPositiveArtists: boolean;
-  positiveArtistsStatusMessage: string | null;
-  lastPositiveArtistsText: string | null;
+  previewCacheStatusMessage: string | null;
   feedGeneratedAt: string | null;
   feedStatus: FeedStatusSnapshot;
   onSwitchProfileSlot: (
@@ -79,14 +151,7 @@ export interface ProfileSettingsTabProps {
   ) => Promise<void>;
   onChangeRadarPreferences: (patch: Partial<RadarPreferences>) => void;
   onRefreshLocation: () => Promise<void>;
-  onExportProfileBackup: () => Promise<void>;
-  onOpenBackupJsonModal: () => void;
-  onExportPositiveArtists: () => Promise<void>;
-  onOpenPositiveArtistsModal: () => void;
-  onOpenRestoreBackupModal: () => void;
-  onExportDebugJson: () => Promise<void>;
   onClearPreviewCache: () => Promise<void>;
-  onOpenDebugModal: () => void;
   onConfirmReset: () => void;
 }
 
@@ -95,36 +160,31 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
   radarPreferences,
   homeCity,
   locationSource,
-  exportingDebug,
-  debugStatusMessage,
-  lastDebugJson,
-  exportingBackup,
-  backupStatusMessage,
-  lastBackupJson,
-  backupCountsLabel,
-  exportingPositiveArtists,
-  positiveArtistsStatusMessage,
-  lastPositiveArtistsText,
+  previewCacheStatusMessage,
   feedGeneratedAt,
   feedStatus,
   onSwitchProfileSlot,
   onChangeRadarPreferences,
   onRefreshLocation,
-  onExportProfileBackup,
-  onOpenBackupJsonModal,
-  onExportPositiveArtists,
-  onOpenPositiveArtistsModal,
-  onOpenRestoreBackupModal,
-  onExportDebugJson,
   onClearPreviewCache,
-  onOpenDebugModal,
   onConfirmReset,
 }) => {
   const feedbackPrefs = useFeedbackPreferences();
+  const faderSettings = useSignalFaderSettings();
+  const activePaletteId = useAffinityPaletteId();
   const locationLoading = useLocationLoading();
   const versionInfo = useMemo(() => getAppRuntimeVersionInfo(), []);
   const [checkingOta, setCheckingOta] = useState(false);
   const [otaStatusMessage, setOtaStatusMessage] = useState<string | null>(null);
+  const [testFaderStatus, setTestFaderStatus] =
+    useState<ArtistStatus>('neutral');
+
+  const handleToggleTestFader = useCallback(
+    (target: ToggleableArtistStatus) => {
+      setTestFaderStatus((prev) => (prev === target ? 'neutral' : target));
+    },
+    []
+  );
 
   const handleCheckOtaUpdate = useCallback(async () => {
     if (checkingOta) return;
@@ -156,139 +216,39 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
       : versionInfo.tunerMode === 'direct_dev'
       ? 'Gemini directo (dev)'
       : 'Modo demo (Mock)';
-  const tunerModeIsWarn =
-    versionInfo.tunerMode === 'proxy_missing_token' ||
-    versionInfo.tunerMode === 'mock';
 
   return (
     <>
-      {/* 1. Perfiles en este móvil (Principal / Pruebas) */}
+      {/* 1. Preferencias del algoritmo del Radar */}
       <View style={profileSharedStyles.section}>
-        <View style={profileSharedStyles.sectionHeader}>
-          <View style={profileSharedStyles.sectionTitleRow}>
-            <Ionicons name="flask-outline" size={16} color={COLORS.wouldGo} />
-            <Text style={profileSharedStyles.sectionTitle}>
-              Perfiles en este dispositivo
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.settingsCard}>
-          <Text style={styles.settingsDesc}>
-            Alterna entre tu perfil real y un perfil de pruebas totalmente
-            aislado para probar el tutorial desde cero sin tocar tus gustos.
-          </Text>
-
-          <View style={styles.profileSlotRow}>
-            <Pressable
-              onPress={() => {
-                void onSwitchProfileSlot('main', {
-                  openOnboardingIfEmpty: false,
-                });
-              }}
-              style={({ pressed }) => [
-                styles.profileSlotBtn,
-                !isSandboxProfile && styles.profileSlotBtnActive,
-                pressed && profileSharedStyles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="person"
-                size={15}
-                color={!isSandboxProfile ? '#D8CEFF' : COLORS.textMuted}
-              />
-              <Text
-                style={[
-                  styles.profileSlotTitle,
-                  !isSandboxProfile && styles.profileSlotTitleActive,
-                ]}
-              >
-                Principal
-              </Text>
-              <Text style={styles.profileSlotSub}>Tu radar real</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                void onSwitchProfileSlot('sandbox', {
-                  openOnboardingIfEmpty: true,
-                });
-              }}
-              style={({ pressed }) => [
-                styles.profileSlotBtn,
-                isSandboxProfile && styles.profileSlotBtnSandbox,
-                pressed && profileSharedStyles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="flask"
-                size={15}
-                color={isSandboxProfile ? COLORS.wouldGo : COLORS.textMuted}
-              />
-              <Text
-                style={[
-                  styles.profileSlotTitle,
-                  isSandboxProfile && { color: COLORS.wouldGo },
-                ]}
-              >
-                Pruebas
-              </Text>
-              <Text style={styles.profileSlotSub}>Sandbox aislado</Text>
-            </Pressable>
-          </View>
-
-          {isSandboxProfile && (
-            <Pressable
-              onPress={onConfirmReset}
-              style={({ pressed }) => [
-                styles.sandboxResetBtn,
-                pressed && profileSharedStyles.pressed,
-              ]}
-            >
-              <Ionicons name="refresh" size={14} color={COLORS.wouldGo} />
-              <Text style={styles.sandboxResetBtnText}>
-                Vaciar pruebas y lanzar tutorial desde 0
-              </Text>
-            </Pressable>
-          )}
-        </View>
-      </View>
-
-      {/* 2. Preferencias del algoritmo del Radar */}
-      <View style={profileSharedStyles.section}>
-        <View style={profileSharedStyles.sectionHeader}>
-          <View style={profileSharedStyles.sectionTitleRow}>
-            <Ionicons name="options-outline" size={16} color={COLORS.accent} />
-            <Text style={profileSharedStyles.sectionTitle}>
-              Preferencias del Radar
-            </Text>
-          </View>
-        </View>
+        <Text style={profileSharedStyles.sectionTitle}>
+          PREFERENCIAS DEL RADAR
+        </Text>
 
         <View style={styles.settingsCard}>
           <PreferenceSelectorGroup
-            label="Movilidad / viajes"
-            hint="Ajusta cuánto penaliza el esfuerzo de viaje en el ranking (independiente del filtro de anillos)"
+            label="MOVILIDAD Y VIAJES"
+            hint="Ajusta cuánto penaliza el esfuerzo de viaje en el ranking"
             options={MOBILITY_OPTIONS}
             value={radarPreferences.mobility}
             onChange={(mobility) => onChangeRadarPreferences({ mobility })}
           />
           <PreferenceSelectorGroup
-            label="Entre semana"
+            label="ENTRE SEMANA"
             hint="Disponibilidad de domingo tarde a miércoles"
             options={WEEKDAY_OPTIONS}
             value={radarPreferences.weekdays}
             onChange={(weekdays) => onChangeRadarPreferences({ weekdays })}
           />
           <PreferenceSelectorGroup
-            label="Nivel de descubrimiento"
-            hint="Peso de artistas nuevos vs. conocidos"
+            label="NIVEL DE DESCUBRIMIENTO"
+            hint="Peso de artistas nuevos frente a conocidos"
             options={DISCOVERY_OPTIONS}
             value={radarPreferences.discovery}
             onChange={(discovery) => onChangeRadarPreferences({ discovery })}
           />
           <PreferenceSelectorGroup
-            label="Formato preferido"
+            label="FORMATO PREFERIDO"
             hint="Equilibrio entre salas, festivales y sesiones club"
             options={FORMAT_OPTIONS}
             value={radarPreferences.format}
@@ -297,23 +257,105 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
         </View>
       </View>
 
-      {/* 3. Ubicación y vibración */}
+      {/* 1.5. Paleta de afinidad (5 escalas con cambio en vivo) */}
       <View style={profileSharedStyles.section}>
-        <View style={profileSharedStyles.sectionHeader}>
-          <View style={profileSharedStyles.sectionTitleRow}>
-            <Ionicons name="location-outline" size={16} color={COLORS.going} />
-            <Text style={profileSharedStyles.sectionTitle}>
-              Ubicación y tacto
-            </Text>
+        <Text style={profileSharedStyles.sectionTitle}>PALETA DE COLOR</Text>
+
+        <View style={styles.settingsCard}>
+          <Text style={styles.settingsDesc}>
+            Escala unificada para valoraciones de artistas, afinidad de eventos y
+            mapa de calor del calendario.
+          </Text>
+
+          <View style={styles.paletteList}>
+            {AFFINITY_PALETTE_LIST.map((pal) => {
+              const active = pal.id === activePaletteId;
+              return (
+                <Pressable
+                  key={pal.id}
+                  onPress={() => {
+                    setAffinityPaletteId(pal.id);
+                    triggerInteractionFeedback('like');
+                  }}
+                  style={({ pressed }) => [
+                    styles.paletteRow,
+                    active && styles.paletteRowActive,
+                    pressed && profileSharedStyles.pressed,
+                  ]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Paleta ${pal.label}: ${pal.description}`}
+                >
+                  <View style={styles.paletteInfo}>
+                    <View style={styles.paletteNameRow}>
+                      <Text
+                        style={[
+                          styles.paletteName,
+                          active && styles.paletteNameActive,
+                        ]}
+                      >
+                        {pal.label.toUpperCase()}
+                      </Text>
+                      {active && (
+                        <Ionicons
+                          name="checkmark"
+                          size={14}
+                          color={COLORS.accent}
+                        />
+                      )}
+                    </View>
+                    <Text style={styles.paletteDesc} numberOfLines={1}>
+                      {pal.description}
+                    </Text>
+                  </View>
+
+                  <View style={styles.paletteSwatches}>
+                    <View
+                      style={[
+                        styles.paletteSwatch,
+                        { backgroundColor: pal.thermal.neutral.solid },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.paletteSwatch,
+                        { backgroundColor: pal.thermal.warm.solid },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.paletteSwatch,
+                        { backgroundColor: pal.thermal.hot.solid },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.paletteSwatch,
+                        { backgroundColor: pal.thermal.peak.solid },
+                      ]}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
+      </View>
+
+      {/* 2. Ubicación y tacto */}
+      <View style={profileSharedStyles.section}>
+        <Text style={profileSharedStyles.sectionTitle}>UBICACIÓN Y TACTO</Text>
 
         <View style={styles.locationCard}>
           <View style={styles.locationInfo}>
             <Ionicons
               name={locationSource === 'gps' ? 'navigate' : 'location-outline'}
               size={16}
-              color={locationSource === 'gps' ? COLORS.going : COLORS.textMuted}
+              color={
+                locationSource === 'gps'
+                  ? COLORS.textPrimary
+                  : COLORS.textMuted
+              }
             />
             <View style={styles.locationTextCol}>
               <Text style={styles.locationTitle} numberOfLines={1}>
@@ -340,14 +382,7 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
             {locationLoading ? (
               <ActivityIndicator size="small" color={COLORS.accent} />
             ) : (
-              <>
-                <Ionicons
-                  name="locate-outline"
-                  size={14}
-                  color={COLORS.accent}
-                />
-                <Text style={styles.locationBtnText}>Actualizar</Text>
-              </>
+              <Text style={styles.locationBtnText}>ACTUALIZAR</Text>
             )}
           </Pressable>
         </View>
@@ -361,244 +396,232 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
             }
           }}
           style={({ pressed }) => [
-            styles.prefChip,
-            feedbackPrefs.hapticsEnabled && styles.prefChipActive,
+            styles.toggleRow,
             pressed && profileSharedStyles.pressed,
           ]}
           accessibilityRole="switch"
           accessibilityState={{ checked: feedbackPrefs.hapticsEnabled }}
         >
-          <Ionicons
-            name="phone-portrait-outline"
-            size={14}
-            color={
-              feedbackPrefs.hapticsEnabled ? '#D8CEFF' : COLORS.textSubtle
-            }
-          />
-          <Text
+          <View style={styles.toggleRowLeft}>
+            <Ionicons
+              name="phone-portrait-outline"
+              size={15}
+              color={COLORS.textSecondary}
+            />
+            <Text style={styles.toggleRowLabel}>Vibración táctil</Text>
+          </View>
+          <View
             style={[
-              styles.prefChipText,
-              feedbackPrefs.hapticsEnabled && styles.prefChipTextActive,
+              styles.toggleStateTag,
+              feedbackPrefs.hapticsEnabled && styles.toggleStateTagActive,
             ]}
           >
-            Vibración táctil:{' '}
-            {feedbackPrefs.hapticsEnabled ? 'Activada' : 'Desactivada'}
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* 4. Copia de seguridad del perfil */}
-      <View style={profileSharedStyles.section}>
-        <View style={profileSharedStyles.sectionHeader}>
-          <View style={profileSharedStyles.sectionTitleRow}>
-            <Ionicons
-              name="cloud-download-outline"
-              size={16}
-              color={COLORS.going}
-            />
-            <Text style={profileSharedStyles.sectionTitle}>
-              Copia de seguridad del perfil
+            <Text
+              style={[
+                styles.toggleStateText,
+                feedbackPrefs.hapticsEnabled && styles.toggleStateTextActive,
+              ]}
+            >
+              {feedbackPrefs.hapticsEnabled ? 'ACTIVA' : 'OFF'}
             </Text>
           </View>
-        </View>
+        </Pressable>
 
-        <View style={styles.debugCard}>
-          <Text style={styles.debugDesc}>
-            Guarda o restaura tus gustos ({backupCountsLabel}), preferencias y
-            el historial de eventos a los que fuiste o marcaste para no
-            perderlos si cambias de móvil.
+        {/* Calibración en vivo del Mando de Señal (Fader Vertical) */}
+        <View style={styles.settingsCard}>
+          <Text style={styles.settingsDesc}>
+            Ajusta el icono vertical, el estilo del fader, el recorrido y la
+            respuesta háptica para probar sensaciones distintas.
           </Text>
 
-          <View style={styles.debugActionsRow}>
+          <PreferenceSelectorGroup
+            label="ICONO DE SEÑAL VERTICAL"
+            hint="Forma de los 3 LEDs verticales (neutro en negro carbón)"
+            options={FADER_ICON_STYLE_OPTIONS}
+            value={faderSettings.iconStyle}
+            onChange={(iconStyle) => setSignalFaderSettings({ iconStyle })}
+          />
+
+          <PreferenceSelectorGroup
+            label="ESTILO DEL FADER"
+            hint="Tambor o 5 filas al deslizar (con 2 toques siempre abre las 5 filas)"
+            options={FADER_VISUAL_STYLE_OPTIONS}
+            value={faderSettings.visualStyle}
+            onChange={(visualStyle) => setSignalFaderSettings({ visualStyle })}
+          />
+
+          <PreferenceSelectorGroup
+            label="POSICIÓN EN PANTALLA"
+            hint="HUD centrado (zurdos y diestros sin tapar) o anclado junto al dedo"
+            options={FADER_PLACEMENT_OPTIONS}
+            value={faderSettings.placement}
+            onChange={(placement) => setSignalFaderSettings({ placement })}
+          />
+
+          <PreferenceSelectorGroup
+            label="RECORRIDO POR SALTO"
+            hint="Píxeles verticales necesarios para pasar al siguiente nivel"
+            options={FADER_STEP_OPTIONS}
+            value={faderSettings.stepPreset}
+            onChange={(stepPreset) => setSignalFaderSettings({ stepPreset })}
+          />
+
+          <PreferenceSelectorGroup
+            label="TEXTURA HÁPTICA"
+            hint="Clack solo en cada nivel o micro-muescas intermedias tipo dial"
+            options={FADER_HAPTIC_MODE_OPTIONS}
+            value={faderSettings.hapticMode}
+            onChange={(hapticMode) => setSignalFaderSettings({ hapticMode })}
+          />
+
+          <PreferenceSelectorGroup
+            label="INTENSIDAD DE CLICKS"
+            hint="Fuerza progresiva desde OFF / Neutro hasta Obsesión (+3)"
+            options={FADER_HAPTIC_STRENGTH_OPTIONS}
+            value={faderSettings.hapticStrength}
+            onChange={(hapticStrength) =>
+              setSignalFaderSettings({ hapticStrength })
+            }
+          />
+
+          <PreferenceSelectorGroup
+            label="ACTIVACIÓN AL MANTENER"
+            hint="Pausa en listas para no chocar con el scroll (0 ms en el reproductor)"
+            options={FADER_ACTIVATION_OPTIONS}
+            value={faderSettings.activationSpeed}
+            onChange={(activationSpeed) =>
+              setSignalFaderSettings({ activationSpeed })
+            }
+          />
+
+          <View style={styles.faderSandboxCard}>
+            <View style={styles.faderSandboxInfo}>
+              <Text style={styles.faderSandboxTitle}>ZONA DE PRUEBA</Text>
+              <Text style={styles.faderSandboxHint}>
+                Mantén pulsado y desliza arriba/abajo (o toca) en las barras →
+              </Text>
+            </View>
+            <RatingControls
+              status={testFaderStatus}
+              onToggle={handleToggleTestFader}
+              artistName="Artista de prueba"
+            />
+          </View>
+        </View>
+      </View>
+
+      {/* 3. Perfiles en este dispositivo (Principal / Pruebas) */}
+      <View style={profileSharedStyles.section}>
+        <Text style={profileSharedStyles.sectionTitle}>
+          PERFILES EN ESTE DISPOSITIVO
+        </Text>
+
+        <View style={styles.settingsCard}>
+          <Text style={styles.settingsDesc}>
+            Alterna entre tu perfil real y un perfil de pruebas aislado para
+            probar el tutorial desde cero sin tocar tus gustos.
+          </Text>
+
+          <View style={styles.profileSlotRow}>
             <Pressable
               onPress={() => {
-                void onExportProfileBackup();
+                void onSwitchProfileSlot('main', {
+                  openOnboardingIfEmpty: false,
+                });
               }}
-              disabled={exportingBackup}
               style={({ pressed }) => [
-                styles.debugPrimaryBtn,
-                pressed && profileSharedStyles.pressed,
-              ]}
-            >
-              {exportingBackup ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Ionicons name="download-outline" size={15} color="#FFFFFF" />
-              )}
-              <Text style={styles.debugPrimaryText}>
-                {exportingBackup ? 'Guardando...' : 'Guardar copia'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={onOpenRestoreBackupModal}
-              style={({ pressed }) => [
-                styles.debugSecondaryBtn,
+                styles.profileSlotBtn,
+                !isSandboxProfile && styles.profileSlotBtnActive,
                 pressed && profileSharedStyles.pressed,
               ]}
             >
               <Ionicons
-                name="refresh-circle-outline"
+                name="person-outline"
                 size={15}
-                color={COLORS.text}
+                color={!isSandboxProfile ? COLORS.onAccent : COLORS.textMuted}
               />
-              <Text style={styles.debugSecondaryText}>Restaurar</Text>
+              <Text
+                style={[
+                  styles.profileSlotTitle,
+                  !isSandboxProfile && styles.profileSlotTitleActive,
+                ]}
+              >
+                PRINCIPAL
+              </Text>
+              <Text
+                style={[
+                  styles.profileSlotSub,
+                  !isSandboxProfile && styles.profileSlotSubActive,
+                ]}
+              >
+                Tu radar real
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                void onSwitchProfileSlot('sandbox', {
+                  openOnboardingIfEmpty: true,
+                });
+              }}
+              style={({ pressed }) => [
+                styles.profileSlotBtn,
+                isSandboxProfile && styles.profileSlotBtnActive,
+                pressed && profileSharedStyles.pressed,
+              ]}
+            >
+              <Ionicons
+                name="flask-outline"
+                size={15}
+                color={isSandboxProfile ? COLORS.onAccent : COLORS.textMuted}
+              />
+              <Text
+                style={[
+                  styles.profileSlotTitle,
+                  isSandboxProfile && styles.profileSlotTitleActive,
+                ]}
+              >
+                PRUEBAS
+              </Text>
+              <Text
+                style={[
+                  styles.profileSlotSub,
+                  isSandboxProfile && styles.profileSlotSubActive,
+                ]}
+              >
+                Sandbox aislado
+              </Text>
             </Pressable>
           </View>
+        </View>
+      </View>
 
-          {backupStatusMessage && (
-            <Text style={styles.debugStatusText}>{backupStatusMessage}</Text>
-          )}
+      {/* 4. Mantenimiento y reinicio */}
+      <View style={profileSharedStyles.section}>
+        <Text style={profileSharedStyles.sectionTitle}>MANTENIMIENTO</Text>
 
-          {lastBackupJson && (
-            <Pressable
-              onPress={onOpenBackupJsonModal}
-              style={({ pressed }) => [
-                styles.debugViewBtn,
-                pressed && profileSharedStyles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="document-text-outline"
-                size={14}
-                color={COLORS.accent}
-              />
-              <Text style={styles.debugViewBtnText}>
-                Ver / copiar backup JSON en pantalla
-              </Text>
-            </Pressable>
-          )}
-
+        <View style={styles.settingsCard}>
           <Pressable
             onPress={() => {
-              void onExportPositiveArtists();
+              void onClearPreviewCache();
             }}
-            disabled={exportingPositiveArtists}
             style={({ pressed }) => [
-              styles.debugSecondaryBtn,
+              styles.secondaryActionBtn,
               pressed && profileSharedStyles.pressed,
             ]}
           >
-            {exportingPositiveArtists ? (
-              <ActivityIndicator size="small" color={COLORS.text} />
-            ) : (
-              <Ionicons name="list-outline" size={15} color={COLORS.like} />
-            )}
-            <Text style={styles.debugSecondaryText}>
-              {exportingPositiveArtists
-                ? 'Generando lista...'
-                : 'Exportar artistas positivos (texto)'}
+            <Ionicons
+              name="musical-notes-outline"
+              size={14}
+              color={COLORS.textPrimary}
+            />
+            <Text style={styles.secondaryActionText}>
+              LIMPIAR CACHÉ DE PREVIEWS
             </Text>
           </Pressable>
 
-          {positiveArtistsStatusMessage && (
-            <Text style={styles.debugStatusText}>
-              {positiveArtistsStatusMessage}
-            </Text>
-          )}
-
-          {lastPositiveArtistsText && (
-            <Pressable
-              onPress={onOpenPositiveArtistsModal}
-              style={({ pressed }) => [
-                styles.debugViewBtn,
-                pressed && profileSharedStyles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="copy-outline"
-                size={14}
-                color={COLORS.accent}
-              />
-              <Text style={styles.debugViewBtnText}>
-                Ver / copiar lista de artistas en pantalla
-              </Text>
-            </Pressable>
-          )}
-        </View>
-      </View>
-
-      {/* 5. Diagnóstico y reinicio */}
-      <View style={profileSharedStyles.section}>
-        <View style={profileSharedStyles.sectionHeader}>
-          <View style={profileSharedStyles.sectionTitleRow}>
-            <Ionicons
-              name="code-slash-outline"
-              size={16}
-              color={COLORS.textMuted}
-            />
-            <Text style={profileSharedStyles.sectionTitle}>
-              Diagnóstico y datos
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.debugCard}>
-          <Text style={styles.debugDesc}>
-            Exporta en JSON tus puntuaciones por día, pesos actuales y resumen
-            de gustos para analizar el algoritmo.
-          </Text>
-
-          <View style={styles.debugActionsRow}>
-            <Pressable
-              onPress={() => {
-                void onExportDebugJson();
-              }}
-              disabled={exportingDebug}
-              style={({ pressed }) => [
-                styles.debugPrimaryBtn,
-                pressed && profileSharedStyles.pressed,
-              ]}
-            >
-              {exportingDebug ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Ionicons name="share-outline" size={15} color="#FFFFFF" />
-              )}
-              <Text style={styles.debugPrimaryText}>
-                {exportingDebug ? 'Exportando...' : 'Exportar JSON'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                void onClearPreviewCache();
-              }}
-              style={({ pressed }) => [
-                styles.debugSecondaryBtn,
-                pressed && profileSharedStyles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="musical-notes-outline"
-                size={14}
-                color={COLORS.textMuted}
-              />
-              <Text style={styles.debugSecondaryText}>Reset previews</Text>
-            </Pressable>
-          </View>
-
-          {debugStatusMessage && (
-            <Text style={styles.debugStatusText}>{debugStatusMessage}</Text>
-          )}
-
-          {lastDebugJson && (
-            <Pressable
-              onPress={onOpenDebugModal}
-              style={({ pressed }) => [
-                styles.debugViewBtn,
-                pressed && profileSharedStyles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="document-text-outline"
-                size={14}
-                color={COLORS.accent}
-              />
-              <Text style={styles.debugViewBtnText}>
-                Ver / copiar JSON en pantalla
-              </Text>
-            </Pressable>
+          {previewCacheStatusMessage && (
+            <Text style={styles.statusText}>{previewCacheStatusMessage}</Text>
           )}
 
           <Pressable
@@ -608,30 +631,23 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
               pressed && profileSharedStyles.pressed,
             ]}
           >
-            <Ionicons name="trash-outline" size={14} color={COLORS.muted} />
+            <Ionicons
+              name="trash-outline"
+              size={14}
+              color={COLORS.discardFeedback}
+            />
             <Text style={styles.dangerResetText}>
               {isSandboxProfile
-                ? 'Reiniciar perfil de pruebas'
-                : 'Reiniciar perfil principal desde cero'}
+                ? 'REINICIAR PERFIL DE PRUEBAS'
+                : 'REINICIAR PERFIL DESDE CERO'}
             </Text>
           </Pressable>
         </View>
       </View>
 
-      {/* 6. Versión, OTA y estado del motor */}
+      {/* 5. Versión, OTA y estado */}
       <View style={profileSharedStyles.section}>
-        <View style={profileSharedStyles.sectionHeader}>
-          <View style={profileSharedStyles.sectionTitleRow}>
-            <Ionicons
-              name="information-circle-outline"
-              size={16}
-              color={COLORS.textMuted}
-            />
-            <Text style={profileSharedStyles.sectionTitle}>
-              Versión y estado
-            </Text>
-          </View>
-        </View>
+        <Text style={profileSharedStyles.sectionTitle}>VERSIÓN Y ESTADO</Text>
 
         <View style={styles.versionCard}>
           <View style={styles.versionRow}>
@@ -647,20 +663,15 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
               {versionInfo.isEmbeddedLaunch
                 ? ' · APK base'
                 : versionInfo.updateIdShort
-                ? ` · OTA ${versionInfo.updateIdShort}${otaDateLabel ? ` (${otaDateLabel})` : ''}`
+                ? ` · OTA ${versionInfo.updateIdShort}${
+                    otaDateLabel ? ` (${otaDateLabel})` : ''
+                  }`
                 : ' · OTA'}
             </Text>
           </View>
           <View style={styles.versionRow}>
             <Text style={styles.versionLabel}>Motor IA</Text>
-            <Text
-              style={[
-                styles.versionValue,
-                tunerModeIsWarn && styles.versionValueWarn,
-              ]}
-            >
-              {tunerModeLabel}
-            </Text>
+            <Text style={styles.versionValue}>{tunerModeLabel}</Text>
           </View>
           <View style={styles.versionRow}>
             <Text style={styles.versionLabel}>Catálogo</Text>
@@ -676,30 +687,30 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
               }}
               disabled={checkingOta}
               style={({ pressed }) => [
-                styles.debugSecondaryBtn,
+                styles.secondaryActionBtn,
                 styles.otaCheckBtn,
                 pressed && profileSharedStyles.pressed,
               ]}
             >
               {checkingOta ? (
-                <ActivityIndicator size="small" color={COLORS.text} />
+                <ActivityIndicator size="small" color={COLORS.accent} />
               ) : (
                 <Ionicons
                   name="cloud-download-outline"
-                  size={15}
-                  color={COLORS.accent}
+                  size={14}
+                  color={COLORS.textPrimary}
                 />
               )}
-              <Text style={styles.debugSecondaryText}>
+              <Text style={styles.secondaryActionText}>
                 {checkingOta
-                  ? 'Comprobando OTA...'
-                  : 'Buscar actualización OTA ahora'}
+                  ? 'COMPROBANDO OTA…'
+                  : 'BUSCAR ACTUALIZACIÓN OTA'}
               </Text>
             </Pressable>
           )}
 
           {otaStatusMessage && (
-            <Text style={styles.debugStatusText}>{otaStatusMessage}</Text>
+            <Text style={styles.statusText}>{otaStatusMessage}</Text>
           )}
         </View>
       </View>
@@ -734,10 +745,12 @@ function PreferenceSelectorGroup<T extends string>({
               key={opt.id}
               onPress={() => onChange(opt.id)}
               style={({ pressed }) => [
-                styles.prefOptionPill,
-                active && styles.prefOptionPillActive,
+                styles.prefOptionBtn,
+                active && styles.prefOptionBtnActive,
                 pressed && profileSharedStyles.pressed,
               ]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
             >
               <Text
                 style={[
@@ -759,16 +772,43 @@ function PreferenceSelectorGroup<T extends string>({
 const styles = StyleSheet.create({
   settingsCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: SPACING.md,
-    gap: SPACING.md,
+    padding: SPACING.lg,
+    gap: SPACING.lg,
   },
   settingsDesc: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+  },
+  faderSandboxCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+  },
+  faderSandboxInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  faderSandboxTitle: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
+  },
+  faderSandboxHint: {
     fontSize: 12.5,
+    lineHeight: 17,
     color: COLORS.textMuted,
-    lineHeight: 18,
   },
   profileSlotRow: {
     flexDirection: 'row',
@@ -778,251 +818,215 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     gap: 3,
-    paddingVertical: 12,
+    paddingVertical: 11,
     paddingHorizontal: 10,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  profileSlotBtnActive: {
-    backgroundColor: COLORS.accentSoft,
-    borderColor: COLORS.accent,
-  },
-  profileSlotBtnSandbox: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderColor: COLORS.wouldGo,
-  },
-  profileSlotTitle: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
-  profileSlotTitleActive: {
-    color: '#EDE7FF',
-  },
-  profileSlotSub: {
-    fontSize: 11,
-    color: COLORS.textSubtle,
-  },
-  sandboxResetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.wouldGoSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 185, 66, 0.5)',
-  },
-  sandboxResetBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: COLORS.wouldGo,
-  },
-  prefGroup: {
-    gap: 4,
-  },
-  prefGroupLabel: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  prefGroupHint: {
-    fontSize: 11.5,
-    color: COLORS.textSubtle,
-    marginBottom: 4,
-  },
-  prefOptionsRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  prefOptionPill: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 6,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
   },
-  prefOptionPillActive: {
-    backgroundColor: COLORS.accentSoft,
+  profileSlotBtnActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  profileSlotTitle: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 14,
+    letterSpacing: 0.8,
+    color: COLORS.textPrimary,
+  },
+  profileSlotTitleActive: {
+    color: COLORS.onAccent,
+  },
+  profileSlotSub: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+  },
+  profileSlotSubActive: {
+    color: COLORS.onAccent,
+    opacity: 0.72,
+  },
+  prefGroup: {
+    gap: 5,
+  },
+  prefGroupLabel: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 14,
+    letterSpacing: 0.85,
+    color: COLORS.textPrimary,
+  },
+  prefGroupHint: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    marginBottom: 3,
+  },
+  prefOptionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  prefOptionBtn: {
+    flex: 1,
+    height: 38,
+    paddingHorizontal: 6,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prefOptionBtnActive: {
+    backgroundColor: COLORS.accent,
     borderColor: COLORS.accent,
   },
   prefOptionText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
   },
   prefOptionTextActive: {
-    color: '#EDE7FF',
+    color: COLORS.onAccent,
     fontWeight: '700',
   },
   locationCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 12,
-    gap: SPACING.sm,
+    paddingVertical: 11,
   },
   locationInfo: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
+    gap: 9,
+    minWidth: 0,
   },
   locationTextCol: {
     flex: 1,
+    minWidth: 0,
     gap: 1,
   },
   locationTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 16.5,
+    color: COLORS.textPrimary,
   },
   locationMeta: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: COLORS.textMuted,
   },
   locationBtn: {
-    flexDirection: 'row',
+    height: 32,
+    paddingHorizontal: 11,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accentSoft,
   },
   locationBtnText: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 12,
-    fontWeight: '700',
-    color: '#D8CEFF',
+    letterSpacing: 0.85,
+    color: COLORS.textPrimary,
   },
-  prefChip: {
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 11,
+  },
+  toggleRowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
   },
-  prefChipActive: {
-    backgroundColor: COLORS.accentSoft,
-    borderColor: 'rgba(139, 108, 255, 0.5)',
-  },
-  prefChipText: {
+  toggleRowLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textMuted,
+    color: COLORS.textPrimary,
   },
-  prefChipTextActive: {
-    color: '#EDE7FF',
-    fontWeight: '700',
-  },
-  debugCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    gap: SPACING.sm,
-  },
-  debugDesc: {
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-    lineHeight: 18,
-  },
-  debugActionsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  debugPrimaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: COLORS.accent,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-  },
-  debugPrimaryText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  debugSecondaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
+  toggleStateTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.xs,
     backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
   },
-  debugSecondaryText: {
-    fontSize: 12.5,
-    fontWeight: '600',
+  toggleStateTagActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  toggleStateText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 11,
+    letterSpacing: 0.8,
     color: COLORS.textMuted,
   },
-  debugStatusText: {
-    fontSize: 12,
-    color: COLORS.going,
-    lineHeight: 17,
+  toggleStateTextActive: {
+    color: COLORS.onAccent,
   },
-  debugViewBtn: {
+  secondaryActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.accentSoft,
+    gap: 7,
+    height: 42,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    paddingHorizontal: 14,
   },
-  debugViewBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#D8CEFF',
+  secondaryActionText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 14,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
   },
   dangerResetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: 4,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.mutedSoft,
+    gap: 7,
+    height: 42,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.discardFeedbackSoft,
     borderWidth: 1,
-    borderColor: 'rgba(224, 108, 117, 0.4)',
+    borderColor: COLORS.discardFeedback,
+    paddingHorizontal: 14,
   },
   dangerResetText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: COLORS.muted,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 14,
+    letterSpacing: 0.9,
+    color: COLORS.discardFeedback,
+  },
+  statusText: {
+    fontSize: 13.5,
+    color: COLORS.textSecondary,
+    lineHeight: 19,
   },
   versionCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: SPACING.md,
-    gap: 8,
+    padding: SPACING.lg,
+    gap: 10,
   },
   versionRow: {
     flexDirection: 'row',
@@ -1031,21 +1035,71 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   versionLabel: {
-    fontSize: 12,
-    color: COLORS.textSubtle,
-    fontWeight: '600',
+    fontSize: 13.5,
+    color: COLORS.textMuted,
   },
   versionValue: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
     flexShrink: 1,
     textAlign: 'right',
-    fontSize: 12,
-    color: COLORS.text,
-    fontWeight: '700',
-  },
-  versionValueWarn: {
-    color: '#F5B942',
+    ...TABULAR_NUMS,
   },
   otaCheckBtn: {
     marginTop: 4,
+  },
+  paletteList: {
+    gap: 8,
+  },
+  paletteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  paletteRowActive: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.accent,
+  },
+  paletteInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  paletteNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  paletteName: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 15.5,
+    letterSpacing: 0.8,
+    color: COLORS.textSecondary,
+  },
+  paletteNameActive: {
+    color: COLORS.textPrimary,
+  },
+  paletteDesc: {
+    fontSize: 12.5,
+    color: COLORS.textMuted,
+  },
+  paletteSwatches: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
+  },
+  paletteSwatch: {
+    width: 14,
+    height: 18,
+    borderRadius: RADIUS.xs,
   },
 });

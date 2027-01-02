@@ -525,17 +525,17 @@ export const AppStateProvider: React.FC<{
           if (info.level < lastKnownRadarLevelRef.current) {
             lastKnownRadarLevelRef.current = info.level;
           }
-          // Once-only educational toasts for 1st ⭐, 1st ❤️, 1st 👍, and 1st 👎 (never repeat on untoggle/retoggle)
+          // Once-only educational toasts for 1st OBSESIÓN (+3), ME FLIPA (+2), ME VA (+1), and OFF (-1)
           if (
             prevCounts.idol === 0 &&
             info.stats.idolCount >= 1 &&
             consumeFirstActionToast('idol')
           ) {
             showMilestoneBanner(
-              '¡Primer ⭐ Ídolo!',
-              'Tu nivel máximo: resérvalo para tus imprescindibles absolutos; destacarán incluso en conciertos lejanos por Europa',
+              '¡Primera OBSESIÓN!',
+              'Tu señal máxima (+3): resérvala para artistas por los que viajarías; destacarán incluso en conciertos lejanos por Europa',
               'idol',
-              { size: 'compact', durationMs: 4_500 }
+              { size: 'compact', durationMs: 7_000 }
             );
           } else if (
             prevCounts.love === 0 &&
@@ -543,10 +543,10 @@ export const AppStateProvider: React.FC<{
             consumeFirstActionToast('love')
           ) {
             showMilestoneBanner(
-              '¡Primer ❤️ Love!',
-              'Favorito top: brillará en tu radar local y en festivales; mantén pulsado para subirlo a ⭐ Ídolo',
+              '¡Primer ME FLIPA!',
+              'Señal alta (+2): brillará en tu radar local y en festivales; desliza más arriba si quieres subirlo a OBSESIÓN',
               'love',
-              { size: 'compact', durationMs: 4_000 }
+              { size: 'compact', durationMs: 6_800 }
             );
           } else if (
             prevCounts.muted === 0 &&
@@ -554,10 +554,10 @@ export const AppStateProvider: React.FC<{
             consumeFirstActionToast('muted')
           ) {
             showMilestoneBanner(
-              '¡Primer 👎 Descarte!',
+              '¡Primer artista en OFF!',
               'Ocultamos a este artista y aprendemos qué escenas apartar de tu agenda',
-              'accent',
-              { size: 'compact', durationMs: 3_800 }
+              'muted',
+              { size: 'compact', durationMs: 6_500 }
             );
           } else if (
             prevCounts.like === 0 &&
@@ -567,10 +567,10 @@ export const AppStateProvider: React.FC<{
             consumeFirstActionToast('like')
           ) {
             showMilestoneBanner(
-              '¡Primer 👍 Like!',
-              'Sus conciertos y artistas afines subirán más arriba en tu Radar',
-              'going',
-              { size: 'compact', durationMs: 3_800 }
+              '¡Primer ME VA!',
+              'Señal positiva (+1): sus conciertos y artistas afines subirán más arriba en tu Radar',
+              'like',
+              { size: 'compact', durationMs: 6_500 }
             );
           }
         }
@@ -950,6 +950,17 @@ export const AppStateProvider: React.FC<{
     [store]
   );
 
+  const toggleFavoriteVenue = useCallback(
+    (venueId: string) => {
+      const wasFavorite = store
+        .getUserSnapshot()
+        .favoriteVenueIds.includes(venueId);
+      triggerInteractionFeedback(wasFavorite ? 'untoggle' : 'love');
+      store.dispatch({ type: 'TOGGLE_FAVORITE_VENUE', venueId });
+    },
+    [store]
+  );
+
   const setTunerRoundIndex = useCallback(
     (roundIndex: number) => {
       store.dispatch({ type: 'SET_TUNER_ROUND', roundIndex });
@@ -1103,6 +1114,7 @@ export const AppStateProvider: React.FC<{
       switchProfileSlot,
       toggleDislikedStyleTag,
       setTagOverride,
+      toggleFavoriteVenue,
       setTunerRoundIndex,
       openTuner,
       closeTuner,
@@ -1126,6 +1138,7 @@ export const AppStateProvider: React.FC<{
       switchProfileSlot,
       toggleDislikedStyleTag,
       setTagOverride,
+      toggleFavoriteVenue,
       setTunerRoundIndex,
       openTuner,
       closeTuner,
@@ -1317,6 +1330,14 @@ export function useEventById(eventId: string): Event | undefined {
   return useSyncExternalStore(
     store.subscribeCatalog,
     () => store.getCatalogSnapshot().eventsById[eventId]
+  );
+}
+
+/** Primitive selector — only re-renders when THIS venue's favorite status flips. */
+export function useIsFavoriteVenue(venueId: string): boolean {
+  const store = useAppStore();
+  return useSyncExternalStore(store.subscribeUser, () =>
+    store.getUserSnapshot().favoriteVenueIds.includes(venueId)
   );
 }
 

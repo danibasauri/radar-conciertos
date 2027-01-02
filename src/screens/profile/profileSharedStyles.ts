@@ -1,5 +1,11 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '../../theme';
 
 export const profileSharedStyles = StyleSheet.create({
   section: {
@@ -9,6 +15,7 @@ export const profileSharedStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
   },
   sectionTitleRow: {
     flexDirection: 'row',
@@ -16,40 +23,46 @@ export const profileSharedStyles = StyleSheet.create({
     gap: 7,
   },
   sectionTitle: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 18,
+    lineHeight: 22,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
   },
   emptyCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: SPACING.md,
+    padding: SPACING.lg,
   },
   emptyCardText: {
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-    lineHeight: 18,
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
   },
   radarLevelPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 9,
+    height: 25,
+    borderRadius: RADIUS.xs,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
   },
   radarLevelPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#D8CEFF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13,
+    letterSpacing: 0.8,
+    color: COLORS.textPrimary,
+    ...TABULAR_NUMS,
   },
   iconBtn: {
     width: 34,
     height: 34,
-    borderRadius: RADIUS.pill,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
@@ -57,6 +70,6 @@ export const profileSharedStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.72,
   },
 });

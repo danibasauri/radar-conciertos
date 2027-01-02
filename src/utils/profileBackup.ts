@@ -151,7 +151,7 @@ export function formatBackupSummaryText(
     summary.loveArtists +
     summary.likeArtists +
     summary.mutedArtists;
-  return `Copia lista (${kb} KB · ${totalArtists} artistas, ${summary.attendedEvents} fui, ${summary.interestedEvents} me cuadra).`;
+  return `Copia lista (${kb} KB · ${totalArtists} artistas, ${summary.attendedEvents} fui, ${summary.interestedEvents} voy).`;
 }
 
 export interface PositiveArtistsExportResult {

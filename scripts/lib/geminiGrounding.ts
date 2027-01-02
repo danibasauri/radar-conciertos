@@ -30,8 +30,48 @@ export function isSearchGroundingEnabled(): boolean {
   return flag === '1' || flag === 'true' || flag === 'yes';
 }
 
+/**
+ * Local venue grounding (Lumiere / Bilbao clubs) is opt-in because live structured
+ * APIs (WHAN, Planomato, Fever, Noiz) already cover them without spending Gemini
+ * Search Grounding quota.
+ */
+export function isVenueGroundingEnabled(): boolean {
+  const flag = process.env.GEMINI_ENABLE_VENUE_GROUNDING?.trim().toLowerCase();
+  return flag === '1' || flag === 'true' || flag === 'yes';
+}
+
+let searchGroundingQuotaExhausted = false;
+
+export function isSearchGroundingCircuitOpen(): boolean {
+  return searchGroundingQuotaExhausted;
+}
+
+export function resetSearchGroundingCircuit(): void {
+  searchGroundingQuotaExhausted = false;
+}
+
 function redactSecret(text: string, secret: string): string {
   return secret ? text.split(secret).join('[REDACTED]') : text;
+}
+
+function extractGeminiErrorSummary(rawBody: string): string {
+  const trimmed = rawBody.trim();
+  if (!trimmed) return 'empty error body';
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      error?: { message?: string; status?: string };
+    };
+    const msg = parsed?.error?.message?.replace(/\s+/g, ' ').trim();
+    const status = parsed?.error?.status?.trim();
+    if (msg) {
+      const compact = msg.length > 160 ? `${msg.slice(0, 157)}...` : msg;
+      return status ? `${status}: ${compact}` : compact;
+    }
+  } catch {
+    // Fall back to sanitized single-line snippet
+  }
+  const singleLine = trimmed.replace(/\s+/g, ' ');
+  return singleLine.length > 160 ? `${singleLine.slice(0, 157)}...` : singleLine;
 }
 
 /**
@@ -95,7 +135,15 @@ export async function generateJsonWithGemini<T>(
   const temperature = options?.temperature ?? 0.1;
   const useSearch = Boolean(options?.enableSearchGrounding);
 
+  if (useSearch && searchGroundingQuotaExhausted) {
+    throw new Error(
+      'Gemini HTTP 429 (search-grounding): skipped — quota already exhausted earlier in this run'
+    );
+  }
+
   let lastError: string | null = null;
+  let sawRateLimit = false;
+  let sawFatalNonRateLimit = false;
 
   for (const model of uniqueModels) {
     const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
@@ -131,9 +179,17 @@ export async function generateJsonWithGemini<T>(
 
       if (!response.ok) {
         const bodyText = await response.text().catch(() => '');
-        throw new Error(
-          `Gemini HTTP ${response.status} (${model}): ${bodyText.slice(0, 180)}`
-        );
+        const summary = extractGeminiErrorSummary(bodyText);
+        if (response.status === 429) {
+          sawRateLimit = true;
+          lastError = redactSecret(
+            `Gemini HTTP 429 (${model}): ${summary}`,
+            apiKey
+          );
+          // Try next fallback model before giving up on quota exhaustion
+          continue;
+        }
+        throw new Error(`Gemini HTTP ${response.status} (${model}): ${summary}`);
       }
 
       const payload = (await response.json()) as GeminiGenerateContentResponse;
@@ -155,12 +211,20 @@ export async function generateJsonWithGemini<T>(
       if (
         lastError.includes('HTTP 400') ||
         lastError.includes('HTTP 401') ||
-        lastError.includes('HTTP 403') ||
-        lastError.includes('HTTP 429')
+        lastError.includes('HTTP 403')
       ) {
+        sawFatalNonRateLimit = true;
         break;
       }
+      if (lastError.includes('HTTP 429')) {
+        sawRateLimit = true;
+        continue;
+      }
     }
+  }
+
+  if (useSearch && sawRateLimit && !sawFatalNonRateLimit) {
+    searchGroundingQuotaExhausted = true;
   }
 
   throw new Error(lastError ?? 'Gemini generation failed');

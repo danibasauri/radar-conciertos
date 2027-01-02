@@ -98,6 +98,7 @@ export interface AppUserSnapshot {
   readonly radarPreferences: RadarPreferences;
   readonly scoringWeights: ScoringWeights;
   readonly tagOverrides: Record<string, TagPreferenceOverride>;
+  readonly favoriteVenueIds: readonly string[];
   readonly onboardingCompleted: boolean;
   readonly radarTourSeen: boolean;
   readonly selectedSeeds: string[];
@@ -122,6 +123,7 @@ export interface AppState {
   radarPreferences: RadarPreferences;
   scoringWeights: ScoringWeights;
   tagOverrides: Record<string, TagPreferenceOverride>;
+  favoriteVenueIds: readonly string[];
   onboardingCompleted: boolean;
   radarTourSeen: boolean;
   selectedSeeds: string[];
@@ -179,6 +181,7 @@ export interface AppActions {
   ) => Promise<void>;
   toggleDislikedStyleTag: (tag: string) => void;
   setTagOverride: (tag: string, override: TagPreferenceOverride | null) => void;
+  toggleFavoriteVenue: (venueId: string) => void;
   setTunerRoundIndex: (roundIndex: number) => void;
   openTuner: (mode?: TunerLaunchMode) => void;
   closeTuner: () => void;
@@ -229,6 +232,7 @@ export type AppAction =
       tag: string;
       override: TagPreferenceOverride | null;
     }
+  | { type: 'TOGGLE_FAVORITE_VENUE'; venueId: string }
   | { type: 'SET_TUNER_ROUND'; roundIndex: number }
   | { type: 'SET_TUNER_VISIBLE'; visible: boolean; mode?: TunerLaunchMode }
   | {

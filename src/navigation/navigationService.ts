@@ -1,29 +1,65 @@
-import { createNavigationContainerRef } from '@react-navigation/native';
+import {
+  createNavigationContainerRef,
+  type NavigatorScreenParams,
+} from '@react-navigation/native';
 import { useSyncExternalStore } from 'react';
 
-export type RootStackParamList = {
-  Radar: undefined;
-  Search: undefined;
-  Profile: undefined;
+export type DetailStackParamList = {
   EventDetail: { eventId: string; forDay?: string };
   ArtistDetail: { artistId: string; fallbackName?: string };
   VenueDetail: { venueId: string };
 };
 
+export type RadarStackParamList = {
+  RadarHome: undefined;
+} & DetailStackParamList;
+
+export type SearchStackParamList = {
+  SearchHome: undefined;
+} & DetailStackParamList;
+
+export type PlansStackParamList = {
+  PlansHome: undefined;
+} & DetailStackParamList;
+
+export type ProfileStackParamList = {
+  ProfileHome: undefined;
+} & DetailStackParamList;
+
+export type MainTabParamList = {
+  Radar: NavigatorScreenParams<RadarStackParamList> | undefined;
+  Search: NavigatorScreenParams<SearchStackParamList> | undefined;
+  Plans: NavigatorScreenParams<PlansStackParamList> | undefined;
+  Profile: NavigatorScreenParams<ProfileStackParamList> | undefined;
+};
+
+export type RootStackParamList = {
+  MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
+  Calendar: { initialDateKey?: string } | undefined;
+} & DetailStackParamList;
+
+export type ActiveRouteName =
+  | keyof RootStackParamList
+  | keyof MainTabParamList
+  | 'RadarHome'
+  | 'SearchHome'
+  | 'PlansHome'
+  | 'ProfileHome';
+
 export interface ActiveRouteInfo {
-  readonly name: keyof RootStackParamList | undefined;
+  readonly name: ActiveRouteName | undefined;
   readonly artistId?: string;
 }
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
-let activeRouteSnapshot: ActiveRouteInfo = { name: 'Radar' };
+let activeRouteSnapshot: ActiveRouteInfo = { name: 'RadarHome' };
 const activeRouteListeners = new Set<() => void>();
 
 export function syncActiveRouteFromRef(): void {
   if (!navigationRef.isReady()) return;
   const route = navigationRef.getCurrentRoute();
-  const nextName = route?.name as keyof RootStackParamList | undefined;
+  const nextName = route?.name as ActiveRouteName | undefined;
   const params = route?.params as { artistId?: string } | undefined;
   const nextArtistId =
     nextName === 'ArtistDetail' ? params?.artistId : undefined;
@@ -51,9 +87,9 @@ function getActiveRouteSnapshot(): ActiveRouteInfo {
 }
 
 /**
- * Lightweight subscription to the active stack route name (and artistId on ArtistDetail)
- * so global overlays like `FloatingAudioPlayer` position cleanly above the Radar dock
- * without importing `AppNavigator` (avoiding Screen <-> Player <-> Navigator cycles).
+ * Lightweight subscription to the active leaf route name (and artistId on ArtistDetail)
+ * so global overlays like `MiniPlayer` dock cleanly above the persistent bottom tab bar
+ * (and glide down only on full-screen modals like `Calendar`).
  */
 export function useActiveRouteInfo(): ActiveRouteInfo {
   return useSyncExternalStore(subscribeActiveRoute, getActiveRouteSnapshot);
@@ -61,8 +97,11 @@ export function useActiveRouteInfo(): ActiveRouteInfo {
 
 export function navigateToRadar(): boolean {
   if (!navigationRef.isReady()) return false;
-  if (navigationRef.getCurrentRoute()?.name === 'Radar') return false;
-  navigationRef.navigate('Radar');
+  if (navigationRef.getCurrentRoute()?.name === 'RadarHome') return false;
+  navigationRef.navigate('MainTabs', {
+    screen: 'Radar',
+    params: { screen: 'RadarHome' },
+  });
   return true;
 }
 
@@ -73,8 +112,16 @@ export function navigateToArtist(artistId: string, fallbackName?: string): void 
   if (current?.name === 'ArtistDetail' && currentParams?.artistId === artistId) {
     return;
   }
-  navigationRef.navigate('ArtistDetail', {
+  const detailParams = {
     artistId,
     ...(fallbackName ? { fallbackName } : {}),
-  });
+  };
+  if (current?.name === 'Calendar') {
+    navigationRef.navigate('MainTabs', {
+      screen: 'Radar',
+      params: { screen: 'ArtistDetail', params: detailParams },
+    });
+    return;
+  }
+  navigationRef.navigate('ArtistDetail', detailParams);
 }

@@ -48,7 +48,13 @@ import {
   extractDeezerTagsFromAlbums,
   extractItunesTagsForArtist,
 } from './lib/enrichment/enrichArtists';
-import { extractJsonFromText } from './lib/geminiGrounding';
+import {
+  extractJsonFromText,
+  generateGroundedJson,
+  generateJsonWithGemini,
+  isSearchGroundingCircuitOpen,
+  resetSearchGroundingCircuit,
+} from './lib/geminiGrounding';
 import { fetchWithRetry, RADAR_BOT_USER_AGENT } from './lib/http';
 import {
   computeFeedDiff,
@@ -3477,4 +3483,198 @@ test('enrichFeedArtists gates Gemini tags after Stage 1, propagates deezerId, an
     else process.env.GEMINI_API_KEY = originalKey;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('Gemini grounding falls back across models on 429, trips run-level circuit breaker only for search grounding, and keeps non-grounded calls working', async () => {
+  const originalFetch = globalThis.fetch;
+  resetSearchGroundingCircuit();
+
+  try {
+    // 1. Model 1 returns 429, Model 2 succeeds -> should fall back and return JSON
+    const calledModels: string[] = [];
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      calledModels.push(url);
+      if (url.includes('model-a')) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: 429,
+              status: 'RESOURCE_EXHAUSTED',
+              message: 'You exceeded your current quota.',
+            },
+          }),
+          { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '0' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: '{"ok": true}' }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    const recovered = await generateGroundedJson<{ ok: boolean }>('test prompt', {
+      apiKey: 'test-key-123',
+      models: ['model-a', 'model-b'],
+    });
+    assert.equal(recovered.ok, true);
+    assert.equal(isSearchGroundingCircuitOpen(), false);
+    assert.ok(calledModels.some((u) => u.includes('model-b')));
+
+    // 2. All models return 429 with grounding -> opens circuit breaker & formats concise error
+    let networkCalls = 0;
+    globalThis.fetch = (async () => {
+      networkCalls += 1;
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: 429,
+            status: 'RESOURCE_EXHAUSTED',
+            message: 'Quota exceeded for search grounding',
+          },
+        }),
+        { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '0' } }
+      );
+    }) as typeof fetch;
+
+    await assert.rejects(
+      () =>
+        generateGroundedJson('test prompt 2', {
+          apiKey: 'test-key-123',
+          models: ['model-a', 'model-b'],
+        }),
+      /RESOURCE_EXHAUSTED: Quota exceeded/
+    );
+    assert.equal(isSearchGroundingCircuitOpen(), true);
+
+    // Next grounded call must short-circuit with 0 network calls
+    const callsBeforeSkip = networkCalls;
+    await assert.rejects(
+      () =>
+        generateGroundedJson('test prompt 3', {
+          apiKey: 'test-key-123',
+          models: ['model-a'],
+        }),
+      /quota already exhausted earlier in this run/
+    );
+    assert.equal(networkCalls, callsBeforeSkip);
+
+    // Non-grounded calls must NOT be blocked by the grounding circuit breaker
+    globalThis.fetch = (async () => {
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: '{"enriched": 1}' }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    const nonGrounded = await generateJsonWithGemini<{ enriched: number }>(
+      'tag artists',
+      {
+        apiKey: 'test-key-123',
+        models: ['model-a'],
+      }
+    );
+    assert.equal(nonGrounded.enriched, 1);
+  } finally {
+    resetSearchGroundingCircuit();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Skiddle provider aborts remaining slices immediately on AWS WAF HTTP 202 empty html challenge', async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+
+  globalThis.fetch = (async () => {
+    fetchCalls += 1;
+    return new Response('', {
+      status: 202,
+      headers: { 'Content-Type': 'text/html; charset=UTF-8' },
+    });
+  }) as typeof fetch;
+
+  try {
+    const provider = new SkiddleEventsProvider({
+      apiKey: 'skiddle-secret-key',
+      delayBetweenRequestsMs: 0,
+      maxRetries: 0,
+      slices: [
+        { label: 'London LIVE', eventcode: 'LIVE', country: 'GB', limit: 10, order: 'trending' },
+        { label: 'Manchester LIVE', eventcode: 'LIVE', country: 'GB', limit: 10, order: 'trending' },
+        { label: 'UK FEST', eventcode: 'FEST', country: 'GB', limit: 10, order: 'trending' },
+      ],
+    });
+
+    await assert.rejects(
+      () => provider.fetchUpcomingEvents(),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.match(err.message, /Skiddle WAF challenge \(HTTP 202/);
+        assert.ok(!err.message.includes('skiddle-secret-key'));
+        return true;
+      }
+    );
+    assert.equal(fetchCalls, 1, 'Must stop after the first WAF challenge instead of hitting all slices');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('formatQualityReport displays non-ok venues_json sub-sources by default and all sub-sources in verbose mode', () => {
+  const metrics = computeFeedQualityMetrics({
+    payload: {
+      schemaVersion: 1,
+      generatedAt: '2027-01-01T12:00:00.000Z',
+      sources: ['venues_json'],
+      venues: [
+        { id: 'v-kafe-antzokia', name: 'Kafe Antzokia', city: 'Bilbao', country: 'España', lat: 43.2646, lng: -2.9277 },
+      ],
+      artists: [
+        { id: 'a-live-belako', name: 'Belako', status: 'neutral', source: 'manual', tags: ['post-punk'] },
+      ],
+      events: [
+        {
+          id: 'vn-kafe-antzokia-2027-02-01-belako',
+          title: 'Belako',
+          kind: 'concert',
+          venueId: 'v-kafe-antzokia',
+          startsAt: '2027-02-01T21:00:00+01:00',
+          lineup: [{ artistId: 'a-live-belako', artistName: 'Belako', role: 'headliner' }],
+          source: 'venues_json',
+        },
+      ],
+    },
+    serializedByteLength: 1024,
+    providers: [
+      {
+        sourceId: 'venues_json',
+        status: 'ok',
+        rawEvents: 1,
+        rawVenues: 1,
+        durationMs: 1200,
+        subSources: [
+          { id: 'kafe_antzokia', label: 'Kafe Antzokia RSS', status: 'ok', events: 1, durationMs: 300, httpStatus: 200 },
+          { id: 'last_tour', label: 'Last Tour', status: 'waf_blocked', events: 0, durationMs: 180, httpStatus: 403, detail: 'HTTP 403 Cloudflare challenge' },
+        ],
+      },
+    ],
+    rawEventCount: 1,
+    droppedPastCount: 0,
+    droppedMockCount: 0,
+    dedupe: { events: [], mergedCount: 0, crossSourceMerges: 0, intraSourceMerges: 0, merges: [] },
+    validation: { valid: true, errors: [], warnings: [], suspectedResidualDuplicates: [] },
+    now: new Date('2027-01-01T12:00:00.000Z'),
+  });
+
+  const compactReport = formatQualityReport(metrics, { verbose: false });
+  assert.match(compactReport, /last_tour.*\[WAF\s*\].*HTTP 403 Cloudflare challenge/);
+  assert.doesNotMatch(compactReport, /kafe_antzokia/);
+
+  const verboseReport = formatQualityReport(metrics, { verbose: true });
+  assert.match(verboseReport, /kafe_antzokia.*\[OK\s*\]/);
+  assert.match(verboseReport, /last_tour.*\[WAF\s*\]/);
 });

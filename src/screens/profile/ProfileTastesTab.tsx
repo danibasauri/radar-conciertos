@@ -1,13 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import {
-  TUNER_MODE_OPTIONS,
-  type TunerRecommendation,
-} from '../../components/tuner/tunerShared';
+import type { TunerRecommendation } from '../../components/tuner/tunerShared';
 import type { LearnedTagItem, LearnedTagsProfile } from '../../state/selectors';
-import { COLORS, RADIUS, SPACING } from '../../theme';
-import type { TagPreferenceOverride } from '../../types';
+import { useAffinityPalette } from '../../state/paletteState';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '../../theme';
+import type { TagPreferenceOverride, Venue } from '../../types';
 import type { RadarLevelInfo } from '../../utils/radarLevel';
 import { profileSharedStyles } from './profileSharedStyles';
 
@@ -27,9 +31,11 @@ export interface ProfileTastesTabProps {
   onboardingCompleted: boolean;
   recommendation: TunerRecommendation;
   learnedTags: LearnedTagsProfile;
+  favoriteVenues?: Venue[];
   bottomPadding: number;
   onOpenPortraitModal: () => void;
   onOpenTuner: () => void;
+  onOpenVenue?: (venueId: string) => void;
   onSetTagOverride: (tag: string, override: TagPreferenceOverride | null) => void;
 }
 
@@ -42,11 +48,14 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
   onboardingCompleted,
   recommendation,
   learnedTags,
+  favoriteVenues = [],
   bottomPadding,
   onOpenPortraitModal,
   onOpenTuner,
+  onOpenVenue,
   onSetTagOverride,
 }) => {
+  const { thermal } = useAffinityPalette();
   const [selectedTag, setSelectedTag] = useState<{
     bucket: SelectedTagBucket;
     item: LearnedTagItem;
@@ -71,9 +80,7 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
     setSelectedTag(null);
   };
 
-  const recommendedMeta =
-    TUNER_MODE_OPTIONS.find((opt) => opt.id === recommendation.mode) ??
-    TUNER_MODE_OPTIONS[0];
+  const totalRated = stats.idol + stats.love + stats.like + stats.muted;
 
   return (
     <ScrollView
@@ -84,37 +91,19 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
       ]}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. Calibrador del Radar (1 único botón -> selector inteligente dentro) */}
-      <View style={styles.tunerCard}>
-        <View style={styles.tunerTop}>
-          <View style={styles.providerPill}>
-            <Ionicons name="sparkles" size={11} color="#D8CEFF" />
-            <Text style={styles.providerPillText}>
-              {isGeminiProvider ? 'Afinador + Grafo' : 'Afinador Local'}
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.recMiniPill,
-              { backgroundColor: recommendedMeta.softBg },
-            ]}
-          >
-            <Ionicons
-              name={recommendedMeta.icon}
-              size={11}
-              color={recommendedMeta.color}
-            />
-            <Text
-              style={[styles.recMiniPillText, { color: recommendedMeta.color }]}
-              numberOfLines={1}
-            >
-              Sugerido: {recommendation.shortLabel}
-            </Text>
-          </View>
+      {/* 1. Calibrador del Radar */}
+      <View style={styles.card}>
+        <View style={styles.tunerMetaRow}>
+          <Text style={styles.metaMicroTag}>
+            {isGeminiProvider ? 'AFINADOR · IA' : 'AFINADOR LOCAL'}
+          </Text>
+          <Text style={styles.metaMicroTagMuted} numberOfLines={1}>
+            SUGERIDO · {recommendation.shortLabel.toUpperCase()}
+          </Text>
         </View>
 
-        <Text style={styles.tunerTitle}>Calibra tu radar musical</Text>
-        <Text style={styles.tunerDesc}>
+        <Text style={styles.cardTitle}>CALIBRA TU RADAR MUSICAL</Text>
+        <Text style={styles.cardDesc}>
           {onboardingCompleted
             ? recommendation.reason
             : 'Empieza el recorrido guiado para darle base a tu Radar con tus festivales y artistas.'}
@@ -123,84 +112,113 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
         <Pressable
           onPress={onOpenTuner}
           style={({ pressed }) => [
-            styles.tunerPrimaryBtn,
+            styles.primaryBtn,
             pressed && profileSharedStyles.pressed,
           ]}
           accessibilityRole="button"
         >
-          <Ionicons name="options" size={16} color="#FFFFFF" />
-          <Text style={styles.tunerPrimaryText}>
-            {onboardingCompleted ? 'Calibrar mi Radar' : 'Empezar calibración'}
+          <Text style={styles.primaryBtnText}>
+            {onboardingCompleted ? 'CALIBRAR MI RADAR' : 'EMPEZAR CALIBRACIÓN'}
           </Text>
-          <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
+          <Ionicons name="arrow-forward" size={16} color={COLORS.onAccent} />
         </Pressable>
       </View>
 
-      {/* 2. Tu Retrato Musical (unificado con nivel, progreso y resumen de votos) */}
-      <View style={styles.portraitCard}>
+      {/* 2. Tu Retrato Musical + Distribución de gustos en Brasa Calibrada */}
+      <View style={styles.card}>
         <View style={styles.portraitHeader}>
           <View style={profileSharedStyles.radarLevelPill}>
-            <Ionicons name="radio" size={11} color="#D8CEFF" />
             <Text style={profileSharedStyles.radarLevelPillText}>
-              Nv. {radarLevel.level}/{radarLevel.maxLevel}
+              NV. {radarLevel.level}/{radarLevel.maxLevel}
             </Text>
           </View>
           <Text style={styles.portraitIdentityTitle} numberOfLines={1}>
-            {radarLevel.title}
+            {radarLevel.title.toUpperCase()}
           </Text>
         </View>
 
-        <View style={styles.portraitProgressTrack}>
+        <View style={styles.progressTrack}>
           <View
             style={[
-              styles.portraitProgressFill,
+              styles.progressFill,
               { width: `${Math.round(radarLevel.progress * 100)}%` },
             ]}
           />
         </View>
 
-        <View style={styles.statsRow}>
-          {stats.idol > 0 && (
-            <View
-              style={[styles.statPill, { backgroundColor: COLORS.idolSoft }]}
-            >
-              <Text style={[styles.statText, { color: COLORS.idol }]}>
-                ⭐ {stats.idol}
-              </Text>
-            </View>
-          )}
-          <View style={[styles.statPill, { backgroundColor: COLORS.loveSoft }]}>
-            <Text style={[styles.statText, { color: COLORS.love }]}>
-              ❤️ {stats.love}
+        {/* Métricas en Barlow Condensed + distribución térmica activa */}
+        <View style={styles.metricsGrid}>
+          <View style={styles.metricCell}>
+            <Text style={[styles.metricValue, { color: thermal.peak.solid }]}>
+              {stats.idol}
             </Text>
+            <Text style={styles.metricLabel}>ÍDOLO</Text>
           </View>
-          <View style={[styles.statPill, { backgroundColor: COLORS.likeSoft }]}>
-            <Text style={[styles.statText, { color: COLORS.like }]}>
-              👍 {stats.like}
+          <View style={styles.metricCell}>
+            <Text style={[styles.metricValue, { color: thermal.hot.solid }]}>
+              {stats.love}
             </Text>
+            <Text style={styles.metricLabel}>LOVE</Text>
           </View>
-          <View style={[styles.statPill, { backgroundColor: COLORS.mutedSoft }]}>
-            <Text style={[styles.statText, { color: COLORS.muted }]}>
-              👎 {stats.muted}
+          <View style={styles.metricCell}>
+            <Text style={[styles.metricValue, { color: thermal.warm.solid }]}>
+              {stats.like}
             </Text>
+            <Text style={styles.metricLabel}>LIKE</Text>
           </View>
-          <View style={[styles.statPill, { backgroundColor: COLORS.goingSoft }]}>
-            <Text style={[styles.statText, { color: COLORS.going }]}>
-              {stats.interested} {stats.interested === 1 ? 'plan' : 'planes'}
+          <View style={styles.metricCell}>
+            <Text style={[styles.metricValue, { color: COLORS.textSecondary }]}>
+              {stats.muted}
             </Text>
+            <Text style={styles.metricLabel}>NO</Text>
           </View>
-          {stats.attended > 0 && (
-            <View
-              style={[styles.statPill, { backgroundColor: COLORS.wouldGoSoft }]}
-            >
-              <Text style={[styles.statText, { color: COLORS.wouldGo }]}>
-                {stats.attended} fui
-              </Text>
-            </View>
-          )}
         </View>
 
-        <Text style={styles.portraitPreviewText} numberOfLines={3}>
+        {totalRated > 0 && (
+          <View style={styles.thermalDistTrack}>
+            {stats.idol > 0 && (
+              <View
+                style={[
+                  styles.thermalDistSeg,
+                  { flex: stats.idol, backgroundColor: thermal.peak.solid },
+                ]}
+              />
+            )}
+            {stats.love > 0 && (
+              <View
+                style={[
+                  styles.thermalDistSeg,
+                  { flex: stats.love, backgroundColor: thermal.hot.solid },
+                ]}
+              />
+            )}
+            {stats.like > 0 && (
+              <View
+                style={[
+                  styles.thermalDistSeg,
+                  { flex: stats.like, backgroundColor: thermal.warm.solid },
+                ]}
+              />
+            )}
+            {stats.muted > 0 && (
+              <View
+                style={[
+                  styles.thermalDistSeg,
+                  { flex: stats.muted, backgroundColor: thermal.discard.solid },
+                ]}
+              />
+            )}
+          </View>
+        )}
+
+        {(stats.interested > 0 || stats.attended > 0) && (
+          <Text style={styles.plansSummaryLine}>
+            {stats.interested} {stats.interested === 1 ? 'PLAN VOY' : 'PLANES VOY'}
+            {stats.attended > 0 ? ` · ${stats.attended} FUI` : ''}
+          </Text>
+        )}
+
+        <Text style={styles.cardDesc} numberOfLines={3}>
           {radarLevel.fullDescription}
         </Text>
 
@@ -209,7 +227,7 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
             <Ionicons
               name="lock-open-outline"
               size={13}
-              color="#D8CEFF"
+              color={COLORS.textSecondary}
               style={styles.nextTraitIcon}
             />
             <Text style={styles.nextTraitHint}>
@@ -225,47 +243,87 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
         <Pressable
           onPress={onOpenPortraitModal}
           style={({ pressed }) => [
-            styles.portraitOpenBtn,
+            styles.secondaryBtn,
             pressed && profileSharedStyles.pressed,
           ]}
         >
-          <Ionicons name="document-text-outline" size={14} color="#D8CEFF" />
-          <Text style={styles.portraitOpenBtnText}>
-            Ver retrato completo ({radarLevel.unlockedCount}/
-            {radarLevel.maxLevel} rasgos)
+          <Text style={styles.secondaryBtnText}>
+            VER RETRATO COMPLETO ({radarLevel.unlockedCount}/{radarLevel.maxLevel})
           </Text>
-          <Ionicons name="chevron-forward" size={14} color="#D8CEFF" />
+          <Ionicons
+            name="chevron-forward"
+            size={14}
+            color={COLORS.textPrimary}
+          />
         </Pressable>
       </View>
 
-      {/* 3. Tags aprendidos (tocables para ignorar, penalizar o restaurar sin alterar tus votos) */}
+      {/* 3. Salas favoritas (mismo patrón minimalista #0F0F13 + borde #1F1F26) */}
+      {favoriteVenues.length > 0 && onOpenVenue && (
+        <View style={profileSharedStyles.section}>
+          <View style={profileSharedStyles.sectionHeader}>
+            <Text style={profileSharedStyles.sectionTitle}>
+              SALAS FAVORITAS ({favoriteVenues.length})
+            </Text>
+          </View>
+
+          <View style={styles.venuesList}>
+            {favoriteVenues.map((venue) => (
+              <Pressable
+                key={venue.id}
+                onPress={() => onOpenVenue(venue.id)}
+                style={({ pressed }) => [
+                  styles.venueRow,
+                  pressed && profileSharedStyles.pressed,
+                ]}
+              >
+                <View style={styles.venueInfo}>
+                  <Text style={styles.venueName} numberOfLines={1}>
+                    {venue.name}
+                  </Text>
+                  <Text style={styles.venueMeta} numberOfLines={1}>
+                    {venue.neighborhood ? `${venue.neighborhood}, ` : ''}
+                    {venue.city}
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={15}
+                  color={COLORS.textMuted}
+                />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {/* 4. Géneros aprendidos (tocables para ajustar) */}
       <View style={profileSharedStyles.section}>
         <View style={profileSharedStyles.sectionHeader}>
-          <View style={profileSharedStyles.sectionTitleRow}>
-            <Ionicons name="pricetags" size={15} color={COLORS.accent} />
-            <Text style={profileSharedStyles.sectionTitle}>Tags aprendidos</Text>
-          </View>
+          <Text style={profileSharedStyles.sectionTitle}>
+            GÉNEROS APRENDIDOS
+          </Text>
           {(learnedTags.positive.length > 0 ||
             learnedTags.muted.length > 0 ||
             learnedTags.ignored.length > 0) && (
-            <Text style={styles.tagsEditHint}>Toca un tag para ajustar</Text>
+            <Text style={styles.tagsEditHint}>Toca para ajustar</Text>
           )}
         </View>
 
-        <View style={styles.tagsCard}>
+        <View style={styles.card}>
           {learnedTags.positive.length === 0 &&
           learnedTags.muted.length === 0 &&
           learnedTags.ignored.length === 0 ? (
             <Text style={profileSharedStyles.emptyCardText}>
-              Valora artistas con ❤️, 👍 o 👎 para que el radar aprenda qué
-              escenas y géneros potenciar o penalizar automáticamente.
+              Valora artistas para que el Radar aprenda qué escenas y géneros
+              potenciar o penalizar automáticamente.
             </Text>
           ) : (
             <>
               {learnedTags.positive.length > 0 && (
                 <View style={styles.tagGroup}>
                   <Text style={styles.tagGroupLabel}>
-                    Escenas potenciadas ({learnedTags.positive.length})
+                    ESCENAS POTENCIADAS ({learnedTags.positive.length})
                   </Text>
                   <View style={styles.tagWrap}>
                     {learnedTags.positive.slice(0, 14).map((tag) => {
@@ -287,11 +345,7 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                           <Text style={styles.positiveTagText}>
                             #{tag.label}
                           </Text>
-                          <View style={styles.tagWeightBadge}>
-                            <Text style={styles.tagWeightText}>
-                              {tag.weight}
-                            </Text>
-                          </View>
+                          <Text style={styles.tagWeightText}>{tag.weight}</Text>
                         </Pressable>
                       );
                     })}
@@ -302,7 +356,7 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
               {learnedTags.muted.length > 0 && (
                 <View style={styles.tagGroup}>
                   <Text style={styles.tagGroupLabel}>
-                    Estilos penalizados ({learnedTags.muted.length})
+                    ESTILOS PENALIZADOS ({learnedTags.muted.length})
                   </Text>
                   <View style={styles.tagWrap}>
                     {learnedTags.muted.slice(0, 12).map((tag) => {
@@ -321,7 +375,11 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                           accessibilityRole="button"
                           accessibilityState={{ selected: isSelected }}
                         >
-                          <Ionicons name="ban" size={11} color={COLORS.muted} />
+                          <Ionicons
+                            name="ban"
+                            size={11}
+                            color={COLORS.discardFeedback}
+                          />
                           <Text style={styles.mutedTagText}>#{tag.label}</Text>
                         </Pressable>
                       );
@@ -333,7 +391,7 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
               {learnedTags.ignored.length > 0 && (
                 <View style={styles.tagGroup}>
                   <Text style={styles.tagGroupLabel}>
-                    Ignorados manualmente ({learnedTags.ignored.length})
+                    IGNORADOS MANUALMENTE ({learnedTags.ignored.length})
                   </Text>
                   <View style={styles.tagWrap}>
                     {learnedTags.ignored.map((tag) => {
@@ -355,9 +413,11 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                           <Ionicons
                             name="eye-off-outline"
                             size={11}
-                            color={COLORS.textSubtle}
+                            color={COLORS.textMuted}
                           />
-                          <Text style={styles.ignoredTagText}>#{tag.label}</Text>
+                          <Text style={styles.ignoredTagText}>
+                            #{tag.label}
+                          </Text>
                         </Pressable>
                       );
                     })}
@@ -380,19 +440,19 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                                 : 'artistas'
                             } · tus votos no cambian`
                           : selectedTag.bucket === 'muted'
-                          ? 'Penaliza artistas neutrales con este estilo (tus ❤️/👍 siguen protegidos)'
+                          ? 'Penaliza artistas neutrales con este estilo (tus valoraciones siguen protegidas)'
                           : 'Ignorado: no suma ni resta puntos en tu Radar'}
                       </Text>
                     </View>
                     <Pressable
                       onPress={() => setSelectedTag(null)}
                       hitSlop={8}
-                      accessibilityLabel="Cerrar editor de tag"
+                      accessibilityLabel="Cerrar editor de género"
                     >
                       <Ionicons
                         name="close"
                         size={16}
-                        color={COLORS.textSubtle}
+                        color={COLORS.textMuted}
                       />
                     </Pressable>
                   </View>
@@ -412,13 +472,8 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                             pressed && profileSharedStyles.pressed,
                           ]}
                         >
-                          <Ionicons
-                            name="eye-off-outline"
-                            size={13}
-                            color={COLORS.text}
-                          />
                           <Text style={styles.tagEditorBtnText}>
-                            No potenciar
+                            NO POTENCIAR
                           </Text>
                         </Pressable>
                         <Pressable
@@ -434,13 +489,8 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                             pressed && profileSharedStyles.pressed,
                           ]}
                         >
-                          <Ionicons
-                            name="ban-outline"
-                            size={13}
-                            color={COLORS.muted}
-                          />
                           <Text style={styles.tagEditorBtnDangerText}>
-                            Penalizar
+                            PENALIZAR
                           </Text>
                         </Pressable>
                       </>
@@ -460,15 +510,10 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                             pressed && profileSharedStyles.pressed,
                           ]}
                         >
-                          <Ionicons
-                            name="refresh-outline"
-                            size={13}
-                            color={COLORS.text}
-                          />
                           <Text style={styles.tagEditorBtnText}>
                             {selectedTag.item.overridden
-                              ? 'Restaurar'
-                              : 'Dejar de penalizar'}
+                              ? 'RESTAURAR'
+                              : 'DEJAR DE PENALIZAR'}
                           </Text>
                         </Pressable>
                         {selectedTag.item.overridden && (
@@ -484,12 +529,7 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                               pressed && profileSharedStyles.pressed,
                             ]}
                           >
-                            <Ionicons
-                              name="eye-off-outline"
-                              size={13}
-                              color={COLORS.textMuted}
-                            />
-                            <Text style={styles.tagEditorBtnText}>Ignorar</Text>
+                            <Text style={styles.tagEditorBtnText}>IGNORAR</Text>
                           </Pressable>
                         )}
                       </>
@@ -507,13 +547,8 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                             pressed && profileSharedStyles.pressed,
                           ]}
                         >
-                          <Ionicons
-                            name="refresh-outline"
-                            size={13}
-                            color="#E6DFFF"
-                          />
                           <Text style={styles.tagEditorBtnPrimaryText}>
-                            Restaurar
+                            RESTAURAR
                           </Text>
                         </Pressable>
                         <Pressable
@@ -529,13 +564,8 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
                             pressed && profileSharedStyles.pressed,
                           ]}
                         >
-                          <Ionicons
-                            name="ban-outline"
-                            size={13}
-                            color={COLORS.muted}
-                          />
                           <Text style={styles.tagEditorBtnDangerText}>
-                            Penalizar
+                            PENALIZAR
                           </Text>
                         </Pressable>
                       </>
@@ -556,132 +586,161 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+    gap: SPACING.lg,
   },
-  tunerCard: {
+  card: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.35)',
-    padding: SPACING.md,
-    gap: 10,
+    borderColor: COLORS.border,
+    padding: SPACING.lg,
+    gap: 12,
   },
-  tunerTop: {
+  tunerMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    flexWrap: 'wrap',
   },
-  providerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
+  metaMicroTag: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 12.5,
+    letterSpacing: 1.0,
+    color: COLORS.textSecondary,
   },
-  providerPillText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#D8CEFF',
-  },
-  recMiniPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
-    maxWidth: '62%',
-  },
-  recMiniPillText: {
-    fontSize: 10.5,
-    fontWeight: '700',
+  metaMicroTagMuted: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 12.5,
+    letterSpacing: 0.8,
+    color: COLORS.textMuted,
     flexShrink: 1,
   },
-  tunerTitle: {
+  cardTitle: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 23,
+    lineHeight: 26,
+    letterSpacing: 0.6,
+    color: COLORS.textPrimary,
+  },
+  cardDesc: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    lineHeight: 20.5,
+  },
+  primaryBtn: {
+    height: 44,
+    flexDirection: 'row',
+    gap: 7,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  primaryBtnText: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 16.5,
-    fontWeight: '800',
-    color: COLORS.text,
+    letterSpacing: 1.0,
+    color: COLORS.onAccent,
   },
-  tunerDesc: {
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-    lineHeight: 18.5,
-  },
-  tunerPrimaryBtn: {
+  secondaryBtn: {
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    backgroundColor: COLORS.accent,
-    paddingVertical: 12,
-    borderRadius: RADIUS.md,
-    marginTop: 2,
-  },
-  tunerPrimaryText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  portraitCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    gap: 6,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    gap: 10,
+    borderColor: COLORS.borderStrong,
+  },
+  secondaryBtnText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 14,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
+    ...TABULAR_NUMS,
   },
   portraitHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
   },
   portraitIdentityTitle: {
     flex: 1,
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.6,
+    color: COLORS.textPrimary,
   },
-  portraitProgressTrack: {
-    height: 4.5,
-    borderRadius: RADIUS.pill,
+  progressTrack: {
+    height: 3,
+    borderRadius: RADIUS.xs,
     backgroundColor: COLORS.surfaceElevated,
     overflow: 'hidden',
   },
-  portraitProgressFill: {
+  progressFill: {
     height: '100%',
-    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.accent,
   },
-  statsRow: {
+  metricsGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+    alignItems: 'stretch',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.background,
+    overflow: 'hidden',
   },
-  statPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: RADIUS.pill,
+  metricCell: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    gap: 3,
+    borderRightWidth: 1,
+    borderRightColor: COLORS.border,
   },
-  statText: {
-    fontSize: 11,
-    fontWeight: '700',
+  metricValue: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 27,
+    lineHeight: 29,
+    ...TABULAR_NUMS,
   },
-  portraitPreviewText: {
-    fontSize: 13,
+  metricLabel: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 12,
+    letterSpacing: 0.9,
     color: COLORS.textMuted,
-    lineHeight: 19,
+  },
+  thermalDistTrack: {
+    flexDirection: 'row',
+    height: 4,
+    borderRadius: RADIUS.xs,
+    overflow: 'hidden',
+    backgroundColor: COLORS.surfaceElevated,
+    gap: 2,
+  },
+  thermalDistSeg: {
+    height: '100%',
+  },
+  plansSummaryLine: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 12,
+    letterSpacing: 0.8,
+    color: COLORS.textMuted,
+    ...TABULAR_NUMS,
   },
   nextTraitBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 6,
     backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     borderRadius: RADIUS.sm,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -692,46 +751,56 @@ const styles = StyleSheet.create({
   nextTraitHint: {
     flex: 1,
     fontSize: 11.5,
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
     lineHeight: 16,
   },
   nextTraitName: {
-    color: '#D8CEFF',
+    color: COLORS.textPrimary,
     fontWeight: '700',
   },
-  portraitOpenBtn: {
+  venuesList: {
+    gap: 8,
+  },
+  venueRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.accentSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.4)',
-  },
-  portraitOpenBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#E7E0FF',
-  },
-  tagsCard: {
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: SPACING.md,
-    gap: SPACING.md,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  venueInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  venueName: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 17,
+    lineHeight: 20,
+    color: COLORS.textPrimary,
+  },
+  venueMeta: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+  },
+  tagsEditHint: {
+    fontSize: 11.5,
+    color: COLORS.textMuted,
   },
   tagGroup: {
     gap: 7,
   },
   tagGroupLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.textSubtle,
-    textTransform: 'uppercase',
-    letterSpacing: 0.35,
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 11.5,
+    letterSpacing: 0.9,
+    color: COLORS.textMuted,
+    ...TABULAR_NUMS,
   },
   tagWrap: {
     flexDirection: 'row',
@@ -741,82 +810,67 @@ const styles = StyleSheet.create({
   positiveTagChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: COLORS.accentSoft,
+    gap: 6,
+    backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: RADIUS.pill,
-    paddingLeft: 10,
-    paddingRight: 5,
-    paddingVertical: 4,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
   },
   positiveTagText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#E6DFFF',
-  },
-  tagWeightBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
   },
   tagWeightText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 11.5,
+    color: COLORS.textSecondary,
+    ...TABULAR_NUMS,
   },
   mutedTagChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.mutedSoft,
+    gap: 5,
+    backgroundColor: COLORS.discardFeedbackSoft,
     borderWidth: 1,
     borderColor: 'transparent',
-    borderRadius: RADIUS.pill,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
   mutedTagText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.muted,
-  },
-  tagsEditHint: {
-    fontSize: 11,
-    color: COLORS.textSubtle,
+    fontSize: 12,
     fontWeight: '600',
-  },
-  tagChipSelected: {
-    borderWidth: 1,
-    borderColor: '#FFFFFF',
-  },
-  tagChipSelectedMuted: {
-    borderWidth: 1,
-    borderColor: COLORS.muted,
+    color: COLORS.discardFeedback,
   },
   ignoredTagChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.surfaceElevated,
-    borderRadius: RADIUS.pill,
+    gap: 5,
+    backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
   ignoredTagText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: COLORS.textSubtle,
-    textDecorationLine: 'line-through',
+    fontSize: 12,
+    color: COLORS.textMuted,
+  },
+  tagChipSelected: {
+    borderColor: COLORS.accent,
+  },
+  tagChipSelectedMuted: {
+    borderColor: COLORS.discardFeedback,
   },
   tagEditorBox: {
     backgroundColor: COLORS.surfaceElevated,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
     padding: 10,
     gap: 9,
   },
@@ -831,53 +885,54 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tagEditorName: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 15,
+    color: COLORS.textPrimary,
   },
   tagEditorMeta: {
     fontSize: 11.5,
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
     lineHeight: 16,
   },
   tagEditorActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   tagEditorBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    height: 32,
+    paddingHorizontal: 11,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  tagEditorBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.text,
+    borderColor: COLORS.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tagEditorBtnPrimary: {
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: COLORS.accent,
     borderColor: COLORS.accent,
   },
-  tagEditorBtnPrimaryText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#E6DFFF',
-  },
   tagEditorBtnDanger: {
-    backgroundColor: COLORS.mutedSoft,
-    borderColor: 'rgba(224, 108, 117, 0.5)',
+    backgroundColor: COLORS.discardFeedbackSoft,
+    borderColor: COLORS.discardFeedback,
+  },
+  tagEditorBtnText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 12,
+    letterSpacing: 0.8,
+    color: COLORS.textPrimary,
+  },
+  tagEditorBtnPrimaryText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 12,
+    letterSpacing: 0.8,
+    color: COLORS.onAccent,
   },
   tagEditorBtnDangerText: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.muted,
+    letterSpacing: 0.8,
+    color: COLORS.discardFeedback,
   },
 });

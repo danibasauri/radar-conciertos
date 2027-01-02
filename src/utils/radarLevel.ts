@@ -385,7 +385,7 @@ export function computeRadarLevel(input: {
       unlocked: positiveCount >= 6,
       progress: ratioProgress(positiveCount, 6),
       unlockHint: formatRemainingHint([
-        { left: Math.max(0, 6 - positiveCount), label: 'artistas 👍/❤️' },
+        { left: Math.max(0, 6 - positiveCount), label: 'señales positivas' },
       ]),
       summary:
         topCoreTags.length > 0
@@ -402,7 +402,7 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 10) + ratioProgress(mutedCount, 4)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 10 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 4 - mutedCount), label: 'descartes 👎' },
+        { left: Math.max(0, 4 - mutedCount), label: 'artistas en OFF' },
       ]),
       summary:
         avoidedTags.length > 0
@@ -421,7 +421,7 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 22) + ratioProgress(positiveCount, 14)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 22 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 14 - positiveCount), label: 'artistas 👍/❤️' },
+        { left: Math.max(0, 14 - positiveCount), label: 'señales positivas' },
       ]),
       summary:
         primaryScene && secondaryScene
@@ -442,7 +442,7 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 40) + ratioProgress(positiveCount, 24)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 40 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 24 - positiveCount), label: 'artistas 👍/❤️' },
+        { left: Math.max(0, 24 - positiveCount), label: 'señales positivas' },
       ]),
       summary:
         topNicheTags.length > 0
@@ -475,7 +475,7 @@ export function computeRadarLevel(input: {
           ? `Ya sigues ${totalPlans} ${
               totalPlans === 1 ? 'plan real' : 'planes reales'
             } en agenda, calibrando tu radar con conciertos concretos.`
-          : `Tu radar ya tiene base sólida (${ratedArtists} artistas); marca planes "Me cuadra" para afinar tu radio de viaje.`,
+          : `Tu radar ya tiene base sólida (${ratedArtists} artistas); marca planes "VOY" para afinar tu radio de viaje.`,
     },
     {
       level: 6,
@@ -487,7 +487,7 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 95) + ratioProgress(mutedCount, 15)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 95 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 15 - mutedCount), label: 'descartes 👎' },
+        { left: Math.max(0, 15 - mutedCount), label: 'artistas en OFF' },
       ]),
       summary:
         mutedRatioPct >= 30
@@ -504,14 +504,14 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 135) + ratioProgress(loveCount, 15)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 135 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 15 - loveCount), label: 'imprescindibles ❤️' },
+        { left: Math.max(0, 15 - loveCount), label: 'artistas en Me flipa / Obsesión' },
       ]),
       summary:
         topGravitationalNames.length > 0
           ? `Tus pilares gravitacionales son ${joinSpanishList(
               topGravitationalNames
             )}: tiran del grafo de similares para detectar joyas nuevas.`
-          : `Tus ${loveCount} artistas imprescindibles ya forman una red sólida de recomendaciones.`,
+          : `Tus ${loveCount} artistas top ya forman una red sólida de recomendaciones.`,
     },
     {
       level: 8,
@@ -523,7 +523,7 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 190) + ratioProgress(loveCount, 24)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 190 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 24 - loveCount), label: 'imprescindibles ❤️' },
+        { left: Math.max(0, 24 - loveCount), label: 'artistas en Me flipa / Obsesión' },
       ]),
       summary:
         topFestivalMatches.length > 0
@@ -542,7 +542,7 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 260) + ratioProgress(mutedCount, 38)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 260 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 38 - mutedCount), label: 'descartes 👎' },
+        { left: Math.max(0, 38 - mutedCount), label: 'artistas en OFF' },
       ]),
       summary:
         localRatio >= 0.25
@@ -559,7 +559,7 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 350) + ratioProgress(loveCount, 45)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 350 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 45 - loveCount), label: 'imprescindibles ❤️' },
+        { left: Math.max(0, 45 - loveCount), label: 'artistas en Me flipa / Obsesión' },
       ]),
       summary:
         rankedNicheTags.length >= 10
@@ -576,7 +576,7 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 460) + ratioProgress(mutedCount, 68)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 460 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 68 - mutedCount), label: 'descartes 👎' },
+        { left: Math.max(0, 68 - mutedCount), label: 'artistas en OFF' },
       ]),
       summary: `Con ${ratedArtists} artistas calibrados, tu radar distingue matices sutiles incluso en giras emergentes y carteles pequeños.`,
     },
@@ -590,12 +590,12 @@ export function computeRadarLevel(input: {
         (ratioProgress(ratedArtists, 600) + ratioProgress(loveCount, 70)) / 2,
       unlockHint: formatRemainingHint([
         { left: Math.max(0, 600 - ratedArtists), label: 'valoraciones' },
-        { left: Math.max(0, 70 - loveCount), label: 'imprescindibles ❤️' },
+        { left: Math.max(0, 70 - loveCount), label: 'artistas en Me flipa / Obsesión' },
       ]),
       summary:
         idolCount > 0
-          ? `Retrato musical maestro completado: ${idolCount} ídolos, ${loveCount - idolCount} imprescindibles, ${likeCount} favoritos y ${mutedCount} filtros trazan tu identidad de directo al milímetro.`
-          : `Retrato musical maestro completado: ${loveCount} imprescindibles, ${likeCount} favoritos y ${mutedCount} filtros trazan tu identidad de directo al milímetro.`,
+          ? `Retrato musical maestro completado: ${idolCount} en Obsesión, ${loveCount - idolCount} en Me flipa, ${likeCount} en Me va y ${mutedCount} en OFF trazan tu identidad de directo al milímetro.`
+          : `Retrato musical maestro completado: ${loveCount} en Me flipa, ${likeCount} en Me va y ${mutedCount} en OFF trazan tu identidad de directo al milímetro.`,
     },
   ];
 

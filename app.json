@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0D0F14"
+      "backgroundColor": "#060608"
     },
     "ios": {
       "supportsTablet": true,
@@ -23,7 +23,7 @@
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0D0F14"
+        "backgroundColor": "#060608"
       },
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
@@ -50,7 +50,8 @@
           "locationWhenInUsePermission": "Usamos tu ubicación para calcular distancias reales a conciertos, salas y festivales."
         }
       ],
-      "expo-image"
+      "expo-image",
+      "expo-font"
     ],
     "extra": {
       "eas": {

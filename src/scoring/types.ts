@@ -45,6 +45,9 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
   attendedRecurringFestivalBonus: 26,
   attendedRecurringFestivalCap: 40,
 
+  favoriteVenueBonus: 32,
+  venueHistoryBonusSteps: [12, 20, 28],
+
   distanceFreeRadiusKm: 15,
   distanceNearRadiusKm: 120,
   distanceNearMaxPenalty: 45,
@@ -235,6 +238,8 @@ export interface PreparedScoringData {
   interestedSignalArtistIds: Set<string>;
   interestedSignalAllTags: Set<string>;
   attendedFestivalEntriesBySeries: Map<string, AttendedFestivalEntry[]>;
+  favoriteVenueIdSet: ReadonlySet<string>;
+  venuePositiveEventIdsByVenue: Map<string, Set<string>>;
   /** Per-scoring-pass cache for `computeArtistSimilarAffinity` (keyed by artistId) */
   similarAffinityCache?: Map<string, ArtistSimilarAffinityResult>;
   similarAffinityCacheWeights?: ScoringWeights;
@@ -249,6 +254,8 @@ export interface ScoringContext {
   dislikedStyles?: string;
   /** Optional per-tag manual overrides (`neutral` = ignore tag, `muted` = force penalize) */
   tagOverrides?: Record<string, TagPreferenceOverride>;
+  /** Optional opt-in favorite venue IDs marked by the user */
+  favoriteVenueIds?: readonly string[] | ReadonlySet<string>;
   /** Optional O(1) index of non-neutral artist IDs (`love` | `like` | `muted`) */
   ratedArtistIds?: ReadonlySet<string>;
   /** Optional O(1) indices of events with explicit user intent */
@@ -279,6 +286,8 @@ export interface ScoreEventOptions {
   includeDistantNoise?: boolean;
   /** Keep events explicitly marked `passed` */
   includePassed?: boolean;
+  /** Keep events whose artists are all `muted` with a negative score (`-100`) so Radar can keep them frozen or under "Fuera de radar" */
+  includeMuted?: boolean;
 }
 
 export interface GroupByDayOptions extends ScoreEventOptions {

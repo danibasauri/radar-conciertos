@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -29,7 +30,13 @@ import {
   useAudioPreviewSnapshot,
   type AudioPreviewControlSnapshot,
 } from '../state/AudioPreviewContext';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  LAYOUT,
+  RADIUS,
+  TABULAR_NUMS,
+} from '../theme';
 import type { Artist } from '../types';
 import {
   buildYouTubeLiveSearchUrl,
@@ -37,14 +44,12 @@ import {
 } from '../utils/deepLinks';
 import { PreviewProgressBar } from './ArtistPreviewControls';
 import {
-  ArtistQuickActions,
+  RatingControls,
   type ToggleableArtistStatus,
-} from './ArtistQuickActions';
-import { BottomEdgeScrim } from './BottomEdgeScrim';
-import { IdolChargeSurface } from './IdolChargeContext';
+} from './RatingControls';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const RADAR_FLOATING_DOCK_HEIGHT = 60;
+const FULLSCREEN_STACK_ROUTES = new Set<string>(['Calendar']);
 
 export interface FloatingAudioPlayerProps {
   /**
@@ -55,31 +60,31 @@ export interface FloatingAudioPlayerProps {
 }
 
 /**
- * Single cohesive audio preview player across the whole app.
- * Stays mounted at zero cost (`null`) when idle.
+ * Anchored Spotify-style industrial MiniPlayer across the entire app.
+ * Renders `null` at zero idle cost when no preview is active.
  */
-export const FloatingAudioPlayer: React.FC<FloatingAudioPlayerProps> = ({
+export const MiniPlayer: React.FC<FloatingAudioPlayerProps> = ({
   insideModal = false,
 }) => {
   const tunerModalVisible = useTunerModalVisible();
   const snapshot = useAudioPreviewSnapshot();
 
-  // Only show the modal instance while TunerModal is open, and the global instance otherwise
   if (insideModal && !tunerModalVisible) return null;
   if (!insideModal && tunerModalVisible) return null;
   if (snapshot.status === 'idle' || !snapshot.activeArtistName) return null;
 
-  return (
-    <FloatingAudioPlayerBar snapshot={snapshot} insideModal={insideModal} />
-  );
+  return <MiniPlayerBar snapshot={snapshot} insideModal={insideModal} />;
 };
 
-interface FloatingAudioPlayerBarProps {
+/** Backwards-compatible export used by `App.tsx` and `TunerModal.tsx`. */
+export const FloatingAudioPlayer = MiniPlayer;
+
+interface MiniPlayerBarProps {
   snapshot: AudioPreviewControlSnapshot;
   insideModal: boolean;
 }
 
-const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
+const MiniPlayerBar: React.FC<MiniPlayerBarProps> = ({
   snapshot,
   insideModal,
 }) => {
@@ -89,8 +94,14 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
   const { toggleArtistStatus, rateTunerArtist } = useAppActions();
   const { toggleArtistPreview, nextTrack, stop } = useAudioPreviewActions();
 
-  const { activeArtistName, tracks, trackIndex, currentTrack, status, errorMessage } =
-    snapshot;
+  const {
+    activeArtistName,
+    tracks,
+    trackIndex,
+    currentTrack,
+    status,
+    errorMessage,
+  } = snapshot;
   const displayArtist = activeArtistName ?? '';
 
   // O(1) lookup of the playing artist inside the user's catalog
@@ -112,13 +123,12 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
   const liveArtist = useArtistById(matchedArtistId ?? '');
   const artistStatus = liveArtist?.status ?? 'neutral';
 
-  // Smooth entry animation on mount
   const enterAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     enterAnim.setValue(0);
     Animated.timing(enterAnim, {
       toValue: 1,
-      duration: 210,
+      duration: 180,
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   }, [enterAnim]);
@@ -149,7 +159,6 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
         rateTunerArtist(manual, target);
       }
 
-      // Auto-stop playback when the user dislikes (👎) the currently playing artist
       if (willBecomeMuted) {
         stop();
       }
@@ -189,52 +198,66 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
     buildFallbackManualArtist,
   ]);
 
-  const dockBottomInset = Math.max(insets.bottom, 12);
-  const isOnRadar = activeRoute.name === 'Radar';
-  const floatingBottom = isOnRadar
-    ? dockBottomInset + RADAR_FLOATING_DOCK_HEIGHT + 10
-    : dockBottomInset + 4;
+  const isAboveTabBar =
+    !insideModal &&
+    !Boolean(activeRoute.name && FULLSCREEN_STACK_ROUTES.has(activeRoute.name));
+  const targetDockOffset = isAboveTabBar ? -LAYOUT.tabBarHeight : 0;
+
+  // Smooth GPU-driven vertical docking glide when switching between Tab screens and full-screen Stack routes
+  const dockOffsetAnim = useRef(new Animated.Value(targetDockOffset)).current;
+  const hasMountedDockRef = useRef(false);
+
+  useEffect(() => {
+    if (insideModal) return;
+    if (!hasMountedDockRef.current) {
+      hasMountedDockRef.current = true;
+      dockOffsetAnim.setValue(targetDockOffset);
+      return;
+    }
+    Animated.timing(dockOffsetAnim, {
+      toValue: targetDockOffset,
+      duration: 210,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  }, [insideModal, targetDockOffset, dockOffsetAnim]);
 
   const isPlaying = status === 'playing';
   const isPaused = status === 'paused';
   const hasMultiple = tracks.length > 1;
   const showProgressBar = (isPlaying || isPaused) && Boolean(currentTrack);
 
+  const safeAreaFillerOpacity = dockOffsetAnim.interpolate({
+    inputRange: [-LAYOUT.tabBarHeight, -LAYOUT.tabBarHeight * 0.25, 0],
+    outputRange: [0, 0.25, 1],
+    extrapolate: 'clamp',
+  });
+
+  const enterTranslateY = enterAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [10, 0],
+  });
+
+  const combinedTranslateY = insideModal
+    ? enterTranslateY
+    : Animated.add(enterTranslateY, dockOffsetAnim);
+
   const containerStyle = insideModal
     ? styles.modalHost
-    : [styles.floatingHost, { bottom: floatingBottom }];
+    : [styles.dockedHost, { bottom: insets.bottom }];
 
   const animatedTransform = {
     opacity: enterAnim,
-    transform: [
-      {
-        translateY: enterAnim.interpolate({
-          inputRange: [0, 1],
-          outputRange: [14, 0],
-        }),
-      },
-    ],
+    transform: [{ translateY: combinedTranslateY }],
   };
 
   return (
-    <>
-      {!insideModal && !isOnRadar && (
-        <BottomEdgeScrim height={floatingBottom + 86} zIndex={34} />
-      )}
-      <Animated.View
-        pointerEvents="box-none"
-        style={[containerStyle, animatedTransform]}
-      >
-      <IdolChargeSurface
-        style={[
-          styles.island,
-          status === 'error' && styles.islandError,
-          status === 'empty' && styles.islandMuted,
-        ]}
-        borderRadius={RADIUS.lg}
-        intensity="row"
-      >
-        {/* Top GPU-animated 30s progress hairline */}
+    <Animated.View
+      pointerEvents="box-none"
+      style={[containerStyle, animatedTransform]}
+    >
+      <View style={styles.bar}>
+        {/* Top 2px Stark White progress hairline */}
         {showProgressBar && (
           <View style={styles.progressWrap}>
             <PreviewProgressBar active={isPlaying || isPaused} />
@@ -243,7 +266,7 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
 
         {status === 'loading' ? (
           <View style={styles.row}>
-            <View style={styles.loadingArt}>
+            <View style={styles.artworkFallback}>
               <ActivityIndicator size="small" color={COLORS.accent} />
             </View>
             <View style={styles.infoCol}>
@@ -261,23 +284,23 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Cancelar búsqueda de preview"
             >
-              <Ionicons name="close" size={17} color={COLORS.textMuted} />
+              <Ionicons name="close" size={19} color={COLORS.textMuted} />
             </Pressable>
           </View>
         ) : status === 'error' ? (
           <View style={styles.row}>
-            <View style={styles.errorArt}>
+            <View style={styles.artworkFallback}>
               <Ionicons
                 name="alert-circle-outline"
-                size={18}
-                color={COLORS.wouldGo}
+                size={20}
+                color={COLORS.textSecondary}
               />
             </View>
             <View style={styles.infoCol}>
               <Text style={styles.artistName} numberOfLines={1}>
                 {displayArtist}
               </Text>
-              <Text style={styles.errorMeta} numberOfLines={1}>
+              <Text style={styles.subtleMeta} numberOfLines={1}>
                 {errorMessage ?? 'No se pudo cargar el preview'}
               </Text>
             </View>
@@ -286,12 +309,12 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
                 void toggleArtistPreview(displayArtist, { forceRefresh: true });
               }}
               hitSlop={6}
-              style={({ pressed }) => [styles.retryChip, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.actionChip, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel={`Reintentar preview de ${displayArtist}`}
             >
-              <Ionicons name="refresh" size={12} color={COLORS.wouldGo} />
-              <Text style={styles.retryChipText}>Reintentar</Text>
+              <Ionicons name="refresh" size={13} color={COLORS.textPrimary} />
+              <Text style={styles.actionChipText}>REINTENTAR</Text>
             </Pressable>
             <Pressable
               onPress={stop}
@@ -300,7 +323,7 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Cerrar reproductor"
             >
-              <Ionicons name="close" size={17} color={COLORS.textMuted} />
+              <Ionicons name="close" size={19} color={COLORS.textMuted} />
             </Pressable>
           </View>
         ) : status === 'empty' ? (
@@ -313,11 +336,11 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
                 canOpenArtistDetail && pressed && styles.pressed,
               ]}
             >
-              <View style={styles.emptyArt}>
+              <View style={styles.artworkFallback}>
                 <Ionicons
                   name="musical-notes-outline"
-                  size={17}
-                  color={COLORS.textSubtle}
+                  size={18}
+                  color={COLORS.textMuted}
                 />
               </View>
               <View style={styles.infoCol}>
@@ -330,46 +353,89 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
               </View>
             </Pressable>
 
-            <Pressable
-              onPress={() => {
-                void openExternalUrl(buildYouTubeLiveSearchUrl(displayArtist));
-              }}
-              hitSlop={6}
-              style={({ pressed }) => [
-                styles.youtubeChip,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="link"
-              accessibilityLabel={`Buscar ${displayArtist} en YouTube`}
-            >
-              <Ionicons name="logo-youtube" size={12} color="#FFFFFF" />
-              <Text style={styles.youtubeChipText}>YouTube</Text>
-            </Pressable>
+            <View style={styles.controlsCluster}>
+              <Pressable
+                onPress={() => {
+                  void openExternalUrl(buildYouTubeLiveSearchUrl(displayArtist));
+                }}
+                hitSlop={6}
+                style={({ pressed }) => [styles.actionChip, pressed && styles.pressed]}
+                accessibilityRole="link"
+                accessibilityLabel={`Buscar ${displayArtist} en YouTube`}
+              >
+                <Ionicons name="logo-youtube" size={13} color={COLORS.textPrimary} />
+                <Text style={styles.actionChipText}>YOUTUBE</Text>
+              </Pressable>
 
-            <ArtistQuickActions
-              status={artistStatus}
-              onToggle={handleToggleRating}
-              variant="icons"
-            />
+              <RatingControls
+                status={artistStatus}
+                onToggle={handleToggleRating}
+                artistName={displayArtist}
+                instantSlide
+                variant="icons"
+              />
 
-            <Pressable
-              onPress={stop}
-              hitSlop={8}
-              style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar aviso"
-            >
-              <Ionicons name="close" size={17} color={COLORS.textMuted} />
-            </Pressable>
+              <Pressable
+                onPress={stop}
+                hitSlop={8}
+                style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar aviso"
+              >
+                <Ionicons name="close" size={19} color={COLORS.textMuted} />
+              </Pressable>
+            </View>
           </View>
         ) : currentTrack ? (
           <View style={styles.row}>
-            {/* Left: artwork + artist name (tap to open ArtistDetail) + track title & 1/5 */}
+            {/* Left: Play/Pause overlaid directly on sharp square artwork (consistent with card Play-on-left pattern) */}
+            <Pressable
+              onPress={() => {
+                void toggleArtistPreview(displayArtist);
+              }}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.artworkPlayBtn,
+                isPlaying && styles.artworkPlayBtnPlaying,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isPlaying ? 'Pausar preview' : 'Reanudar preview'
+              }
+            >
+              {currentTrack.artworkUrl ? (
+                <Image
+                  source={{ uri: currentTrack.artworkUrl }}
+                  style={styles.artworkImage}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  transition={120}
+                />
+              ) : (
+                <View style={styles.artworkPlaceholderInner} />
+              )}
+              <View
+                style={[
+                  styles.artworkScrim,
+                  isPlaying && styles.artworkScrimPlaying,
+                ]}
+              >
+                <Ionicons
+                  name={isPlaying ? 'pause' : 'play'}
+                  size={18}
+                  color={COLORS.accent}
+                  style={!isPlaying ? styles.playIconOpticalShift : undefined}
+                />
+              </View>
+            </Pressable>
+
+            {/* Center: Artist name + track counter + track title (tapping opens artist sheet) */}
             <Pressable
               onPress={handleOpenArtist}
               disabled={!canOpenArtistDetail}
               style={({ pressed }) => [
-                styles.infoTrigger,
+                styles.infoColTrigger,
                 canOpenArtistDetail && pressed && styles.pressed,
               ]}
               accessibilityRole={canOpenArtistDetail ? 'button' : undefined}
@@ -379,67 +445,29 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
                   : displayArtist
               }
             >
-              {currentTrack.artworkUrl ? (
-                <Image
-                  source={{ uri: currentTrack.artworkUrl }}
-                  style={styles.artwork}
-                  contentFit="cover"
-                  cachePolicy="memory-disk"
-                  transition={120}
-                />
-              ) : (
-                <View style={styles.artworkFallback}>
-                  <Ionicons name="musical-notes" size={16} color="#D8CEFF" />
-                </View>
-              )}
-
-              <View style={styles.infoCol}>
-                <View style={styles.artistTitleRow}>
-                  <Text style={styles.artistName} numberOfLines={1}>
-                    {displayArtist}
-                  </Text>
-                  {hasMultiple && (
-                    <Text style={styles.trackCounter}>
-                      {trackIndex + 1}/{tracks.length}
-                    </Text>
-                  )}
-                </View>
-                <Text style={styles.trackTitle} numberOfLines={1}>
-                  {currentTrack.title}
+              <View style={styles.artistTitleRow}>
+                <Text style={styles.artistName} numberOfLines={1}>
+                  {displayArtist}
                 </Text>
+                {hasMultiple && (
+                  <Text style={styles.trackCounter}>
+                    {trackIndex + 1}/{tracks.length}
+                  </Text>
+                )}
               </View>
+              <Text style={styles.trackTitle} numberOfLines={1}>
+                {currentTrack.title}
+              </Text>
             </Pressable>
 
-            {/* Audio controls: Play/Pause + Next (no Back button) */}
+            {/* Right: spacious Next + hairline divider + live-synced RatingControls + Close */}
             <View style={styles.controlsCluster}>
-              <Pressable
-                onPress={() => {
-                  void toggleArtistPreview(displayArtist);
-                }}
-                hitSlop={6}
-                style={({ pressed }) => [
-                  styles.playToggleBtn,
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isPlaying ? 'Pausar preview' : 'Reanudar preview'
-                }
-              >
-                <Ionicons
-                  name={isPlaying ? 'pause' : 'play'}
-                  size={15}
-                  color="#FFFFFF"
-                  style={!isPlaying ? styles.playIconOpticalShift : undefined}
-                />
-              </Pressable>
-
               {hasMultiple && (
                 <Pressable
                   onPress={nextTrack}
                   hitSlop={6}
                   style={({ pressed }) => [
-                    styles.skipBtn,
+                    styles.nextTrackBtn,
                     pressed && styles.pressed,
                   ]}
                   accessibilityRole="button"
@@ -447,129 +475,146 @@ const FloatingAudioPlayerBar: React.FC<FloatingAudioPlayerBarProps> = ({
                 >
                   <Ionicons
                     name="play-skip-forward"
-                    size={15}
-                    color={COLORS.text}
+                    size={16}
+                    color={COLORS.textPrimary}
                   />
                 </Pressable>
               )}
 
-              <View style={styles.divider} />
+              {hasMultiple && <View style={styles.divider} />}
 
-              <ArtistQuickActions
+              <RatingControls
                 status={artistStatus}
                 onToggle={handleToggleRating}
+                artistName={displayArtist}
+                instantSlide
                 variant="icons"
               />
 
               <Pressable
                 onPress={stop}
                 hitSlop={8}
-                style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.closeBtn,
+                  pressed && styles.pressed,
+                ]}
                 accessibilityRole="button"
                 accessibilityLabel="Parar y cerrar reproductor"
               >
-                <Ionicons name="close" size={17} color={COLORS.textMuted} />
+                <Ionicons name="close" size={19} color={COLORS.textMuted} />
               </Pressable>
             </View>
           </View>
         ) : null}
-      </IdolChargeSurface>
+      </View>
+      {!insideModal && insets.bottom > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.safeAreaFiller,
+            {
+              height: insets.bottom,
+              bottom: -insets.bottom,
+              opacity: safeAreaFillerOpacity,
+            },
+          ]}
+        />
+      )}
     </Animated.View>
-    </>
   );
 };
 
 const styles = StyleSheet.create({
-  floatingHost: {
+  dockedHost: {
     position: 'absolute',
-    left: SPACING.md,
-    right: SPACING.md,
+    left: 0,
+    right: 0,
     zIndex: 35,
   },
+  safeAreaFiller: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    backgroundColor: COLORS.surfaceElevated,
+  },
   modalHost: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: 8,
-    paddingBottom: 6,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  bar: {
+    backgroundColor: COLORS.surfaceElevated,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.10)',
-  },
-  island: {
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceFloatingPlayer,
-    borderWidth: 1,
-    borderColor: 'rgba(124, 92, 255, 0.55)',
-    overflow: 'hidden',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.58,
-    shadowRadius: 18,
-    elevation: 18,
-  },
-  islandError: {
-    borderColor: 'rgba(245, 185, 66, 0.55)',
-  },
-  islandMuted: {
-    borderColor: COLORS.borderFloating,
+    borderTopColor: COLORS.borderStrong,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
   progressWrap: {
-    height: 2.5,
+    height: 2,
     width: '100%',
   },
   row: {
-    minHeight: 56,
+    minHeight: LAYOUT.miniPlayerHeight,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 11,
   },
   infoTrigger: {
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 11,
   },
-  artwork: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: COLORS.surfaceElevated,
+  infoColTrigger: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  artworkPlayBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    overflow: 'hidden',
     flexShrink: 0,
+    position: 'relative',
+  },
+  artworkPlayBtnPlaying: {
+    borderColor: COLORS.accent,
+  },
+  artworkImage: {
+    width: '100%',
+    height: '100%',
+  },
+  artworkPlaceholderInner: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: COLORS.surface,
+  },
+  artworkScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(6, 6, 8, 0.56)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  artworkScrimPlaying: {
+    backgroundColor: 'rgba(6, 6, 8, 0.44)',
   },
   artworkFallback: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: COLORS.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  loadingArt: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: COLORS.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  errorArt: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: COLORS.wouldGoSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  emptyArt: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: COLORS.surfaceElevated,
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -577,113 +622,88 @@ const styles = StyleSheet.create({
   infoCol: {
     flex: 1,
     minWidth: 0,
-    gap: 1.5,
+    gap: 2,
   },
   artistTitleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+    alignItems: 'baseline',
+    gap: 6,
   },
   artistName: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 18,
+    lineHeight: 21,
+    letterSpacing: 0.3,
+    color: COLORS.textPrimary,
     flexShrink: 1,
   },
   trackCounter: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#D8CEFF',
-    backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-    overflow: 'hidden',
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+    ...TABULAR_NUMS,
     flexShrink: 0,
   },
   trackTitle: {
-    fontSize: 11.5,
-    color: COLORS.textMuted,
-    fontWeight: '500',
+    fontSize: 13,
+    lineHeight: 17,
+    color: COLORS.textSecondary,
   },
   subtleMeta: {
-    fontSize: 11.5,
-    color: COLORS.textSubtle,
-  },
-  errorMeta: {
-    fontSize: 11.5,
-    color: COLORS.wouldGo,
+    fontSize: 13,
+    lineHeight: 17,
+    color: COLORS.textMuted,
   },
   controlsCluster: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     flexShrink: 0,
   },
-  playToggleBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.accent,
+  playIconOpticalShift: {
+    marginLeft: 2,
+  },
+  nextTrackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  playIconOpticalShift: {
-    marginLeft: 1.5,
-  },
-  skipBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   divider: {
     width: 1,
     height: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: COLORS.borderStrong,
     marginHorizontal: 1,
   },
-  closeBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  retryChip: {
+  actionChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.wouldGoSoft,
+    gap: 5,
+    height: 30,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: 'rgba(245, 185, 66, 0.4)',
+    borderColor: COLORS.borderStrong,
   },
-  retryChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.wouldGo,
-  },
-  youtubeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
-    backgroundColor: '#CC0000',
-  },
-  youtubeChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#FFFFFF',
+  actionChipText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13,
+    letterSpacing: 0.75,
+    color: COLORS.textPrimary,
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.7,
   },
 });

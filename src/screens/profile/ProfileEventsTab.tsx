@@ -1,4 +1,4 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
@@ -8,9 +8,20 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import type { ToggleableArtistStatus } from '../../components/ArtistQuickActions';
 import { EventCard } from '../../components/EventCard';
-import { COLORS, RADIUS, SPACING } from '../../theme';
+import type { ToggleableArtistStatus } from '../../components/RatingControls';
+import { useSignalFaderDragging } from '../../components/SignalFaderOverlay';
+import {
+  UnderlineTabs,
+  type UnderlineTabItem,
+} from '../../components/UnderlineTabs';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '../../theme';
 import type {
   Event,
   EventIntent,
@@ -60,6 +71,7 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
   onToggleArtistStatus,
   onToggleEventIntent,
 }) => {
+  const isFaderDragging = useSignalFaderDragging();
   const [subTab, setSubTab] = useState<EventsSubTab>(() =>
     interestedEvents.length === 0 && attendedEvents.length > 0
       ? 'past'
@@ -70,6 +82,15 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
   const [expandedArchiveFestId, setExpandedArchiveFestId] = useState<
     string | null
   >(null);
+
+  const tabs = useMemo<UnderlineTabItem<EventsSubTab>[]>(
+    () => [
+      { key: 'upcoming', label: 'VOY', count: interestedEvents.length },
+      { key: 'past', label: 'FUI', count: attendedEvents.length },
+      { key: 'archive', label: 'HEMEROTECA' },
+    ],
+    [interestedEvents.length, attendedEvents.length]
+  );
 
   const filteredArchiveSeries = useMemo(() => {
     const q = normalizeQuery(archiveQuery);
@@ -128,7 +149,10 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
         <View style={styles.archiveSeriesCard}>
           <Pressable
             onPress={() => setExpandedArchiveFestId(isOpen ? null : series.id)}
-            style={styles.archiveSeriesHeader}
+            style={({ pressed }) => [
+              styles.archiveSeriesHeader,
+              pressed && profileSharedStyles.pressed,
+            ]}
           >
             <View style={styles.archiveHeaderCol}>
               <View style={styles.archiveNameRow}>
@@ -136,16 +160,9 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
                   {series.name}
                 </Text>
                 {attendedInSeries > 0 && (
-                  <View style={styles.archiveAttendedBadge}>
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={11}
-                      color={COLORS.wouldGo}
-                    />
-                    <Text style={styles.archiveAttendedBadgeText}>
-                      {attendedInSeries}
-                    </Text>
-                  </View>
+                  <Text style={styles.archiveAttendedCount}>
+                    ✓ {attendedInSeries}
+                  </Text>
                 )}
               </View>
               <Text style={styles.archiveSeriesMeta}>
@@ -171,16 +188,16 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
                     key={eventId}
                     onPress={() => onOpenEvent(eventId)}
                     style={({ pressed }) => [
-                      styles.archiveYearPill,
-                      attended && styles.archiveYearPillAttended,
+                      styles.archiveYearBtn,
+                      attended && styles.archiveYearBtnAttended,
                       pressed && profileSharedStyles.pressed,
                     ]}
                   >
                     {attended && (
                       <Ionicons
-                        name="checkmark-circle"
+                        name="checkmark"
                         size={12}
-                        color={COLORS.wouldGo}
+                        color={COLORS.onAccent}
                       />
                     )}
                     <Text
@@ -191,7 +208,12 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
                     >
                       {ed.year}
                     </Text>
-                    <Text style={styles.archiveYearCount}>
+                    <Text
+                      style={[
+                        styles.archiveYearCount,
+                        attended && styles.archiveYearCountAttended,
+                      ]}
+                    >
                       ({ed.lineup.length})
                     </Text>
                   </Pressable>
@@ -215,8 +237,8 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
           <Text style={styles.passedToggleText}>
             {passedEvents.length}{' '}
             {passedEvents.length === 1
-              ? 'evento descartado (Paso)'
-              : 'eventos descartados (Paso)'}
+              ? 'evento descartado'
+              : 'eventos descartados'}
           </Text>
           <Ionicons
             name={showPassedEvents ? 'chevron-up' : 'chevron-down'}
@@ -246,7 +268,7 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
                   pressed && profileSharedStyles.pressed,
                 ]}
               >
-                <Text style={styles.restoreBtnText}>Recuperar</Text>
+                <Text style={styles.restoreBtnText}>RECUPERAR</Text>
               </Pressable>
             </View>
           ))}
@@ -255,102 +277,18 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Sub-tabs fijos: Próximos / Pasados / Archivo */}
-      <View style={styles.fixedControls}>
-        <View style={styles.subTabsRow}>
-          <Pressable
-            onPress={() => setSubTab('upcoming')}
-            style={[
-              styles.subTabBtn,
-              subTab === 'upcoming' && styles.subTabBtnUpcomingActive,
-            ]}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: subTab === 'upcoming' }}
-          >
-            <MaterialCommunityIcons
-              name="horse-variant"
-              size={14}
-              color={subTab === 'upcoming' ? COLORS.going : COLORS.textMuted}
-            />
-            <Text
-              style={[
-                styles.subTabText,
-                subTab === 'upcoming' && {
-                  color: COLORS.going,
-                  fontWeight: '700',
-                },
-              ]}
-              numberOfLines={1}
-            >
-              Próximos ({interestedEvents.length})
-            </Text>
-          </Pressable>
+      {/* Sub-tabs fijos con UnderlineTabs: VOY / FUI / HEMEROTECA */}
+      <UnderlineTabs tabs={tabs} activeKey={subTab} onChange={setSubTab} />
 
-          <Pressable
-            onPress={() => setSubTab('past')}
-            style={[
-              styles.subTabBtn,
-              subTab === 'past' && styles.subTabBtnPastActive,
-            ]}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: subTab === 'past' }}
-          >
-            <Ionicons
-              name="checkmark-circle"
-              size={13}
-              color={subTab === 'past' ? COLORS.wouldGo : COLORS.textMuted}
-            />
-            <Text
-              style={[
-                styles.subTabText,
-                subTab === 'past' && {
-                  color: COLORS.wouldGo,
-                  fontWeight: '700',
-                },
-              ]}
-              numberOfLines={1}
-            >
-              Pasados ({attendedEvents.length})
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setSubTab('archive')}
-            style={[
-              styles.subTabBtn,
-              subTab === 'archive' && styles.subTabBtnArchiveActive,
-            ]}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: subTab === 'archive' }}
-          >
-            <Ionicons
-              name="albums-outline"
-              size={13}
-              color={subTab === 'archive' ? '#D8CEFF' : COLORS.textMuted}
-            />
-            <Text
-              style={[
-                styles.subTabText,
-                subTab === 'archive' && {
-                  color: '#EDE7FF',
-                  fontWeight: '700',
-                },
-              ]}
-              numberOfLines={1}
-            >
-              Archivo
-            </Text>
-          </Pressable>
-        </View>
-
-        {subTab === 'archive' && (
+      {subTab === 'archive' && (
+        <View style={styles.archiveSearchWrap}>
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={14} color={COLORS.textSubtle} />
+            <Ionicons name="search" size={14} color={COLORS.textMuted} />
             <TextInput
               value={archiveQuery}
               onChangeText={setArchiveQuery}
               placeholder="Buscar festival o ciudad en la hemeroteca..."
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={COLORS.textMuted}
               style={styles.searchInput}
               autoCorrect={false}
             />
@@ -359,19 +297,20 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
                 <Ionicons
                   name="close-circle"
                   size={15}
-                  color={COLORS.textSubtle}
+                  color={COLORS.textMuted}
                 />
               </Pressable>
             )}
           </View>
-        )}
-      </View>
+        </View>
+      )}
 
       {/* Lista independiente para cada sub-tab */}
       {subTab === 'upcoming' && (
         <FlatList
           key="events-upcoming"
           style={styles.list}
+          scrollEnabled={!isFaderDragging}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: bottomPadding },
@@ -382,9 +321,9 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
           ListEmptyComponent={
             <View style={profileSharedStyles.emptyCard}>
               <Text style={profileSharedStyles.emptyCardText}>
-                Todavía no tienes próximos planes guardados. Pulsa "Me cuadra"
-                en el Radar para seguir tus conciertos y calibrar tu disposición
-                a viajar.
+                Todavía no tienes próximos planes guardados. Marca VOY en el
+                Radar para seguir tus conciertos y calibrar tu disposición a
+                viajar.
               </Text>
             </View>
           }
@@ -400,6 +339,7 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
         <FlatList
           key="events-past"
           style={styles.list}
+          scrollEnabled={!isFaderDragging}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: bottomPadding },
@@ -410,8 +350,8 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
           ListEmptyComponent={
             <View style={profileSharedStyles.emptyCard}>
               <Text style={profileSharedStyles.emptyCardText}>
-                Aún no has marcado eventos pasados como "Fui". Abre la pestaña
-                Archivo para marcar ediciones de festivales a las que has ido.
+                Aún no has marcado eventos pasados como FUI. Abre la pestaña
+                Hemeroteca para marcar ediciones de festivales a las que fuiste.
               </Text>
               <Pressable
                 onPress={() => setSubTab('archive')}
@@ -420,9 +360,8 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
                   pressed && profileSharedStyles.pressed,
                 ]}
               >
-                <Ionicons name="albums-outline" size={14} color="#D8CEFF" />
                 <Text style={styles.emptyActionBtnText}>
-                  Explorar archivo de festivales
+                  EXPLORAR HEMEROTECA
                 </Text>
               </Pressable>
             </View>
@@ -448,7 +387,7 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <Text style={styles.archiveIntroText}>
-              Consulta carteles por año y marca "Fui" en tus ediciones para
+              Consulta carteles por año y marca FUI en tus ediciones para
               construir tu historial y reforzar festivales afines.
             </Text>
           }
@@ -471,101 +410,64 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: COLORS.background,
   },
-  fixedControls: {
+  archiveSearchWrap: {
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.xs,
-    gap: SPACING.xs,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-  },
-  subTabsRow: {
-    flexDirection: 'row',
-    gap: SPACING.xs,
-  },
-  subTabBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  subTabBtnUpcomingActive: {
-    backgroundColor: COLORS.goingSoft,
-    borderColor: COLORS.going,
-  },
-  subTabBtnPastActive: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderColor: COLORS.wouldGo,
-  },
-  subTabBtnArchiveActive: {
-    backgroundColor: COLORS.accentSoft,
-    borderColor: COLORS.accent,
-  },
-  subTabText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: COLORS.textMuted,
+    backgroundColor: COLORS.background,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 10,
-    height: 36,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 12,
+    height: 42,
   },
   searchInput: {
     flex: 1,
-    color: COLORS.text,
-    fontSize: 13,
+    color: COLORS.textPrimary,
+    fontSize: 15,
     paddingVertical: 0,
   },
   list: {
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingTop: 14,
   },
   archiveListContent: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    gap: 12,
   },
   archiveIntroText: {
-    fontSize: 12,
+    fontSize: 13.5,
     color: COLORS.textMuted,
-    lineHeight: 17,
+    lineHeight: 19,
     marginBottom: 4,
   },
   emptyActionBtn: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: 10,
-    paddingVertical: 9,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.accentSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.4)',
+    marginTop: 12,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accent,
   },
   emptyActionBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#EDE7FF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13,
+    letterSpacing: 0.9,
+    color: COLORS.onAccent,
   },
   passedBox: {
     marginTop: SPACING.xs,
@@ -585,7 +487,8 @@ const styles = StyleSheet.create({
   passedToggleText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
+    ...TABULAR_NUMS,
   },
   passedRow: {
     flexDirection: 'row',
@@ -602,26 +505,30 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   passedTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 15.5,
+    color: COLORS.textPrimary,
   },
   passedMeta: {
     fontSize: 11.5,
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
+    ...TABULAR_NUMS,
   },
   restoreBtn: {
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
+    height: 28,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   restoreBtnText: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.textMuted,
+    letterSpacing: 0.8,
+    color: COLORS.textPrimary,
   },
   archiveSeriesCard: {
     backgroundColor: COLORS.surface,
@@ -635,7 +542,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     gap: 8,
   },
   archiveHeaderCol: {
@@ -644,32 +551,26 @@ const styles = StyleSheet.create({
   },
   archiveNameRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    alignItems: 'baseline',
+    gap: 8,
   },
   archiveSeriesName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 17.5,
+    lineHeight: 20,
+    color: COLORS.textPrimary,
     flexShrink: 1,
   },
-  archiveAttendedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.wouldGoSoft,
-  },
-  archiveAttendedBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: COLORS.wouldGo,
+  archiveAttendedCount: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    ...TABULAR_NUMS,
   },
   archiveSeriesMeta: {
     fontSize: 11.5,
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
+    ...TABULAR_NUMS,
   },
   archiveYearsWrap: {
     flexDirection: 'row',
@@ -677,35 +578,41 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingBottom: 12,
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
-  archiveYearPill: {
+  archiveYearBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
+    height: 30,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
   },
-  archiveYearPillAttended: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderColor: COLORS.wouldGo,
+  archiveYearBtnAttended: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
   },
   archiveYearText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    color: COLORS.textPrimary,
+    ...TABULAR_NUMS,
   },
   archiveYearTextAttended: {
-    color: COLORS.wouldGo,
+    color: COLORS.onAccent,
   },
   archiveYearCount: {
     fontSize: 10.5,
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
+    ...TABULAR_NUMS,
+  },
+  archiveYearCountAttended: {
+    color: COLORS.onAccent,
+    opacity: 0.72,
   },
 });

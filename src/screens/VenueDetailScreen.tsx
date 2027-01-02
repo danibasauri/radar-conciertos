@@ -5,26 +5,32 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
+  Animated,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  DetailFloatingTopBar,
+  DetailImmersiveHeader,
+} from '../components/DetailImmersiveHeader';
 import { EventCard } from '../components/EventCard';
+import { useSignalFaderDragging } from '../components/SignalFaderOverlay';
+import {
+  FloatingScoreChip,
+  PopScale,
+} from '../components/GamificationEffects';
+import { UnderlineTabs, type UnderlineTabItem } from '../components/UnderlineTabs';
 import type { RootStackParamList } from '../navigation/navigationService';
 import { haversineDistanceKm } from '../scoring';
 import {
   useAppActions,
+  useIsFavoriteVenue,
   useScoringSelectorInput,
 } from '../state/AppStateContext';
 import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
@@ -33,34 +39,53 @@ import { selectEventsForVenue } from '../state/selectors';
 import {
   COLORS,
   FLOATING_AUDIO_PLAYER_CLEARANCE,
+  FONT_FAMILIES,
   RADIUS,
   SPACING,
+  TABULAR_NUMS,
+  TYPOGRAPHY,
 } from '../theme';
 import type { ScoredEvent } from '../types';
 import { openExternalUrl, openVenueInMaps } from '../utils/deepLinks';
 import { formatDistanceKm } from '../utils/format';
 import { useTodayDateKey } from '../utils/useTodayDateKey';
 
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 type VenueRoute = RouteProp<RootStackParamList, 'VenueDetail'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 type EventsTab = 'upcoming' | 'past';
+
+function formatCoordinates(lat: number, lng: number): string {
+  const latDir = lat >= 0 ? 'N' : 'S';
+  const lngDir = lng >= 0 ? 'E' : 'W';
+  return `${Math.abs(lat).toFixed(4)}° ${latDir} · ${Math.abs(lng).toFixed(
+    4
+  )}° ${lngDir}`;
+}
 
 export const VenueDetailScreen: React.FC = () => {
   const route = useRoute<VenueRoute>();
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
-  const { toggleArtistStatus, toggleEventIntent } = useAppActions();
+  const { toggleArtistStatus, toggleEventIntent, toggleFavoriteVenue } =
+    useAppActions();
   const audioPlayerActive = useIsAudioPreviewActive();
+  const isFaderDragging = useSignalFaderDragging();
   const selectorInput = useScoringSelectorInput();
+  const isFavoriteVenue = useIsFavoriteVenue(route.params.venueId);
+  const [favoriteBurstKey, setFavoriteBurstKey] = useState(0);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const handleScroll = useMemo(
+    () =>
+      Animated.event(
+        [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+        { useNativeDriver: USE_NATIVE_DRIVER }
+      ),
+    [scrollY]
+  );
 
   const venue = selectorInput.venuesById[route.params.venueId];
   const todayKey = useTodayDateKey();
-
-  useLayoutEffect(() => {
-    if (venue?.name) {
-      navigation.setOptions({ title: venue.name });
-    }
-  }, [navigation, venue?.name]);
 
   const allVenueEvents = useMemo(
     () => selectEventsForVenue(selectorInput, route.params.venueId),
@@ -89,7 +114,8 @@ export const VenueDetailScreen: React.FC = () => {
     setActiveTab(
       upcomingEvents.length === 0 && pastEvents.length > 0 ? 'past' : 'upcoming'
     );
-  }, [route.params.venueId]);
+    scrollY.setValue(0);
+  }, [route.params.venueId, scrollY]);
 
   const handleOpenEvent = useCallback(
     (eventId: string, forDay?: string) => {
@@ -107,16 +133,20 @@ export const VenueDetailScreen: React.FC = () => {
 
   const keyExtractor = useCallback((item: ScoredEvent) => item.event.id, []);
 
+  // `hideVenue={true}` omits the redundant venue name from every gig card in this screen
   const renderEventItem = useCallback(
     ({ item }: { item: ScoredEvent }) => (
-      <EventCard
-        scored={item}
-        homeCity={selectorInput.homeLocation.city}
-        onPressEvent={handleOpenEvent}
-        onPressArtist={handleOpenArtist}
-        onToggleArtistStatus={toggleArtistStatus}
-        onToggleIntent={toggleEventIntent}
-      />
+      <View style={styles.eventItemWrap}>
+        <EventCard
+          scored={item}
+          homeCity={selectorInput.homeLocation.city}
+          hideVenue
+          onPressEvent={handleOpenEvent}
+          onPressArtist={handleOpenArtist}
+          onToggleArtistStatus={toggleArtistStatus}
+          onToggleIntent={toggleEventIntent}
+        />
+      </View>
     ),
     [
       selectorInput.homeLocation.city,
@@ -153,64 +183,117 @@ export const VenueDetailScreen: React.FC = () => {
       .map((t) => t.label);
   }, [upcomingEvents, allVenueEvents]);
 
+  const handleToggleFavorite = useCallback(() => {
+    if (!venue) return;
+    if (!isFavoriteVenue) {
+      setFavoriteBurstKey((k) => k + 1);
+    }
+    toggleFavoriteVenue(venue.id);
+  }, [venue, isFavoriteVenue, toggleFavoriteVenue]);
+
+  const eventTabs = useMemo<UnderlineTabItem<EventsTab>[]>(
+    () => [
+      { key: 'upcoming', label: 'PRÓXIMOS', count: upcomingEvents.length },
+      { key: 'past', label: 'PASADOS', count: pastEvents.length },
+    ],
+    [upcomingEvents.length, pastEvents.length]
+  );
+
   if (!venue) {
     return (
-      <View style={styles.missing}>
-        <Text style={styles.missingText}>Sala no encontrada.</Text>
+      <View style={styles.container}>
+        <DetailImmersiveHeader
+          variant="blueprint"
+          onBack={() => navigation.goBack()}
+        />
+        <View style={styles.missing}>
+          <Text style={styles.missingText}>Sala no encontrada.</Text>
+        </View>
       </View>
     );
   }
 
   const distanceKm = haversineDistanceKm(selectorInput.homeLocation, venue);
-  const hasPastEvents = pastEvents.length > 0;
-  const effectiveTab: EventsTab = hasPastEvents ? activeTab : 'upcoming';
   const displayedEvents =
-    effectiveTab === 'upcoming' ? upcomingEvents : pastEvents;
+    activeTab === 'upcoming' ? upcomingEvents : pastEvents;
+  const coordsText = formatCoordinates(venue.lat, venue.lng);
 
-  return (
-    <View style={styles.container}>
-      {/* Cabecera fija unificada con EventDetail y ArtistDetail */}
-      <View style={styles.fixedHeader}>
-        <View style={styles.heroCard}>
-          <View style={styles.infoBlock}>
-            <View style={styles.locationRow}>
-              <Ionicons
-                name="location-outline"
-                size={14}
-                color={COLORS.textMuted}
-              />
-              <Text style={styles.location} numberOfLines={1}>
-                {venue.neighborhood ? `${venue.neighborhood}, ` : ''}
-                {venue.city}
-                {venue.country && venue.country !== 'España'
-                  ? `, ${venue.country}`
-                  : ''}
-                {' · '}
-                {formatDistanceKm(distanceKm)}
-              </Text>
+  const listHeader = (
+    <View>
+      {/* Hero Blueprint técnico unificado 252px (#0A0A0E + micro-rejilla #17171F) */}
+      <DetailImmersiveHeader
+        variant="blueprint"
+        hideTopControls
+        blueprintContent={
+          <View style={styles.blueprintSpecs}>
+            <View style={styles.blueprintTopRow}>
+              <View style={styles.blueprintSpecGroup}>
+                <Text style={styles.blueprintMicroLabel}>UBICACIÓN</Text>
+                <Text style={styles.blueprintCoordText} numberOfLines={1}>
+                  {coordsText} · {formatDistanceKm(distanceKm)}
+                </Text>
+              </View>
+
+              {typeof venue.capacity === 'number' && venue.capacity > 0 && (
+                <View style={styles.blueprintCapacityBox}>
+                  <Text style={styles.blueprintMicroLabel}>AFORO</Text>
+                  <Text style={styles.blueprintCapacityValue} numberOfLines={1}>
+                    {venue.capacity.toLocaleString('es-ES')}
+                  </Text>
+                </View>
+              )}
             </View>
-            {venue.capacity && (
-              <Text style={styles.metaSubLine}>
-                Aforo aproximado: {venue.capacity.toLocaleString('es-ES')}{' '}
-                personas
-              </Text>
-            )}
+
             {topVenueTags.length > 0 && (
-              <Text style={styles.metaSubLine} numberOfLines={1}>
-                Suele programar: {topVenueTags.join(' · ')}
+              <Text style={styles.blueprintGenresText} numberOfLines={1}>
+                {topVenueTags.join(' · ').toUpperCase()}
               </Text>
             )}
+          </View>
+        }
+      />
+
+      {/* Bloque superior (Nombre + ubicación + MAPA/WEB OFICIAL + UnderlineTabs) */}
+      <View style={styles.fixedHeader}>
+        <View style={styles.venueInfoSection}>
+          <Text style={styles.entityKicker}>SALA</Text>
+
+          <Text style={styles.venueTitle} numberOfLines={2}>
+            {venue.name}
+          </Text>
+
+          <View style={styles.locationRow}>
+            <Ionicons
+              name="location-outline"
+              size={13}
+              color={COLORS.textMuted}
+            />
+            <Text style={styles.locationText} numberOfLines={1}>
+              {venue.neighborhood ? `${venue.neighborhood}, ` : ''}
+              {venue.city}
+              {venue.country && venue.country !== 'España'
+                ? `, ${venue.country}`
+                : ''}
+            </Text>
           </View>
 
           <View style={styles.actionsRow}>
             <Pressable
               onPress={() => void openVenueInMaps(venue)}
-              style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                styles.actionBtnFilled,
+                pressed && styles.pressed,
+              ]}
               accessibilityRole="link"
               accessibilityLabel={`Abrir ubicación de ${venue.name} en Maps`}
             >
-              <Ionicons name="map-outline" size={14} color="#D8CEFF" />
-              <Text style={styles.actionBtnText}>Mapa</Text>
+              <Ionicons
+                name="map-outline"
+                size={14}
+                color={COLORS.onAccent}
+              />
+              <Text style={styles.actionBtnTextFilled}>MAPA</Text>
             </Pressable>
 
             {venue.sourceUrl && (
@@ -218,7 +301,7 @@ export const VenueDetailScreen: React.FC = () => {
                 onPress={() => void openExternalUrl(venue.sourceUrl!)}
                 style={({ pressed }) => [
                   styles.actionBtn,
-                  styles.webBtn,
+                  styles.actionBtnOutline,
                   pressed && styles.pressed,
                 ]}
                 accessibilityRole="link"
@@ -227,87 +310,100 @@ export const VenueDetailScreen: React.FC = () => {
                 <Ionicons
                   name="open-outline"
                   size={14}
-                  color={COLORS.textMuted}
+                  color={COLORS.textPrimary}
                 />
-                <Text style={styles.webBtnText}>Web oficial</Text>
+                <Text style={styles.actionBtnTextOutline}>WEB OFICIAL</Text>
               </Pressable>
             )}
           </View>
         </View>
 
-        {/* Selector de 2 pestañas solo si hay pasados; si no, encabezado fino */}
-        {hasPastEvents ? (
-          <View style={styles.tabsRow}>
-            <Pressable
-              onPress={() => setActiveTab('upcoming')}
-              style={[
-                styles.tabBtn,
-                effectiveTab === 'upcoming' && styles.tabBtnActive,
-              ]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: effectiveTab === 'upcoming' }}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  effectiveTab === 'upcoming' && styles.tabTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                Próximos ({upcomingEvents.length})
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setActiveTab('past')}
-              style={[
-                styles.tabBtn,
-                effectiveTab === 'past' && styles.tabBtnActive,
-              ]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: effectiveTab === 'past' }}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  effectiveTab === 'past' && styles.tabTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                Pasados ({pastEvents.length})
-              </Text>
-            </Pressable>
-          </View>
-        ) : (
-          <View style={styles.singleTabHeader}>
-            <Text style={styles.singleTabHeaderText}>
-              Próxima programación ({upcomingEvents.length})
-            </Text>
-          </View>
-        )}
+        <UnderlineTabs
+          tabs={eventTabs}
+          activeKey={activeTab}
+          onChange={setActiveTab}
+        />
       </View>
+    </View>
+  );
 
-      {/* Lista inferior fija con scroll independiente */}
-      <FlatList
+  return (
+    <View style={styles.container}>
+      <DetailFloatingTopBar
+        onBack={() => navigation.goBack()}
+        scrollY={scrollY}
+        scrolledTitle={venue.name}
+        rightSlot={
+          <Pressable
+            onPress={handleToggleFavorite}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.favoriteBtn,
+              isFavoriteVenue && styles.favoriteBtnActive,
+              pressed && styles.pressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isFavoriteVenue }}
+            accessibilityLabel={
+              isFavoriteVenue
+                ? `Quitar ${venue.name} de salas favoritas`
+                : `Marcar ${venue.name} como sala favorita`
+            }
+          >
+            <PopScale active={isFavoriteVenue} triggerKey={favoriteBurstKey}>
+              <Ionicons
+                name={isFavoriteVenue ? 'heart' : 'heart-outline'}
+                size={14}
+                color={isFavoriteVenue ? COLORS.onAccent : COLORS.textPrimary}
+              />
+            </PopScale>
+            <FloatingScoreChip
+              triggerKey={favoriteBurstKey}
+              icon={{ name: 'heart', size: 17 }}
+              color={COLORS.accent}
+              tiltDeg={5}
+              style={styles.favoriteChipAnchor}
+            />
+            <Text
+              style={[
+                styles.favoriteBtnText,
+                isFavoriteVenue && styles.favoriteBtnTextActive,
+              ]}
+              numberOfLines={1}
+            >
+              FAVORITA
+            </Text>
+          </Pressable>
+        }
+      />
+
+      {/* Vista scrollable completa: Hero Blueprint 252px + info + tabs + conciertos */}
+      <Animated.FlatList
         style={styles.eventsList}
         contentContainerStyle={[
           styles.eventsListContent,
           {
             paddingBottom:
-              Math.max(insets.bottom, SPACING.lg) +
+              SPACING.xl +
               (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
           },
         ]}
+        ListHeaderComponent={listHeader}
         data={displayedEvents}
         keyExtractor={keyExtractor}
         renderItem={renderEventItem}
+        scrollEnabled={!isFaderDragging}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyText}>
-              {effectiveTab === 'upcoming'
-                ? `No hay conciertos próximos activos en ${venue.name}.`
-                : `No hay eventos pasados registrados en ${venue.name}.`}
-            </Text>
+          <View style={styles.eventItemWrap}>
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyText}>
+                {activeTab === 'upcoming'
+                  ? `No hay conciertos próximos activos en ${venue.name}.`
+                  : `No hay eventos pasados registrados en ${venue.name}.`}
+              </Text>
+            </View>
           </View>
         }
         initialNumToRender={8}
@@ -322,141 +418,178 @@ export const VenueDetailScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
   },
   missing: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
   },
   missingText: {
     color: COLORS.textMuted,
-    fontSize: 15,
+    fontSize: 14,
+  },
+  favoriteBtn: {
+    height: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.sm,
+    backgroundColor: 'rgba(6, 6, 8, 0.78)',
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+  },
+  favoriteBtnActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  favoriteBtnText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 12,
+    lineHeight: 14,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
+  },
+  favoriteBtnTextActive: {
+    color: COLORS.onAccent,
+  },
+  favoriteChipAnchor: {
+    top: 32,
+    right: 10,
+  },
+  blueprintSpecs: {
+    gap: 6,
+  },
+  blueprintTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
+  blueprintSpecGroup: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  blueprintMicroLabel: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 10,
+    lineHeight: 12,
+    letterSpacing: 1.4,
+    color: COLORS.textMuted,
+  },
+  blueprintCoordText: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: COLORS.textSecondary,
+    ...TABULAR_NUMS,
+  },
+  blueprintCapacityBox: {
+    alignItems: 'flex-end',
+    gap: 1,
+    flexShrink: 0,
+  },
+  blueprintCapacityValue: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 16,
+    lineHeight: 18,
+    color: COLORS.textPrimary,
+    ...TABULAR_NUMS,
+  },
+  blueprintGenresText: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 11.5,
+    lineHeight: 14,
+    letterSpacing: 1.0,
+    color: COLORS.textMuted,
   },
   fixedHeader: {
+    backgroundColor: COLORS.background,
+    marginBottom: 14,
+  },
+  venueInfoSection: {
     paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.xs,
-    gap: SPACING.xs,
+    paddingTop: 6,
+    paddingBottom: SPACING.md,
+    gap: 8,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.bg,
   },
-  heroCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.accent,
-    padding: 10,
-    gap: 8,
+  entityKicker: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 12.5,
+    lineHeight: 15,
+    letterSpacing: 1.3,
+    color: COLORS.textMuted,
   },
-  infoBlock: {
-    backgroundColor: COLORS.surfaceElevated,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 3,
+  venueTitle: {
+    ...TYPOGRAPHY.heroTitle,
+    fontSize: 29,
+    lineHeight: 32,
+    color: COLORS.textPrimary,
   },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
-  location: {
+  locationText: {
     flex: 1,
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  metaSubLine: {
-    fontSize: 11.5,
-    color: COLORS.textSubtle,
-    paddingLeft: 19,
+    fontSize: 14.5,
+    color: COLORS.textSecondary,
   },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.xs,
+    gap: SPACING.sm,
+    marginTop: 3,
   },
   actionBtn: {
     flex: 1,
-    height: 36,
+    height: 42,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-    backgroundColor: COLORS.accentSoft,
-  },
-  actionBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#D8CEFF',
-  },
-  webBtn: {
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-  },
-  webBtnText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 3,
-    gap: 4,
-  },
-  tabBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 7,
+    gap: 7,
+    paddingHorizontal: 14,
     borderRadius: RADIUS.sm,
+    borderWidth: 1,
   },
-  tabBtnActive: {
+  actionBtnFilled: {
     backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
   },
-  tabText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: COLORS.textMuted,
+  actionBtnOutline: {
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.borderStrong,
   },
-  tabTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+  actionBtnTextFilled: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 14.5,
+    lineHeight: 18,
+    letterSpacing: 1.0,
+    color: COLORS.onAccent,
   },
-  singleTabHeader: {
-    paddingHorizontal: 2,
-    paddingTop: 2,
-  },
-  singleTabHeaderText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.textSubtle,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+  actionBtnTextOutline: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 14.5,
+    lineHeight: 18,
+    letterSpacing: 1.0,
+    color: COLORS.textPrimary,
   },
   eventsList: {
     flex: 1,
   },
-  eventsListContent: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
+  eventsListContent: {},
+  eventItemWrap: {
+    paddingHorizontal: 16,
   },
   emptyBox: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: SPACING.lg,
@@ -468,6 +601,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.72,
   },
 });

@@ -16,6 +16,7 @@ import type { Artist, Event, EventLineupEntry, Venue } from '../../../src/types'
 import {
   generateGroundedJson,
   getGeminiApiKey,
+  isSearchGroundingCircuitOpen,
   isSearchGroundingEnabled,
 } from '../geminiGrounding';
 import { normalizeGenreTags } from './shared';
@@ -273,6 +274,7 @@ export class FestivalsWatchlistProvider implements EventsProvider {
     const canGround =
       !this.skipGrounding &&
       isSearchGroundingEnabled() &&
+      !isSearchGroundingCircuitOpen() &&
       Boolean(getGeminiApiKey());
     if (canGround) {
       const staleIndices: number[] = [];

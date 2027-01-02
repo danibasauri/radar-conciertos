@@ -11,7 +11,14 @@ import {
   View,
 } from 'react-native';
 import { normalizeTag } from '../../scoring';
-import { COLORS, RADIUS, SPACING } from '../../theme';
+import { useAffinityPalette } from '../../state/paletteState';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  LAYOUT,
+  RADIUS,
+  SPACING,
+} from '../../theme';
 import type {
   Artist,
   ArtistStatus,
@@ -33,6 +40,7 @@ import {
 } from '../ArtistQuickActions';
 import { FloatingAudioPlayer } from '../FloatingAudioPlayer';
 import { BalatroVoteCard } from '../GamificationEffects';
+import { useSignalFaderDragging } from '../SignalFaderOverlay';
 import {
   ArtistEventsDrawer,
   ArtistEventsPill,
@@ -145,6 +153,8 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
   onLoadMoreMode,
   onFinish,
 }) => {
+  const { thermal } = useAffinityPalette();
+  const isFaderDragging = useSignalFaderDragging();
   const recommendedOption = useMemo(
     () =>
       TUNER_MODE_OPTIONS.find((opt) => opt.id === recommendation.mode) ??
@@ -236,23 +246,36 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
         expandedContext?.artistId === liveArtist.id &&
         expandedContext.kind === 'similar';
 
+      const thermalBarColor =
+        currentStatus === 'idol'
+          ? thermal.peak.solid
+          : currentStatus === 'love'
+          ? thermal.hot.solid
+          : currentStatus === 'like'
+          ? thermal.warm.solid
+          : currentStatus === 'muted'
+          ? thermal.discard.solid
+          : COLORS.border;
+
       return (
         <BalatroVoteCard
           entityId={liveArtist.id}
           status={currentStatus}
           style={[
             styles.suggestionCard,
-            mode === 'mixed' && styles.suggestionCardMixed,
-            mode === 'noise' && styles.suggestionCardNoise,
-            currentStatus === 'idol' && styles.suggestionCardIdol,
-            currentStatus === 'love' && styles.suggestionCardLove,
-            currentStatus === 'like' && styles.suggestionCardLike,
             currentStatus === 'muted' && styles.suggestionCardMuted,
           ]}
-          borderRadius={RADIUS.lg}
+          borderRadius={RADIUS.md}
           chargeIntensity="card"
         >
-          {/* Fila superior unificada: Play + nombre/tags + botones pequeños 👎/👍 a la derecha */}
+          <View
+            style={[
+              styles.suggestionThermalBar,
+              { backgroundColor: thermalBarColor },
+            ]}
+          />
+          <View style={styles.suggestionCardBody}>
+          {/* Fila superior unificada: Play + nombre/tags + Mando de Señal a la derecha */}
           <View style={styles.suggestionTopRow}>
             <ArtistPreviewButton artistName={liveArtist.name} size="sm" />
             <View style={styles.suggestionHeaderInfo}>
@@ -268,6 +291,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             <ArtistQuickActions
               status={currentStatus}
               onToggle={(target) => onToggleQuickArtist(liveArtist, target)}
+              artistName={liveArtist.name}
               variant="icons"
             />
           </View>
@@ -299,7 +323,11 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             <View style={styles.signalsList}>
               {item.positiveSignal && (
                 <View style={styles.signalRow}>
-                  <Ionicons name="add-circle" size={14} color={COLORS.like} />
+                  <Ionicons
+                    name="add-circle"
+                    size={14}
+                    color={thermal.warm.solid}
+                  />
                   <Text style={styles.signalPositiveText}>
                     {item.positiveSignal}
                   </Text>
@@ -339,19 +367,21 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
                   ]}
                 >
                   <Ionicons
-                    name="git-network-outline"
+                    name="people-outline"
                     size={12}
-                    color={COLORS.textSubtle}
+                    color={COLORS.textMuted}
                   />
                   <Text style={styles.moreSimilarToggleText}>
                     {isSimilarExpanded
-                      ? 'Ocultar similares'
-                      : `+${extraSimilar.length} similares en el grafo`}
+                      ? 'Ocultar relacionados'
+                      : extraSimilar.length === 1
+                      ? '+1 artista en común'
+                      : `+${extraSimilar.length} artistas en común`}
                   </Text>
                   <Ionicons
                     name={isSimilarExpanded ? 'chevron-up' : 'chevron-down'}
-                    size={12}
-                    color={COLORS.textSubtle}
+                    size={13}
+                    color={COLORS.textMuted}
                   />
                 </Pressable>
               )}
@@ -402,6 +432,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
               </Text>
             </Pressable>
           )}
+          </View>
         </BalatroVoteCard>
       );
     },
@@ -418,6 +449,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
       onToggleExpandContext,
       onToggleDislikedStyleTag,
       onToggleQuickArtist,
+      thermal,
     ]
   );
 
@@ -450,63 +482,37 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             onPress={() => onSelectMode(recommendedOption.id)}
             style={({ pressed }) => [
               styles.recommendedCard,
-              { borderColor: recommendedOption.color },
               pressed && tunerSharedStyles.pressed,
             ]}
             accessibilityRole="button"
           >
             <View style={styles.recommendedTopRow}>
-              <View
-                style={[
-                  styles.modeIconBadge,
-                  { backgroundColor: recommendedOption.softBg },
-                ]}
-              >
+              <View style={styles.modeIconBadge}>
                 <Ionicons
                   name={recommendedOption.icon}
                   size={18}
-                  color={recommendedOption.color}
+                  color={COLORS.accent}
                 />
               </View>
               <View style={styles.recommendedBadgePill}>
-                <Ionicons name="sparkles" size={11} color="#EDE7FF" />
-                <Text style={styles.recommendedBadgeText}>Recomendado</Text>
+                <Ionicons name="sparkles" size={11} color={COLORS.textPrimary} />
+                <Text style={styles.recommendedBadgeText}>RECOMENDADO</Text>
               </View>
             </View>
 
             <Text style={styles.recommendedTitle}>
-              {recommendedOption.fullTitle}
+              {recommendedOption.fullTitle.toUpperCase()}
             </Text>
             <Text style={styles.recommendedReason}>
               {recommendation.reason}
             </Text>
 
-            <View
-              style={[
-                styles.recommendedCtaRow,
-                { backgroundColor: recommendedOption.color },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.recommendedCtaText,
-                  (recommendedOption.id === 'mixed' ||
-                    recommendedOption.id === 'festivals') && {
-                    color: '#0E1016',
-                  },
-                ]}
-              >
-                Empezar esta tanda
-              </Text>
+            <View style={styles.recommendedCtaRow}>
+              <Text style={styles.recommendedCtaText}>EMPEZAR ESTA TANDA</Text>
               <Ionicons
                 name="arrow-forward"
                 size={15}
-                color={
-                  recommendedOption.id === 'mixed' ||
-                  recommendedOption.id === 'festivals'
-                    ? '#0E1016'
-                    : '#FFFFFF'
-                }
+                color={COLORS.onAccent}
               />
             </View>
           </Pressable>
@@ -526,13 +532,8 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
                 ]}
                 accessibilityRole="button"
               >
-                <View
-                  style={[
-                    styles.modeIconBadge,
-                    { backgroundColor: opt.softBg },
-                  ]}
-                >
-                  <Ionicons name={opt.icon} size={17} color={opt.color} />
+                <View style={styles.modeIconBadge}>
+                  <Ionicons name={opt.icon} size={17} color={COLORS.textPrimary} />
                 </View>
                 <View style={styles.modeOptionInfo}>
                   <Text style={styles.modeOptionTitle}>{opt.fullTitle}</Text>
@@ -541,7 +542,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
                 <Ionicons
                   name="chevron-forward"
                   size={16}
-                  color={COLORS.textSubtle}
+                  color={COLORS.textMuted}
                 />
               </Pressable>
             ))}
@@ -557,8 +558,8 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             >
               <Ionicons
                 name="compass-outline"
-                size={14}
-                color={COLORS.textSubtle}
+                size={15}
+                color={COLORS.textMuted}
               />
               <Text style={styles.replayTutorialText}>
                 Repetir tutorial guiado por festivales
@@ -592,7 +593,10 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             style={[
               styles.fallbackBanner,
               fallbackNotice.kind === 'mock'
-                ? styles.fallbackBannerMock
+                ? {
+                    backgroundColor: thermal.warm.soft,
+                    borderColor: thermal.warm.cellBorder,
+                  }
                 : styles.fallbackBannerWarn,
             ]}
           >
@@ -603,7 +607,11 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
                   : 'cloud-offline-outline'
               }
               size={15}
-              color={fallbackNotice.kind === 'mock' ? '#F5B942' : '#FFB4B4'}
+              color={
+                fallbackNotice.kind === 'mock'
+                  ? thermal.warm.solid
+                  : COLORS.discardFeedback
+              }
             />
             <Text style={styles.fallbackBannerText}>
               {fallbackNotice.message}
@@ -624,9 +632,13 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
         )}
         {normalizedToastCount > 0 && (
           <View style={styles.infoBanner}>
-            <Ionicons name="checkmark-circle" size={15} color={COLORS.like} />
+            <Ionicons
+              name="checkmark-circle"
+              size={15}
+              color={thermal.warm.solid}
+            />
             <Text style={styles.infoBannerText}>
-              Guardados {normalizedToastCount} artistas de tus semillas como LOVE.
+              Guardados {normalizedToastCount} artistas de tus semillas como ME FLIPA.
             </Text>
           </View>
         )}
@@ -655,8 +667,8 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
     <View style={styles.infiniteFooterRow}>
       <Ionicons
         name="checkmark-done-outline"
-        size={14}
-        color={COLORS.textSubtle}
+        size={15}
+        color={COLORS.textMuted}
       />
       <Text style={styles.infiniteFooterText}>
         Has visto todos los candidatos de este modo ({suggestions.length})
@@ -670,7 +682,11 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
         pressed && tunerSharedStyles.pressed,
       ]}
     >
-      <Ionicons name="chevron-down-circle-outline" size={15} color="#D8CEFF" />
+      <Ionicons
+        name="chevron-down-circle-outline"
+        size={15}
+        color={COLORS.textPrimary}
+      />
       <Text style={styles.infiniteLoadHintText}>
         Desliza o toca para cargar más (+{TARGET_BATCH_SIZE})
       </Text>
@@ -698,10 +714,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
                 onPress={() => onSelectMode(opt.id)}
                 style={({ pressed }) => [
                   styles.modeTab,
-                  active && {
-                    backgroundColor: opt.softBg,
-                    borderColor: opt.color,
-                  },
+                  active && styles.modeTabActive,
                   pressed && tunerSharedStyles.pressed,
                 ]}
                 accessibilityRole="tab"
@@ -710,16 +723,16 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
                 <Ionicons
                   name={opt.icon}
                   size={16}
-                  color={active ? opt.color : COLORS.textMuted}
+                  color={active ? COLORS.accent : COLORS.textMuted}
                 />
                 <Text
                   style={[
                     styles.modeTabText,
-                    active && { color: opt.color, fontWeight: '800' },
+                    active && styles.modeTabTextActive,
                   ]}
                   numberOfLines={1}
                 >
-                  {opt.label}
+                  {opt.label.toUpperCase()}
                 </Text>
               </Pressable>
             );
@@ -755,12 +768,12 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             keyboardShouldPersistTaps="handled"
           >
             <View style={tunerSharedStyles.searchBar}>
-              <Ionicons name="search" size={16} color={COLORS.textSubtle} />
+              <Ionicons name="search" size={16} color={COLORS.textMuted} />
               <TextInput
                 value={festivalQuery}
                 onChangeText={onChangeFestivalQuery}
                 placeholder="Buscar festival, ciudad o escena..."
-                placeholderTextColor={COLORS.textSubtle}
+                placeholderTextColor={COLORS.textMuted}
                 style={tunerSharedStyles.searchInput}
                 autoCorrect={false}
               />
@@ -772,7 +785,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
                   <Ionicons
                     name="close-circle"
                     size={16}
-                    color={COLORS.textSubtle}
+                    color={COLORS.textMuted}
                   />
                 </Pressable>
               )}
@@ -812,7 +825,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             <Text style={styles.errorTitle}>No se pudo cargar esta tanda</Text>
             <Text style={styles.errorText}>{errorMessage}</Text>
             <Pressable onPress={onRetryBatch} style={styles.retryBtn}>
-              <Ionicons name="refresh" size={15} color="#FFFFFF" />
+              <Ionicons name="refresh" size={15} color={COLORS.onAccent} />
               <Text style={styles.retryBtnText}>Reintentar</Text>
             </Pressable>
           </View>
@@ -822,7 +835,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
           <Ionicons
             name="checkmark-done-circle-outline"
             size={36}
-            color={COLORS.like}
+            color={thermal.warm.solid}
           />
           <Text style={tunerSharedStyles.loadingText}>
             No quedan más candidatos nuevos en este modo por ahora.
@@ -835,6 +848,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
         <FlatList
           key={mode}
           style={styles.list}
+          scrollEnabled={!isFaderDragging}
           contentContainerStyle={styles.feedScrollContent}
           data={suggestions}
           keyExtractor={keyExtractor}
@@ -860,7 +874,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             pressed && tunerSharedStyles.pressed,
           ]}
         >
-          <Ionicons name="checkmark-circle" size={17} color="#FFFFFF" />
+          <Ionicons name="checkmark-sharp" size={16} color={COLORS.onAccent} />
           <Text style={tunerSharedStyles.primaryBtnText}>{finishLabel}</Text>
         </Pressable>
       </View>
@@ -878,10 +892,10 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   sheetHandle: {
-    width: 38,
-    height: 4,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.border,
+    width: 36,
+    height: 3,
+    borderRadius: RADIUS.xs,
+    backgroundColor: COLORS.borderStrong,
     alignSelf: 'center',
   },
   chooserScrollContent: {
@@ -906,11 +920,12 @@ const styles = StyleSheet.create({
   },
   recommendedCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    padding: SPACING.lg,
     marginBottom: SPACING.lg,
-    gap: 10,
+    gap: 11,
   },
   recommendedTopRow: {
     flexDirection: 'row',
@@ -918,9 +933,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   modeIconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -931,64 +949,71 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: RADIUS.pill,
+    borderRadius: RADIUS.xs,
     backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
   },
   recommendedBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#EDE7FF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 12,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
   },
   recommendedTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 22,
+    lineHeight: 25,
+    letterSpacing: 0.5,
+    color: COLORS.textPrimary,
   },
   recommendedReason: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    lineHeight: 19,
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
   },
   recommendedCtaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: RADIUS.md,
+    gap: 7,
+    height: 44,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accent,
     marginTop: 2,
   },
   recommendedCtaText: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 16,
+    letterSpacing: 1.0,
+    color: COLORS.onAccent,
   },
   otherModesList: {
-    gap: 9,
+    gap: 10,
   },
   modeOptionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 12,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: 12,
+    padding: 14,
   },
   modeOptionInfo: {
     flex: 1,
     gap: 3,
   },
   modeOptionTitle: {
-    fontSize: 14.5,
+    fontSize: 15.5,
     fontWeight: '700',
-    color: COLORS.text,
+    color: COLORS.textPrimary,
   },
   modeOptionDesc: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    lineHeight: 17,
+    fontSize: 13.5,
+    color: COLORS.textSecondary,
+    lineHeight: 19,
   },
   replayTutorialLink: {
     flexDirection: 'row',
@@ -999,9 +1024,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   replayTutorialText: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '600',
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
   },
   modeBarWrap: {
     paddingTop: 10,
@@ -1010,11 +1035,11 @@ const styles = StyleSheet.create({
     gap: 10,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
   },
   modeBar: {
     flexDirection: 'row',
-    gap: 7,
+    gap: 8,
   },
   modeTab: {
     flex: 1,
@@ -1023,15 +1048,24 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 10,
     paddingHorizontal: 4,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: COLORS.border,
   },
+  modeTabActive: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.accent,
+  },
   modeTabText: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 13,
+    letterSpacing: 0.7,
     color: COLORS.textMuted,
+  },
+  modeTabTextActive: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    color: COLORS.accent,
   },
   listHeaderStack: {
     gap: SPACING.xs,
@@ -1042,120 +1076,110 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 8,
-  },
-  fallbackBannerMock: {
-    backgroundColor: 'rgba(245, 185, 66, 0.12)',
-    borderColor: 'rgba(245, 185, 66, 0.42)',
+    paddingVertical: 9,
   },
   fallbackBannerWarn: {
-    backgroundColor: 'rgba(224, 108, 117, 0.14)',
-    borderColor: 'rgba(224, 108, 117, 0.45)',
+    backgroundColor: COLORS.discardFeedbackSoft,
+    borderColor: COLORS.discardFeedback,
   },
   fallbackBannerText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    color: COLORS.text,
-    lineHeight: 16,
+    color: COLORS.textPrimary,
+    lineHeight: 18,
   },
   fallbackRetryChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: RADIUS.xs,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
   },
   fallbackRetryText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 12,
+    letterSpacing: 0.7,
+    color: COLORS.textPrimary,
   },
   infoBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.likeSoft,
-    borderColor: COLORS.like,
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.borderStrong,
     borderWidth: 1,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
   infoBannerText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    color: COLORS.like,
+    color: COLORS.textPrimary,
   },
   errorBox: {
     width: '100%',
     padding: SPACING.xl,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.muted,
+    borderColor: COLORS.discardFeedback,
     alignItems: 'center',
     gap: SPACING.sm,
   },
   errorTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 19,
+    color: COLORS.textPrimary,
   },
   errorText: {
-    fontSize: 13,
-    color: COLORS.textMuted,
+    fontSize: 14,
+    color: COLORS.textSecondary,
     textAlign: 'center',
-    lineHeight: 19,
+    lineHeight: 20,
   },
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     marginTop: SPACING.xs,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: RADIUS.pill,
+    paddingHorizontal: 18,
+    height: 42,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.accent,
   },
   retryBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 15,
+    letterSpacing: 0.9,
+    color: COLORS.onAccent,
   },
   suggestionCard: {
+    flexDirection: 'row',
+    overflow: 'hidden',
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
+    marginBottom: 14,
+  },
+  suggestionThermalBar: {
+    width: LAYOUT.thermalBarWidth,
+    alignSelf: 'stretch',
+  },
+  suggestionCardBody: {
+    flex: 1,
     paddingHorizontal: 14,
     paddingVertical: 13,
-    marginBottom: 12,
     gap: 10,
   },
-  suggestionCardMixed: {
-    borderColor: 'rgba(245, 185, 66, 0.35)',
-  },
-  suggestionCardNoise: {
-    borderColor: 'rgba(224, 108, 117, 0.35)',
-  },
-  suggestionCardIdol: {
-    borderColor: 'rgba(255, 184, 48, 0.7)',
-    backgroundColor: 'rgba(255, 184, 48, 0.09)',
-  },
-  suggestionCardLove: {
-    borderColor: 'rgba(255, 77, 121, 0.55)',
-    backgroundColor: 'rgba(255, 77, 121, 0.07)',
-  },
-  suggestionCardLike: {
-    borderColor: 'rgba(94, 211, 146, 0.45)',
-    backgroundColor: 'rgba(94, 211, 146, 0.06)',
-  },
   suggestionCardMuted: {
-    borderColor: 'rgba(224, 108, 117, 0.45)',
-    opacity: 0.78,
+    opacity: 0.56,
   },
   suggestionTopRow: {
     flexDirection: 'row',
@@ -1178,22 +1202,24 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   suggestionName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 20,
+    lineHeight: 23,
+    letterSpacing: 0.25,
+    color: COLORS.textPrimary,
     flexShrink: 1,
   },
   suggestionTags: {
-    fontSize: 12,
-    color: COLORS.textSubtle,
+    fontSize: 13,
+    color: COLORS.textSecondary,
   },
   suggestionReason: {
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-    lineHeight: 17.5,
+    fontSize: 13.5,
+    color: COLORS.textSecondary,
+    lineHeight: 19,
   },
   signalsList: {
-    gap: 4,
+    gap: 5,
   },
   signalRow: {
     flexDirection: 'row',
@@ -1202,16 +1228,16 @@ const styles = StyleSheet.create({
   },
   signalPositiveText: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
-    color: COLORS.like,
+    fontSize: 13,
+    lineHeight: 18,
+    color: COLORS.textPrimary,
     fontWeight: '600',
   },
   signalNegativeText: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
-    color: COLORS.muted,
+    fontSize: 13,
+    lineHeight: 18,
+    color: COLORS.discardFeedback,
     fontWeight: '600',
   },
   moreSimilarToggle: {
@@ -1219,24 +1245,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingTop: 2,
+    paddingTop: 3,
   },
   moreSimilarToggleText: {
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '600',
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
   },
   moreSimilarBox: {
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: RADIUS.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
     marginTop: 2,
   },
   moreSimilarText: {
-    fontSize: 11.5,
-    lineHeight: 16.5,
-    color: COLORS.textMuted,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: COLORS.textSecondary,
   },
   blockTagChip: {
     alignSelf: 'flex-start',
@@ -1244,23 +1270,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
   },
   blockTagChipActive: {
-    backgroundColor: COLORS.mutedSoft,
-    borderColor: COLORS.muted,
+    backgroundColor: COLORS.discardFeedbackSoft,
+    borderColor: COLORS.discardFeedback,
   },
   blockTagChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
   },
   blockTagChipTextActive: {
-    color: COLORS.muted,
+    color: COLORS.discardFeedback,
     fontWeight: '700',
   },
   infiniteFooterRow: {
@@ -1275,25 +1301,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 12,
-    borderRadius: RADIUS.md,
+    paddingVertical: 13,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
   },
   infiniteFooterText: {
-    fontSize: 12.5,
-    color: COLORS.textSubtle,
+    fontSize: 13.5,
+    color: COLORS.textMuted,
     fontWeight: '600',
   },
   infiniteLoadHintText: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '700',
-    color: '#D8CEFF',
+    color: COLORS.textPrimary,
   },
   infiniteErrorText: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '700',
-    color: COLORS.muted,
+    color: COLORS.discardFeedback,
   },
 });

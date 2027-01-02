@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useTunerModalVisible } from '../state/AppStateContext';
-import { RADIUS } from '../theme';
+import { COLORS, FONT_FAMILIES, RADIUS } from '../theme';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -96,8 +96,8 @@ const FloatingReactionBubble: React.FC<FloatingReactionBubbleProps> = React.memo
       label,
       icon,
       color,
-      bgColor = '#11131B',
-      tiltDeg = -5,
+      bgColor = COLORS.surface,
+      tiltDeg = -4,
     } = reaction;
 
     const isIconOnly = Boolean(icon && !label);
@@ -255,32 +255,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingHorizontal: 9,
+    paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1.5,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.5,
     shadowRadius: 8,
     elevation: 10,
   },
   chipIconOnly: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1.5,
+    width: 30,
+    height: 30,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.5,
     shadowRadius: 8,
     elevation: 10,
   },
   chipText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.35,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13,
+    letterSpacing: 0.8,
   },
 });

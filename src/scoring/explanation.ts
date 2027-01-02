@@ -83,19 +83,19 @@ export function explainArtistScore(
   const tagProfile = prepared.tagProfile;
 
   let explicitPoints = 0;
-  let explicitReason = 'Neutral (sin valoración explícita)';
+  let explicitReason = 'NEUTRO (sin valoración explícita)';
   if (artist.status === 'idol') {
     explicitPoints = weights.artistIdol;
-    explicitReason = 'Ídolo (viajaría por verle)';
+    explicitReason = 'OBSESIÓN (+3 · viajaría por verle)';
   } else if (artist.status === 'love') {
     explicitPoints = weights.artistLove;
-    explicitReason = 'Imprescindible (Love)';
+    explicitReason = 'ME FLIPA (+2)';
   } else if (artist.status === 'like') {
     explicitPoints = weights.artistLike;
-    explicitReason = 'Me gusta (Like)';
+    explicitReason = 'ME VA (+1)';
   } else if (artist.status === 'muted') {
     explicitPoints = 0;
-    explicitReason = 'Silenciado (excluido del Radar)';
+    explicitReason = 'OFF (silenciado en tu Radar)';
   } else if (artist.source === 'suggested') {
     explicitPoints = weights.artistSuggested;
     explicitReason = 'Sugerido por tu perfil / IA';

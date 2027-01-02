@@ -50,10 +50,10 @@ export function formatSimilarArtistWithStatus(
   if (!artistsById || !artistIdByNormName) return name;
   const id = artistIdByNormName.get(normalizeName(name));
   const status = id ? artistsById[id]?.status : undefined;
-  if (status === 'idol') return `⭐ ${name}`;
-  if (status === 'love') return `❤️ ${name}`;
-  if (status === 'like') return `👍 ${name}`;
-  if (status === 'muted') return `👎 ${name}`;
+  if (status === 'idol') return `${name} (+3)`;
+  if (status === 'love') return `${name} (+2)`;
+  if (status === 'like') return `${name} (+1)`;
+  if (status === 'muted') return `${name} (OFF)`;
   return name;
 }
 
@@ -173,14 +173,14 @@ const styles = StyleSheet.create({
     gap: 3.5,
     paddingHorizontal: 7.5,
     paddingVertical: 2.5,
-    borderRadius: RADIUS.pill,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
     maxWidth: '52%',
     flexShrink: 0,
   },
   pillUpcoming: {
-    backgroundColor: COLORS.goingSoft,
-    borderColor: 'rgba(45, 212, 191, 0.35)',
+    backgroundColor: COLORS.accentSoft,
+    borderColor: COLORS.borderStrong,
   },
   pillArchive: {
     backgroundColor: COLORS.surfaceElevated,
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accent,
   },
   pillText: {
-    fontSize: 10,
+    fontSize: 11.5,
     fontWeight: '700',
     color: COLORS.textMuted,
     flexShrink: 1,
@@ -204,30 +204,30 @@ const styles = StyleSheet.create({
   drawer: {
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: RADIUS.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
     gap: 6,
   },
   group: {
     gap: 2,
   },
   groupTitle: {
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontWeight: '800',
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    letterSpacing: 0.35,
   },
   groupTitleUpcoming: {
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontWeight: '800',
     color: COLORS.going,
     textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    letterSpacing: 0.35,
   },
   line: {
-    fontSize: 11.5,
-    color: COLORS.textMuted,
-    lineHeight: 16.5,
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    lineHeight: 18,
   },
 });

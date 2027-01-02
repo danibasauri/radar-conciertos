@@ -59,6 +59,7 @@ function composeFullState(
     radarPreferences: user.radarPreferences,
     scoringWeights: user.scoringWeights,
     tagOverrides: user.tagOverrides,
+    favoriteVenueIds: user.favoriteVenueIds,
     onboardingCompleted: user.onboardingCompleted,
     radarTourSeen: user.radarTourSeen,
     selectedSeeds: user.selectedSeeds,
@@ -79,6 +80,7 @@ function buildScoringInput(
     scoringWeights: user.scoringWeights,
     dislikedStyles: user.onboardingProfile.dislikedStyles,
     tagOverrides: user.tagOverrides,
+    favoriteVenueIds: user.favoriteVenueIds,
     activeProfileSlot: user.activeProfileSlot,
     ratedArtistIds: catalog.indices.ratedArtistIds,
     interestedEventIds: catalog.indices.interestedEventIds,
@@ -111,6 +113,7 @@ function commitSlices(
     prevScoring.scoringWeights !== nextUser.scoringWeights ||
     prevScoring.dislikedStyles !== nextUser.onboardingProfile.dislikedStyles ||
     prevScoring.tagOverrides !== nextUser.tagOverrides ||
+    prevScoring.favoriteVenueIds !== nextUser.favoriteVenueIds ||
     prevScoring.activeProfileSlot !== nextUser.activeProfileSlot ||
     prevScoring.ratedArtistIds !== nextCatalog.indices.ratedArtistIds ||
     prevScoring.interestedEventIds !== nextCatalog.indices.interestedEventIds ||
@@ -159,6 +162,7 @@ export function createInitialStoreState(): AppStoreState {
     radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
     scoringWeights: DEFAULT_SCORING_WEIGHTS,
     tagOverrides: {},
+    favoriteVenueIds: [],
     onboardingCompleted: false,
     radarTourSeen: false,
     selectedSeeds: overrides.selectedSeeds,
@@ -215,6 +219,7 @@ export function appStoreReducer(
           prefs
         ),
         tagOverrides: action.overrides.tagOverrides ?? {},
+        favoriteVenueIds: action.overrides.favoriteVenueIds ?? [],
         onboardingCompleted: action.overrides.onboardingCompleted,
         radarTourSeen: Boolean(action.overrides.radarTourSeen),
         selectedSeeds: action.overrides.selectedSeeds,
@@ -269,6 +274,7 @@ export function appStoreReducer(
           prefs
         ),
         tagOverrides: action.overrides.tagOverrides ?? {},
+        favoriteVenueIds: action.overrides.favoriteVenueIds ?? [],
         onboardingCompleted: action.overrides.onboardingCompleted,
         radarTourSeen: Boolean(action.overrides.radarTourSeen),
         selectedSeeds: action.overrides.selectedSeeds,
@@ -695,6 +701,25 @@ export function appStoreReducer(
       return commitSlices(state, state.ui, state.catalog, nextUser);
     }
 
+    case 'TOGGLE_FAVORITE_VENUE': {
+      const venueId = action.venueId.trim();
+      if (!venueId) return state;
+      const exists = state.user.favoriteVenueIds.includes(venueId);
+      const nextFavoriteVenueIds = exists
+        ? state.user.favoriteVenueIds.filter((id) => id !== venueId)
+        : [...state.user.favoriteVenueIds, venueId];
+      const nextOverrides: PersistedUserOverrides = {
+        ...state.user.overrides,
+        favoriteVenueIds: nextFavoriteVenueIds,
+      };
+      const nextUser: AppUserSnapshot = {
+        ...state.user,
+        favoriteVenueIds: nextFavoriteVenueIds,
+        overrides: nextOverrides,
+      };
+      return commitSlices(state, state.ui, state.catalog, nextUser);
+    }
+
     case 'SET_TUNER_ROUND': {
       if (state.user.tunerRoundIndex === action.roundIndex) return state;
       const nextOverrides: PersistedUserOverrides = {
@@ -871,6 +896,7 @@ export function appStoreReducer(
         radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
         scoringWeights: DEFAULT_SCORING_WEIGHTS,
         tagOverrides: {},
+        favoriteVenueIds: [],
         overrides: empty,
       };
       return commitSlices(state, nextUi, nextCatalog, nextUser);
@@ -1040,6 +1066,7 @@ export function appStoreReducer(
           nextPrefs
         ),
         tagOverrides: action.overrides.tagOverrides ?? {},
+        favoriteVenueIds: action.overrides.favoriteVenueIds ?? [],
         onboardingCompleted: action.overrides.onboardingCompleted,
         radarTourSeen: Boolean(action.overrides.radarTourSeen),
         selectedSeeds: action.overrides.selectedSeeds,

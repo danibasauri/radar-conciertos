@@ -1808,13 +1808,13 @@ test('explicit love artists stack linearly, likes taper gently with a floor, and
   // 0-love 8-like distant festival stays well below 2-love BBK Live & 5-love Primavera
   assert.ok(g8.score < bbk.score && g8.score < 200, `8-like distant fest should taper < 200, got ${g8.score}`);
 
-  // 5-tier piecewise heat scale: blue -> violet -> orange -> red -> love pink (#ff4d79) + flame
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(15), true), '#1e40af');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(55), true), '#7c5cff');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(105), true), '#f97316');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(180), true), '#ef4444');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(260), true), '#ff4d79');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(1200), true), '#ff4d79');
+  // 5-tier piecewise "Brasa Calibrada" heat scale: slate -> warm amber -> hot orange -> ember -> peak crimson (#ff244c)
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(15), true), '#64748b');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(55), true), '#eab308');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(105), true), '#f95a14');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(180), true), '#fc3f30');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(260), true), '#ff244c');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(1200), true), '#ff244c');
 
   // Flame belongs strictly to the top tier (Evento del año), NOT a single local love
   assert.equal(isFlameHeatIntensity(normalizeHeatIntensity(solo.score)), false);
@@ -2410,4 +2410,132 @@ test('unannounced festival lineups (empty or self-titled placeholder like Dantz 
   assert.equal(scoredEmpty.lineupUnannounced, true);
   assert.equal(scoredEmpty.lineupArtists.length, 0);
   assert.equal(scoredEmpty.score, scoredPlaceholder.score);
+});
+
+test('venue affinity boosts unknown-DJ club nights via favorite venues and organic venue history without overriding disliked styles', () => {
+  const stereorocks: Venue = {
+    id: 'v-stereorocks-test',
+    name: 'Stereorocks',
+    city: 'Bilbao',
+    country: 'España',
+    lat: 43.2614,
+    lng: -2.9277,
+  };
+  const unknownDj1: Artist = {
+    id: 'a-dj-1',
+    name: 'Adriana Lopez',
+    status: 'neutral',
+    source: 'manual',
+    tags: ['techno', 'electronic'],
+  };
+  const unknownDj2: Artist = {
+    id: 'a-dj-2',
+    name: 'Traversable Message',
+    status: 'neutral',
+    source: 'manual',
+    tags: ['techno', 'electronic'],
+  };
+  const reggaetonDj: Artist = {
+    id: 'a-dj-reggaeton',
+    name: 'DJ Perreo',
+    status: 'neutral',
+    source: 'manual',
+    tags: ['reggaeton'],
+  };
+  const seedTechno: Artist = {
+    id: 'a-seed-techno',
+    name: 'Jeff Mills',
+    status: 'love',
+    source: 'manual',
+    tags: ['techno', 'electronic'],
+  };
+
+  const pastNight1: Event = {
+    id: 'ev-sr-1',
+    title: 'Stereorocks Night 1',
+    kind: 'club',
+    venueId: stereorocks.id,
+    startsAt: '2027-02-05T23:59:00+01:00',
+    lineup: [{ artistId: unknownDj2.id }],
+    source: 'venues_json',
+    intent: 'interested',
+  };
+  const pastNight2: Event = {
+    id: 'ev-sr-2',
+    title: 'Stereorocks Night 2',
+    kind: 'club',
+    venueId: stereorocks.id,
+    startsAt: '2027-02-12T23:59:00+01:00',
+    lineup: [{ artistId: unknownDj2.id }],
+    source: 'venues_json',
+    intent: 'attended',
+  };
+  const upcomingNight: Event = {
+    id: 'ev-sr-upcoming',
+    title: 'Stereorocks: Adriana Lopez',
+    kind: 'club',
+    venueId: stereorocks.id,
+    startsAt: '2027-02-19T23:59:00+01:00',
+    lineup: [{ artistId: unknownDj1.id }],
+    source: 'venues_json',
+  };
+  const reggaetonNight: Event = {
+    id: 'ev-sr-reggaeton',
+    title: 'Stereorocks Special',
+    kind: 'club',
+    venueId: stereorocks.id,
+    startsAt: '2027-02-26T23:59:00+01:00',
+    lineup: [{ artistId: reggaetonDj.id }],
+    source: 'venues_json',
+  };
+
+  const artistsById = {
+    [unknownDj1.id]: unknownDj1,
+    [unknownDj2.id]: unknownDj2,
+    [reggaetonDj.id]: reggaetonDj,
+    [seedTechno.id]: seedTechno,
+  };
+  const venuesById = { [stereorocks.id]: stereorocks };
+
+  // 1) Baseline without favorite or prior venue history
+  const baseCtx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [upcomingNight],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+  const baseScored = scoreEvent(upcomingNight, baseCtx)!;
+  assert.equal(baseScored.breakdown.venueAffinityPoints, undefined);
+
+  // 2) Organic history: 2 prior interested/attended nights at Stereorocks -> +20 venue history bonus
+  const historyCtx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [pastNight1, pastNight2, upcomingNight],
+    homeLocation: BILBAO_HOME_LOCATION,
+  };
+  const historyScored = scoreEvent(upcomingNight, historyCtx)!;
+  assert.equal(historyScored.breakdown.venueAffinityPoints, 20);
+  assert.equal(historyScored.breakdown.venueAffinitySource, 'history');
+  assert.equal(historyScored.breakdown.venueAffinityCount, 2);
+  assert.ok(historyScored.score >= baseScored.score + 20);
+
+  // 3) Explicit favorite venue: +32 (takes max over history, never double-counts)
+  const favCtx: ScoringContext = {
+    artistsById,
+    venuesById,
+    allEvents: [pastNight1, pastNight2, upcomingNight, reggaetonNight],
+    homeLocation: BILBAO_HOME_LOCATION,
+    favoriteVenueIds: [stereorocks.id],
+    dislikedStyles: 'reggaeton',
+  };
+  const favScored = scoreEvent(upcomingNight, favCtx)!;
+  assert.equal(favScored.breakdown.venueAffinityPoints, 32);
+  assert.equal(favScored.breakdown.venueAffinitySource, 'favorite');
+  assert.equal(favScored.score, historyScored.score + 12);
+
+  // 4) Disliked style guard: favorite venue must NOT boost an event with negativeTagPoints < 0
+  const rejectedScored = scoreEvent(reggaetonNight, favCtx)!;
+  assert.ok(rejectedScored.breakdown.negativeTagPoints < 0);
+  assert.equal(rejectedScored.breakdown.venueAffinityPoints, undefined);
 });

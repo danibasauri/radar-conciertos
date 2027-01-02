@@ -28,7 +28,13 @@ import {
 } from '../state/AppStateContext';
 import { useAudioPreviewActions } from '../state/AudioPreviewContext';
 import { buildScoringContext } from '../state/selectors';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '../theme';
 import type {
   Artist,
   ArtistStatus,
@@ -51,9 +57,10 @@ import {
 } from '../utils/festivalOnboarding';
 import { getTodayDateKey } from '../utils/format';
 import { useTodayDateKey } from '../utils/useTodayDateKey';
-import type { ToggleableArtistStatus } from './ArtistQuickActions';
+import type { ToggleableArtistStatus } from './RatingControls';
 import { FloatingReactionOverlay } from './FloatingReactionOverlay';
 import { MilestoneToast } from './MilestoneToast';
+import { SignalFaderOverlay } from './SignalFaderOverlay';
 import type { ExpandedArtistContext } from './tuner/ArtistEventsContext';
 import { FestivalOnboardingFlow } from './tuner/FestivalOnboardingFlow';
 import { TunerRoundsView } from './tuner/TunerRoundsView';
@@ -1173,21 +1180,21 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
     <SafeAreaView style={styles.safeArea}>
       <MilestoneToast insideModal />
       <FloatingReactionOverlay insideModal />
+      <SignalFaderOverlay insideModal />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* Cabecera mínima solo durante el tutorial guiado; sin botón Terminar en el primer onboarding */}
+        {/* Cabecera industrial monocroma durante el onboarding de 6 pasos */}
         {phase === 'onboarding' && (
           <View style={styles.onboardingHeader}>
             <View style={styles.onboardingHeaderLeft}>
-              <View style={styles.stepPill}>
-                <Text style={styles.stepPillText}>
-                  Paso {onboardingProgressStep}/6
-                </Text>
-              </View>
+              <Text style={styles.stepLabel}>
+                Paso {onboardingProgressStep}/6
+              </Text>
+              <Text style={styles.headerSep}>·</Text>
               <Text style={styles.onboardingTitle} numberOfLines={1}>
-                Calibra tu Radar
+                CALIBRA TU RADAR
               </Text>
             </View>
             {user.onboardingCompleted && (
@@ -1200,7 +1207,7 @@ const TunerModalContent: React.FC<TunerModalContentProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Cerrar tutorial"
               >
-                <Text style={styles.finishHeaderBtnText}>Cerrar</Text>
+                <Text style={styles.finishHeaderBtnText}>CERRAR</Text>
               </Pressable>
             )}
           </View>
@@ -1319,7 +1326,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
   },
   onboardingHeader: {
     flexDirection: 'row',
@@ -1334,37 +1341,44 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
+    gap: 7,
     minWidth: 0,
   },
-  stepPill: {
-    backgroundColor: COLORS.accentSoft,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+  stepLabel: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    lineHeight: 16,
+    letterSpacing: 0.8,
+    color: COLORS.textSecondary,
+    ...TABULAR_NUMS,
   },
-  stepPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#D8CEFF',
+  headerSep: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    lineHeight: 16,
+    color: COLORS.textMuted,
   },
   onboardingTitle: {
-    fontSize: 16.5,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayExtraBold,
+    fontSize: 16,
+    lineHeight: 19,
+    letterSpacing: 1.0,
+    color: COLORS.textPrimary,
     flexShrink: 1,
   },
   finishHeaderBtn: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.accent,
+    borderColor: COLORS.borderStrong,
   },
   finishHeaderBtnText: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 12,
-    fontWeight: '800',
-    color: '#EDE7FF',
+    lineHeight: 14,
+    letterSpacing: 0.8,
+    color: COLORS.textPrimary,
   },
 });

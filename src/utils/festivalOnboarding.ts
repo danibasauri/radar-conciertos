@@ -914,7 +914,7 @@ export function findLocalAffinityCandidates(
         .slice(0, 2)
         .join(' #')}`;
     } else {
-      reason = 'Alta afinidad con tu grafo musical';
+      reason = 'Alta afinidad con tus gustos';
     }
 
     const contextBadge = upcoming
@@ -922,7 +922,7 @@ export function findLocalAffinityCandidates(
         ? `${upcoming.nearestCity} · ${upcoming.count} fechas`
         : `Próximo en ${upcoming.nearestCity}`
       : explanation.similarMatchedArtists.length > 0
-      ? 'Grafo similar'
+      ? 'Artistas en común'
       : undefined;
 
     if (graphKey) seenKeys.add(graphKey);

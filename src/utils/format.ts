@@ -112,6 +112,35 @@ export function formatCompactDayHeader(
   return `${weekday} ${day} ${capMonth}`;
 }
 
+/**
+ * Uppercase industrial editorial day label for `RadarScreen` Row 2 and `CalendarScreen` drawer
+ * (e.g. `JUE 28 ENE`, or `HOY · JUE 28 ENE` when viewing today).
+ */
+export function formatRadarDayLabel(
+  dateKey: string,
+  todayKey?: string
+): string {
+  const date = new Date(`${dateKey}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) {
+    return dateKey.toUpperCase();
+  }
+  const weekday = WEEKDAYS_ES[date.getUTCDay()].toUpperCase();
+  const day = date.getUTCDate();
+  const month = MONTHS_SHORT_ES[date.getUTCMonth()].toUpperCase();
+  const year = date.getUTCFullYear();
+  const refToday = todayKey ?? getTodayDateKey();
+  const refYear = Number.parseInt(refToday.slice(0, 4), 10);
+  const base =
+    !Number.isNaN(refYear) && year !== refYear
+      ? `${weekday} ${day} ${month} ${year}`
+      : `${weekday} ${day} ${month}`;
+
+  if (dateKey === refToday) {
+    return `HOY · ${base}`;
+  }
+  return base;
+}
+
 export function formatEventTime(isoString: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {

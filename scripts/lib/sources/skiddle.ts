@@ -508,6 +508,35 @@ export function mapSkiddleEvents(
   };
 }
 
+export class SkiddleWafChallengeError extends Error {
+  readonly status: number;
+  readonly sliceLabel: string;
+
+  constructor(status: number, contentType: string, sliceLabel: string) {
+    super(
+      `Skiddle WAF challenge (HTTP ${status}, content-type: ${contentType}, ${sliceLabel}) — aborted remaining slices`
+    );
+    this.name = 'SkiddleWafChallengeError';
+    this.status = status;
+    this.sliceLabel = sliceLabel;
+  }
+}
+
+function isSkiddleAwsWafChallenge(
+  response: Response,
+  rawBody: string
+): boolean {
+  const wafAction = response.headers.get('x-amzn-waf-action');
+  if (wafAction && /challenge|captcha/i.test(wafAction)) {
+    return true;
+  }
+  const ct = response.headers.get('content-type') ?? '';
+  return (
+    response.status === 202 &&
+    !rawBody.trim() &&
+    /text\/html/i.test(ct)
+  );
+}
 function sanitizeErrorWithoutSecrets(err: unknown, apiKey: string): string {
   const message = err instanceof Error ? err.message : String(err);
   return apiKey ? message.split(apiKey).join('[REDACTED]') : message;
@@ -586,6 +615,10 @@ export class SkiddleEventsProvider implements EventsProvider {
     }
 
     const rawBody = await response.text();
+    if (isSkiddleAwsWafChallenge(response, rawBody)) {
+      const ct = response.headers.get('content-type') ?? 'none';
+      throw new SkiddleWafChallengeError(response.status, ct, slice.label);
+    }
     if (!rawBody.trim()) {
       const ct = response.headers.get('content-type') ?? 'none';
       throw new Error(
@@ -625,12 +658,14 @@ export class SkiddleEventsProvider implements EventsProvider {
 
     let succeededSlices = 0;
     let firstError: string | null = null;
+    let wafBlockedError: string | null = null;
 
     // Strictly sequential execution: 1 request at a time with polite delay between slices
     await runSequentially(
       this.slices,
       this.delayBetweenRequestsMs,
       async (slice) => {
+        if (wafBlockedError) return;
         try {
           const rawItems = await this.fetchSlice(slice, minDate);
           succeededSlices += 1;
@@ -651,15 +686,21 @@ export class SkiddleEventsProvider implements EventsProvider {
             allEvents.push(event);
           }
         } catch (err) {
+          const sanitized = sanitizeErrorWithoutSecrets(err, this.apiKey);
+          if (err instanceof SkiddleWafChallengeError) {
+            wafBlockedError = sanitized;
+          }
           if (!firstError) {
-            firstError = sanitizeErrorWithoutSecrets(err, this.apiKey);
+            firstError = sanitized;
           }
         }
       }
     );
 
     if (succeededSlices === 0) {
-      throw new Error(firstError ?? 'Skiddle API failed for all slices');
+      throw new Error(
+        wafBlockedError ?? firstError ?? 'Skiddle API failed for all slices'
+      );
     }
 
     const filteredEvents = filterEventsByQuery(allEvents, venuesById, query);

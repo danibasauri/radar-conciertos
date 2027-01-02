@@ -9,7 +9,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '../../theme';
 import type { RadarLevelInfo } from '../../utils/radarLevel';
 import { profileSharedStyles } from './profileSharedStyles';
 
@@ -50,12 +56,11 @@ export const MusicalPortraitModal: React.FC<MusicalPortraitModalProps> = ({
         <View style={styles.portraitModalHeader}>
           <View style={styles.portraitModalHeaderLeft}>
             <View style={profileSharedStyles.radarLevelPill}>
-              <Ionicons name="sparkles" size={11} color="#D8CEFF" />
               <Text style={profileSharedStyles.radarLevelPillText}>
-                Nv. {radarLevel.level}/{radarLevel.maxLevel}
+                NV. {radarLevel.level}/{radarLevel.maxLevel}
               </Text>
             </View>
-            <Text style={styles.portraitModalTitle}>Tu Retrato Musical</Text>
+            <Text style={styles.portraitModalTitle}>TU RETRATO MUSICAL</Text>
           </View>
           <Pressable
             onPress={onClose}
@@ -68,15 +73,15 @@ export const MusicalPortraitModal: React.FC<MusicalPortraitModalProps> = ({
 
         <ScrollView contentContainerStyle={styles.portraitModalScroll}>
           <View style={styles.fullDescCard}>
-            <Text style={styles.fullDescLabel}>Tu descripción completa</Text>
+            <Text style={styles.fullDescLabel}>DESCRIPCIÓN COMPLETA</Text>
             <Text style={styles.fullDescText}>
               {radarLevel.fullDescription}
             </Text>
           </View>
 
           <Text style={styles.traitsHeading}>
-            Rasgos ({radarLevel.unlockedCount}/{radarLevel.maxLevel}{' '}
-            desbloqueados)
+            RASGOS ({radarLevel.unlockedCount}/{radarLevel.maxLevel}{' '}
+            DESBLOQUEADOS)
           </Text>
 
           {radarLevel.traits.map((trait) => (
@@ -101,8 +106,8 @@ export const MusicalPortraitModal: React.FC<MusicalPortraitModalProps> = ({
                       ? trait.icon
                       : 'lock-closed-outline') as keyof typeof Ionicons.glyphMap
                   }
-                  size={16}
-                  color={trait.unlocked ? '#D8CEFF' : COLORS.textSubtle}
+                  size={15}
+                  color={trait.unlocked ? COLORS.accent : COLORS.textMuted}
                 />
               </View>
 
@@ -114,13 +119,13 @@ export const MusicalPortraitModal: React.FC<MusicalPortraitModalProps> = ({
                       !trait.unlocked && styles.traitTitleLocked,
                     ]}
                   >
-                    Nv. {trait.level} · {trait.title}
+                    NV. {trait.level} · {trait.title.toUpperCase()}
                   </Text>
                   {trait.unlocked && (
                     <Ionicons
-                      name="checkmark-circle"
+                      name="checkmark"
                       size={15}
-                      color={COLORS.going}
+                      color={COLORS.accent}
                     />
                   )}
                 </View>
@@ -154,7 +159,7 @@ export const MusicalPortraitModal: React.FC<MusicalPortraitModalProps> = ({
 const styles = StyleSheet.create({
   portraitModalRoot: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
   },
   portraitModalHeader: {
     flexDirection: 'row',
@@ -171,9 +176,10 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   portraitModalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 20,
+    letterSpacing: 0.8,
+    color: COLORS.textPrimary,
   },
   portraitModalScroll: {
     padding: SPACING.lg,
@@ -181,32 +187,31 @@ const styles = StyleSheet.create({
   },
   fullDescCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.45)',
+    borderColor: COLORS.borderStrong,
     padding: SPACING.md,
     gap: 6,
     marginBottom: 4,
   },
   fullDescLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#D8CEFF',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontFamily: FONT_FAMILIES.displaySemiBold,
+    fontSize: 11.5,
+    color: COLORS.textMuted,
+    letterSpacing: 1.0,
   },
   fullDescText: {
-    fontSize: 14,
-    color: COLORS.text,
-    lineHeight: 21,
+    fontSize: 13.5,
+    color: COLORS.textPrimary,
+    lineHeight: 20,
   },
   traitsHeading: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
     fontSize: 12.5,
-    fontWeight: '800',
-    color: COLORS.textSubtle,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    color: COLORS.textMuted,
+    letterSpacing: 0.9,
     marginTop: 4,
+    ...TABULAR_NUMS,
   },
   traitRowCard: {
     flexDirection: 'row',
@@ -215,26 +220,29 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: 'rgba(139, 108, 255, 0.3)',
+    borderColor: COLORS.borderStrong,
     padding: 12,
   },
   traitRowCardLocked: {
     borderColor: COLORS.border,
-    opacity: 0.72,
+    opacity: 0.65,
   },
   traitIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.sm,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
+    borderWidth: 1,
   },
   traitIconBoxUnlocked: {
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.borderStrong,
   },
   traitIconBoxLocked: {
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: COLORS.background,
+    borderColor: COLORS.border,
   },
   traitTextCol: {
     flex: 1,
@@ -247,33 +255,34 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   traitTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 15,
+    letterSpacing: 0.5,
+    color: COLORS.textPrimary,
     flex: 1,
+    ...TABULAR_NUMS,
   },
   traitTitleLocked: {
     color: COLORS.textMuted,
   },
   traitSummary: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    lineHeight: 18.5,
+    fontSize: 12.5,
+    color: COLORS.textSecondary,
+    lineHeight: 18,
   },
   traitLockedHint: {
     fontSize: 12,
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
   },
   traitMiniTrack: {
-    height: 4,
-    borderRadius: RADIUS.pill,
+    height: 3,
+    borderRadius: RADIUS.xs,
     backgroundColor: COLORS.surfaceElevated,
     overflow: 'hidden',
     marginTop: 2,
   },
   traitMiniFill: {
     height: '100%',
-    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.accent,
   },
 });

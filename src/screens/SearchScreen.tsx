@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, {
   useCallback,
@@ -14,7 +14,6 @@ import {
   FlatList,
   Keyboard,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -23,12 +22,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { slugify } from '../adapters/shared/normalization';
 import { ArtistPreviewButton } from '../components/ArtistPreviewControls';
-import {
-  ArtistQuickActions,
-  type ToggleableArtistStatus,
-} from '../components/ArtistQuickActions';
 import { EventCard } from '../components/EventCard';
 import { BalatroVoteCard } from '../components/GamificationEffects';
+import {
+  RatingControls,
+  type ToggleableArtistStatus,
+} from '../components/RatingControls';
+import { useSignalFaderDragging } from '../components/SignalFaderOverlay';
+import { UnderlineTabs, type UnderlineTabItem } from '../components/UnderlineTabs';
 import type { RootStackParamList } from '../navigation/navigationService';
 import {
   useAppActions,
@@ -36,6 +37,7 @@ import {
   useScoringSelectorInput,
 } from '../state/AppStateContext';
 import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
+import { useAffinityPalette } from '../state/paletteState';
 import {
   buildSearchIndex,
   executeGlobalSearch,
@@ -47,12 +49,16 @@ import {
   type SearchScope,
   type SearchVenueResult,
 } from '../state/search';
-import { selectLearnedTagsProfile } from '../state/selectors';
 import {
   COLORS,
   FLOATING_AUDIO_PLAYER_CLEARANCE,
+  FONT_FAMILIES,
+  LAYOUT,
   RADIUS,
   SPACING,
+  TABULAR_NUMS,
+  type ThermalLevel,
+  type ThermalTierSpec,
 } from '../theme';
 import type { Artist, EventIntent } from '../types';
 import {
@@ -91,11 +97,6 @@ const SCOPE_OPTIONS: ScopeOption[] = [
 type SearchListItem =
   | { type: 'zero_recent'; id: string; items: string[] }
   | {
-      type: 'zero_tags';
-      id: string;
-      tags: Array<{ key: string; label: string; isPersonal: boolean }>;
-    }
-  | {
       type: 'section_header';
       id: string;
       title: string;
@@ -124,13 +125,15 @@ type SearchListItem =
       hiddenPastCount?: number;
     };
 
-function getArtistStatusDotColor(artist: Artist): string | null {
-  if (artist.status === 'idol') return COLORS.idol;
-  if (artist.status === 'love') return COLORS.love;
-  if (artist.status === 'like') return COLORS.like;
-  if (artist.status === 'muted') return COLORS.muted;
-  if (artist.source === 'suggested') return COLORS.accent;
-  return null;
+function getArtistThermalBarColor(
+  artist: Artist,
+  thermal: Record<ThermalLevel, ThermalTierSpec>
+): string {
+  if (artist.status === 'idol') return thermal.peak.solid;
+  if (artist.status === 'love') return thermal.hot.solid;
+  if (artist.status === 'like') return thermal.warm.solid;
+  if (artist.status === 'muted') return thermal.discard.solid;
+  return COLORS.border;
 }
 
 interface ArtistResultRowProps {
@@ -147,8 +150,9 @@ const ArtistResultRow = React.memo<ArtistResultRowProps>(
   ({ item, includePast, onPressArtist, onToggleArtistStatus }) => {
     const { upcomingCount, pastCount, nearestUpcomingCity } = item;
     const artist = useArtistById(item.artist.id) ?? item.artist;
+    const { thermal } = useAffinityPalette();
     const isMuted = artist.status === 'muted';
-    const dotColor = getArtistStatusDotColor(artist);
+    const barColor = getArtistThermalBarColor(artist, thermal);
 
     const datesLabel = useMemo(() => {
       if (upcomingCount > 0) {
@@ -171,9 +175,8 @@ const ArtistResultRow = React.memo<ArtistResultRowProps>(
         entityId={artist.id}
         status={artist.status}
         style={[styles.artistCard, isMuted && styles.cardDimmed]}
-        borderRadius={RADIUS.md}
-        chargeIntensity="row"
       >
+        <View style={[styles.rowThermalBar, { backgroundColor: barColor }]} />
         <View style={styles.artistCardTop}>
           <ArtistPreviewButton artistName={artist.name} size="sm" />
 
@@ -185,15 +188,12 @@ const ArtistResultRow = React.memo<ArtistResultRowProps>(
             ]}
           >
             <View style={styles.nameRow}>
-              {dotColor && (
-                <View style={[styles.statusDot, { backgroundColor: dotColor }]} />
-              )}
               <Text style={styles.artistName} numberOfLines={1}>
                 {artist.name}
               </Text>
               {isMuted && (
                 <View style={styles.mutedBadge}>
-                  <Text style={styles.mutedBadgeText}>Silenciado</Text>
+                  <Text style={styles.mutedBadgeText}>DESCARTADO</Text>
                 </View>
               )}
             </View>
@@ -215,9 +215,10 @@ const ArtistResultRow = React.memo<ArtistResultRowProps>(
             </Text>
           </Pressable>
 
-          <ArtistQuickActions
+          <RatingControls
             status={artist.status}
             onToggle={(target) => onToggleArtistStatus(artist.id, target)}
+            artistName={artist.name}
             variant="icons"
           />
         </View>
@@ -273,8 +274,8 @@ const VenueResultRow = React.memo<VenueResultRowProps>(
 
         <Ionicons
           name="chevron-forward"
-          size={16}
-          color={COLORS.textSubtle}
+          size={17}
+          color={COLORS.textMuted}
         />
       </Pressable>
     );
@@ -293,9 +294,8 @@ const RemoteArtistRow = React.memo<RemoteArtistRowProps>(
       entityId={`remote:${name}`}
       status="neutral"
       style={styles.artistCard}
-      borderRadius={RADIUS.md}
-      chargeIntensity="row"
     >
+      <View style={[styles.rowThermalBar, { backgroundColor: COLORS.border }]} />
       <View style={styles.artistCardTop}>
         <ArtistPreviewButton artistName={name} size="sm" />
 
@@ -314,9 +314,10 @@ const RemoteArtistRow = React.memo<RemoteArtistRowProps>(
           </Text>
         </Pressable>
 
-        <ArtistQuickActions
+        <RatingControls
           status="neutral"
           onToggle={(target) => onRateRemoteArtist(name, target)}
+          artistName={name}
           variant="icons"
         />
       </View>
@@ -357,19 +358,19 @@ const EventResultRow = React.memo<EventResultRowProps>(
                 <Ionicons
                   name="time-outline"
                   size={10}
-                  color={COLORS.wouldGo}
+                  color={COLORS.textSecondary}
                 />
-                <Text style={styles.pastBadgeText}>Pasado</Text>
+                <Text style={styles.pastBadgeText}>PASADO</Text>
               </View>
             )}
             {isPassed && (
               <View style={styles.passedBadge}>
-                <Text style={styles.passedBadgeText}>Descartado (Paso)</Text>
+                <Text style={styles.passedBadgeText}>DESCARTADO</Text>
               </View>
             )}
             {item.allMuted && (
               <View style={styles.mutedBadge}>
-                <Text style={styles.mutedBadgeText}>Artista silenciado</Text>
+                <Text style={styles.mutedBadgeText}>ARTISTA DESCARTADO</Text>
               </View>
             )}
           </View>
@@ -399,6 +400,7 @@ export const SearchScreen: React.FC = () => {
   } = useAppActions();
   const selectorInput = useScoringSelectorInput();
   const audioPlayerActive = useIsAudioPreviewActive();
+  const isFaderDragging = useSignalFaderDragging();
   // Defer search re-execution across votes & back-navigation so transitions and button taps stay instant
   const deferredSelectorInput = useDeferredValue(selectorInput);
 
@@ -428,13 +430,22 @@ export const SearchScreen: React.FC = () => {
   const [history, setHistory] = useState<string[]>([]);
   const [remoteArtists, setRemoteArtists] = useState<string[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(false);
+  const queryRef = useRef(query);
+  queryRef.current = query;
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      inputRef.current?.focus();
-    }, 120);
-    return () => clearTimeout(timer);
-  }, []);
+  // Auto-open keyboard when entering the Search tab with an empty query
+  // (returning from a Detail screen with active results keeps keyboard closed so results stay visible)
+  useFocusEffect(
+    useCallback(() => {
+      if (queryRef.current.trim().length > 0) return undefined;
+      const timer = setTimeout(() => {
+        inputRef.current?.focus();
+      }, 90);
+      return () => {
+        clearTimeout(timer);
+      };
+    }, [])
+  );
 
   useEffect(() => {
     let active = true;
@@ -608,30 +619,6 @@ export const SearchScreen: React.FC = () => {
     queriedPastYear,
   ]);
 
-  const learnedTags = useMemo(
-    () => selectLearnedTagsProfile(deferredSelectorInput),
-    [deferredSelectorInput]
-  );
-
-  const exploreTags = useMemo(() => {
-    const seen = new Set<string>();
-    const combined: Array<{ key: string; label: string; isPersonal: boolean }> =
-      [];
-
-    for (const tag of learnedTags.positive.slice(0, 6)) {
-      if (seen.has(tag.key)) continue;
-      seen.add(tag.key);
-      combined.push({ key: tag.key, label: tag.label, isPersonal: true });
-    }
-    for (const tag of searchIndex?.topCatalogTags ?? []) {
-      if (combined.length >= 12) break;
-      if (seen.has(tag.key)) continue;
-      seen.add(tag.key);
-      combined.push({ key: tag.key, label: tag.label, isPersonal: false });
-    }
-    return combined;
-  }, [learnedTags.positive, searchIndex?.topCatalogTags]);
-
   const knownArtistNormNames = useMemo(() => {
     const set = new Set<string>();
     for (const entry of searchIndex?.artists ?? []) {
@@ -781,13 +768,10 @@ export const SearchScreen: React.FC = () => {
       mentionsYear,
     } = searchResults;
 
-    // 1. Zero-state discovery hub (`Todo` without query): búsquedas recientes + explorar por género
+    // 1. Zero-state (`Todo` without query): búsquedas recientes únicamente
     if (!hasQuery && scope === 'all') {
       if (history.length > 0) {
         items.push({ type: 'zero_recent', id: 'zero-recent', items: history });
-      }
-      if (exploreTags.length > 0) {
-        items.push({ type: 'zero_tags', id: 'zero-tags', tags: exploreTags });
       }
       return items;
     }
@@ -930,7 +914,7 @@ export const SearchScreen: React.FC = () => {
         id: 'hdr-scope-artists',
         title: hasQuery ? `Artistas (${totalArtists})` : 'Artistas destacados',
         subtitle: hasQuery
-          ? 'Valora con ❤️ 👍 🚫 o escucha previews directamente'
+          ? 'Valora artistas o escucha previews directamente'
           : 'Tus artistas valorados y artistas con próximas fechas',
       });
       for (const a of artists) {
@@ -1052,7 +1036,6 @@ export const SearchScreen: React.FC = () => {
     searchResults,
     scope,
     history,
-    exploreTags,
     effectiveIncludePast,
     shouldFetchRemoteArtists,
     remoteArtists,
@@ -1072,6 +1055,19 @@ export const SearchScreen: React.FC = () => {
     [searchResults]
   );
 
+  const scopeTabs = useMemo<UnderlineTabItem<SearchScope>[]>(
+    () =>
+      SCOPE_OPTIONS.map((opt) => {
+        const count = getScopeCount(opt.id);
+        return {
+          key: opt.id,
+          label: opt.label,
+          ...(typeof count === 'number' && count > 0 ? { count } : {}),
+        };
+      }),
+    [getScopeCount]
+  );
+
   const renderItem = useCallback(
     ({ item }: { item: SearchListItem }) => {
       switch (item.type) {
@@ -1079,9 +1075,9 @@ export const SearchScreen: React.FC = () => {
           return (
             <View style={styles.zeroBlock}>
               <View style={styles.zeroBlockHeader}>
-                <Text style={styles.sectionTitle}>Búsquedas recientes</Text>
+                <Text style={styles.sectionTitle}>BÚSQUEDAS RECIENTES</Text>
                 <Pressable onPress={handleClearHistory} hitSlop={8}>
-                  <Text style={styles.clearLink}>Borrar</Text>
+                  <Text style={styles.clearLink}>BORRAR</Text>
                 </Pressable>
               </View>
               <View style={styles.chipsWrap}>
@@ -1108,39 +1104,10 @@ export const SearchScreen: React.FC = () => {
                       <Ionicons
                         name="close"
                         size={13}
-                        color={COLORS.textSubtle}
+                        color={COLORS.textMuted}
                       />
                     </Pressable>
                   </View>
-                ))}
-              </View>
-            </View>
-          );
-
-        case 'zero_tags':
-          return (
-            <View style={styles.zeroBlock}>
-              <Text style={styles.sectionTitle}>Explorar por género</Text>
-              <View style={styles.chipsWrap}>
-                {item.tags.map((tag) => (
-                  <Pressable
-                    key={tag.key}
-                    onPress={() => handleApplySuggestionTerm(tag.label)}
-                    style={({ pressed }) => [
-                      styles.tagChip,
-                      tag.isPersonal && styles.tagChipPersonal,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.tagChipText,
-                        tag.isPersonal && styles.tagChipTextPersonal,
-                      ]}
-                    >
-                      #{tag.label}
-                    </Text>
-                  </Pressable>
                 ))}
               </View>
             </View>
@@ -1150,7 +1117,9 @@ export const SearchScreen: React.FC = () => {
           return (
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderLeft}>
-                <Text style={styles.sectionTitle}>{item.title}</Text>
+                <Text style={styles.sectionTitle}>
+                  {item.title.toUpperCase()}
+                </Text>
                 {item.subtitle && (
                   <Text style={styles.sectionSubtitle}>{item.subtitle}</Text>
                 )}
@@ -1164,11 +1133,13 @@ export const SearchScreen: React.FC = () => {
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={styles.seeAllText}>{item.actionLabel}</Text>
+                  <Text style={styles.seeAllText}>
+                    {item.actionLabel.toUpperCase()}
+                  </Text>
                   <Ionicons
                     name="chevron-forward"
                     size={13}
-                    color={COLORS.accent}
+                    color={COLORS.textPrimary}
                   />
                 </Pressable>
               )}
@@ -1185,11 +1156,15 @@ export const SearchScreen: React.FC = () => {
                 pressed && styles.pressed,
               ]}
             >
-              <Ionicons name="time-outline" size={15} color={COLORS.wouldGo} />
+              <Ionicons
+                name="time-outline"
+                size={15}
+                color={COLORS.textSecondary}
+              />
               <Text style={styles.pastHintText} numberOfLines={2}>
                 {item.label}
               </Text>
-              <Text style={styles.pastHintAction}>Mostrar</Text>
+              <Text style={styles.pastHintAction}>MOSTRAR</Text>
             </Pressable>
           );
 
@@ -1229,7 +1204,7 @@ export const SearchScreen: React.FC = () => {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderLeft}>
                 <Text style={styles.sectionTitle}>
-                  Añadir a tu perfil (sin fechas aún)
+                  AÑADIR A TU PERFIL (SIN FECHAS AÚN)
                 </Text>
                 <Text style={styles.sectionSubtitle}>
                   Valóralos para que el Radar los detecte cuando anuncien gira
@@ -1263,8 +1238,8 @@ export const SearchScreen: React.FC = () => {
             <View style={styles.emptyBox}>
               <Ionicons
                 name="search-outline"
-                size={32}
-                color={COLORS.textSubtle}
+                size={34}
+                color={COLORS.textMuted}
               />
               <Text style={styles.emptyTitle}>{item.title}</Text>
               <Text style={styles.emptySubtitle}>{item.subtitle}</Text>
@@ -1279,13 +1254,13 @@ export const SearchScreen: React.FC = () => {
                   <Ionicons
                     name="time-outline"
                     size={14}
-                    color={COLORS.wouldGo}
+                    color={COLORS.onAccent}
                   />
                   <Text style={styles.emptyActionText}>
-                    Incluir {item.hiddenPastCount}{' '}
+                    INCLUIR {item.hiddenPastCount}{' '}
                     {item.hiddenPastCount === 1
-                      ? 'evento pasado'
-                      : 'eventos pasados'}
+                      ? 'EVENTO PASADO'
+                      : 'EVENTOS PASADOS'}
                   </Text>
                 </Pressable>
               )}
@@ -1315,7 +1290,7 @@ export const SearchScreen: React.FC = () => {
 
   return (
     <View style={styles.safeArea}>
-      {/* Cabecera fija con volver + buscador + filtros de ámbito + toggle Pasados */}
+      {/* Cabecera fija: input industrial 3px + toggle Pasados + UnderlineTabs */}
       <View
         style={[
           styles.stickyHeader,
@@ -1323,19 +1298,6 @@ export const SearchScreen: React.FC = () => {
         ]}
       >
         <View style={styles.searchBarRow}>
-          <Pressable
-            onPress={() => {
-              Keyboard.dismiss();
-              navigation.goBack();
-            }}
-            hitSlop={8}
-            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Volver al Radar"
-          >
-            <Ionicons name="arrow-back" size={20} color={COLORS.text} />
-          </Pressable>
-
           <View
             style={[
               styles.searchInputWrap,
@@ -1344,8 +1306,8 @@ export const SearchScreen: React.FC = () => {
           >
             <Ionicons
               name="search"
-              size={17}
-              color={inputFocused ? COLORS.accent : COLORS.textSubtle}
+              size={16}
+              color={inputFocused ? COLORS.accent : COLORS.textMuted}
             />
             <TextInput
               ref={inputRef}
@@ -1359,7 +1321,7 @@ export const SearchScreen: React.FC = () => {
                 }
               }}
               placeholder="Artistas, salas, eventos, ciudades, géneros..."
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={COLORS.textMuted}
               returnKeyType="search"
               autoCorrect={false}
               autoCapitalize="none"
@@ -1378,55 +1340,18 @@ export const SearchScreen: React.FC = () => {
               >
                 <Ionicons
                   name="close-circle"
-                  size={18}
+                  size={17}
                   color={COLORS.textMuted}
                 />
               </Pressable>
             )}
           </View>
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.filtersRow}
-        >
-          {SCOPE_OPTIONS.map((opt) => {
-            const active = scope === opt.id;
-            const count = getScopeCount(opt.id);
-            return (
-              <Pressable
-                key={opt.id}
-                onPress={() => handleSelectScope(opt.id)}
-                style={({ pressed }) => [
-                  styles.filterChip,
-                  active && styles.filterChipActive,
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    active && styles.filterChipTextActive,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {count !== null ? `${opt.label} · ${count}` : opt.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-
-          <View style={styles.filterDivider} />
 
           <Pressable
             onPress={handleToggleIncludePast}
             style={({ pressed }) => [
-              styles.pastChip,
-              effectiveIncludePast && styles.pastChipActive,
+              styles.pastToggleBtn,
+              effectiveIncludePast && styles.pastToggleBtnActive,
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
@@ -1436,21 +1361,30 @@ export const SearchScreen: React.FC = () => {
             <Ionicons
               name="time-outline"
               size={13}
-              color={effectiveIncludePast ? COLORS.wouldGo : COLORS.textMuted}
+              color={
+                effectiveIncludePast ? COLORS.onAccent : COLORS.textSecondary
+              }
             />
             <Text
               style={[
-                styles.pastChipText,
-                effectiveIncludePast && styles.pastChipTextActive,
+                styles.pastToggleText,
+                effectiveIncludePast && styles.pastToggleTextActive,
               ]}
               numberOfLines={1}
             >
               {queriedPastYear && !includePast
-                ? `Pasados (${queriedPastYear})`
-                : 'Pasados'}
+                ? `${queriedPastYear}`
+                : 'PASADOS'}
             </Text>
           </Pressable>
-        </ScrollView>
+        </View>
+
+        <UnderlineTabs
+          tabs={scopeTabs}
+          activeKey={scope}
+          onChange={handleSelectScope}
+          scrollable
+        />
       </View>
 
       {/* Lista virtualizada única de resultados y descubrimiento */}
@@ -1459,6 +1393,7 @@ export const SearchScreen: React.FC = () => {
         data={listItems}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
+        scrollEnabled={!isFaderDragging}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         initialNumToRender={12}
@@ -1469,7 +1404,7 @@ export const SearchScreen: React.FC = () => {
           styles.listContent,
           {
             paddingBottom:
-              Math.max(insets.bottom, SPACING.xl) +
+              SPACING.xl +
               SPACING.lg +
               (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
           },
@@ -1482,30 +1417,17 @@ export const SearchScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
   },
   stickyHeader: {
-    backgroundColor: COLORS.bg,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    paddingHorizontal: SPACING.md,
-    paddingBottom: SPACING.sm,
-    gap: SPACING.sm,
+    backgroundColor: COLORS.background,
   },
   searchBarRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-  },
-  backBtn: {
-    width: 40,
-    height: 44,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.xs,
   },
   searchInputWrap: {
     flex: 1,
@@ -1515,8 +1437,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 12,
     height: 44,
   },
   searchInputWrapFocused: {
@@ -1525,68 +1447,38 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 15,
-    color: COLORS.text,
+    color: COLORS.textPrimary,
     paddingVertical: 0,
   },
-  filtersRow: {
+  pastToggleBtn: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 1,
-  },
-  filterChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
+    flexShrink: 0,
   },
-  filterChipActive: {
-    backgroundColor: COLORS.accentSoft,
+  pastToggleBtnActive: {
+    backgroundColor: COLORS.accent,
     borderColor: COLORS.accent,
   },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textMuted,
+  pastToggleText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    letterSpacing: 0.85,
+    color: COLORS.textSecondary,
+    ...TABULAR_NUMS,
   },
-  filterChipTextActive: {
-    color: '#E3DCFF',
-    fontWeight: '700',
-  },
-  filterDivider: {
-    width: 1,
-    height: 18,
-    backgroundColor: COLORS.border,
-    marginHorizontal: 2,
-  },
-  pastChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-  },
-  pastChipActive: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderColor: COLORS.wouldGo,
-  },
-  pastChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  pastChipTextActive: {
-    color: COLORS.wouldGo,
-    fontWeight: '700',
+  pastToggleTextActive: {
+    color: COLORS.onAccent,
   },
   listContent: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingTop: SPACING.md,
   },
   zeroBlock: {
@@ -1599,9 +1491,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   clearLink: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
     fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textSubtle,
+    letterSpacing: 0.8,
+    color: COLORS.textMuted,
   },
   chipsWrap: {
     flexDirection: 'row',
@@ -1615,9 +1508,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.pill,
-    paddingLeft: 10,
-    paddingRight: 8,
+    borderRadius: RADIUS.sm,
+    paddingLeft: 9,
+    paddingRight: 7,
     paddingVertical: 6,
     maxWidth: '100%',
   },
@@ -1628,50 +1521,52 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   recentChipText: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '600',
-    color: COLORS.text,
+    color: COLORS.textPrimary,
   },
   tagChip: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.pill,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
   tagChipPersonal: {
-    backgroundColor: COLORS.accentSoft,
-    borderColor: 'rgba(124, 92, 255, 0.48)',
+    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.borderStrong,
   },
   tagChipText: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '600',
     color: COLORS.textMuted,
   },
   tagChipTextPersonal: {
-    color: '#DDD5FF',
-    fontWeight: '700',
+    color: COLORS.textPrimary,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: SPACING.xs,
+    marginTop: SPACING.sm,
     marginBottom: SPACING.sm,
     gap: SPACING.sm,
   },
   sectionHeaderLeft: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 18,
+    lineHeight: 22,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
+    ...TABULAR_NUMS,
   },
   sectionSubtitle: {
-    fontSize: 12,
+    fontSize: 13.5,
     color: COLORS.textMuted,
   },
   seeAllBtn: {
@@ -1679,12 +1574,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     paddingVertical: 4,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
   },
   seeAllText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.accent,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    letterSpacing: 0.8,
+    color: COLORS.textPrimary,
+    ...TABULAR_NUMS,
   },
   pastHintBanner: {
     flexDirection: 'row',
@@ -1693,79 +1590,80 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: SPACING.md,
     paddingVertical: 10,
     marginBottom: SPACING.md,
   },
   pastHintBannerHighlight: {
-    backgroundColor: COLORS.wouldGoSoft,
-    borderColor: 'rgba(245, 185, 66, 0.5)',
+    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.borderStrong,
   },
   pastHintText: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.text,
+    color: COLORS.textSecondary,
   },
   pastHintAction: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.wouldGo,
+    letterSpacing: 0.8,
+    color: COLORS.accent,
   },
   artistCard: {
+    flexDirection: 'row',
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 11,
-    gap: 7,
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
+  rowThermalBar: {
+    width: LAYOUT.thermalBarWidth,
   },
   cardDimmed: {
-    opacity: 0.68,
+    opacity: 0.5,
   },
   artistCardTop: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 11,
   },
   artistInfoCol: {
     flex: 1,
-    gap: 2,
+    minWidth: 0,
+    gap: 3,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    flexShrink: 0,
-  },
   artistName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 20,
+    lineHeight: 23,
+    letterSpacing: 0.25,
+    color: COLORS.textPrimary,
     flexShrink: 1,
   },
   artistTags: {
-    fontSize: 11,
+    fontSize: 13,
     color: COLORS.textMuted,
   },
   datesMeta: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.accent,
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    ...TABULAR_NUMS,
     marginTop: 1,
   },
   datesMetaEmpty: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: COLORS.textSubtle,
+    fontSize: 13,
+    color: COLORS.textMuted,
     marginTop: 1,
   },
   venueCard: {
@@ -1776,23 +1674,26 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 11,
-    marginBottom: SPACING.sm,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    marginBottom: 12,
     gap: SPACING.md,
   },
   venueInfo: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
   venueName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 20,
+    lineHeight: 23,
+    letterSpacing: 0.25,
+    color: COLORS.textPrimary,
   },
   venueMeta: {
-    fontSize: 12,
-    color: COLORS.textMuted,
+    fontSize: 13.5,
+    color: COLORS.textSecondary,
+    ...TABULAR_NUMS,
   },
   eventRowAnnotated: {
     gap: 4,
@@ -1801,43 +1702,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingLeft: 4,
+    paddingLeft: 2,
   },
   pastBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: COLORS.wouldGoSoft,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 7,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.xs,
+    paddingHorizontal: 6,
     paddingVertical: 2,
   },
   pastBadgeText: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 10,
-    fontWeight: '700',
-    color: COLORS.wouldGo,
+    letterSpacing: 0.7,
+    color: COLORS.textSecondary,
   },
   passedBadge: {
-    backgroundColor: COLORS.passedSoft,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 7,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.xs,
+    paddingHorizontal: 6,
     paddingVertical: 2,
   },
   passedBadgeText: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 10,
-    fontWeight: '700',
+    letterSpacing: 0.7,
     color: COLORS.textMuted,
   },
   mutedBadge: {
-    backgroundColor: COLORS.mutedSoft,
-    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.discardFeedbackSoft,
+    borderRadius: RADIUS.xs,
     paddingHorizontal: 6,
-    paddingVertical: 1.5,
+    paddingVertical: 2,
   },
   mutedBadgeText: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 10,
-    fontWeight: '700',
-    color: COLORS.muted,
+    letterSpacing: 0.7,
+    color: COLORS.discardFeedback,
   },
   emptyBox: {
     alignItems: 'center',
@@ -1845,16 +1753,17 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.xl,
     paddingVertical: SPACING.xl * 1.3,
     marginTop: SPACING.md,
     gap: SPACING.sm,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 17,
+    letterSpacing: 0.6,
+    color: COLORS.textPrimary,
     textAlign: 'center',
   },
   emptySubtitle: {
@@ -1868,19 +1777,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginTop: SPACING.xs,
-    backgroundColor: COLORS.wouldGoSoft,
-    borderWidth: 1,
-    borderColor: COLORS.wouldGo,
-    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    height: 36,
   },
   emptyActionText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.wouldGo,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 12.5,
+    letterSpacing: 0.85,
+    color: COLORS.onAccent,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.72,
   },
 });

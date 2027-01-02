@@ -9,12 +9,24 @@ import {
   View,
 } from 'react-native';
 import { ArtistPreviewButton } from '../../components/ArtistPreviewControls';
-import {
-  ArtistQuickActions,
-  type ToggleableArtistStatus,
-} from '../../components/ArtistQuickActions';
 import { BalatroVoteCard } from '../../components/GamificationEffects';
-import { COLORS, RADIUS, SPACING } from '../../theme';
+import {
+  RatingControls,
+  type ToggleableArtistStatus,
+} from '../../components/RatingControls';
+import { SignalBarsIcon } from '../../components/SignalBarsIcon';
+import { useSignalFaderDragging } from '../../components/SignalFaderOverlay';
+import { useAffinityPalette } from '../../state/paletteState';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  LAYOUT,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+  type ThermalLevel,
+  type ThermalTierSpec,
+} from '../../theme';
 import type { Artist } from '../../types';
 import { profileSharedStyles } from './profileSharedStyles';
 
@@ -26,6 +38,17 @@ function normalizeQuery(text: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase();
+}
+
+function getThermalBarColor(
+  status: Artist['status'],
+  thermal: Record<ThermalLevel, ThermalTierSpec>
+): string {
+  if (status === 'idol') return thermal.peak.solid;
+  if (status === 'love') return thermal.hot.solid;
+  if (status === 'like') return thermal.warm.solid;
+  if (status === 'muted') return thermal.discard.solid;
+  return COLORS.border;
 }
 
 export interface ProfileArtistsTabProps {
@@ -49,6 +72,8 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
   onOpenArtist,
   onToggleArtistStatus,
 }) => {
+  const { thermal } = useAffinityPalette();
+  const isFaderDragging = useSignalFaderDragging();
   const [artistTab, setArtistTab] = useState<ArtistTab>(() => {
     if (artistBuckets.idol.length > 0) return 'idol';
     if (artistBuckets.love.length > 0) return 'love';
@@ -76,91 +101,118 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
   const renderArtistRow = useCallback(
     ({ item: artist }: { item: Artist }) => {
       const isMuted = artist.status === 'muted';
+      const barColor = getThermalBarColor(artist.status, thermal);
       return (
         <BalatroVoteCard
           entityId={artist.id}
           status={artist.status}
           style={[styles.artistCard, isMuted && styles.artistCardMuted]}
-          borderRadius={RADIUS.md}
-          chargeIntensity="row"
         >
-          <ArtistPreviewButton artistName={artist.name} size="sm" />
+          <View style={[styles.rowThermalBar, { backgroundColor: barColor }]} />
+          <View style={styles.artistCardInner}>
+            <ArtistPreviewButton artistName={artist.name} size="sm" />
 
-          <Pressable
-            onPress={() => onOpenArtist(artist.id)}
-            style={({ pressed }) => [
-              styles.artistInfo,
-              pressed && profileSharedStyles.pressed,
-            ]}
-          >
-            <Text style={styles.artistName} numberOfLines={1}>
-              {artist.name}
-            </Text>
-            {artist.tags.length > 0 && (
-              <Text style={styles.artistTags} numberOfLines={1}>
-                {artist.tags.slice(0, 3).join(' · ')}
+            <Pressable
+              onPress={() => onOpenArtist(artist.id)}
+              style={({ pressed }) => [
+                styles.artistInfo,
+                pressed && profileSharedStyles.pressed,
+              ]}
+            >
+              <Text style={styles.artistName} numberOfLines={1}>
+                {artist.name}
               </Text>
-            )}
-          </Pressable>
+              {artist.tags.length > 0 && (
+                <Text style={styles.artistTags} numberOfLines={1}>
+                  {artist.tags.slice(0, 3).join(' · ')}
+                </Text>
+              )}
+            </Pressable>
 
-          <ArtistQuickActions
-            status={artist.status}
-            onToggle={(target) => onToggleArtistStatus(artist.id, target)}
-            variant="icons"
-          />
+            <RatingControls
+              status={artist.status}
+              onToggle={(target) => onToggleArtistStatus(artist.id, target)}
+              artistName={artist.name}
+              variant="icons"
+            />
+          </View>
         </BalatroVoteCard>
       );
     },
-    [onOpenArtist, onToggleArtistStatus]
+    [onOpenArtist, onToggleArtistStatus, thermal]
   );
 
   return (
     <View style={styles.container}>
-      {/* Controles fijos: filtro Ídolo / Love / Like / No + búsqueda rápida */}
-      <View style={styles.fixedControls}>
-        <View style={styles.artistTabsRow}>
-          <ArtistSegmentButton
-            label={`Ídolo (${artistBuckets.idol.length})`}
-            icon="star"
-            active={artistTab === 'idol'}
-            color={COLORS.idol}
-            softBg={COLORS.idolSoft}
-            onPress={() => setArtistTab('idol')}
-          />
-          <ArtistSegmentButton
-            label={`Love (${artistBuckets.love.length})`}
-            icon="heart"
-            active={artistTab === 'love'}
-            color={COLORS.love}
-            softBg={COLORS.loveSoft}
-            onPress={() => setArtistTab('love')}
-          />
-          <ArtistSegmentButton
-            label={`Like (${artistBuckets.like.length})`}
-            icon="thumbs-up"
-            active={artistTab === 'like'}
-            color={COLORS.like}
-            softBg={COLORS.likeSoft}
-            onPress={() => setArtistTab('like')}
-          />
-          <ArtistSegmentButton
-            label={`No (${artistBuckets.muted.length})`}
-            icon="thumbs-down"
-            active={artistTab === 'muted'}
-            color={COLORS.muted}
-            softBg={COLORS.mutedSoft}
-            onPress={() => setArtistTab('muted')}
-          />
-        </View>
+      {/* Filtros térmicos con SignalBarsIcon y subrayado de paleta activa */}
+      <View style={styles.filterTabsRow} accessibilityRole="tablist">
+        <ThermalFilterTab
+          label="OBSESIÓN"
+          count={artistBuckets.idol.length}
+          active={artistTab === 'idol'}
+          color={thermal.peak.solid}
+          icon={
+            <SignalBarsIcon
+              status="idol"
+              size="sm"
+              dimmed={artistTab !== 'idol'}
+            />
+          }
+          onPress={() => setArtistTab('idol')}
+        />
+        <ThermalFilterTab
+          label="ME FLIPA"
+          count={artistBuckets.love.length}
+          active={artistTab === 'love'}
+          color={thermal.hot.solid}
+          icon={
+            <SignalBarsIcon
+              status="love"
+              size="sm"
+              dimmed={artistTab !== 'love'}
+            />
+          }
+          onPress={() => setArtistTab('love')}
+        />
+        <ThermalFilterTab
+          label="ME VA"
+          count={artistBuckets.like.length}
+          active={artistTab === 'like'}
+          color={thermal.warm.solid}
+          icon={
+            <SignalBarsIcon
+              status="like"
+              size="sm"
+              dimmed={artistTab !== 'like'}
+            />
+          }
+          onPress={() => setArtistTab('like')}
+        />
+        <ThermalFilterTab
+          label="SILENCIO"
+          count={artistBuckets.muted.length}
+          active={artistTab === 'muted'}
+          color={COLORS.discardFeedback}
+          icon={
+            <SignalBarsIcon
+              status="muted"
+              size="sm"
+              dimmed={artistTab !== 'muted'}
+            />
+          }
+          onPress={() => setArtistTab('muted')}
+        />
+      </View>
 
-        {showSearchBar && (
+      {showSearchBar && (
+        <View style={styles.searchWrap}>
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={14} color={COLORS.textSubtle} />
+            <Ionicons name="search" size={14} color={COLORS.textMuted} />
             <TextInput
               value={query}
               onChangeText={setQuery}
               placeholder={`Filtrar entre ${bucketArtists.length} artistas o géneros...`}
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={COLORS.textMuted}
               style={styles.searchInput}
               autoCorrect={false}
             />
@@ -169,17 +221,18 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
                 <Ionicons
                   name="close-circle"
                   size={15}
-                  color={COLORS.textSubtle}
+                  color={COLORS.textMuted}
                 />
               </Pressable>
             )}
           </View>
-        )}
-      </View>
+        </View>
+      )}
 
-      {/* Lista independiente virtualizada con scroll propio */}
+      {/* Lista independiente virtualizada */}
       <FlatList
         style={styles.list}
+        scrollEnabled={!isFaderDragging}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: bottomPadding },
@@ -194,12 +247,12 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
               {query.trim().length > 0
                 ? `No hay coincidencias para "${query.trim()}" en esta lista.`
                 : artistTab === 'idol'
-                ? 'Aún no tienes ídolos. Mantén pulsado el botón de Me gusta/Me flipa en cualquier artista para subirlo a ⭐ Ídolo.'
+                ? 'Aún no tienes artistas en OBSESIÓN. Mantén y desliza hacia arriba en las barras de señal (o toca) para subir un artista al máximo.'
                 : artistTab === 'love'
-                ? 'Aún no tienes artistas imprescindibles (love). Usa el afinador o toca ❤️ en cualquier evento.'
+                ? 'Aún no tienes artistas en ME FLIPA. Usa el Afinador o desliza hacia arriba en las barras de señal de cualquier artista.'
                 : artistTab === 'like'
-                ? 'No tienes artistas en "Me gusta". Toca 👍 en eventos o en el afinador.'
-                : 'No has silenciado ningún artista todavía.'}
+                ? 'No tienes artistas en ME VA. Valora artistas desde el Radar, el Afinador o el buscador.'
+                : 'No has puesto ningún artista en OFF todavía. Desliza hacia abajo en las barras de señal para silenciar lo que no va contigo.'}
             </Text>
           </View>
         }
@@ -212,36 +265,50 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
   );
 };
 
-interface ArtistSegmentButtonProps {
+interface ThermalFilterTabProps {
   label: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  count: number;
   active: boolean;
   color: string;
-  softBg: string;
+  icon: React.ReactNode;
   onPress: () => void;
 }
 
-const ArtistSegmentButton: React.FC<ArtistSegmentButtonProps> = ({
+const ThermalFilterTab: React.FC<ThermalFilterTabProps> = ({
   label,
-  icon,
+  count,
   active,
   color,
-  softBg,
+  icon,
   onPress,
 }) => (
   <Pressable
     onPress={onPress}
     style={({ pressed }) => [
-      styles.segmentBtn,
-      active && { backgroundColor: softBg, borderColor: color },
+      styles.filterTab,
+      active && { borderBottomColor: color },
       pressed && profileSharedStyles.pressed,
     ]}
     accessibilityRole="tab"
     accessibilityState={{ selected: active }}
   >
-    <Ionicons name={icon} size={13} color={active ? color : COLORS.textMuted} />
+    <View style={styles.filterTabTop}>
+      {icon}
+      <Text
+        style={[
+          styles.filterTabCount,
+          active && { color: COLORS.textPrimary },
+        ]}
+        numberOfLines={1}
+      >
+        {count}
+      </Text>
+    </View>
     <Text
-      style={[styles.segmentText, active && { color, fontWeight: '700' }]}
+      style={[
+        styles.filterTabLabel,
+        active && [styles.filterTabLabelActive, { color }],
+      ]}
       numberOfLines={1}
     >
       {label}
@@ -252,75 +319,105 @@ const ArtistSegmentButton: React.FC<ArtistSegmentButtonProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: COLORS.background,
   },
-  fixedControls: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.xs,
-    gap: SPACING.xs,
+  filterTabsRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
   },
-  artistTabsRow: {
-    flexDirection: 'row',
-    gap: SPACING.xs,
-  },
-  segmentBtn: {
+  filterTab: {
     flex: 1,
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingVertical: 9,
+    paddingHorizontal: 4,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+    marginBottom: -1,
+  },
+  filterTabTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 8,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
+    minHeight: 16,
   },
-  segmentText: {
+  filterTabLabel: {
+    fontFamily: FONT_FAMILIES.displaySemiBold,
     fontSize: 12,
-    fontWeight: '600',
+    lineHeight: 14,
+    letterSpacing: 0.65,
     color: COLORS.textMuted,
+  },
+  filterTabLabelActive: {
+    fontFamily: FONT_FAMILIES.displayBold,
+  },
+  filterTabCount: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    lineHeight: 15,
+    color: COLORS.textMuted,
+    ...TABULAR_NUMS,
+  },
+  searchWrap: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.background,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 10,
-    height: 36,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 12,
+    height: 42,
   },
   searchInput: {
     flex: 1,
-    color: COLORS.text,
-    fontSize: 13,
+    color: COLORS.textPrimary,
+    fontSize: 15,
     paddingVertical: 0,
   },
   list: {
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    gap: 11,
   },
   artistCard: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
+    overflow: 'hidden',
+  },
+  rowThermalBar: {
+    width: LAYOUT.thermalBarWidth,
   },
   artistCardMuted: {
-    opacity: 0.72,
+    opacity: 0.52,
+  },
+  artistCardInner: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   artistInfo: {
     flex: 1,
@@ -328,12 +425,14 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   artistName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 20,
+    lineHeight: 23,
+    letterSpacing: 0.25,
+    color: COLORS.textPrimary,
   },
   artistTags: {
-    fontSize: 12,
-    color: COLORS.textSubtle,
+    fontSize: 13,
+    color: COLORS.textMuted,
   },
 });

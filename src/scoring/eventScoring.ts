@@ -75,6 +75,51 @@ export function compareIso(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+function computeVenueAffinity(
+  event: Event,
+  venueId: string,
+  distanceKm: number,
+  negativeTagPoints: number,
+  prepared: NonNullable<ScoringContext['prepared']>,
+  weights: ScoringWeights
+): {
+  points: number;
+  source?: 'favorite' | 'history';
+  count?: number;
+} {
+  // Never let venue loyalty override an explicit/learned style rejection
+  if (negativeTagPoints < 0) {
+    return { points: 0 };
+  }
+
+  const isFavorite = prepared.favoriteVenueIdSet.has(venueId);
+  const favoritePts = isFavorite ? (weights.favoriteVenueBonus ?? 32) : 0;
+
+  let historyPts = 0;
+  let historyCount = 0;
+  const maxHistoryDistanceKm = weights.effortTier1MaxKm ?? 140;
+  if (event.kind !== 'festival' && distanceKm <= maxHistoryDistanceKm) {
+    const venueHistory = prepared.venuePositiveEventIdsByVenue.get(venueId);
+    if (venueHistory && venueHistory.size > 0) {
+      historyCount = venueHistory.has(event.id)
+        ? venueHistory.size - 1
+        : venueHistory.size;
+      if (historyCount > 0) {
+        const steps = weights.venueHistoryBonusSteps ?? [12, 20, 28];
+        historyPts = steps[Math.min(historyCount, steps.length) - 1];
+      }
+    }
+  }
+
+  if (favoritePts >= historyPts && favoritePts > 0) {
+    return { points: favoritePts, source: 'favorite' };
+  }
+  if (historyPts > 0) {
+    return { points: historyPts, source: 'history', count: historyCount };
+  }
+  return { points: 0 };
+}
+
 /**
  * Unified scoring engine for every event type:
  * solo concerts, multi-band local nights, European showcases, and multi-day festivals.
@@ -190,10 +235,19 @@ export function scoreEvent(
     const weekdayDistancePenaltyPoints = effort.weekdayPenaltyPoints;
     const formatDelta =
       event.kind === 'club' && weights.clubScoreDelta ? weights.clubScoreDelta : 0;
+    const venueAffinity = computeVenueAffinity(
+      event,
+      venue.id,
+      distanceKm,
+      negativeTagPoints,
+      prepared,
+      weights
+    );
 
     const total =
       musicScore +
       attendedFestivalPoints +
+      venueAffinity.points +
       distancePenaltyPoints +
       weekdayDistancePenaltyPoints +
       formatDelta;
@@ -218,6 +272,10 @@ export function scoreEvent(
       attendedFestivalPoints:
         attendedFestivalPoints > 0 ? attendedFestivalPoints : undefined,
       attendedFestivalYears,
+      venueAffinityPoints:
+        venueAffinity.points > 0 ? venueAffinity.points : undefined,
+      venueAffinitySource: venueAffinity.source,
+      venueAffinityCount: venueAffinity.count,
       distancePenaltyPoints,
       weekdayDistancePenaltyPoints,
       formatDelta: formatDelta !== 0 ? formatDelta : undefined,
@@ -257,6 +315,7 @@ export function scoreEvent(
   const activeEntries = resolveLineupEntriesForDay(event, options?.forDay);
 
   const uniqueArtists: Artist[] = [];
+  const mutedArtists: Artist[] = [];
   const seenArtistIds = new Set<string>();
   let totalResolvedArtists = 0;
   let mutedArtistCount = 0;
@@ -271,17 +330,81 @@ export function scoreEvent(
 
     if (artist.status === 'muted') {
       mutedArtistCount += 1;
+      mutedArtists.push(artist);
       continue;
     }
     uniqueArtists.push(artist);
   }
 
-  // If every artist in the bill is muted (or none resolved), exclude the event
-  if (totalResolvedArtists === 0 || uniqueArtists.length === 0) {
+  // If every artist in the bill is muted (or none resolved), exclude by default;
+  // when `includeMuted` is enabled (Radar daily view), retain with negative score (-100)
+  // so it never vanishes mid-session and can be revealed under "Fuera de radar".
+  if (totalResolvedArtists === 0) {
     return null;
   }
-  if (mutedArtistCount === totalResolvedArtists) {
-    return null;
+  if (uniqueArtists.length === 0 || mutedArtistCount === totalResolvedArtists) {
+    if (!options?.includeMuted || mutedArtists.length === 0) {
+      return null;
+    }
+    const effortTierCacheKey = `${weights.effortTier0MaxKm ?? 28}:${weights.effortTier1MaxKm ?? 140}:${weights.effortTier2MaxKm ?? 650}`;
+    if (
+      !prepared.venueEffortTierById ||
+      prepared.venueEffortTierCacheKey !== effortTierCacheKey
+    ) {
+      prepared.venueEffortTierById = new Map();
+      prepared.venueEffortTierCacheKey = effortTierCacheKey;
+    }
+    let cachedEffortTier = prepared.venueEffortTierById.get(venue.id);
+    if (cachedEffortTier === undefined) {
+      cachedEffortTier = classifyTravelEffortTier(
+        distanceKm,
+        effectiveContext.homeLocation,
+        venue,
+        weights,
+        prepared.homeHubMatch
+      );
+      prepared.venueEffortTierById.set(venue.id, cachedEffortTier);
+    }
+    const effort = evaluateTravelEffort(
+      distanceKm,
+      effectiveContext.homeLocation,
+      venue,
+      targetDateKey,
+      event,
+      weights,
+      cachedEffortTier
+    );
+    const total = -100 + effort.basePenaltyPoints + effort.weekdayPenaltyPoints;
+    const breakdown: ScoreBreakdown = {
+      musicScore: -100,
+      explicitArtistPoints: -100,
+      positiveTagPoints: 0,
+      negativeTagPoints: 0,
+      intentBonusPoints: 0,
+      travelPassPenaltyPoints: 0,
+      distancePenaltyPoints: effort.basePenaltyPoints,
+      weekdayDistancePenaltyPoints: effort.weekdayPenaltyPoints,
+      travelEffortTier: effort.tier,
+      travelEffortLabel: effort.label,
+      distanceKm,
+      artistContributions: [],
+      total,
+    };
+    return {
+      event,
+      venue,
+      primaryArtist: mutedArtists[0],
+      lineupArtists: mutedArtists,
+      idolArtists: undefined,
+      loveArtists: [],
+      likeArtists: [],
+      suggestedArtists: [],
+      otherArtists: mutedArtists,
+      score: total,
+      distanceKm,
+      travelEffortTier: effort.tier,
+      breakdown,
+    };
   }
 
   // Score each individual artist
@@ -669,10 +792,19 @@ export function scoreEvent(
 
   const formatDelta =
     event.kind === 'club' && weights.clubScoreDelta ? weights.clubScoreDelta : 0;
+  const venueAffinity = computeVenueAffinity(
+    event,
+    venue.id,
+    distanceKm,
+    Math.round(negativeTagSum),
+    prepared,
+    weights
+  );
 
   const total =
     musicScore +
     attendedFestivalPoints +
+    venueAffinity.points +
     distancePenaltyPoints +
     weekdayDistancePenaltyPoints +
     formatDelta;
@@ -766,6 +898,10 @@ export function scoreEvent(
     attendedFestivalPoints:
       attendedFestivalPoints > 0 ? attendedFestivalPoints : undefined,
     attendedFestivalYears,
+    venueAffinityPoints:
+      venueAffinity.points > 0 ? venueAffinity.points : undefined,
+    venueAffinitySource: venueAffinity.source,
+    venueAffinityCount: venueAffinity.count,
     distancePenaltyPoints,
     weekdayDistancePenaltyPoints,
     formatDelta: formatDelta !== 0 ? formatDelta : undefined,

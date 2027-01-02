@@ -14,9 +14,9 @@ import {
   Animated,
   Easing,
   FlatList,
-  Modal,
   Platform,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -25,18 +25,15 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ToggleableArtistStatus } from '../components/ArtistQuickActions';
-import { BottomEdgeScrim } from '../components/BottomEdgeScrim';
-import {
-  DISTANCE_RING_OPTIONS,
-  DistanceRadarButton,
-  DistanceRadarPopover,
-  type DistanceRingMeta,
-} from '../components/DistanceRadarWidget';
 import { EventCard } from '../components/EventCard';
-import { MonthHeatmapCalendar } from '../components/MonthHeatmapCalendar';
+import type { ToggleableArtistStatus } from '../components/RatingControls';
+import { useSignalFaderDragging } from '../components/SignalFaderOverlay';
+import {
+  computeScopeBandDeltas,
+  ScopeFilterBar,
+} from '../components/ScopeFilterBar';
 import type { RootStackParamList } from '../navigation/navigationService';
-import { heatIntensityToColor, normalizeHeatIntensity } from '../scoring';
+import { heatIntensityToColor } from '../scoring';
 import {
   useAppActions,
   useAppReady,
@@ -46,6 +43,16 @@ import {
   useTunerModalVisible,
 } from '../state/AppStateContext';
 import { useIsAudioPreviewActive } from '../state/AudioPreviewContext';
+import { useAffinityPalette } from '../state/paletteState';
+import {
+  getMaxEffortTierForScope,
+  RADAR_SCOPES,
+  setRadarScopeIndex,
+  setRadarSelectedDateKey,
+  useRadarScopeIndex,
+  useRadarSelectedDateKey,
+  type RadarScopeIndex,
+} from '../state/radarViewState';
 import {
   filterDaySectionsByEffort,
   selectRadarByDay,
@@ -53,35 +60,17 @@ import {
 import {
   COLORS,
   FLOATING_AUDIO_PLAYER_CLEARANCE,
+  FONT_FAMILIES,
   RADIUS,
   SPACING,
+  TABULAR_NUMS,
+  TYPOGRAPHY,
 } from '../theme';
 import type { EventIntent, RadarDayEventItem, RadarDaySection } from '../types';
-import { triggerInteractionFeedback } from '../utils/feedback';
-import { formatCompactDayHeader, formatDayHeader } from '../utils/format';
+import { formatDayHeader, formatRadarDayLabel } from '../utils/format';
 import { useTodayDateKey } from '../utils/useTodayDateKey';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
-
-const FLOATING_DOCK_HEIGHT = 60;
-
-function computeHeatScoreFromEvents(events: RadarDayEventItem[]): number {
-  if (events.length === 0) return 0;
-  const maxScore = events[0].score;
-  const extraGoodEvents = events
-    .slice(1)
-    .filter((item) => item.score >= 40).length;
-  return maxScore + Math.min(8, extraGoodEvents * 4);
-}
-
-function findTightestEffortTier(effortTier: number): number | null {
-  for (const opt of DISTANCE_RING_OPTIONS) {
-    if (opt.maxEffortTier !== null && effortTier <= opt.maxEffortTier) {
-      return opt.maxEffortTier;
-    }
-  }
-  return null;
-}
 
 function createEmptySection(dateKey: string): RadarDaySection {
   return {
@@ -98,9 +87,8 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const SKELETON_ROWS = [0, 1, 2, 3];
 
 const RadarColdBootPlaceholder: React.FC<{
-  topPadding: number;
   bottomPadding: number;
-}> = React.memo(({ topPadding, bottomPadding }) => {
+}> = React.memo(({ bottomPadding }) => {
   const pulseAnim = useRef(new Animated.Value(0)).current;
   const shimmerAnim = useRef(new Animated.Value(0)).current;
 
@@ -148,16 +136,11 @@ const RadarColdBootPlaceholder: React.FC<{
   });
   const ring1Opacity = pulseAnim.interpolate({
     inputRange: [0, 0.25, 1],
-    outputRange: [0, 0.55, 0],
+    outputRange: [0, 0.4, 0],
   });
 
   return (
-    <View
-      style={[
-        styles.bootWrap,
-        { paddingTop: topPadding + 12, paddingBottom: bottomPadding },
-      ]}
-    >
+    <View style={[styles.bootWrap, { paddingBottom: bottomPadding }]}>
       <View style={styles.bootHero}>
         <View style={styles.bootRadarOrb}>
           <Animated.View
@@ -170,10 +153,10 @@ const RadarColdBootPlaceholder: React.FC<{
             ]}
           />
           <View style={styles.bootRadarCore}>
-            <Ionicons name="radio-outline" size={22} color="#D8CEFF" />
+            <Ionicons name="radio-outline" size={20} color={COLORS.accent} />
           </View>
         </View>
-        <Text style={styles.bootTitle}>Sintonizando tu Radar…</Text>
+        <Text style={styles.bootTitle}>SINTONIZANDO TU RADAR</Text>
         <Text style={styles.bootSubtitle}>
           Ordenando conciertos y festivales según tus gustos
         </Text>
@@ -193,13 +176,17 @@ const RadarColdBootPlaceholder: React.FC<{
                 ]}
               />
               <View
-                style={[styles.bootSkeletonPill, { width: 58, height: 22 }]}
+                style={[styles.bootSkeletonPill, { width: 52, height: 20 }]}
               />
             </View>
             <View
               style={[
                 styles.bootSkeletonBar,
-                { width: idx % 2 === 0 ? '42%' : '54%', height: 11, opacity: 0.7 },
+                {
+                  width: idx % 2 === 0 ? '42%' : '54%',
+                  height: 11,
+                  opacity: 0.7,
+                },
               ]}
             />
             <View
@@ -208,15 +195,6 @@ const RadarColdBootPlaceholder: React.FC<{
                 { width: '72%', height: 11, opacity: 0.55 },
               ]}
             />
-            <View style={styles.bootSkeletonFooter}>
-              <View
-                style={[styles.bootSkeletonPill, { width: '46%', height: 28 }]}
-              />
-              <View style={styles.bootSkeletonDots}>
-                <View style={styles.bootSkeletonIcon} />
-                <View style={styles.bootSkeletonIcon} />
-              </View>
-            </View>
           </Animated.View>
         ))}
       </View>
@@ -227,12 +205,13 @@ const RadarColdBootPlaceholder: React.FC<{
 interface DayPageProps {
   section: RadarDaySection;
   width: number;
-  listTopPadding: number;
   listBottomPadding: number;
   homeCity: string;
-  maxEffortTier: number | null;
+  scopeIndex: RadarScopeIndex;
+  orderRefreshSeq: number;
   unfilteredCount: number;
   hasAnyActiveSections: boolean;
+  hasAnyUnfilteredSections: boolean;
   nextActiveDay: string | null;
   todayKey: string;
   onPressEvent: (eventId: string, forDay?: string) => void;
@@ -242,36 +221,103 @@ interface DayPageProps {
     targetStatus: ToggleableArtistStatus
   ) => void;
   onToggleIntent: (eventId: string, intent: EventIntent) => void;
-  onClearDistance: () => void;
+  onExpandToEurope: () => void;
   onSelectDate: (dateKey: string) => void;
   onOpenTuner: () => void;
+  isRefreshing: boolean;
+  onPullRefresh: () => void;
 }
 
 const DayPage = React.memo<DayPageProps>(
   ({
     section,
     width,
-    listTopPadding,
     listBottomPadding,
     homeCity,
-    maxEffortTier,
+    scopeIndex,
+    orderRefreshSeq,
     unfilteredCount,
     hasAnyActiveSections,
+    hasAnyUnfilteredSections,
     nextActiveDay,
     todayKey,
     onPressEvent,
     onPressArtist,
     onToggleArtistStatus,
     onToggleIntent,
-    onClearDistance,
+    onExpandToEurope,
     onSelectDate,
     onOpenTuner,
+    isRefreshing,
+    onPullRefresh,
   }) => {
-    const hasDistantEvents = maxEffortTier !== null && unfilteredCount > 0;
-    const activeEffortOption =
-      maxEffortTier !== null
-        ? DISTANCE_RING_OPTIONS.find((o) => o.maxEffortTier === maxEffortTier)
-        : undefined;
+    const hasDistantEventsOnDay = scopeIndex < 3 && unfilteredCount > section.events.length;
+    const canExpandScope =
+      hasDistantEventsOnDay ||
+      (scopeIndex < 3 && !hasAnyActiveSections && hasAnyUnfilteredSections);
+    const activeScopeSpec = RADAR_SCOPES[scopeIndex];
+
+    const [showNegativeEvents, setShowNegativeEvents] = useState(false);
+    const pinnedPartitionRef = useRef<{
+      sig: string;
+      visibleIds: Set<string>;
+      hiddenIds: Set<string>;
+    } | null>(null);
+    const visibilitySig = `${section.dateKey}::${scopeIndex}::${orderRefreshSeq}::${
+      section.events.length > 0 ? 1 : 0
+    }`;
+
+    useEffect(() => {
+      setShowNegativeEvents(false);
+    }, [section.dateKey, scopeIndex, orderRefreshSeq]);
+
+    const { visibleEvents, hiddenNegativeEvents } = useMemo(() => {
+      if (
+        !pinnedPartitionRef.current ||
+        pinnedPartitionRef.current.sig !== visibilitySig
+      ) {
+        const visibleIds = new Set<string>();
+        const hiddenIds = new Set<string>();
+        for (const ev of section.events) {
+          if (ev.score >= 0 || ev.event.intent === 'interested') {
+            visibleIds.add(ev.event.id);
+          } else {
+            hiddenIds.add(ev.event.id);
+          }
+        }
+        pinnedPartitionRef.current = { sig: visibilitySig, visibleIds, hiddenIds };
+      }
+
+      const { visibleIds, hiddenIds } = pinnedPartitionRef.current;
+      const visible: RadarDayEventItem[] = [];
+      const negative: RadarDayEventItem[] = [];
+
+      // Keep both visible and hidden partitions frozen while the user stays on this day
+      // so rating or muting an artist never makes a card jump or vanish mid-session.
+      for (const ev of section.events) {
+        if (visibleIds.has(ev.event.id)) {
+          visible.push(ev);
+        } else if (hiddenIds.has(ev.event.id)) {
+          negative.push(ev);
+        } else if (ev.score >= 0 || ev.event.intent === 'interested') {
+          visibleIds.add(ev.event.id);
+          visible.push(ev);
+        } else {
+          hiddenIds.add(ev.event.id);
+          negative.push(ev);
+        }
+      }
+
+      return { visibleEvents: visible, hiddenNegativeEvents: negative };
+    }, [section.events, visibilitySig]);
+
+    const displayedEvents = useMemo(
+      () =>
+        showNegativeEvents
+          ? [...visibleEvents, ...hiddenNegativeEvents]
+          : visibleEvents,
+      [showNegativeEvents, visibleEvents, hiddenNegativeEvents]
+    );
 
     const keyExtractor = useCallback(
       (ev: RadarDayEventItem) => `${ev.dateKey}::${ev.event.id}`,
@@ -299,11 +345,8 @@ const DayPage = React.memo<DayPageProps>(
     );
 
     const listContentStyle = useMemo(
-      () => [
-        styles.listContent,
-        { paddingTop: listTopPadding, paddingBottom: listBottomPadding },
-      ],
-      [listTopPadding, listBottomPadding]
+      () => [styles.listContent, { paddingBottom: listBottomPadding }],
+      [listBottomPadding]
     );
 
     const pageContainerStyle = useMemo(
@@ -311,82 +354,176 @@ const DayPage = React.memo<DayPageProps>(
       [width]
     );
 
+    const footerComponent = useMemo(() => {
+      if (hiddenNegativeEvents.length === 0 || displayedEvents.length === 0) {
+        return undefined;
+      }
+      return (
+        <Pressable
+          onPress={() => setShowNegativeEvents((prev) => !prev)}
+          style={({ pressed }) => [
+            styles.negativeToggleBtn,
+            pressed && styles.pressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={
+            showNegativeEvents
+              ? 'Ocultar eventos fuera de radar'
+              : `Ver ${hiddenNegativeEvents.length} eventos fuera de radar`
+          }
+        >
+          <Text style={styles.negativeToggleText}>
+            {showNegativeEvents
+              ? 'OCULTAR FUERA DE RADAR'
+              : `VER ${hiddenNegativeEvents.length} FUERA DE RADAR`}
+          </Text>
+          <Ionicons
+            name={showNegativeEvents ? 'chevron-up' : 'chevron-down'}
+            size={15}
+            color={COLORS.textSecondary}
+          />
+        </Pressable>
+      );
+    }, [hiddenNegativeEvents.length, displayedEvents.length, showNegativeEvents]);
+
     const emptyComponent = useMemo(() => {
-      if (section.events.length > 0) return undefined;
+      if (displayedEvents.length > 0) return undefined;
+
+      if (hiddenNegativeEvents.length > 0) {
+        return (
+          <View style={styles.emptyBox}>
+            <Ionicons
+              name="radio-outline"
+              size={28}
+              color={COLORS.textMuted}
+            />
+            <Text style={styles.emptyTitle}>SIN SEÑALES AFINES ESTE DÍA</Text>
+            <Text style={styles.emptySubtitle}>
+              {hiddenNegativeEvents.length === 1
+                ? `Hay 1 evento fuera de tu radar en ${activeScopeSpec.label}.`
+                : `Hay ${hiddenNegativeEvents.length} eventos fuera de tu radar en ${activeScopeSpec.label}.`}
+            </Text>
+            <View style={styles.emptyActions}>
+              <Pressable
+                onPress={() => setShowNegativeEvents(true)}
+                style={({ pressed }) => [
+                  styles.secondaryActionBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.secondaryActionText}>
+                  {hiddenNegativeEvents.length === 1
+                    ? 'VER 1 EVENTO'
+                    : `VER LOS ${hiddenNegativeEvents.length} EVENTOS`}
+                </Text>
+              </Pressable>
+              {hasDistantEventsOnDay && (
+                <Pressable
+                  onPress={onExpandToEurope}
+                  style={({ pressed }) => [
+                    styles.secondaryActionBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.secondaryActionText}>VER EUROPA</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        );
+      }
+
       return (
         <View style={styles.emptyBox}>
           <Ionicons
             name="calendar-clear-outline"
-            size={34}
-            color={COLORS.textSubtle}
+            size={30}
+            color={COLORS.textMuted}
           />
           <Text style={styles.emptyTitle}>
-            {activeEffortOption
-              ? `Sin planes en «${activeEffortOption.shortLabel}» este día`
+            {scopeIndex < 3
+              ? `SIN PLANES EN ${activeScopeSpec.label} ESTE DÍA`
               : !hasAnyActiveSections
-              ? 'Sin conciertos activos'
-              : 'Sin planes este día'}
+              ? 'SIN CONCIERTOS ACTIVOS'
+              : 'SIN PLANES ESTE DÍA'}
           </Text>
           <Text style={styles.emptySubtitle}>
-            {hasDistantEvents
+            {hasDistantEventsOnDay
               ? `Hay ${unfilteredCount} ${
                   unfilteredCount === 1
                     ? 'evento más lejos'
                     : 'eventos más lejos'
-                } en esta fecha. Amplía el radar abajo o desliza a otro día.`
+                } en esta fecha. Amplía el alcance arriba o cambia de día.`
+              : !hasAnyActiveSections && hasAnyUnfilteredSections && scopeIndex < 3
+              ? `No hay eventos próximos en ${activeScopeSpec.label}. Amplía el alcance arriba para ver más fechas.`
               : !hasAnyActiveSections
-              ? 'Afina tu perfil con la IA o amplía la distancia para ver más conciertos y festivales.'
-              : 'Desliza izquierda/derecha para cambiar de día o abre el calendario abajo.'}
+              ? 'Afina tu perfil o amplía el alcance arriba para ver más conciertos y festivales.'
+              : 'Cambia de día o abre el calendario para explorar otras fechas.'}
           </Text>
           <View style={styles.emptyActions}>
-            {hasDistantEvents && (
+            {canExpandScope && (
               <Pressable
-                onPress={onClearDistance}
-                style={styles.secondaryActionBtn}
+                onPress={onExpandToEurope}
+                style={({ pressed }) => [
+                  styles.secondaryActionBtn,
+                  pressed && styles.pressed,
+                ]}
               >
-                <Text style={styles.secondaryActionText}>Ver todo (∞)</Text>
+                <Text style={styles.secondaryActionText}>VER EUROPA</Text>
               </Pressable>
             )}
             {nextActiveDay && (
               <Pressable
                 onPress={() => onSelectDate(nextActiveDay)}
-                style={styles.primaryActionBtn}
+                style={({ pressed }) => [
+                  styles.primaryActionBtn,
+                  pressed && styles.pressed,
+                ]}
               >
                 <Text style={styles.primaryActionText}>
-                  Ir a {formatDayHeader(nextActiveDay, todayKey)}
+                  IR A {formatDayHeader(nextActiveDay, todayKey).toUpperCase()}
                 </Text>
               </Pressable>
             )}
-            {!hasAnyActiveSections && !hasDistantEvents && (
+            {!hasAnyActiveSections && !canExpandScope && (
               <Pressable
                 onPress={onOpenTuner}
-                style={styles.primaryActionBtn}
+                style={({ pressed }) => [
+                  styles.primaryActionBtn,
+                  pressed && styles.pressed,
+                ]}
               >
-                <Ionicons name="sparkles" size={14} color="#FFFFFF" />
-                <Text style={styles.primaryActionText}>Afinar perfil</Text>
+                <Text style={styles.primaryActionText}>AFINAR PERFIL</Text>
               </Pressable>
             )}
           </View>
         </View>
       );
     }, [
-      section.events.length,
-      activeEffortOption,
+      displayedEvents.length,
+      hiddenNegativeEvents.length,
+      scopeIndex,
+      activeScopeSpec.label,
       hasAnyActiveSections,
-      hasDistantEvents,
+      hasAnyUnfilteredSections,
+      hasDistantEventsOnDay,
+      canExpandScope,
       unfilteredCount,
       nextActiveDay,
       todayKey,
-      onClearDistance,
+      onExpandToEurope,
       onSelectDate,
       onOpenTuner,
     ]);
 
+    const isFaderDragging = useSignalFaderDragging();
+
     return (
       <View style={pageContainerStyle}>
         <FlatList
-          data={section.events}
+          data={displayedEvents}
           keyExtractor={keyExtractor}
+          scrollEnabled={!isFaderDragging}
           nestedScrollEnabled
           removeClippedSubviews
           initialNumToRender={6}
@@ -396,6 +533,16 @@ const DayPage = React.memo<DayPageProps>(
           contentContainerStyle={listContentStyle}
           renderItem={renderEventCard}
           ListEmptyComponent={emptyComponent}
+          ListFooterComponent={footerComponent}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={onPullRefresh}
+              tintColor={COLORS.accent}
+              colors={[COLORS.accent]}
+              progressBackgroundColor={COLORS.surfaceElevated}
+            />
+          }
         />
       </View>
     );
@@ -405,6 +552,7 @@ const DayPage = React.memo<DayPageProps>(
 export const RadarScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
+  const isFaderDragging = useSignalFaderDragging();
   const { width: screenWidth } = useWindowDimensions();
   const {
     toggleArtistStatus,
@@ -417,13 +565,19 @@ export const RadarScreen: React.FC = () => {
   const feedStatus = useFeedStatus();
   const tunerModalVisible = useTunerModalVisible();
   const audioPlayerActive = useIsAudioPreviewActive();
+  const palette = useAffinityPalette();
   const selectorInput = useScoringSelectorInput({ pauseWhileTunerOpen: true });
   // Defer full multi-day Radar re-scoring so button taps inside EventCard paint immediately on frame 0
   const deferredSelectorInput = useDeferredValue(selectorInput);
   const showRadarTour = useShowRadarTour();
 
+  // Shared persisted scope (`LOCAL` by default) + active date synced with `CalendarScreen`
+  const scopeIndex = useRadarScopeIndex();
+  const selectedDateKey = useRadarSelectedDateKey();
+  const maxEffortTier = getMaxEffortTierForScope(scopeIndex);
+
   // Unfreeze the current day's card order whenever the user finishes a TunerModal session
-  // or returns to Radar from ArtistDetail / Search / Profile.
+  // or returns to Radar from Calendar / EventDetail / ArtistDetail / other tabs.
   const [orderRefreshSeq, setOrderRefreshSeq] = useState(0);
   const prevTunerVisibleRef = useRef(tunerModalVisible);
   useEffect(() => {
@@ -474,27 +628,16 @@ export const RadarScreen: React.FC = () => {
     ids: string[];
   } | null>(null);
   const isUserSwipingRef = useRef(false);
-  const maxEffortTierRef = useRef<number | null>(null);
   const screenWidthRef = useRef(screenWidth);
   const pageIndexByDateRef = useRef<Map<string, number>>(new Map());
-  const unfilteredByDateKeyRef = useRef<Map<string, RadarDaySection>>(new Map());
 
   const todayKey = useTodayDateKey();
-  const todayDayNumber = useMemo(
-    () => String(Number.parseInt(todayKey.slice(8, 10), 10) || ''),
-    [todayKey]
-  );
-
-  const [maxEffortTier, setMaxEffortTier] = useState<number | null>(null);
-  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const [distanceMenuOpen, setDistanceMenuOpen] = useState(false);
   const [dismissedOfflineSig, setDismissedOfflineSig] = useState<string | null>(
     null
   );
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   selectedDateRef.current = selectedDateKey;
-  maxEffortTierRef.current = maxEffortTier;
   screenWidthRef.current = screenWidth;
 
   const hasDeferredCatalogEvents = useMemo(
@@ -510,8 +653,6 @@ export const RadarScreen: React.FC = () => {
     ? deferredSelectorInput
     : selectorInput;
 
-  // `selectorInput` stays frozen while TunerModal covers the screen (0 background re-renders per tap).
-  // Skip scoring while initial catalog hydration runs so frame 0 paints the floating dock immediately.
   const unfilteredDaySections = useMemo(() => {
     if (!ready) return [];
     return selectRadarByDay(effectiveSelectorInput, {
@@ -519,15 +660,14 @@ export const RadarScreen: React.FC = () => {
       maxDistanceKm: null,
       fromDateKey: todayKey,
       includeDistantNoise: true,
+      includeMuted: true,
     });
   }, [ready, effectiveSelectorInput, todayKey]);
 
-  // Pure boot-loading state (zero ref mutations during render, safe under React 19 concurrent interrupts):
-  // stays on the Radar skeleton until hydration completes and any in-flight refresh finishes if 0 sections.
   const isBootLoading =
     !ready || (feedStatus.refreshing && unfilteredDaySections.length === 0);
 
-  // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on ring tap)
+  // Filtered sections derived directly from already-scored unfiltered sections (O(E), <1ms on scope tap)
   const filteredDaySections = useMemo(
     () =>
       filterDaySectionsByEffort(
@@ -549,9 +689,8 @@ export const RadarScreen: React.FC = () => {
     () => new Map(unfilteredDaySections.map((s) => [s.dateKey, s])),
     [unfilteredDaySections]
   );
-  unfilteredByDateKeyRef.current = unfilteredByDateKey;
 
-  const orderScopeSig = `${maxEffortTier ?? 'all'}::${
+  const orderScopeSig = `${scopeIndex}::${
     effectiveSelectorInput.activeProfileSlot ?? 'main'
   }::${effectiveSelectorInput.homeLocation.city}::${
     effectiveSelectorInput.scoringWeights.effortTier2Penalty ?? 90
@@ -559,10 +698,10 @@ export const RadarScreen: React.FC = () => {
     effectiveSelectorInput.scoringWeights.maxCombinedAmbientAffinity
   }::${effectiveSelectorInput.scoringWeights.clubScoreDelta ?? 0}::${orderRefreshSeq}`;
 
-  // Horizontal pager pages: all active days for the chosen radius, plus the currently selected
-  // date inserted chronologically if it temporarily has 0 events at that radius.
-  // Also freezes the card order of the currently viewed day so liking/voting a card never makes
-  // it jump away from under the user's finger; order naturally refreshes when switching days or filters.
+  // Horizontal pager pages: all active days for the chosen scope, plus the currently selected
+  // date inserted chronologically if it temporarily has 0 events at that scope.
+  // Freezes the card order of the currently viewed day so rating an artist never makes
+  // cards jump under the user's finger; refreshes on day change, scope change, or view focus.
   const pages = useMemo<RadarDaySection[]>(() => {
     let basePages: RadarDaySection[];
     if (activeSections.length === 0) {
@@ -638,11 +777,11 @@ export const RadarScreen: React.FC = () => {
   // Initialize selectedDateKey once data hydrates
   useEffect(() => {
     if (selectedDateKey !== null || activeSections.length === 0) return;
-    setSelectedDateKey(activeSections[0].dateKey);
+    setRadarSelectedDateKey(activeSections[0].dateKey);
   }, [activeSections, selectedDateKey]);
 
-  // Only scroll pager programmatically when pages change (e.g. radius filter/rotation) or user picks from calendar,
-  // NEVER while user is actively swiping horizontally.
+  // Programmatically scroll pager when pages/selectedDateKey change (e.g. scope switch or return from Calendar),
+  // NEVER while the user is actively swiping horizontally.
   const scrollToDateIndex = useCallback((dateKey: string) => {
     const idx = pageIndexByDateRef.current.get(dateKey);
     const width = screenWidthRef.current;
@@ -657,7 +796,6 @@ export const RadarScreen: React.FC = () => {
     if (isUserSwipingRef.current || !selectedDateKey) return;
     const targetIdx = pageIndexByDateRef.current.get(selectedDateKey);
     if (targetIdx === undefined || screenWidth <= 0) return;
-    // Skip redundant scrollToOffset calls when pages re-score without changing the active page index
     if (
       lastScrolledTargetRef.current &&
       lastScrolledTargetRef.current.index === targetIdx &&
@@ -704,65 +842,23 @@ export const RadarScreen: React.FC = () => {
   }, []);
 
   const effectiveSelectedDateKey =
-    selectedDateKey ?? activeSections[0]?.dateKey ?? null;
+    selectedDateKey ?? activeSections[0]?.dateKey ?? todayKey;
 
   const unfilteredSelectedDayEvents = useMemo(() => {
     if (!effectiveSelectedDateKey) return [];
     return unfilteredByDateKey.get(effectiveSelectedDateKey)?.events ?? [];
   }, [unfilteredByDateKey, effectiveSelectedDateKey]);
 
-  // Color each effort ring strictly by the events in its travel-effort band for the selected day
-  const distanceRings = useMemo<DistanceRingMeta[]>(() => {
-    return DISTANCE_RING_OPTIONS.map((opt) => {
-      const ringEvents = unfilteredSelectedDayEvents.filter((item) => {
-        const tier = item.travelEffortTier ?? 4;
-        return tier >= opt.minEffortTier && tier <= opt.maxBandEffortTier;
-      });
-      if (ringEvents.length === 0) {
-        return { hasEvents: false, count: 0, color: null };
-      }
-      const heatScore = computeHeatScoreFromEvents(ringEvents);
-      const intensity = normalizeHeatIntensity(
-        heatScore,
-        effectiveSelectorInput.scoringWeights
-      );
-      const color = heatIntensityToColor(intensity, true);
-      return { hasEvents: true, count: ringEvents.length, color };
-    });
-  }, [unfilteredSelectedDayEvents, effectiveSelectorInput.scoringWeights]);
-
-  const interestedDateKeys = useMemo(() => {
-    const set = new Set<string>();
-    for (const section of unfilteredDaySections) {
-      if (section.events.some((item) => item.event.intent === 'interested')) {
-        set.add(section.dateKey);
-      }
-    }
-    return set;
-  }, [unfilteredDaySections]);
+  const bandDeltas = useMemo(
+    () => computeScopeBandDeltas(unfilteredSelectedDayEvents, palette),
+    [unfilteredSelectedDayEvents, palette]
+  );
 
   const selectDate = useCallback(
-    (dateKey: string, fromCalendar = false) => {
+    (dateKey: string) => {
       if (dateKey < todayKey) return;
       isUserSwipingRef.current = false;
-      setSelectedDateKey(dateKey);
-      setCalendarOpen(false);
-
-      // When picking a day from the unfiltered month sheet, auto-expand effort filter only if needed
-      const currentMaxTier = maxEffortTierRef.current;
-      if (fromCalendar && currentMaxTier !== null) {
-        const dayEventsAll =
-          unfilteredByDateKeyRef.current.get(dateKey)?.events ?? [];
-        const hasWithinCurrent = dayEventsAll.some(
-          (item) => (item.travelEffortTier ?? 4) <= currentMaxTier
-        );
-        if (!hasWithinCurrent && dayEventsAll.length > 0) {
-          const minEffortInDay = Math.min(
-            ...dayEventsAll.map((item) => item.travelEffortTier ?? 4)
-          );
-          setMaxEffortTier(findTightestEffortTier(minEffortInDay));
-        }
-      }
+      setRadarSelectedDateKey(dateKey);
     },
     [todayKey]
   );
@@ -779,7 +875,7 @@ export const RadarScreen: React.FC = () => {
       if (nextDateKey && nextDateKey !== selectedDateRef.current) {
         selectedDateRef.current = nextDateKey;
         lastScrolledTargetRef.current = { index: nextIndex, width: screenWidth };
-        setSelectedDateKey(nextDateKey);
+        setRadarSelectedDateKey(nextDateKey);
       }
     },
     [pages, screenWidth]
@@ -820,48 +916,78 @@ export const RadarScreen: React.FC = () => {
     [navigation]
   );
 
-  const handleOpenSearch = useCallback(() => {
-    navigation.navigate('Search');
-  }, [navigation]);
-
-  const handleOpenProfileSecret = useCallback(() => {
-    triggerInteractionFeedback('like');
-    navigation.navigate('Profile');
-  }, [navigation]);
-
-  const handleSelectEffort = useCallback((maxTier: number | null) => {
+  const handleSelectScope = useCallback((nextScope: RadarScopeIndex) => {
     isUserSwipingRef.current = false;
-    setMaxEffortTier(maxTier);
+    setRadarScopeIndex(nextScope);
   }, []);
 
-  const handleClearDistance = useCallback(() => {
+  const handleExpandToEurope = useCallback(() => {
     isUserSwipingRef.current = false;
-    setMaxEffortTier(null);
+    setRadarScopeIndex(3);
   }, []);
 
-  const handleCloseCalendar = useCallback(() => {
-    setCalendarOpen(false);
-  }, []);
+  const handleOpenCalendar = useCallback(() => {
+    navigation.navigate('Calendar', {
+      initialDateKey: effectiveSelectedDateKey,
+    });
+  }, [navigation, effectiveSelectedDateKey]);
 
-  const handleSelectDayFromCalendar = useCallback(
-    (dateKey: string) => {
-      selectDate(dateKey, true);
+  const activePageIndex = pageIndexByDate.get(effectiveSelectedDateKey) ?? 0;
+  const activeDaySection = pages[activePageIndex];
+  const activeDayThermal = useMemo(() => {
+    if (!activeDaySection || activeDaySection.events.length === 0) return null;
+    const hasIdol = activeDaySection.events.some(
+      (ev) => (ev.idolArtists?.length ?? 0) > 0
+    );
+    if (hasIdol && activeDaySection.maxScore >= 105) {
+      return palette.thermal.peak;
+    }
+    const meta = palette.getEventAffinityMeta(activeDaySection.maxScore);
+    if (meta.level === 'warm' || meta.level === 'hot' || meta.level === 'peak') {
+      return palette.thermal[meta.level];
+    }
+    return null;
+  }, [activeDaySection, palette]);
+
+  const canStepPrev = activePageIndex > 0;
+  const canStepNext = activePageIndex < pages.length - 1;
+  const showTodayBtn = effectiveSelectedDateKey !== todayKey;
+
+  const stepByDays = useCallback(
+    (delta: -1 | 1) => {
+      const nextIdx = activePageIndex + delta;
+      const nextPage = pages[nextIdx];
+      if (!nextPage || screenWidth <= 0) return;
+      isUserSwipingRef.current = false;
+      pendingScrollDateRef.current = null;
+      selectedDateRef.current = nextPage.dateKey;
+      lastScrolledTargetRef.current = { index: nextIdx, width: screenWidth };
+      pagerRef.current?.scrollToOffset({
+        offset: nextIdx * screenWidth,
+        animated: true,
+      });
+      setRadarSelectedDateKey(nextPage.dateKey);
     },
-    [selectDate]
+    [activePageIndex, pages, screenWidth]
   );
 
-  const dateLabel = effectiveSelectedDateKey
-    ? formatCompactDayHeader(effectiveSelectedDateKey, todayKey)
-    : isBootLoading
-    ? formatCompactDayHeader(todayKey, todayKey)
-    : 'Sin fechas';
-  const showTodayBtn = Boolean(
-    effectiveSelectedDateKey && effectiveSelectedDateKey !== todayKey
-  );
+  const handleStepPrev = useCallback(() => stepByDays(-1), [stepByDays]);
+  const handleStepNext = useCallback(() => stepByDays(1), [stepByDays]);
 
-  const handleGoToToday = useCallback(() => {
-    selectDate(todayKey, false);
+  const handleJumpToday = useCallback(() => {
+    selectDate(todayKey);
   }, [selectDate, todayKey]);
+
+  const handlePullRefresh = useCallback(() => {
+    if (manualRefreshing) return;
+    setManualRefreshing(true);
+    setDismissedOfflineSig(null);
+    void refreshFeed({ force: true }).finally(() => {
+      setManualRefreshing(false);
+    });
+  }, [manualRefreshing, refreshFeed]);
+
+  const dayLabel = formatRadarDayLabel(effectiveSelectedDateKey, todayKey);
 
   const feedNoticeSig =
     feedStatus.origin === 'remote'
@@ -879,77 +1005,215 @@ export const RadarScreen: React.FC = () => {
     void refreshFeed({ force: true });
   }, [refreshFeed]);
 
-  const dockBottomInset = Math.max(insets.bottom, 12);
-  const listTopPadding =
-    insets.top + SPACING.sm + (showFeedNotice ? 44 : 0);
   const listBottomPadding =
-    dockBottomInset +
-    FLOATING_DOCK_HEIGHT +
-    24 +
-    (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0);
+    SPACING.xl + (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0);
 
   const renderDayPage = useCallback(
     ({ item: section }: { item: RadarDaySection }) => {
       const isEmpty = section.events.length === 0;
-      const unfilteredCount = isEmpty
-        ? unfilteredByDateKey.get(section.dateKey)?.events.length ?? 0
-        : section.events.length;
+      const unfilteredCount =
+        unfilteredByDateKey.get(section.dateKey)?.events.length ??
+        section.events.length;
       const nextActiveDay = isEmpty
         ? activeSections.find((s) => s.dateKey > section.dateKey)?.dateKey ??
           activeSections.find((s) => s.dateKey < section.dateKey)?.dateKey ??
           null
         : null;
-
       return (
         <DayPage
           section={section}
           width={screenWidth}
-          listTopPadding={listTopPadding}
           listBottomPadding={listBottomPadding}
           homeCity={selectorInput.homeLocation.city}
-          maxEffortTier={isEmpty ? maxEffortTier : null}
+          scopeIndex={scopeIndex}
+          orderRefreshSeq={orderRefreshSeq}
           unfilteredCount={unfilteredCount}
           hasAnyActiveSections={isEmpty ? activeSections.length > 0 : true}
+          hasAnyUnfilteredSections={unfilteredDaySections.length > 0}
           nextActiveDay={nextActiveDay}
           todayKey={todayKey}
           onPressEvent={handleOpenEvent}
           onPressArtist={handleOpenArtist}
           onToggleArtistStatus={toggleArtistStatus}
           onToggleIntent={toggleEventIntent}
-          onClearDistance={handleClearDistance}
+          onExpandToEurope={handleExpandToEurope}
           onSelectDate={selectDate}
           onOpenTuner={openTuner}
+          isRefreshing={manualRefreshing}
+          onPullRefresh={handlePullRefresh}
         />
       );
     },
     [
       screenWidth,
-      listTopPadding,
       listBottomPadding,
       selectorInput.homeLocation.city,
-      maxEffortTier,
+      scopeIndex,
+      orderRefreshSeq,
       unfilteredByDateKey,
+      unfilteredDaySections.length,
       activeSections,
       todayKey,
       handleOpenEvent,
       handleOpenArtist,
       toggleArtistStatus,
       toggleEventIntent,
-      handleClearDistance,
+      handleExpandToEurope,
       selectDate,
       openTuner,
+      manualRefreshing,
+      handlePullRefresh,
     ]
   );
 
   return (
     <View style={styles.root}>
-      {/* Pager horizontal nativo por días con 100% pantalla libre arriba */}
+      {/* Cabecera fija de 2 filas: Fila 1 (Alcance acumulativo) + Fila 2 (Día clickable -> Calendario) */}
+      <View style={[styles.fixedHeader, { paddingTop: insets.top }]}>
+        <ScopeFilterBar
+          activeScopeIndex={scopeIndex}
+          bandDeltas={bandDeltas}
+          onSelectScope={handleSelectScope}
+        />
+
+        <View style={styles.dayBarRow}>
+          <Pressable
+            onPress={handleStepPrev}
+            disabled={!canStepPrev}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.dayStepBtn,
+              !canStepPrev && styles.dayStepBtnDisabled,
+              pressed && canStepPrev && styles.dayTriggerPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Día anterior"
+          >
+            <Ionicons
+              name="chevron-back"
+              size={17}
+              color={COLORS.textPrimary}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={handleOpenCalendar}
+            style={({ pressed }) => [
+              styles.dayTrigger,
+              activeDayThermal && {
+                backgroundColor: activeDayThermal.cellBg,
+                borderColor: activeDayThermal.cellBorder,
+              },
+              pressed && styles.dayTriggerPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Día seleccionado ${dayLabel}. Abrir calendario`}
+          >
+            <Ionicons
+              name="calendar-outline"
+              size={16}
+              color={
+                activeDayThermal ? activeDayThermal.solid : COLORS.textSecondary
+              }
+            />
+            <Text style={styles.dayTriggerText} numberOfLines={1}>
+              {dayLabel}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={handleStepNext}
+            disabled={!canStepNext}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.dayStepBtn,
+              !canStepNext && styles.dayStepBtnDisabled,
+              pressed && canStepNext && styles.dayTriggerPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Día siguiente"
+          >
+            <Ionicons
+              name="chevron-forward"
+              size={17}
+              color={COLORS.textPrimary}
+            />
+          </Pressable>
+
+          {showTodayBtn && (
+            <Pressable
+              onPress={handleJumpToday}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.todayBtn,
+                pressed && styles.dayTriggerPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Volver a hoy"
+            >
+              <Ionicons
+                name="today-outline"
+                size={17}
+                color={COLORS.textPrimary}
+              />
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      {/* Indicador discreto cuando el catálogo está en modo offline o demo */}
+      {showFeedNotice && (
+        <View style={styles.feedNoticeWrap}>
+          <View style={styles.feedNoticeBar}>
+            <Ionicons
+              name={
+                feedStatus.origin === 'emergency_mock'
+                  ? 'flask-outline'
+                  : 'cloud-offline-outline'
+              }
+              size={14}
+              color={COLORS.textSecondary}
+            />
+            <Text style={styles.feedNoticeText} numberOfLines={1}>
+              {feedStatus.origin === 'emergency_mock'
+                ? 'Modo demo · sin conexión al catálogo'
+                : 'Sin conexión · copia guardada'}
+            </Text>
+            <Pressable
+              onPress={handleRetryFeed}
+              disabled={feedStatus.refreshing}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.feedNoticeRetryBtn,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Reintentar conexión al catálogo"
+            >
+              {feedStatus.refreshing ? (
+                <ActivityIndicator size="small" color={COLORS.accent} />
+              ) : (
+                <Text style={styles.feedNoticeRetryText}>REINTENTAR</Text>
+              )}
+            </Pressable>
+            {feedStatus.origin === 'offline_cache' && feedNoticeSig && (
+              <Pressable
+                onPress={() => setDismissedOfflineSig(feedNoticeSig)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Ocultar aviso sin conexión"
+              >
+                <Ionicons name="close" size={14} color={COLORS.textMuted} />
+              </Pressable>
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* Pager horizontal nativo por días */}
       <View style={styles.contentWrap}>
         {isBootLoading ? (
-          <RadarColdBootPlaceholder
-            topPadding={listTopPadding}
-            bottomPadding={listBottomPadding}
-          />
+          <RadarColdBootPlaceholder bottomPadding={listBottomPadding} />
         ) : (
           <FlatList
             ref={pagerRef}
@@ -957,6 +1221,7 @@ export const RadarScreen: React.FC = () => {
             keyExtractor={(item) => item.dateKey}
             horizontal
             pagingEnabled
+            scrollEnabled={!isFaderDragging}
             directionalLockEnabled
             showsHorizontalScrollIndicator={false}
             getItemLayout={(_, index) => ({
@@ -979,154 +1244,6 @@ export const RadarScreen: React.FC = () => {
         )}
       </View>
 
-      {/* Indicador no intrusivo cuando el catálogo está en modo offline o demo */}
-      {showFeedNotice && (
-        <View
-          pointerEvents="box-none"
-          style={[styles.feedNoticeWrap, { top: insets.top + 6 }]}
-        >
-          <View
-            style={[
-              styles.feedNoticePill,
-              feedStatus.origin === 'emergency_mock' &&
-                styles.feedNoticePillMock,
-            ]}
-          >
-            <Ionicons
-              name={
-                feedStatus.origin === 'emergency_mock'
-                  ? 'flask-outline'
-                  : 'cloud-offline-outline'
-              }
-              size={14}
-              color={
-                feedStatus.origin === 'emergency_mock'
-                  ? '#FFB4B4'
-                  : '#F5B942'
-              }
-            />
-            <Text style={styles.feedNoticeText} numberOfLines={1}>
-              {feedStatus.origin === 'emergency_mock'
-                ? 'Modo demo · sin conexión al catálogo'
-                : 'Sin conexión · copia guardada'}
-            </Text>
-            <Pressable
-              onPress={handleRetryFeed}
-              disabled={feedStatus.refreshing}
-              hitSlop={6}
-              style={({ pressed }) => [
-                styles.feedNoticeRetryBtn,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Reintentar conexión al catálogo"
-            >
-              {feedStatus.refreshing ? (
-                <ActivityIndicator size="small" color={COLORS.text} />
-              ) : (
-                <Text style={styles.feedNoticeRetryText}>Reintentar</Text>
-              )}
-            </Pressable>
-            {feedStatus.origin === 'offline_cache' && feedNoticeSig && (
-              <Pressable
-                onPress={() => setDismissedOfflineSig(feedNoticeSig)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Ocultar aviso sin conexión"
-              >
-                <Ionicons name="close" size={14} color={COLORS.textMuted} />
-              </Pressable>
-            )}
-          </View>
-        </View>
-      )}
-
-      {/* Velo oscuro degradado que atenúa las cards al pasar detrás del dock y del reproductor */}
-      <BottomEdgeScrim
-        height={
-          dockBottomInset +
-          FLOATING_DOCK_HEIGHT +
-          44 +
-          (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0)
-        }
-        zIndex={15}
-      />
-
-      {/* Dock inferior de dos islas flotantes: [ 📅 Fecha ▴  [día] | ◎ ]   [ 🔍 ] */}
-      <View
-        pointerEvents="box-none"
-        style={[styles.floatingDockWrap, { bottom: dockBottomInset }]}
-      >
-        {/* Isla izquierda: Fecha destacada + micro icono Hoy + Radar concéntrico */}
-        <View style={styles.mainIsland}>
-          <Pressable
-            onPress={() => setCalendarOpen(true)}
-            style={({ pressed }) => [
-              styles.dateTrigger,
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={`Fecha seleccionada ${dateLabel}. Abrir calendario mensual`}
-          >
-            <Ionicons
-              name="calendar-outline"
-              size={18}
-              color={COLORS.accent}
-            />
-            <Text style={styles.dateLabel} numberOfLines={1}>
-              {dateLabel}
-            </Text>
-            <Ionicons name="chevron-up" size={14} color={COLORS.textMuted} />
-          </Pressable>
-
-          {showTodayBtn && (
-            <Pressable
-              onPress={handleGoToToday}
-              hitSlop={6}
-              style={({ pressed }) => [
-                styles.todayIconBtn,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Volver a hoy"
-            >
-              <View style={styles.todayMiniCal}>
-                <View style={styles.todayMiniCalTop} />
-                <Text style={styles.todayMiniCalDay} numberOfLines={1}>
-                  {todayDayNumber}
-                </Text>
-              </View>
-            </Pressable>
-          )}
-
-          <View style={styles.islandDivider} />
-
-          <View>
-            <DistanceRadarButton
-              rings={distanceRings}
-              maxEffortTier={maxEffortTier}
-              onPress={() => setDistanceMenuOpen(true)}
-            />
-          </View>
-        </View>
-
-        {/* Isla derecha: Buscar (tap) / Mi Perfil (pulsación larga) */}
-        <Pressable
-          onPress={handleOpenSearch}
-          onLongPress={handleOpenProfileSecret}
-          delayLongPress={420}
-          style={({ pressed }) => [
-            styles.searchIsland,
-            pressed && styles.pressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Buscar conciertos, artistas y salas"
-          accessibilityHint="Mantén pulsado para abrir tu perfil"
-        >
-          <Ionicons name="search" size={24} color={COLORS.text} />
-        </Pressable>
-      </View>
-
       {/* Mensaje de bienvenida único tras completar el tutorial */}
       {welcomeMounted && (
         <Animated.View
@@ -1135,9 +1252,7 @@ export const RadarScreen: React.FC = () => {
             styles.tourOverlayHost,
             {
               bottom:
-                dockBottomInset +
-                FLOATING_DOCK_HEIGHT +
-                16 +
+                SPACING.md +
                 (audioPlayerActive ? FLOATING_AUDIO_PLAYER_CLEARANCE : 0),
               opacity: welcomeAnim,
               transform: [
@@ -1153,10 +1268,7 @@ export const RadarScreen: React.FC = () => {
         >
           <View style={styles.tourCard}>
             <View style={styles.tourHeader}>
-              <View style={styles.tourBadge}>
-                <Ionicons name="sparkles" size={11} color="#D8CEFF" />
-                <Text style={styles.tourBadgeText}>¡Radar calibrado!</Text>
-              </View>
+              <Text style={styles.tourBadgeText}>RADAR CALIBRADO</Text>
               <Pressable
                 onPress={markRadarTourSeen}
                 hitSlop={10}
@@ -1171,9 +1283,9 @@ export const RadarScreen: React.FC = () => {
               Ya puedes empezar a explorar música
             </Text>
             <Text style={styles.tourBody}>
-              Sigue afinando tus gustos con ❤️, 👍, 👎 o «Me cuadra» en artistas
-              y eventos para que te vayan saliendo recomendaciones cada vez más
-              personalizadas.
+              Sigue afinando tus gustos valorando artistas y marcando VOY en
+              conciertos para que el Radar afine cada día más tus
+              recomendaciones.
             </Text>
 
             <View style={styles.tourFooter}>
@@ -1184,50 +1296,12 @@ export const RadarScreen: React.FC = () => {
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.tourNextBtnText}>Empezar a explorar</Text>
+                <Text style={styles.tourNextBtnText}>EMPEZAR A EXPLORAR</Text>
               </Pressable>
             </View>
           </View>
         </Animated.View>
       )}
-
-      {/* Popover flotante de anillos de esfuerzo */}
-      <DistanceRadarPopover
-        visible={distanceMenuOpen}
-        bottomOffset={dockBottomInset + FLOATING_DOCK_HEIGHT + 12}
-        rings={distanceRings}
-        maxEffortTier={maxEffortTier}
-        onSelectEffort={handleSelectEffort}
-        onClose={() => setDistanceMenuOpen(false)}
-      />
-
-      {/* Bottom sheet de calendario vertical */}
-      <Modal
-        visible={calendarOpen}
-        transparent
-        animationType="none"
-        statusBarTranslucent
-        onRequestClose={handleCloseCalendar}
-      >
-        <View style={styles.calendarModalOverlay}>
-          <Pressable
-            style={styles.backdrop}
-            onPress={handleCloseCalendar}
-            accessibilityLabel="Cerrar calendario"
-          />
-          {calendarOpen && (
-            <MonthHeatmapCalendar
-              daySections={unfilteredDaySections}
-              selectedDateKey={selectedDateKey}
-              todayKey={todayKey}
-              interestedDateKeys={interestedDateKeys}
-              scoringWeights={selectorInput.scoringWeights}
-              onSelectDay={handleSelectDayFromCalendar}
-              onClose={handleCloseCalendar}
-            />
-          )}
-        </View>
-      </Modal>
     </View>
   );
 };
@@ -1235,58 +1309,113 @@ export const RadarScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.background,
+  },
+  fixedHeader: {
+    backgroundColor: COLORS.background,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  dayBarRow: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: SPACING.md,
+    backgroundColor: COLORS.background,
+  },
+  dayStepBtn: {
+    width: 34,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  dayStepBtnDisabled: {
+    opacity: 0.28,
+  },
+  dayTrigger: {
+    width: 194,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+  },
+  dayTriggerPressed: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.accent,
+  },
+  dayTriggerText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 16.5,
+    lineHeight: 19,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
+    ...TABULAR_NUMS,
+  },
+  todayBtn: {
+    width: 34,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   contentWrap: {
     flex: 1,
   },
   feedNoticeWrap: {
-    position: 'absolute',
-    left: SPACING.md,
-    right: SPACING.md,
-    alignItems: 'center',
-    zIndex: 25,
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
   },
-  feedNoticePill: {
+  feedNoticeBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 11,
+    gap: 8,
+    paddingHorizontal: 10,
     paddingVertical: 7,
-    borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(24, 24, 34, 0.94)',
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: 'rgba(245, 185, 66, 0.42)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  feedNoticePillMock: {
-    borderColor: 'rgba(224, 108, 117, 0.58)',
-    backgroundColor: 'rgba(38, 20, 26, 0.95)',
+    borderColor: COLORS.borderStrong,
   },
   feedNoticeText: {
-    flexShrink: 1,
+    flex: 1,
     fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.text,
+    color: COLORS.textSecondary,
   },
   feedNoticeRetryBtn: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
   },
   feedNoticeRetryText: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 11.5,
-    fontWeight: '800',
-    color: COLORS.text,
+    letterSpacing: 0.7,
+    color: COLORS.textPrimary,
   },
   bootWrap: {
     flex: 1,
     paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.md,
   },
   bootHero: {
     alignItems: 'center',
@@ -1295,36 +1424,35 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   bootRadarOrb: {
-    width: 60,
-    height: 60,
+    width: 56,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   bootRadarPulse: {
     position: 'absolute',
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 2,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 1.5,
     borderColor: COLORS.accent,
-    backgroundColor: 'rgba(124, 92, 255, 0.14)',
+    backgroundColor: COLORS.accentSoft,
   },
   bootRadarCore: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.accentSoft,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: 'rgba(124, 92, 255, 0.55)',
+    borderColor: COLORS.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bootTitle: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: COLORS.text,
-    letterSpacing: -0.2,
+    ...TYPOGRAPHY.sectionTitle,
+    color: COLORS.textPrimary,
+    letterSpacing: 1.0,
   },
   bootSubtitle: {
     fontSize: 12.5,
@@ -1338,12 +1466,12 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderLeftWidth: 3.5,
-    borderLeftColor: 'rgba(124, 92, 255, 0.45)',
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.borderStrong,
     backgroundColor: COLORS.surface,
     paddingHorizontal: SPACING.md,
     paddingVertical: 12,
-    gap: 9,
+    gap: 8,
   },
   bootSkeletonTop: {
     flexDirection: 'row',
@@ -1352,141 +1480,39 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   bootSkeletonBar: {
-    borderRadius: 6,
+    borderRadius: RADIUS.xs,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   bootSkeletonPill: {
-    borderRadius: RADIUS.sm,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  bootSkeletonFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  bootSkeletonDots: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  bootSkeletonIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    borderRadius: RADIUS.xs,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   pageContainer: {
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
+    paddingTop: 14,
   },
-  floatingDockWrap: {
-    position: 'absolute',
-    left: SPACING.md,
-    right: SPACING.md,
+  negativeToggleBtn: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    zIndex: 20,
-  },
-  mainIsland: {
-    flex: 1,
-    height: FLOATING_DOCK_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 16,
-    paddingRight: 8,
-    gap: 8,
-    borderRadius: FLOATING_DOCK_HEIGHT / 2,
-    backgroundColor: COLORS.surfaceFloating,
-    borderWidth: 1,
-    borderColor: COLORS.borderFloating,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.58,
-    shadowRadius: 18,
-    elevation: 18,
-  },
-  dateTrigger: {
-    flex: 1,
-    height: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dateLabel: {
-    fontSize: 16.5,
-    fontWeight: '800',
-    color: COLORS.text,
-    letterSpacing: -0.2,
-    flexShrink: 1,
-  },
-  todayIconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: 'rgba(124, 92, 255, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  todayMiniCal: {
-    width: 20,
-    height: 20,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: COLORS.accent,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    backgroundColor: COLORS.bg,
-  },
-  todayMiniCalTop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 5,
-    backgroundColor: COLORS.accent,
-  },
-  todayMiniCalDay: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: COLORS.text,
-    lineHeight: 12,
-    marginBottom: 0.5,
-  },
-  islandDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  searchIsland: {
-    width: FLOATING_DOCK_HEIGHT,
-    height: FLOATING_DOCK_HEIGHT,
-    borderRadius: FLOATING_DOCK_HEIGHT / 2,
-    backgroundColor: COLORS.surfaceFloating,
+    gap: 6,
+    height: 42,
+    marginTop: 2,
+    marginBottom: 8,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.borderFloating,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.58,
-    shadowRadius: 18,
-    elevation: 18,
+    borderColor: COLORS.borderStrong,
   },
-  calendarModalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+  negativeToggleText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    letterSpacing: 0.9,
+    color: COLORS.textSecondary,
+    ...TABULAR_NUMS,
   },
   emptyBox: {
     alignItems: 'center',
@@ -1495,16 +1521,16 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.text,
+    ...TYPOGRAPHY.sectionTitle,
+    color: COLORS.textPrimary,
     textAlign: 'center',
+    letterSpacing: 0.8,
   },
   emptySubtitle: {
-    fontSize: 13,
+    fontSize: 14.5,
     color: COLORS.textMuted,
     textAlign: 'center',
-    lineHeight: 19,
+    lineHeight: 21,
   },
   emptyActions: {
     flexDirection: 'row',
@@ -1516,79 +1542,72 @@ const styles = StyleSheet.create({
   primaryActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
     backgroundColor: COLORS.accent,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: RADIUS.pill,
+    paddingHorizontal: 18,
+    height: 42,
+    borderRadius: RADIUS.sm,
   },
   primaryActionText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 15.5,
+    letterSpacing: 0.9,
+    color: COLORS.onAccent,
   },
   secondaryActionBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: RADIUS.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    height: 42,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
     backgroundColor: COLORS.surface,
   },
   secondaryActionText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 15.5,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
   },
   pressed: {
     opacity: 0.72,
   },
   tourOverlayHost: {
     position: 'absolute',
-    left: SPACING.lg,
-    right: SPACING.lg,
+    left: SPACING.md,
+    right: SPACING.md,
     zIndex: 40,
   },
   tourCard: {
-    backgroundColor: COLORS.surfaceFloating,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    borderColor: COLORS.accent,
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
     padding: SPACING.md,
     gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.55,
-    shadowRadius: 20,
-    elevation: 18,
   },
   tourHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  tourBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accentSoft,
-  },
   tourBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#D8CEFF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 11.5,
+    letterSpacing: 1.0,
+    color: COLORS.textSecondary,
   },
   tourTitle: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 18,
+    lineHeight: 21,
+    color: COLORS.textPrimary,
   },
   tourBody: {
     fontSize: 13,
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
     lineHeight: 19,
   },
   tourFooter: {
@@ -1598,14 +1617,17 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   tourNextBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.accent,
+    paddingHorizontal: 16,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tourNextBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    letterSpacing: 0.9,
+    color: COLORS.onAccent,
   },
 });

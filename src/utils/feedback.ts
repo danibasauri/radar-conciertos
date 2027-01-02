@@ -2,6 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
+import {
+  getSignalFaderSettings,
+  type SignalFaderSettings,
+} from '../state/faderSettings';
+import type { ArtistStatus } from '../types';
 
 export type FeedbackKind =
   | 'idol'
@@ -22,7 +27,7 @@ export interface MilestoneBannerEvent {
   title: string;
   subtitle?: string;
   badge?: string;
-  tone: 'accent' | 'going' | 'love' | 'idol';
+  tone: 'accent' | 'going' | 'like' | 'love' | 'idol' | 'muted';
   size?: 'compact' | 'large';
   durationMs?: number;
 }
@@ -34,6 +39,148 @@ const PREFS_STORAGE_KEY = 'radar-conciertos:feedback-prefs:v1';
 let prefs: FeedbackPreferences = {
   hapticsEnabled: true,
 };
+let suppressLegacyArtistHapticUntil = 0;
+
+/**
+ * Suppresses redundant legacy artist haptic from `AppStateContext` when the
+ * vertical Signal Fader has already fired its calibrated clack on release.
+ */
+export function suppressNextArtistHaptic(durationMs = 180): void {
+  suppressLegacyArtistHapticUntil = Date.now() + durationMs;
+}
+
+export function triggerFaderEngageHaptic(): void {
+  if (!prefs.hapticsEnabled || Platform.OS === 'web') return;
+  const fader = getSignalFaderSettings();
+  if (fader.hapticMode === 'off') return;
+  try {
+    void Haptics.selectionAsync().catch(() => {});
+  } catch {
+    // Non-fatal
+  }
+}
+
+export function triggerFaderNotchTick(): void {
+  if (!prefs.hapticsEnabled || Platform.OS === 'web') return;
+  const fader = getSignalFaderSettings();
+  if (fader.hapticMode !== 'notches') return;
+  try {
+    void Haptics.selectionAsync().catch(() => {});
+  } catch {
+    // Non-fatal
+  }
+}
+
+/**
+ * Progressive mechanical "clack" haptic fired whenever the vertical Signal Fader
+ * crosses into a new discrete level (`muted` / `neutral` / `like` / `love` / `idol`).
+ */
+export function triggerFaderStepHaptic(
+  status: ArtistStatus,
+  overrideSettings?: SignalFaderSettings
+): void {
+  if (!prefs.hapticsEnabled || Platform.OS === 'web') return;
+  const fader = overrideSettings ?? getSignalFaderSettings();
+  if (fader.hapticMode === 'off') return;
+
+  const strength = fader.hapticStrength;
+  try {
+    if (status === 'neutral') {
+      if (strength === 'strong') {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+          () => {}
+        );
+      } else {
+        void Haptics.selectionAsync().catch(() => {});
+      }
+      return;
+    }
+
+    if (status === 'muted') {
+      if (strength === 'strong') {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+          () => {}
+        );
+      } else if (strength === 'balanced') {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(
+          () => {}
+        );
+      } else {
+        void Haptics.selectionAsync().catch(() => {});
+      }
+      return;
+    }
+
+    if (status === 'like') {
+      if (strength === 'strong') {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+          () => {}
+        );
+      } else if (strength === 'balanced') {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+          () => {}
+        );
+      } else {
+        void Haptics.selectionAsync().catch(() => {});
+      }
+      return;
+    }
+
+    if (status === 'love') {
+      if (strength === 'strong') {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(
+          () => {}
+        );
+      } else if (strength === 'balanced') {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+          () => {}
+        );
+      } else {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+          () => {}
+        );
+      }
+      return;
+    }
+
+    // status === 'idol' (+3 peak clack + celebratory confirmation)
+    if (strength === 'subtle') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+        () => {}
+      );
+      setTimeout(() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+          () => {}
+        );
+      }, 55);
+    } else if (strength === 'strong') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(
+        () => {}
+      );
+      setTimeout(() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(
+          () => {}
+        );
+      }, 55);
+      setTimeout(() => {
+        void Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success
+        ).catch(() => {});
+      }, 115);
+    } else {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(
+        () => {}
+      );
+      setTimeout(() => {
+        void Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success
+        ).catch(() => {});
+      }, 60);
+    }
+  } catch {
+    // Non-fatal on devices without haptics hardware
+  }
+}
 let prefsLoaded = false;
 let prefsTouchedByUser = false;
 const prefsListeners = new Set<() => void>();
@@ -99,7 +246,7 @@ export function notifyFirstPlayPreview(): void {
     '¡Preview de audio!',
     'Útil para descubrir cómo suena un grupo al instante sin salir de la app',
     'accent',
-    { size: 'compact', durationMs: 3_800 }
+    { size: 'compact', durationMs: 6_500 }
   );
 }
 
@@ -247,6 +394,16 @@ export function showMilestoneBanner(
 
 function triggerHaptic(kind: FeedbackKind): void {
   if (!prefs.hapticsEnabled || Platform.OS === 'web') return;
+  if (
+    (kind === 'idol' ||
+      kind === 'love' ||
+      kind === 'like' ||
+      kind === 'dismiss' ||
+      kind === 'untoggle') &&
+    Date.now() < suppressLegacyArtistHapticUntil
+  ) {
+    return;
+  }
 
   try {
     switch (kind) {
@@ -316,7 +473,7 @@ export function triggerLevelUpCelebration(
   showMilestoneBanner(
     title,
     traitSummary || 'Nuevo rasgo desbloqueado en tu retrato musical',
-    'love',
+    'accent',
     {
       badge: `RASGO DESBLOQUEADO · NIVEL ${level}`,
       size: 'large',

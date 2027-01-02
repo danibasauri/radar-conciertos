@@ -59,6 +59,7 @@ export function createEmptyOverrides(): PersistedUserOverrides {
     tunerRoundIndex: 0,
     radarPreferences: { ...DEFAULT_RADAR_PREFERENCES },
     tagOverrides: {},
+    favoriteVenueIds: [],
     savedEvents: {},
     radarTourSeen: false,
   };
@@ -1125,6 +1126,7 @@ export function hydrateOverridesPayload(
         : undefined,
     radarPreferences: hydratedPrefs,
     tagOverrides: hydratedTagOverrides,
+    favoriteVenueIds: sanitizeStringList(parsed.favoriteVenueIds),
     savedEvents: hydratedSavedEvents,
     // Existing already-onboarded profiles skip the first-time tour; fresh profiles see it after onboarding
     radarTourSeen:

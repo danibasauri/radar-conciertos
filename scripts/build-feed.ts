@@ -238,6 +238,10 @@ async function runProviders(
         rawEvents: result.events.length,
         rawVenues: result.venues.length,
         durationMs,
+        subSources:
+          provider instanceof BasqueKeyVenuesProvider
+            ? provider.getLastSubSourceSummaries()
+            : undefined,
       });
     } catch (error) {
       const durationMs = Date.now() - startedAt;

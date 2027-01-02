@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -12,8 +12,16 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme';
-import type { Artist, TunerSuggestion } from '../../types';
+import { useAffinityPalette } from '../../state/paletteState';
+import {
+  COLORS,
+  FONT_FAMILIES,
+  LAYOUT,
+  RADIUS,
+  SPACING,
+  TABULAR_NUMS,
+} from '../../theme';
+import type { Artist, ArtistStatus, TunerSuggestion } from '../../types';
 import {
   suppressFirstPlayToast,
   useHasPlayedPreview,
@@ -25,12 +33,14 @@ import type {
   OppositeFestivalSuggestion,
 } from '../../utils/festivalOnboarding';
 import { ArtistPreviewButton } from '../ArtistPreviewControls';
-import {
-  ArtistQuickActions,
-  type ToggleableArtistStatus,
-} from '../ArtistQuickActions';
 import { FloatingAudioPlayer } from '../FloatingAudioPlayer';
-import { BalatroVoteCard } from '../GamificationEffects';
+import { BalatroVoteCard, ThermalBarFoil } from '../GamificationEffects';
+import {
+  RatingControls,
+  type ToggleableArtistStatus,
+} from '../RatingControls';
+import { SignalBarsIcon } from '../SignalBarsIcon';
+import { useSignalFaderDragging } from '../SignalFaderOverlay';
 import {
   formatSimilarArtistWithStatus,
   getDistinctSimilarArtists,
@@ -38,7 +48,8 @@ import {
 } from './ArtistEventsContext';
 import {
   FestivalArtistList,
-  FestivalGrid,
+  FestivalSelectionList,
+  getArtistThermalBarColor,
 } from './FestivalArtistList';
 import {
   resolveLiveArtist,
@@ -89,44 +100,50 @@ export interface FestivalOnboardingFlowProps {
 }
 
 /**
- * Progressive voting legend:
- * - `positive` (Step 2): teaches 1× Like / 2× Love / Mantén = ⭐ Ídolo
- * - `negative` (Step 4): teaches ONLY 👎 Dislike
- * - `full` (Steps 5 & 6): compact reminder of all actions
+ * Fixed top signal legend teaching the Vertical Signal Fader gesture & scale:
+ * - `positive` (Step 2): hold & slide ↑ (or tap) -> ME VA (+1) · ME FLIPA (+2) · OBSESIÓN (+3)
+ * - `negative` (Step 4): hold & slide ↓ (or tap) -> OFF (-1)
+ * - `full` (Steps 5 & 6): compact reminder of the full vertical signal scale
  */
 const VotingLegendBar: React.FC<{ variant: 'positive' | 'negative' | 'full' }> =
   ({ variant }) => {
+    const { thermal } = useAffinityPalette();
     if (variant === 'positive') {
       return (
         <View style={styles.legendBar}>
+          <View style={styles.legendGestureRow}>
+            <SignalBarsIcon status="neutral" size="sm" />
+            <Text style={styles.legendGestureText}>
+              Mantén y desliza{' '}
+              <Text style={styles.legendGestureStrong}>↑</Text> en las barras (o
+              toca)
+            </Text>
+          </View>
           <View style={styles.legendMainRow}>
             <View style={styles.legendItem}>
-              <Ionicons name="thumbs-up" size={14} color={COLORS.like} />
-              <Text style={styles.legendText}>
-                <Text style={[styles.legendStrong, { color: COLORS.like }]}>
-                  1×
-                </Text>{' '}
-                Like
+              <SignalBarsIcon status="like" size="sm" />
+              <Text
+                style={[styles.legendLevelLabel, { color: thermal.warm.solid }]}
+              >
+                ME VA
               </Text>
             </View>
             <Text style={styles.legendDot}>·</Text>
             <View style={styles.legendItem}>
-              <Ionicons name="heart" size={14} color={COLORS.love} />
-              <Text style={styles.legendText}>
-                <Text style={[styles.legendStrong, { color: COLORS.love }]}>
-                  2×
-                </Text>{' '}
-                Love
+              <SignalBarsIcon status="love" size="sm" />
+              <Text
+                style={[styles.legendLevelLabel, { color: thermal.hot.solid }]}
+              >
+                ME FLIPA
               </Text>
             </View>
             <Text style={styles.legendDot}>·</Text>
             <View style={styles.legendItem}>
-              <Ionicons name="star" size={14} color={COLORS.idol} />
-              <Text style={styles.legendText}>
-                <Text style={[styles.legendStrong, { color: COLORS.idol }]}>
-                  Mantén
-                </Text>{' '}
-                Ídolo
+              <SignalBarsIcon status="idol" size="sm" />
+              <Text
+                style={[styles.legendLevelLabel, { color: thermal.peak.solid }]}
+              >
+                OBSESIÓN
               </Text>
             </View>
           </View>
@@ -139,21 +156,28 @@ const VotingLegendBar: React.FC<{ variant: 'positive' | 'negative' | 'full' }> =
 
     if (variant === 'negative') {
       return (
-        <View style={[styles.legendBar, styles.legendBarNegative]}>
-          <View style={styles.legendMainRow}>
-            <View style={styles.legendItem}>
-              <Ionicons name="thumbs-down" size={15} color={COLORS.muted} />
-              <Text style={styles.legendText}>
-                Marca solo los que{' '}
-                <Text style={[styles.legendStrong, { color: COLORS.muted }]}>
-                  NO
-                </Text>{' '}
-                van contigo
-              </Text>
-            </View>
+        <View style={styles.legendBar}>
+          <View style={styles.legendGestureRow}>
+            <SignalBarsIcon status="neutral" size="sm" />
+            <Text style={styles.legendGestureText}>
+              Mantén y desliza{' '}
+              <Text
+                style={[
+                  styles.legendGestureStrong,
+                  { color: COLORS.discardFeedback },
+                ]}
+              >
+                ↓
+              </Text>{' '}
+              hasta
+            </Text>
+            <SignalBarsIcon status="muted" size="sm" />
+            <Text style={styles.legendGestureText}>
+              en los que no van contigo
+            </Text>
           </View>
           <Text style={styles.legendNeutralHint}>
-            Salta el resto o los que no conozcas
+            También puedes tocar las barras · Salta los que no conozcas
           </Text>
         </View>
       );
@@ -161,48 +185,54 @@ const VotingLegendBar: React.FC<{ variant: 'positive' | 'negative' | 'full' }> =
 
     return (
       <View style={styles.legendBar}>
+        <View style={styles.legendGestureRow}>
+          <SignalBarsIcon status="neutral" size="sm" />
+          <Text style={styles.legendGestureText}>
+            Desliza <Text style={styles.legendGestureStrong}>↑</Text> para subir
+            señal ·{' '}
+            <Text
+              style={[
+                styles.legendGestureStrong,
+                { color: COLORS.discardFeedback },
+              ]}
+            >
+              ↓
+            </Text>{' '}
+            para OFF (o toca)
+          </Text>
+        </View>
         <View style={styles.legendMainRow}>
+          <SignalBarsIcon status="muted" size="sm" />
+          <Text style={styles.legendDot}>·</Text>
           <View style={styles.legendItem}>
-            <Ionicons name="thumbs-up" size={13.5} color={COLORS.like} />
-            <Text style={styles.legendTextCompact}>
-              <Text style={[styles.legendStrong, { color: COLORS.like }]}>
-                1×
-              </Text>{' '}
-              Like
+            <SignalBarsIcon status="like" size="sm" />
+            <Text
+              style={[styles.legendLevelCompact, { color: thermal.warm.solid }]}
+            >
+              ME VA
             </Text>
           </View>
           <Text style={styles.legendDot}>·</Text>
           <View style={styles.legendItem}>
-            <Ionicons name="heart" size={13.5} color={COLORS.love} />
-            <Text style={styles.legendTextCompact}>
-              <Text style={[styles.legendStrong, { color: COLORS.love }]}>
-                2×
-              </Text>{' '}
-              Love
+            <SignalBarsIcon status="love" size="sm" />
+            <Text
+              style={[styles.legendLevelCompact, { color: thermal.hot.solid }]}
+            >
+              ME FLIPA
             </Text>
           </View>
           <Text style={styles.legendDot}>·</Text>
           <View style={styles.legendItem}>
-            <Ionicons name="star" size={13.5} color={COLORS.idol} />
-            <Text style={styles.legendTextCompact}>
-              <Text style={[styles.legendStrong, { color: COLORS.idol }]}>
-                Mantén
-              </Text>{' '}
-              Ídolo
-            </Text>
-          </View>
-          <Text style={styles.legendDot}>·</Text>
-          <View style={styles.legendItem}>
-            <Ionicons name="thumbs-down" size={13.5} color={COLORS.muted} />
-            <Text style={styles.legendTextCompact}>
-              <Text style={[styles.legendStrong, { color: COLORS.muted }]}>
-                No
-              </Text>
+            <SignalBarsIcon status="idol" size="sm" />
+            <Text
+              style={[styles.legendLevelCompact, { color: thermal.peak.solid }]}
+            >
+              OBSESIÓN
             </Text>
           </View>
         </View>
         <Text style={styles.legendNeutralHint}>
-          Si dudas o no te suena, puedes dejarlo sin marcar
+          Si dudas o no te suena, déjalo en NEUTRO
         </Text>
       </View>
     );
@@ -231,13 +261,29 @@ const FinalCheckCard: React.FC<FinalCheckCardProps> = ({
   playButtonAnchorRef,
   onPlayButtonLayout,
 }) => {
+  const { thermal } = useAffinityPalette();
   const live = resolveLiveArtist(artistsById, artistIdByNormName, item.artist);
-  const isIdol = live.status === 'idol';
-  const isLove = live.status === 'love';
-  const isLike = live.status === 'like';
   const isMuted = live.status === 'muted';
-  const displayTags =
-    live.tags.length > 0 ? live.tags : item.artist.tags;
+  const barColor = getArtistThermalBarColor(live.status, thermal);
+  const [barFoilKey, setBarFoilKey] = useState(0);
+  const prevRef = useRef<{ id: string; status: ArtistStatus }>({
+    id: live.id,
+    status: live.status,
+  });
+
+  useEffect(() => {
+    const prev = prevRef.current;
+    prevRef.current = { id: live.id, status: live.status };
+    if (
+      prev.id === live.id &&
+      live.status === 'idol' &&
+      prev.status !== 'idol'
+    ) {
+      setBarFoilKey((k) => k + 1);
+    }
+  }, [live.id, live.status]);
+
+  const displayTags = live.tags.length > 0 ? live.tags : item.artist.tags;
   const reasonText =
     tone === 'negative'
       ? item.negativeSignal ?? item.reason
@@ -255,113 +301,120 @@ const FinalCheckCard: React.FC<FinalCheckCardProps> = ({
     <BalatroVoteCard
       entityId={live.id}
       status={live.status}
-      style={[
-        styles.finalCard,
-        tone === 'negative' && styles.finalCardNegative,
-        isIdol && styles.finalCardIdol,
-        isLove && styles.finalCardLove,
-        isLike && styles.finalCardLike,
-        isMuted && styles.finalCardMuted,
-      ]}
+      style={[styles.finalCard, isMuted && styles.finalCardMuted]}
     >
-      <View style={styles.finalCardTopRow}>
-        <View
-          ref={playButtonAnchorRef}
-          collapsable={false}
-          onLayout={onPlayButtonLayout}
-        >
-          <ArtistPreviewButton artistName={live.name} size="sm" />
-        </View>
-        <View style={styles.finalCardInfo}>
-          <Text style={styles.finalCardName} numberOfLines={1}>
-            {live.name}
-          </Text>
-          {displayTags.length > 0 && (
-            <Text style={styles.finalCardTags} numberOfLines={1}>
-              {displayTags.slice(0, 3).join(' · ')}
-            </Text>
-          )}
-        </View>
-        <ArtistQuickActions
-          status={live.status}
-          onToggle={(target) => onToggleArtist(live, target)}
-          variant="icons"
-        />
+      <View style={[styles.thermalBar, { backgroundColor: barColor }]}>
+        <ThermalBarFoil triggerKey={barFoilKey} />
       </View>
 
-      {(reasonText || extraSimilar.length > 0) && (
-        <View style={styles.finalReasonBlock}>
-          {reasonText ? (
-            <View style={styles.signalRow}>
-              <Ionicons
-                name={tone === 'negative' ? 'remove-circle' : 'add-circle'}
-                size={14}
-                color={tone === 'negative' ? COLORS.muted : COLORS.like}
-              />
-              <Text
-                style={
-                  tone === 'negative'
-                    ? styles.signalNegativeText
-                    : styles.signalPositiveText
-                }
-              >
-                {reasonText}
+      <View style={styles.finalCardBody}>
+        <View style={styles.finalCardTopRow}>
+          <View
+            ref={playButtonAnchorRef}
+            collapsable={false}
+            onLayout={onPlayButtonLayout}
+          >
+            <ArtistPreviewButton artistName={live.name} size="sm" />
+          </View>
+          <View style={styles.finalCardInfo}>
+            <Text style={styles.finalCardName} numberOfLines={1}>
+              {live.name}
+            </Text>
+            {displayTags.length > 0 && (
+              <Text style={styles.finalCardTags} numberOfLines={1}>
+                {displayTags.slice(0, 3).join(' · ')}
               </Text>
-            </View>
-          ) : null}
-
-          {extraSimilar.length > 0 && (
-            <Pressable
-              onPress={() =>
-                onToggleExpandContext(
-                  isSimilarExpanded
-                    ? null
-                    : { artistId: live.id, kind: 'similar' }
-                )
-              }
-              hitSlop={4}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: isSimilarExpanded }}
-              style={({ pressed }) => [
-                styles.moreSimilarToggle,
-                pressed && tunerSharedStyles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="git-network-outline"
-                size={12}
-                color={COLORS.textSubtle}
-              />
-              <Text style={styles.moreSimilarToggleText}>
-                {isSimilarExpanded
-                  ? 'Ocultar similares'
-                  : `+${extraSimilar.length} similares en el grafo`}
-              </Text>
-              <Ionicons
-                name={isSimilarExpanded ? 'chevron-up' : 'chevron-down'}
-                size={12}
-                color={COLORS.textSubtle}
-              />
-            </Pressable>
-          )}
-
-          {isSimilarExpanded && extraSimilar.length > 0 && (
-            <View style={styles.moreSimilarBox}>
-              <Text style={styles.moreSimilarText}>
-                {extraSimilar
-                  .map((name) =>
-                    formatSimilarArtistWithStatus(
-                      name,
-                      artistsById,
-                      artistIdByNormName
-                    )
-                  )
-                  .join(' · ')}
-              </Text>
-            </View>
-          )}
+            )}
+          </View>
+          <RatingControls
+            status={live.status}
+            onToggle={(target) => onToggleArtist(live, target)}
+            artistName={live.name}
+            variant="icons"
+          />
         </View>
-      )}
+
+        {(reasonText || extraSimilar.length > 0) && (
+          <View style={styles.finalReasonBlock}>
+            {reasonText ? (
+              <View style={styles.signalRow}>
+                <Ionicons
+                  name={tone === 'negative' ? 'remove-circle' : 'add-circle'}
+                  size={13.5}
+                  color={
+                    tone === 'negative'
+                      ? COLORS.discardFeedback
+                      : thermal.warm.solid
+                  }
+                  style={styles.signalIcon}
+                />
+                <Text
+                  style={
+                    tone === 'negative'
+                      ? styles.signalNegativeText
+                      : styles.signalPositiveText
+                  }
+                >
+                  {reasonText}
+                </Text>
+              </View>
+            ) : null}
+
+            {extraSimilar.length > 0 && (
+              <Pressable
+                onPress={() =>
+                  onToggleExpandContext(
+                    isSimilarExpanded
+                      ? null
+                      : { artistId: live.id, kind: 'similar' }
+                  )
+                }
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isSimilarExpanded }}
+                style={({ pressed }) => [
+                  styles.moreSimilarToggle,
+                  pressed && tunerSharedStyles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="people-outline"
+                  size={12}
+                  color={COLORS.textMuted}
+                />
+                <Text style={styles.moreSimilarToggleText}>
+                  {isSimilarExpanded
+                    ? 'Ocultar relacionados'
+                    : extraSimilar.length === 1
+                    ? '+1 artista en común'
+                    : `+${extraSimilar.length} artistas en común`}
+                </Text>
+                <Ionicons
+                  name={isSimilarExpanded ? 'chevron-up' : 'chevron-down'}
+                  size={12}
+                  color={COLORS.textMuted}
+                />
+              </Pressable>
+            )}
+
+            {isSimilarExpanded && extraSimilar.length > 0 && (
+              <View style={styles.moreSimilarBox}>
+                <Text style={styles.moreSimilarText}>
+                  {extraSimilar
+                    .map((name) =>
+                      formatSimilarArtistWithStatus(
+                        name,
+                        artistsById,
+                        artistIdByNormName
+                      )
+                    )
+                    .join(' · ')}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+      </View>
     </BalatroVoteCard>
   );
 };
@@ -402,9 +455,15 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
   onFinish,
 }) => {
   const { height: viewportHeight } = useWindowDimensions();
+  const isFaderDragging = useSignalFaderDragging();
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
+
+  const oppositeFestivals = useMemo(
+    () => oppositeSuggestions.map((item) => item.festival),
+    [oppositeSuggestions]
+  );
 
   const hasPlayedPreview = useHasPlayedPreview();
   const rootRef = useRef<React.ComponentRef<typeof View> | null>(null);
@@ -547,9 +606,11 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
   const isRatingMix =
     onboardingStage === 'rate_liked' || onboardingStage === 'rate_opposite';
 
+  const canAdvanceFromPickLiked = selectedLikedFestivalIds.length > 0;
   const remainingLikes = Math.max(0, ONBOARDING_MIN_POSITIVES - positiveCount);
   const canAdvanceFromLiked = remainingLikes === 0;
 
+  const canAdvanceFromPickOpposite = selectedOppositeFestivalIds.length > 0;
   const remainingDislikes = Math.max(0, ONBOARDING_MIN_DISLIKES - mutedCount);
   const canAdvanceFromOpposite = remainingDislikes === 0;
 
@@ -610,7 +671,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
     ]
   );
 
-  const holePad = 7;
+  const holePad = 6;
   const holeSize = spotlightRect
     ? Math.max(spotlightRect.width, spotlightRect.height) + holePad * 2
     : 0;
@@ -622,7 +683,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
     : 0;
   const ringScale = pulseAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.18],
+    outputRange: [1, 1.16],
   });
   const ringOpacity = pulseAnim.interpolate({
     inputRange: [0, 1],
@@ -631,7 +692,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
 
   return (
     <View ref={rootRef} collapsable={false} style={styles.root}>
-      {/* Barra de progreso de 6 pasos */}
+      {/* Barra segmentada de 6 tramos: #FFFFFF activos, #1F1F26 pendientes */}
       <View style={styles.progressRow}>
         {[1, 2, 3, 4, 5, 6].map((stepNum) => (
           <View
@@ -644,7 +705,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
         ))}
       </View>
 
-      {/* Leyenda progresiva fija de 1 línea en los pasos de votación */}
+      {/* Leyenda fija superior en los pasos de valoración */}
       {legendVariant && <VotingLegendBar variant={legendVariant} />}
 
       {isRatingMix ? (
@@ -682,13 +743,17 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
             data={finalAffinityItems}
             keyExtractor={keyExtractor}
             renderItem={renderFinalAffinityItem}
-            scrollEnabled={!showPlayOverlay}
+            scrollEnabled={!showPlayOverlay && !isFaderDragging}
             ListHeaderComponent={
               <View style={styles.finalStepHeaderWrap}>
                 <View style={styles.finalStepHeader}>
-                  <Ionicons name="sparkles" size={16} color={COLORS.love} />
+                  <Ionicons
+                    name="radio-outline"
+                    size={16}
+                    color={COLORS.accent}
+                  />
                   <Text style={styles.finalStepTitle}>
-                    Creemos que te encajan
+                    CREEMOS QUE TE ENCAJAN
                   </Text>
                 </View>
               </View>
@@ -745,12 +810,17 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
             data={finalNoiseItems}
             keyExtractor={keyExtractor}
             renderItem={renderFinalNoiseItem}
+            scrollEnabled={!isFaderDragging}
             ListHeaderComponent={
               <View style={styles.finalStepHeaderWrap}>
                 <View style={styles.finalStepHeader}>
-                  <Ionicons name="ban-outline" size={16} color={COLORS.muted} />
+                  <Ionicons
+                    name="ban-outline"
+                    size={16}
+                    color={COLORS.discardFeedback}
+                  />
                   <Text style={styles.finalStepTitle}>
-                    Creemos que te sobran
+                    CREEMOS QUE TE SOBRAN
                   </Text>
                 </View>
               </View>
@@ -758,7 +828,8 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
             ListEmptyComponent={
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyCardText}>
-                  No hemos detectado más ruido claro. ¡Pulsa Listo para abrir tu Radar!
+                  No hemos detectado más ruido claro. ¡Pulsa Listo para abrir tu
+                  Radar!
                 </Text>
               </View>
             }
@@ -805,10 +876,10 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                 Elige los 2 o 3 que más te representen
               </Text>
 
-              <FestivalGrid
+              <FestivalSelectionList
                 festivals={festivals}
-                exploredIds={selectedLikedFestivalIds}
-                onSelectFestival={onToggleLikedFestival}
+                selectedIds={selectedLikedFestivalIds}
+                onToggleFestival={onToggleLikedFestival}
                 tone="positive"
               />
             </>
@@ -823,46 +894,13 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                 Elige 1 o 2 que choquen con tu rollo
               </Text>
 
-              {oppositeSuggestions.length > 0 && (
-                <View style={styles.oppositeSection}>
-                  {oppositeSuggestions.map((item) => {
-                    const selected = selectedOppositeFestivalIds.includes(
-                      item.festival.id
-                    );
-                    return (
-                      <Pressable
-                        key={item.festival.id}
-                        onPress={() =>
-                          onToggleOppositeFestival(item.festival.id)
-                        }
-                        style={({ pressed }) => [
-                          styles.oppositeCard,
-                          selected && styles.oppositeCardSelected,
-                          pressed && tunerSharedStyles.pressed,
-                        ]}
-                      >
-                        <View style={styles.oppositeCardInfo}>
-                          <Text style={styles.oppositeCardTitle}>
-                            {item.festival.name}
-                          </Text>
-                          <Text
-                            style={styles.oppositeCardScene}
-                            numberOfLines={1}
-                          >
-                            {item.festival.sceneLabel}
-                          </Text>
-                        </View>
-                        <Ionicons
-                          name={
-                            selected ? 'checkmark-circle' : 'ellipse-outline'
-                          }
-                          size={20}
-                          color={selected ? COLORS.muted : COLORS.textSubtle}
-                        />
-                      </Pressable>
-                    );
-                  })}
-                </View>
+              {oppositeFestivals.length > 0 && (
+                <FestivalSelectionList
+                  festivals={oppositeFestivals}
+                  selectedIds={selectedOppositeFestivalIds}
+                  onToggleFestival={onToggleOppositeFestival}
+                  tone="opposite"
+                />
               )}
             </>
           )}
@@ -875,13 +913,12 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
       <View style={styles.footerWrap}>
         {onboardingStage === 'rate_liked' && canAdvanceFromLiked && (
           <Text style={styles.keepGoingHint}>
-            ✨ ¡Base lista! Cuantos más artistas añadas aquí, más fino irá tu
-            Radar
+            Base lista · Cuantos más artistas añadas aquí, más fino irá tu Radar
           </Text>
         )}
         {onboardingStage === 'rate_opposite' && canAdvanceFromOpposite && (
           <Text style={styles.keepGoingHint}>
-            ✨ ¡Filtro activo! Cuantos más descartes aquí, más limpia quedará tu
+            Filtro activo · Cuantos más descartes aquí, más limpia quedará tu
             agenda
           </Text>
         )}
@@ -906,20 +943,34 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
           {onboardingStage === 'pick_liked' && (
             <Pressable
               onPress={onStartRateLikedMix}
-              disabled={selectedLikedFestivalIds.length === 0}
-              style={[
+              disabled={!canAdvanceFromPickLiked}
+              style={({ pressed }) => [
                 tunerSharedStyles.primaryBtn,
-                selectedLikedFestivalIds.length === 0 &&
+                !canAdvanceFromPickLiked &&
                   tunerSharedStyles.primaryBtnDisabled,
+                canAdvanceFromPickLiked && pressed && tunerSharedStyles.pressed,
               ]}
             >
-              <Text style={tunerSharedStyles.primaryBtnText}>
-                {selectedLikedFestivalIds.length === 0
-                  ? 'Elige al menos 1 festival'
+              <Text
+                style={[
+                  tunerSharedStyles.primaryBtnText,
+                  !canAdvanceFromPickLiked &&
+                    tunerSharedStyles.primaryBtnTextDisabled,
+                ]}
+              >
+                {!canAdvanceFromPickLiked
+                  ? 'ELIGE AL MENOS 1 FESTIVAL'
                   : selectedLikedFestivalIds.length === 1
-                  ? 'Ver artistas (1 festival) →'
-                  : `Ver artistas (${selectedLikedFestivalIds.length} festivales) →`}
+                  ? 'VER ARTISTAS (1 FESTIVAL)'
+                  : `VER ARTISTAS (${selectedLikedFestivalIds.length} FESTIVALES)`}
               </Text>
+              {canAdvanceFromPickLiked && (
+                <Ionicons
+                  name="arrow-forward"
+                  size={16}
+                  color={COLORS.onAccent}
+                />
+              )}
             </Pressable>
           )}
 
@@ -930,15 +981,18 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                   onSetStage('pick_liked');
                   scrollToTop();
                 }}
-                style={tunerSharedStyles.secondaryBtn}
+                style={({ pressed }) => [
+                  tunerSharedStyles.secondaryBtn,
+                  pressed && tunerSharedStyles.pressed,
+                ]}
                 accessibilityLabel="Cambiar festivales elegidos"
               >
                 <Ionicons
                   name="chevron-back"
                   size={15}
-                  color={COLORS.textMuted}
+                  color={COLORS.textSecondary}
                 />
-                <Text style={tunerSharedStyles.secondaryBtnText}>Festis</Text>
+                <Text style={tunerSharedStyles.secondaryBtnText}>FESTIS</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -946,16 +1000,30 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                   scrollToTop();
                 }}
                 disabled={!canAdvanceFromLiked}
-                style={[
+                style={({ pressed }) => [
                   tunerSharedStyles.primaryBtn,
                   !canAdvanceFromLiked && tunerSharedStyles.primaryBtnDisabled,
+                  canAdvanceFromLiked && pressed && tunerSharedStyles.pressed,
                 ]}
               >
-                <Text style={tunerSharedStyles.primaryBtnText}>
+                <Text
+                  style={[
+                    tunerSharedStyles.primaryBtnText,
+                    !canAdvanceFromLiked &&
+                      tunerSharedStyles.primaryBtnTextDisabled,
+                  ]}
+                >
                   {canAdvanceFromLiked
-                    ? 'Siguiente: filtrar ruido →'
-                    : `Marca ${remainingLikes} más (Nv. 1 · ${positiveCount}/${ONBOARDING_MIN_POSITIVES})`}
+                    ? 'SIGUIENTE: FILTRAR RUIDO'
+                    : `MARCA ${remainingLikes} MÁS · ${positiveCount}/${ONBOARDING_MIN_POSITIVES}`}
                 </Text>
+                {canAdvanceFromLiked && (
+                  <Ionicons
+                    name="arrow-forward"
+                    size={16}
+                    color={COLORS.onAccent}
+                  />
+                )}
               </Pressable>
             </>
           )}
@@ -963,20 +1031,36 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
           {onboardingStage === 'pick_opposite' && (
             <Pressable
               onPress={onStartRateOppositeMix}
-              disabled={selectedOppositeFestivalIds.length === 0}
-              style={[
+              disabled={!canAdvanceFromPickOpposite}
+              style={({ pressed }) => [
                 tunerSharedStyles.primaryBtn,
-                selectedOppositeFestivalIds.length === 0 &&
+                !canAdvanceFromPickOpposite &&
                   tunerSharedStyles.primaryBtnDisabled,
+                canAdvanceFromPickOpposite &&
+                  pressed &&
+                  tunerSharedStyles.pressed,
               ]}
             >
-              <Text style={tunerSharedStyles.primaryBtnText}>
-                {selectedOppositeFestivalIds.length === 0
-                  ? 'Elige al menos 1 festival'
+              <Text
+                style={[
+                  tunerSharedStyles.primaryBtnText,
+                  !canAdvanceFromPickOpposite &&
+                    tunerSharedStyles.primaryBtnTextDisabled,
+                ]}
+              >
+                {!canAdvanceFromPickOpposite
+                  ? 'ELIGE AL MENOS 1 FESTIVAL'
                   : selectedOppositeFestivalIds.length === 1
-                  ? 'Filtrar artistas (1 festival) →'
-                  : `Filtrar artistas (${selectedOppositeFestivalIds.length} festivales) →`}
+                  ? 'FILTRAR ARTISTAS (1 FESTIVAL)'
+                  : `FILTRAR ARTISTAS (${selectedOppositeFestivalIds.length} FESTIVALES)`}
               </Text>
+              {canAdvanceFromPickOpposite && (
+                <Ionicons
+                  name="arrow-forward"
+                  size={16}
+                  color={COLORS.onAccent}
+                />
+              )}
             </Pressable>
           )}
 
@@ -987,30 +1071,49 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                   onSetStage('pick_opposite');
                   scrollToTop();
                 }}
-                style={tunerSharedStyles.secondaryBtn}
+                style={({ pressed }) => [
+                  tunerSharedStyles.secondaryBtn,
+                  pressed && tunerSharedStyles.pressed,
+                ]}
                 accessibilityLabel="Cambiar festivales opuestos"
               >
                 <Ionicons
                   name="chevron-back"
                   size={15}
-                  color={COLORS.textMuted}
+                  color={COLORS.textSecondary}
                 />
-                <Text style={tunerSharedStyles.secondaryBtnText}>Festis</Text>
+                <Text style={tunerSharedStyles.secondaryBtnText}>FESTIS</Text>
               </Pressable>
               <Pressable
                 onPress={onOpenFinalAffinity}
                 disabled={!canAdvanceFromOpposite}
-                style={[
+                style={({ pressed }) => [
                   tunerSharedStyles.primaryBtn,
                   !canAdvanceFromOpposite &&
                     tunerSharedStyles.primaryBtnDisabled,
+                  canAdvanceFromOpposite &&
+                    pressed &&
+                    tunerSharedStyles.pressed,
                 ]}
               >
-                <Text style={tunerSharedStyles.primaryBtnText}>
+                <Text
+                  style={[
+                    tunerSharedStyles.primaryBtnText,
+                    !canAdvanceFromOpposite &&
+                      tunerSharedStyles.primaryBtnTextDisabled,
+                  ]}
+                >
                   {canAdvanceFromOpposite
-                    ? 'Siguiente: probar tu Radar →'
-                    : `Descarta ${remainingDislikes} más (Nv. 2 · ${mutedCount}/${ONBOARDING_MIN_DISLIKES})`}
+                    ? 'SIGUIENTE: PROBAR TU RADAR'
+                    : `MARCA ${remainingDislikes} EN OFF · ${mutedCount}/${ONBOARDING_MIN_DISLIKES}`}
                 </Text>
+                {canAdvanceFromOpposite && (
+                  <Ionicons
+                    name="arrow-forward"
+                    size={16}
+                    color={COLORS.onAccent}
+                  />
+                )}
               </Pressable>
             </>
           )}
@@ -1018,22 +1121,37 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
           {onboardingStage === 'final_affinity' && (
             <Pressable
               onPress={onOpenFinalNoise}
-              style={tunerSharedStyles.primaryBtn}
+              style={({ pressed }) => [
+                tunerSharedStyles.primaryBtn,
+                pressed && tunerSharedStyles.pressed,
+              ]}
             >
               <Text style={tunerSharedStyles.primaryBtnText}>
-                Siguiente: confirmar descartes →
+                SIGUIENTE: CONFIRMAR DESCARTES
               </Text>
+              <Ionicons
+                name="arrow-forward"
+                size={16}
+                color={COLORS.onAccent}
+              />
             </Pressable>
           )}
 
           {onboardingStage === 'final_noise' && (
             <Pressable
               onPress={onFinish}
-              style={tunerSharedStyles.primaryBtn}
+              style={({ pressed }) => [
+                tunerSharedStyles.primaryBtn,
+                pressed && tunerSharedStyles.pressed,
+              ]}
             >
-              <Ionicons name="checkmark-circle" size={17} color="#FFFFFF" />
+              <Ionicons
+                name="checkmark-sharp"
+                size={16}
+                color={COLORS.onAccent}
+              />
               <Text style={tunerSharedStyles.primaryBtnText}>
-                ¡Listo! Abrir mi Radar
+                LISTO · ABRIR MI RADAR
               </Text>
             </Pressable>
           )}
@@ -1046,22 +1164,44 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
           {/* 4 paneles oscuros que dejan el botón ▶ real completamente visible y tocable */}
           <Pressable
             onPress={() => setPlayOverlayDismissed(true)}
-            style={[styles.scrimPiece, { top: 0, left: 0, right: 0, height: Math.max(0, holeTop) }]}
+            style={[
+              styles.scrimPiece,
+              { top: 0, left: 0, right: 0, height: Math.max(0, holeTop) },
+            ]}
           />
           <Pressable
             onPress={() => setPlayOverlayDismissed(true)}
-            style={[styles.scrimPiece, { top: holeTop + holeSize, left: 0, right: 0, bottom: 0 }]}
+            style={[
+              styles.scrimPiece,
+              { top: holeTop + holeSize, left: 0, right: 0, bottom: 0 },
+            ]}
           />
           <Pressable
             onPress={() => setPlayOverlayDismissed(true)}
-            style={[styles.scrimPiece, { top: holeTop, left: 0, width: Math.max(0, holeLeft), height: holeSize }]}
+            style={[
+              styles.scrimPiece,
+              {
+                top: holeTop,
+                left: 0,
+                width: Math.max(0, holeLeft),
+                height: holeSize,
+              },
+            ]}
           />
           <Pressable
             onPress={() => setPlayOverlayDismissed(true)}
-            style={[styles.scrimPiece, { top: holeTop, left: holeLeft + holeSize, right: 0, height: holeSize }]}
+            style={[
+              styles.scrimPiece,
+              {
+                top: holeTop,
+                left: holeLeft + holeSize,
+                right: 0,
+                height: holeSize,
+              },
+            ]}
           />
 
-          {/* Aro luminoso pulsante alrededor del botón ▶ real */}
+          {/* Marco pulsante en Stark White alrededor del botón ▶ cuadrado */}
           <Animated.View
             pointerEvents="none"
             style={[
@@ -1071,14 +1211,13 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                 left: holeLeft,
                 width: holeSize,
                 height: holeSize,
-                borderRadius: holeSize / 2,
                 opacity: ringOpacity,
                 transform: [{ scale: ringScale }],
               },
             ]}
           />
 
-          {/* Tooltip con flecha apuntando directamente al botón ▶ (voltea arriba si está cerca del borde inferior) */}
+          {/* Tooltip industrial con flecha apuntando al botón ▶ */}
           {(() => {
             const flipAbove = holeTop + holeSize + 210 > viewportHeight;
             const tooltipPositionStyle = flipAbove
@@ -1093,7 +1232,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                       {
                         left: Math.max(
                           18,
-                          holeLeft + holeSize / 2 - SPACING.lg - 7
+                          holeLeft + holeSize / 2 - SPACING.lg - 6
                         ),
                       },
                     ]}
@@ -1105,10 +1244,10 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                       <Ionicons
                         name="headset-outline"
                         size={12}
-                        color="#D8CEFF"
+                        color={COLORS.textPrimary}
                       />
                       <Text style={styles.playOverlayBadgeText}>
-                        Escucha rápida
+                        ESCUCHA RÁPIDA
                       </Text>
                     </View>
                     <Pressable
@@ -1140,7 +1279,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
                       pressed && tunerSharedStyles.pressed,
                     ]}
                   >
-                    <Text style={styles.spotlightDismissText}>Entendido</Text>
+                    <Text style={styles.spotlightDismissText}>ENTENDIDO</Text>
                   </Pressable>
                 </View>
               </View>
@@ -1155,6 +1294,7 @@ export const FestivalOnboardingFlow: React.FC<FestivalOnboardingFlowProps> = ({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    backgroundColor: COLORS.background,
   },
   progressRow: {
     flexDirection: 'row',
@@ -1164,9 +1304,9 @@ const styles = StyleSheet.create({
   },
   progressSegment: {
     flex: 1,
-    height: 4,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surfaceElevated,
+    height: 3,
+    borderRadius: RADIUS.xs,
+    backgroundColor: COLORS.border,
   },
   progressSegmentActive: {
     backgroundColor: COLORS.accent,
@@ -1174,15 +1314,31 @@ const styles = StyleSheet.create({
   legendBar: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 5,
     marginHorizontal: SPACING.lg,
     marginBottom: SPACING.xs,
     paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
+  },
+  legendGestureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  legendGestureText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  legendGestureStrong: {
+    fontWeight: '800',
+    color: COLORS.accent,
   },
   legendMainRow: {
     flexDirection: 'row',
@@ -1193,81 +1349,42 @@ const styles = StyleSheet.create({
   },
   legendNeutralHint: {
     fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.textSubtle,
-  },
-  legendBarNegative: {
-    borderColor: 'rgba(224, 108, 117, 0.38)',
-    backgroundColor: 'rgba(224, 108, 117, 0.08)',
+    color: COLORS.textMuted,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
-  legendText: {
+  legendLevelLabel: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13.5,
+    lineHeight: 16,
+    letterSpacing: 0.75,
+  },
+  legendLevelCompact: {
+    fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 12.5,
-    fontWeight: '600',
-    color: COLORS.text,
-  },
-  legendTextCompact: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: COLORS.text,
-  },
-  legendStrong: {
-    fontWeight: '800',
+    lineHeight: 15,
+    letterSpacing: 0.65,
   },
   legendDot: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.textSubtle,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textMuted,
   },
   stepTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: COLORS.text,
-    lineHeight: 25,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 25,
+    lineHeight: 28,
+    letterSpacing: 0.3,
+    color: COLORS.textPrimary,
     marginBottom: 4,
   },
   multiHint: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: COLORS.textMuted,
+    fontSize: 13,
+    color: COLORS.textSecondary,
     marginBottom: SPACING.md,
-  },
-  oppositeSection: {
-    gap: 8,
-    marginBottom: SPACING.md,
-  },
-  oppositeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: 'rgba(224, 108, 117, 0.3)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  oppositeCardSelected: {
-    borderColor: COLORS.muted,
-    backgroundColor: 'rgba(224, 108, 117, 0.14)',
-  },
-  oppositeCardInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  oppositeCardTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  oppositeCardScene: {
-    fontSize: 12,
-    color: COLORS.textMuted,
   },
   centeredLoading: {
     flex: 1,
@@ -1286,7 +1403,7 @@ const styles = StyleSheet.create({
   },
   finalStepHeaderWrap: {
     marginBottom: SPACING.sm,
-    gap: 6,
+    gap: 4,
   },
   finalStepHeader: {
     flexDirection: 'row',
@@ -1294,9 +1411,11 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   finalStepTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 18,
+    lineHeight: 21,
+    letterSpacing: 0.7,
+    color: COLORS.textPrimary,
   },
   footerWrap: {
     gap: 7,
@@ -1305,7 +1424,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.md,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.background,
   },
   footerRow: {
     flexDirection: 'row',
@@ -1313,8 +1432,7 @@ const styles = StyleSheet.create({
   },
   keepGoingHint: {
     fontSize: 11.5,
-    fontWeight: '600',
-    color: '#D8CEFF',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 16,
   },
@@ -1328,12 +1446,13 @@ const styles = StyleSheet.create({
   },
   scrimPiece: {
     position: 'absolute',
-    backgroundColor: 'rgba(8, 10, 16, 0.76)',
+    backgroundColor: 'rgba(6, 6, 8, 0.80)',
   },
   spotlightRing: {
     position: 'absolute',
-    borderWidth: 2.5,
+    borderWidth: 2,
     borderColor: COLORS.accent,
+    borderRadius: RADIUS.md,
   },
   spotlightTooltipWrap: {
     position: 'absolute',
@@ -1342,28 +1461,24 @@ const styles = StyleSheet.create({
   },
   spotlightArrow: {
     position: 'absolute',
-    top: -7,
-    width: 14,
-    height: 14,
-    backgroundColor: COLORS.surfaceFloating,
-    borderTopWidth: 1.5,
-    borderLeftWidth: 1.5,
-    borderColor: 'rgba(139, 108, 255, 0.55)',
+    top: -6,
+    width: 12,
+    height: 12,
+    backgroundColor: COLORS.surfaceElevated,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderColor: COLORS.borderStrong,
     transform: [{ rotate: '45deg' }],
     zIndex: 2,
   },
   playOverlayCard: {
-    backgroundColor: COLORS.surfaceFloating,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    borderColor: 'rgba(139, 108, 255, 0.55)',
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
     padding: SPACING.md,
     gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.55,
-    shadowRadius: 24,
-    elevation: 20,
+    elevation: 16,
   },
   playOverlayHeader: {
     flexDirection: 'row',
@@ -1374,70 +1489,67 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
   },
   playOverlayBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#EDE7FF',
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 11.5,
+    lineHeight: 14,
+    letterSpacing: 0.9,
+    color: COLORS.textPrimary,
   },
   playOverlayTitle: {
-    fontSize: 16.5,
-    fontWeight: '800',
-    color: COLORS.text,
-    lineHeight: 21,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 19,
+    lineHeight: 22,
+    letterSpacing: 0.25,
+    color: COLORS.textPrimary,
   },
   playOverlayBody: {
     fontSize: 13,
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
     lineHeight: 18.5,
   },
   spotlightDismissBtn: {
     alignSelf: 'flex-end',
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accent,
     marginTop: 2,
   },
   spotlightDismissText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: COLORS.textMuted,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 13,
+    lineHeight: 16,
+    letterSpacing: 0.9,
+    color: COLORS.onAccent,
   },
   finalCard: {
+    flexDirection: 'row',
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    marginBottom: 11,
-    gap: 9,
-  },
-  finalCardNegative: {
-    borderColor: 'rgba(224, 108, 117, 0.3)',
-  },
-  finalCardIdol: {
-    borderColor: 'rgba(255, 184, 48, 0.7)',
-    backgroundColor: 'rgba(255, 184, 48, 0.09)',
-  },
-  finalCardLove: {
-    borderColor: 'rgba(255, 77, 121, 0.55)',
-    backgroundColor: 'rgba(255, 77, 121, 0.07)',
-  },
-  finalCardLike: {
-    borderColor: 'rgba(94, 211, 146, 0.45)',
-    backgroundColor: 'rgba(94, 211, 146, 0.06)',
+    marginBottom: 8,
+    overflow: 'hidden',
   },
   finalCardMuted: {
-    borderColor: 'rgba(224, 108, 117, 0.45)',
-    opacity: 0.78,
+    opacity: 0.52,
+  },
+  thermalBar: {
+    width: LAYOUT.thermalBarWidth,
+  },
+  finalCardBody: {
+    flex: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    gap: 8,
   },
   finalCardTopRow: {
     flexDirection: 'row',
@@ -1450,50 +1562,59 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   finalCardName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 17.5,
+    lineHeight: 20,
+    letterSpacing: 0.25,
+    color: COLORS.textPrimary,
   },
   finalCardTags: {
     fontSize: 11.5,
-    color: COLORS.textSubtle,
+    color: COLORS.textSecondary,
   },
   finalReasonBlock: {
-    gap: 4,
+    gap: 5,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
   },
   signalRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 6,
   },
+  signalIcon: {
+    marginTop: 1.5,
+  },
   signalPositiveText: {
     flex: 1,
     fontSize: 12,
-    lineHeight: 17,
-    color: COLORS.like,
-    fontWeight: '600',
+    lineHeight: 16.5,
+    color: COLORS.textSecondary,
   },
   signalNegativeText: {
     flex: 1,
     fontSize: 12,
-    lineHeight: 17,
-    color: COLORS.muted,
-    fontWeight: '600',
+    lineHeight: 16.5,
+    color: COLORS.discardFeedback,
   },
   moreSimilarToggle: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingTop: 2,
+    paddingTop: 1,
   },
   moreSimilarToggleText: {
     fontSize: 11.5,
     fontWeight: '600',
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
+    ...TABULAR_NUMS,
   },
   moreSimilarBox: {
     backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     borderRadius: RADIUS.sm,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -1502,7 +1623,7 @@ const styles = StyleSheet.create({
   moreSimilarText: {
     fontSize: 11.5,
     lineHeight: 16.5,
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
   },
   emptyCard: {
     backgroundColor: COLORS.surface,
@@ -1513,7 +1634,7 @@ const styles = StyleSheet.create({
   },
   emptyCardText: {
     fontSize: 13,
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
     lineHeight: 19,
   },
   infiniteFooterRow: {
@@ -1525,7 +1646,7 @@ const styles = StyleSheet.create({
   },
   infiniteFooterText: {
     fontSize: 12,
-    color: COLORS.textSubtle,
+    color: COLORS.textMuted,
     fontWeight: '600',
   },
 });

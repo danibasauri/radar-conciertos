@@ -13,6 +13,16 @@ import type {
   EventSource,
 } from '../../src/types';
 
+export interface SubSourceRunSummary {
+  id: string;
+  label: string;
+  status: 'ok' | 'empty' | 'waf_blocked' | 'error';
+  events: number;
+  durationMs: number;
+  httpStatus?: number;
+  detail?: string;
+}
+
 export interface ProviderRunSummary {
   sourceId: EventSource;
   status: 'ok' | 'error' | 'skipped';
@@ -20,6 +30,7 @@ export interface ProviderRunSummary {
   rawVenues: number;
   durationMs: number;
   error?: string;
+  subSources?: SubSourceRunSummary[];
 }
 
 export interface FeedValidationReport {
@@ -463,6 +474,19 @@ export function formatQualityReport(
         ? 'skipped'
         : `ERROR: ${p.error ?? 'unknown'} (${p.durationMs}ms)`;
     lines.push(`  - ${p.sourceId.padEnd(14)} [${p.status.toUpperCase()}] ${detail}`);
+    if (p.subSources && p.subSources.length > 0) {
+      for (const sub of p.subSources) {
+        if (!options?.verbose && sub.status === 'ok') continue;
+        const badge =
+          sub.status === 'waf_blocked'
+            ? 'WAF'
+            : sub.status.toUpperCase();
+        const extra = sub.detail ? ` — ${sub.detail}` : '';
+        lines.push(
+          `      · ${sub.id.padEnd(18)} [${badge.padEnd(5)}] ${String(sub.events).padStart(3)} events (${sub.durationMs}ms)${extra}`
+        );
+      }
+    }
   }
 
   lines.push('');

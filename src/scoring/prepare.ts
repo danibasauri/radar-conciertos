@@ -36,6 +36,11 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
     string,
     AttendedFestivalEntry[]
   >();
+  const favoriteVenueIdSet: ReadonlySet<string> =
+    context.favoriteVenueIds instanceof Set
+      ? context.favoriteVenueIds
+      : new Set(context.favoriteVenueIds ?? []);
+  const venuePositiveEventIdsByVenue = new Map<string, Set<string>>();
 
   // Fast O(I) signal event iteration when intent indices are available
   const hasIntentIndices =
@@ -79,6 +84,14 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
 
     const isInterested = signalEvent.intent === 'interested';
     const isAttended = signalEvent.intent === 'attended';
+    if ((isInterested || isAttended) && signalEvent.kind !== 'festival') {
+      let set = venuePositiveEventIdsByVenue.get(signalEvent.venueId);
+      if (!set) {
+        set = new Set<string>();
+        venuePositiveEventIdsByVenue.set(signalEvent.venueId, set);
+      }
+      set.add(signalEvent.id);
+    }
     const isLargeFestivalSignal =
       (isInterested || isAttended) &&
       (signalEvent.kind === 'festival' || signalEvent.lineup.length > 4);
@@ -206,6 +219,8 @@ export function prepareScoringData(context: ScoringContext): PreparedScoringData
     interestedSignalArtistIds,
     interestedSignalAllTags,
     attendedFestivalEntriesBySeries,
+    favoriteVenueIdSet,
+    venuePositiveEventIdsByVenue,
   };
 }
 
