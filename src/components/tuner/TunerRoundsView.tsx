@@ -35,9 +35,9 @@ import {
 } from '../../utils/festivalOnboarding';
 import { ArtistPreviewButton } from '../ArtistPreviewControls';
 import {
-  ArtistQuickActions,
+  RatingControls,
   type ToggleableArtistStatus,
-} from '../ArtistQuickActions';
+} from '../RatingControls';
 import { FloatingAudioPlayer } from '../FloatingAudioPlayer';
 import { BalatroVoteCard } from '../GamificationEffects';
 import { useSignalFaderDragging } from '../SignalFaderOverlay';
@@ -288,11 +288,10 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
                 </Text>
               )}
             </View>
-            <ArtistQuickActions
+            <RatingControls
               status={currentStatus}
               onToggle={(target) => onToggleQuickArtist(liveArtist, target)}
               artistName={liveArtist.name}
-              variant="icons"
             />
           </View>
 
@@ -315,7 +314,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             />
           )}
 
-          {/* Bloque unificado de razones musicales: + en verde, - siempre en rojo, y similares extra desplegables aquí */}
+          {/* Bloque unificado de razones musicales: badges claros + A FAVOR / − EN CONTRA */}
           {(item.positiveSignal ||
             item.negativeSignal ||
             item.reason ||
@@ -323,11 +322,9 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             <View style={styles.signalsList}>
               {item.positiveSignal && (
                 <View style={styles.signalRow}>
-                  <Ionicons
-                    name="add-circle"
-                    size={14}
-                    color={thermal.warm.solid}
-                  />
+                  <View style={styles.signalPositiveBadge}>
+                    <Text style={styles.signalPositiveBadgeText}>+ A FAVOR</Text>
+                  </View>
                   <Text style={styles.signalPositiveText}>
                     {item.positiveSignal}
                   </Text>
@@ -335,11 +332,9 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
               )}
               {item.negativeSignal && (
                 <View style={styles.signalRow}>
-                  <Ionicons
-                    name="remove-circle"
-                    size={14}
-                    color={COLORS.muted}
-                  />
+                  <View style={styles.signalNegativeBadge}>
+                    <Text style={styles.signalNegativeBadgeText}>− EN CONTRA</Text>
+                  </View>
                   <Text style={styles.signalNegativeText}>
                     {item.negativeSignal}
                   </Text>
@@ -635,7 +630,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
             <Ionicons
               name="checkmark-circle"
               size={15}
-              color={thermal.warm.solid}
+              color={COLORS.accent}
             />
             <Text style={styles.infoBannerText}>
               Guardados {normalizedToastCount} artistas de tus semillas como ME FLIPA.
@@ -835,7 +830,7 @@ export const TunerRoundsView: React.FC<TunerRoundsViewProps> = ({
           <Ionicons
             name="checkmark-done-circle-outline"
             size={36}
-            color={thermal.warm.solid}
+            color={COLORS.accent}
           />
           <Text style={tunerSharedStyles.loadingText}>
             No quedan más candidatos nuevos en este modo por ahora.
@@ -1219,26 +1214,60 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   signalsList: {
-    gap: 5,
+    gap: 7,
   },
   signalRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 6,
+    gap: 8,
+  },
+  signalPositiveBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.xs,
+    backgroundColor: 'rgba(255, 255, 255, 0.11)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  signalPositiveBadgeText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 10.5,
+    lineHeight: 13,
+    letterSpacing: 0.7,
+    color: COLORS.textPrimary,
+  },
+  signalNegativeBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.xs,
+    backgroundColor: COLORS.discardFeedbackSoft,
+    borderWidth: 1,
+    borderColor: COLORS.discardFeedback,
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  signalNegativeBadgeText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 10.5,
+    lineHeight: 13,
+    letterSpacing: 0.7,
+    color: COLORS.discardFeedback,
   },
   signalPositiveText: {
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
     color: COLORS.textPrimary,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   signalNegativeText: {
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
-    color: COLORS.discardFeedback,
-    fontWeight: '600',
+    color: COLORS.textSecondary,
+    fontWeight: '500',
   },
   moreSimilarToggle: {
     alignSelf: 'flex-start',

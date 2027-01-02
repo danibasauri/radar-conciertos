@@ -839,13 +839,10 @@ test('Radar scope effort filter is strictly cumulative from LOCAL to EUROPA and 
   assert.equal(countForScope(3), 4); // LOCAL + CERCA + ESCAPADA + EUROPA
 });
 
-test('all 5 affinity palettes define calibrated tiers and map scores cleanly', () => {
-  assert.equal(AFFINITY_PALETTE_LIST.length, 5);
-  assert.equal(parseAffinityPaletteId('pulso'), 'pulso');
-  assert.equal(parseAffinityPaletteId('espectro'), 'espectro');
-  assert.equal(parseAffinityPaletteId('sonar'), 'sonar');
-  assert.equal(parseAffinityPaletteId('minimal'), 'minimal');
-  assert.equal(parseAffinityPaletteId('brasa'), 'brasa');
+test('canonical cobre affinity palette defines calibrated tiers and maps scores cleanly', () => {
+  assert.equal(AFFINITY_PALETTE_LIST.length, 1);
+  assert.equal(parseAffinityPaletteId('cobre'), 'cobre');
+  assert.equal(parseAffinityPaletteId('brasa'), null);
   assert.equal(parseAffinityPaletteId('unknown'), null);
 
   for (const palette of AFFINITY_PALETTE_LIST) {

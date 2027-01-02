@@ -72,11 +72,7 @@ export const ProfileEventsTab: React.FC<ProfileEventsTabProps> = ({
   onToggleEventIntent,
 }) => {
   const isFaderDragging = useSignalFaderDragging();
-  const [subTab, setSubTab] = useState<EventsSubTab>(() =>
-    interestedEvents.length === 0 && attendedEvents.length > 0
-      ? 'past'
-      : 'upcoming'
-  );
+  const [subTab, setSubTab] = useState<EventsSubTab>('upcoming');
   const [showPassedEvents, setShowPassedEvents] = useState(false);
   const [archiveQuery, setArchiveQuery] = useState('');
   const [expandedArchiveFestId, setExpandedArchiveFestId] = useState<

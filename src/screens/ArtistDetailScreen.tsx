@@ -138,8 +138,6 @@ const ArtistScoreBreakdownModal: React.FC<ArtistScoreBreakdownModalProps> = ({
             { paddingBottom: Math.max(bottomInset, SPACING.lg) },
           ]}
         >
-          <View style={styles.modalHandle} />
-
           <View style={styles.modalHeader}>
             <View style={styles.modalHeaderLeft}>
               <Text style={styles.modalTitle} numberOfLines={1}>
@@ -600,14 +598,10 @@ export const ArtistDetailScreen: React.FC = () => {
     return { upcomingEvents: upcoming, pastEvents: past };
   }, [allArtistEvents, todayKey]);
 
-  const [activeTab, setActiveTab] = useState<EventsTab>(() =>
-    upcomingEvents.length === 0 && pastEvents.length > 0 ? 'past' : 'upcoming'
-  );
+  const [activeTab, setActiveTab] = useState<EventsTab>('upcoming');
 
   useEffect(() => {
-    setActiveTab(
-      upcomingEvents.length === 0 && pastEvents.length > 0 ? 'past' : 'upcoming'
-    );
+    setActiveTab('upcoming');
     setBioExpanded(false);
     setScoreModalVisible(false);
     scrollY.setValue(0);
@@ -1073,16 +1067,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.borderStrong,
     paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
+    paddingTop: SPACING.md,
     maxHeight: '78%',
-  },
-  modalHandle: {
-    width: 34,
-    height: 3,
-    borderRadius: RADIUS.xs,
-    backgroundColor: COLORS.borderStrong,
-    alignSelf: 'center',
-    marginBottom: SPACING.sm,
   },
   modalHeader: {
     flexDirection: 'row',

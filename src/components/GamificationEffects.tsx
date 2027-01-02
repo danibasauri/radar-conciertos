@@ -21,19 +21,6 @@ export type { FloatingChipIconSpec };
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-interface MicroSparkBurstProps {
-  burstKey: number;
-  color: string;
-}
-
-/**
- * Intentionally silenced in the Industrial Monochrome system (Turn 2) to eliminate
- * arcade confetti clutter while keeping legacy call sites compiling cleanly until Turn 4.
- */
-export const MicroSparkBurst: React.FC<MicroSparkBurstProps> = React.memo(
-  () => null
-);
-
 interface PopScaleProps {
   /** Crisp Balatro elastic spring pop + micro-tilt whenever `active` activates or `triggerKey` increments. */
   active: boolean;
@@ -242,44 +229,6 @@ export const ThermalBarFoil: React.FC<ThermalBarFoilProps> = React.memo(
     );
   }
 );
-
-interface CardFoilSheenProps {
-  enabled: boolean;
-  replayKey?: number;
-  tintColor: string;
-}
-
-/**
- * Legacy full-card holographic sheen removed in the Industrial Monochrome system;
- * replaced by `ThermalBarFoil` on the 4px left thermal strip.
- */
-export const CardFoilSheen: React.FC<CardFoilSheenProps> = React.memo(
-  () => null
-);
-
-interface HotDayEntrancePopProps {
-  enabled: boolean;
-  delayMs?: number;
-  style?: StyleProp<ViewStyle>;
-  children: React.ReactNode;
-}
-
-/** Legacy calendar bounce wrapper simplified to a static container. */
-export const HotDayEntrancePop: React.FC<HotDayEntrancePopProps> = React.memo(
-  ({ style, children }) => <View style={style}>{children}</View>
-);
-
-interface FlickerFlameProps {
-  size?: number;
-  color: string;
-  coreColor?: string;
-  igniteKey?: number;
-  delayMs?: number;
-  style?: StyleProp<ViewStyle>;
-}
-
-/** Legacy flickering flame icon removed in the Industrial Monochrome system. */
-export const FlickerFlame: React.FC<FlickerFlameProps> = React.memo(() => null);
 
 interface BalatroVoteCardProps {
   /** Stable entity ID so FlatList recycling never fires false vote animations. */

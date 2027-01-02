@@ -1,6 +1,6 @@
 # Design System — Radar de Conciertos
 
-Sistema visual **industrial minimalista monocromo** (referencia editorial Resident Advisor + precisión técnica de instrumento de radio/audio) con microinteracciones táctiles inspiradas en Balatro y una única fuente de color real en pantalla: la escala térmica **Brasa Calibrada** (más 4 paletas opcionales seleccionables en Ajustes: *Pulso*, *Espectro*, *Sonar* y *Minimal*).
+Sistema visual **industrial minimalista monocromo** (referencia editorial Resident Advisor + precisión técnica de instrumento de radio/audio) con microinteracciones táctiles inspiradas en Balatro y una única fuente de color real en pantalla: la escala térmica cálida **Brasa** (más 3 variantes cálidas seleccionables en Ajustes: *Magma*, *Forja* y *Cobre*).
 
 ---
 
@@ -47,7 +47,7 @@ Sistema visual **industrial minimalista monocromo** (referencia editorial Reside
 ### Escala térmica por defecto — «Brasa Calibrada» (`THERMAL`)
 | Nivel | Estado interno | Etiqueta artista | Color sólido | Fondo celda calendario / día (Opción A) | Borde celda |
 |---|---|---|---|---|---|
-| `-1` | `muted` (`discard`) | `OFF` | `#2A2E38` *(feedback rojo seco `#B84A54` en badge/shake)* | `#111218` | `#282833` |
+| `-1` | `muted` (`discard`) | `OFF` | `#2A2E38` *(feedback pizarra fría `#7B92B2` en badge/shake, claramente opuesto al cálido de `+3`)* | `#111218` | `#282833` |
 | `0` | `neutral` | `NEUTRO` | `#64748B` *(LEDs apagados en negro carbón `#0A0A0E` + borde `#363646`)* | `#13161E` | `#262D3B` |
 | `+1` | `like` (`warm`) | `ME VA` | `#EAB308` | `#261F0B` | `#6B530E` |
 | `+2` | `love` (`hot`) | `ME FLIPA` | `#F95A14` | `#2E160B` | `#8A3410` |
@@ -109,7 +109,7 @@ Sustituye los 2 botones clásicos (`👎 / 👍 / ❤️ / 👑`) por **un únic
 
 | Estado | Nivel | Icono (vertical de abajo a arriba) | Etiqueta | Color |
 |---|---|---|---|---|
-| `muted` | `-1` | Badge afilado `OFF` | `OFF` | `#B84A54` (rojo seco) |
+| `muted` | `-1` | Badge afilado `OFF` | `OFF` | `#7B92B2` (pizarra fría) |
 | `neutral` | `0` | 3 segmentos LED apagados en **negro carbón** (`#0A0A0E` + borde `#363646`) | `NEUTRO` | Neutro / Stand-by |
 | `like` | `+1` | 1 LED inferior encendido | `ME VA` | `thermal.warm.solid` |
 | `love` | `+2` | 2 LEDs inferiores encendidos | `ME FLIPA` | `thermal.hot.solid` |

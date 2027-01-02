@@ -308,8 +308,6 @@ const ScoreBreakdownModal: React.FC<ScoreBreakdownModalProps> = ({
             { paddingBottom: Math.max(bottomInset, SPACING.lg) },
           ]}
         >
-          <View style={styles.modalHandle} />
-
           <View style={styles.modalHeader}>
             <View style={styles.modalHeaderLeft}>
               <Text style={styles.modalTitle} numberOfLines={1}>
@@ -1899,16 +1897,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.borderStrong,
     paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
+    paddingTop: SPACING.md,
     maxHeight: '80%',
-  },
-  modalHandle: {
-    width: 34,
-    height: 3,
-    borderRadius: RADIUS.xs,
-    backgroundColor: COLORS.borderStrong,
-    alignSelf: 'center',
-    marginBottom: SPACING.sm,
   },
   modalHeader: {
     flexDirection: 'row',

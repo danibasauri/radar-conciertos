@@ -193,7 +193,7 @@ const ArtistResultRow = React.memo<ArtistResultRowProps>(
               </Text>
               {isMuted && (
                 <View style={styles.mutedBadge}>
-                  <Text style={styles.mutedBadgeText}>DESCARTADO</Text>
+                  <Text style={styles.mutedBadgeText}>OFF</Text>
                 </View>
               )}
             </View>
@@ -370,7 +370,7 @@ const EventResultRow = React.memo<EventResultRowProps>(
             )}
             {item.allMuted && (
               <View style={styles.mutedBadge}>
-                <Text style={styles.mutedBadgeText}>ARTISTA DESCARTADO</Text>
+                <Text style={styles.mutedBadgeText}>ARTISTA EN OFF</Text>
               </View>
             )}
           </View>
@@ -430,17 +430,21 @@ export const SearchScreen: React.FC = () => {
   const [history, setHistory] = useState<string[]>([]);
   const [remoteArtists, setRemoteArtists] = useState<string[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(false);
-  const queryRef = useRef(query);
-  queryRef.current = query;
 
-  // Auto-open keyboard when entering the Search tab with an empty query
-  // (returning from a Detail screen with active results keeps keyboard closed so results stay visible)
+  // Never persist search state across visits: always start clean with recent searches
+  // visible and focus the search input so the keyboard opens immediately.
   useFocusEffect(
     useCallback(() => {
-      if (queryRef.current.trim().length > 0) return undefined;
+      setQuery('');
+      setDebouncedQuery('');
+      setScope('all');
+      setIncludePast(false);
+      setRemoteArtists([]);
+      setRemoteLoading(false);
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
       const timer = setTimeout(() => {
         inputRef.current?.focus();
-      }, 90);
+      }, 100);
       return () => {
         clearTimeout(timer);
       };
@@ -750,7 +754,7 @@ export const SearchScreen: React.FC = () => {
     setIncludePast(true);
   }, []);
 
-  const listItems = useMemo<SearchListItem[]>(() => {
+  const rawListItems = useMemo<SearchListItem[]>(() => {
     const items: SearchListItem[] = [];
     const {
       hasQuery,
@@ -1041,6 +1045,89 @@ export const SearchScreen: React.FC = () => {
     remoteArtists,
     remoteLoading,
     deferredQuery,
+  ]);
+
+  // Freeze result row order for the active query/scope so rating or muting an artist/event
+  // updates the row in place instead of jumping it under the user's finger.
+  const frozenSearchOrderRef = useRef<{
+    key: string;
+    ids: string[];
+    byId: Map<string, SearchListItem>;
+  } | null>(null);
+  const searchOrderKey = `${deferredQuery.trim().toLowerCase()}::${scope}::${
+    effectiveIncludePast ? 'past' : 'upcoming'
+  }::${searchIndex ? 'ready' : 'indexing'}`;
+
+  const listItems = useMemo<SearchListItem[]>(() => {
+    const isFreezeable =
+      Boolean(searchIndex) &&
+      !(scope === 'all' && deferredQuery.trim().length === 0);
+    if (!isFreezeable) {
+      frozenSearchOrderRef.current = null;
+      return rawListItems;
+    }
+
+    const currentById = new Map<string, SearchListItem>();
+    for (const item of rawListItems) {
+      currentById.set(item.id, item);
+    }
+
+    if (
+      !frozenSearchOrderRef.current ||
+      frozenSearchOrderRef.current.key !== searchOrderKey
+    ) {
+      frozenSearchOrderRef.current = {
+        key: searchOrderKey,
+        ids: rawListItems.map((item) => item.id),
+        byId: currentById,
+      };
+      return rawListItems;
+    }
+
+    const frozen = frozenSearchOrderRef.current;
+    const ordered: SearchListItem[] = [];
+    const seen = new Set<string>();
+    for (const id of frozen.ids) {
+      if (seen.has(id)) continue;
+      const liveItem = currentById.get(id);
+      if (liveItem) {
+        ordered.push(liveItem);
+        frozen.byId.set(id, liveItem);
+        seen.add(id);
+      } else {
+        const previous = frozen.byId.get(id);
+        // Keep rated artist/event cards pinned in place even if score drops them out of top-N preview,
+        // refreshing artist status from live state so the SignalBarsIcon reflects the new vote immediately.
+        if (previous && previous.type === 'artist') {
+          const liveArtist =
+            deferredSelectorInput.artistsById[previous.item.artist.id];
+          const refreshed: SearchListItem = liveArtist
+            ? { ...previous, item: { ...previous.item, artist: liveArtist } }
+            : previous;
+          ordered.push(refreshed);
+          frozen.byId.set(id, refreshed);
+          seen.add(id);
+        } else if (previous && previous.type === 'event') {
+          ordered.push(previous);
+          seen.add(id);
+        }
+      }
+    }
+    for (const item of rawListItems) {
+      if (seen.has(item.id)) continue;
+      ordered.push(item);
+      seen.add(item.id);
+      frozen.ids.push(item.id);
+      frozen.byId.set(item.id, item);
+    }
+    return ordered;
+  }, [
+    rawListItems,
+    searchOrderKey,
+    searchIndex,
+    scope,
+    deferredQuery,
+    deferredSelectorInput.artistsById,
   ]);
 
   const getScopeCount = useCallback(

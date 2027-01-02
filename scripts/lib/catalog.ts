@@ -25,6 +25,7 @@ import type {
   PastEventsArchivePayload,
   Venue,
 } from '../../src/types';
+import { isNonMusicEventText, isNonMusicOnlyTags } from './sources/shared';
 
 export interface FeedSourceSnapshot {
   sourceId: EventSource;
@@ -575,6 +576,12 @@ export function assembleEventsFeed(
       if (!event.lineup || event.lineup.length === 0) {
         continue;
       }
+      if (
+        isNonMusicEventText(event.title) ||
+        isNonMusicOnlyTags(event.inferredTags)
+      ) {
+        continue;
+      }
       candidateEvents.push(sanitizeEventForFeed(event));
     }
   }
@@ -939,5 +946,58 @@ export function compactFeedPayloadForWire(
     venues,
     artists,
     events,
+  };
+}
+
+/**
+ * Post-enrichment guard that drops stand-up comedy / theatre / podcast events
+ * detected either by title or by enrichment tags (`comedia`, `teatro`, `podcast`),
+ * pruning any artists that are no longer referenced by remaining events.
+ */
+export function filterNonMusicEventsFromPayload(
+  payload: EventsFeedPayload
+): { payload: EventsFeedPayload; droppedCount: number } {
+  const artistsById = new Map(payload.artists.map((a) => [a.id, a]));
+  const keptEvents: Event[] = [];
+  let droppedCount = 0;
+
+  for (const event of payload.events) {
+    const titleBlocked = isNonMusicEventText(event.title);
+    const inferredBlocked = isNonMusicOnlyTags(event.inferredTags);
+    const lineupArtists = event.lineup
+      .map((entry) => artistsById.get(entry.artistId))
+      .filter((a): a is Artist => Boolean(a));
+    const lineupBlocked =
+      lineupArtists.length > 0 &&
+      lineupArtists.every(
+        (artist) =>
+          isNonMusicEventText(artist.name) || isNonMusicOnlyTags(artist.tags)
+      );
+
+    if (titleBlocked || inferredBlocked || lineupBlocked) {
+      droppedCount += 1;
+      continue;
+    }
+    keptEvents.push(event);
+  }
+
+  if (droppedCount === 0) {
+    return { payload, droppedCount: 0 };
+  }
+
+  const referencedArtistIds = new Set<string>();
+  for (const event of keptEvents) {
+    for (const entry of event.lineup) {
+      referencedArtistIds.add(entry.artistId);
+    }
+  }
+
+  return {
+    payload: {
+      ...payload,
+      events: keptEvents,
+      artists: payload.artists.filter((a) => referencedArtistIds.has(a.id)),
+    },
+    droppedCount,
   };
 }

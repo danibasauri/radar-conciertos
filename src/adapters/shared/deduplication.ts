@@ -567,10 +567,25 @@ function normalizeShowcaseTitleCore(title: string): {
   };
 }
 
+function normalizePhoneticToken(token: string): string {
+  return token
+    .replace(/tx/g, 'ch')
+    .replace(/tz/g, 'z')
+    .replace(/ts/g, 's');
+}
+
+function areTokensFuzzyEquivalent(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (normalizePhoneticToken(a) === normalizePhoneticToken(b)) return true;
+  return false;
+}
+
 /**
  * Detects when two same-venue, same-start-time listings describe the same named
  * showcase/mini-festival (e.g. "Festival Grunge is Not Dead 2027" vs
- * "Festival Grunge is Not Dead XXL con Radiobleach (tributo a Nirvana) + Black Hole Jam...").
+ * "Festival Grunge is Not Dead XXL con Radiobleach (tributo a Nirvana) + Black Hole Jam...")
+ * or co-billed Basque/Spanish orthography variants (e.g. "Igor Elortza ..., Rafa Rueda" vs
+ * "Igor Elorza & Rafa Rueda").
  */
 function titlesRepresentSameShowcase(titleA: string, titleB: string): boolean {
   const a = normalizeShowcaseTitleCore(titleA);
@@ -587,13 +602,93 @@ function titlesRepresentSameShowcase(titleA: string, titleB: string): boolean {
     return true;
   }
 
-  const longerSet = new Set(longer.tokens);
+  const longerUnique = Array.from(new Set(longer.tokens));
+  const shorterUnique = Array.from(new Set(shorter.tokens));
   let shared = 0;
-  for (const token of new Set(shorter.tokens)) {
-    if (longerSet.has(token)) shared += 1;
+  for (const token of shorterUnique) {
+    if (longerUnique.some((cand) => areTokensFuzzyEquivalent(token, cand))) {
+      shared += 1;
+    }
   }
-  const shorterUnique = new Set(shorter.tokens).size;
-  return shorterUnique >= 2 && shared >= 2 && shared / shorterUnique >= 0.8;
+  return (
+    shorterUnique.length >= 2 &&
+    shared >= 2 &&
+    shared / shorterUnique.length >= 0.75
+  );
+}
+
+/**
+ * Detects when a concise artist title (e.g. "TOC" or "Mda") matches a longer
+ * tour/album title at the exact same venue and start minute (e.g.
+ * 'TOC - "Beste adabu bat" lan berriaren aurkezpena' or 'Mda - NERVIOSA').
+ */
+function hasLeadingArtistPrefixMatch(a: Event, b: Event): boolean {
+  const normTitle = (raw: string) =>
+    normalizeText(raw)
+      .replace(/[“”"'`´]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const labelA = normTitle(getPrimaryEventLabel(a) || a.title);
+  const labelB = normTitle(getPrimaryEventLabel(b) || b.title);
+  if (!labelA || !labelB) return false;
+  const [shorter, longer] =
+    labelA.length <= labelB.length ? [labelA, labelB] : [labelB, labelA];
+  if (shorter.length < 3 || shorter === longer) return false;
+  const escaped = shorter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${escaped}\\s*(?:[-–—:(]|$)`).test(longer);
+}
+
+function shiftDateKeyByDays(dateKey: string, deltaDays: number): string {
+  const d = new Date(`${dateKey}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return dateKey;
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Trims multi-day non-festival residency spans (e.g. Kulturklik listing a 2-night
+ * run `Jan 22..Jan 23` or `ETS Mar 13..Mar 20` as one concert) whenever a dedicated
+ * single-day concert for the same artist at the exact same physical venue already
+ * exists on a later date inside that span. Eliminates Night 2 duplicates and phantom
+ * off-days while preserving genuine multi-day festivals untouched.
+ */
+function trimOverlappingResidencySpans(events: Event[]): Event[] {
+  return events.map((event, idx) => {
+    if (event.kind === 'festival' || !event.endsAt) return event;
+    const startKey = event.startsAt.slice(0, 10);
+    const endKey = event.endsAt.slice(0, 10);
+    if (endKey <= startKey) return event;
+
+    let earliestOverlapDate: string | null = null;
+    for (let j = 0; j < events.length; j += 1) {
+      if (j === idx) continue;
+      const other = events[j];
+      const otherStart = other.startsAt.slice(0, 10);
+      if (otherStart <= startKey || otherStart > endKey) continue;
+      if (!isSamePhysicalVenueStrict(event, other)) continue;
+      const artistMatch = evaluateArtistMatch(event, other);
+      if (!artistMatch.matched && !titlesRepresentSameShowcase(event.title, other.title)) {
+        continue;
+      }
+      if (!earliestOverlapDate || otherStart < earliestOverlapDate) {
+        earliestOverlapDate = otherStart;
+      }
+    }
+
+    if (!earliestOverlapDate) return event;
+
+    const trimmedEndKey = shiftDateKeyByDays(earliestOverlapDate, -1);
+    if (trimmedEndKey <= startKey) {
+      const { endsAt: _removed, ...rest } = event;
+      return rest;
+    }
+    const tzMatch = event.endsAt.match(/([+-]\d{2}:\d{2}|Z)$/);
+    const tz = tzMatch ? tzMatch[1] : '+01:00';
+    return {
+      ...event,
+      endsAt: `${trimmedEndKey}T23:59:00${tz}`,
+    };
+  });
 }
 
 function detectDuplicateReason(a: Event, b: Event): string | null {
@@ -638,6 +733,16 @@ function detectDuplicateReason(a: Event, b: Event): string | null {
     titlesRepresentSameShowcase(a.title, b.title)
   ) {
     return `same-time-title-overlap+${venueMatch.reason}`;
+  }
+
+  // Same concrete venue & exact same start minute where concise artist name prefixes a tour title
+  // (e.g. "TOC" vs 'TOC - "Beste adabu bat" lan berriaren aurkezpena', "Mda" vs "Mda - NERVIOSA")
+  if (
+    isSamePhysicalVenueStrict(a, b) &&
+    a.startsAt.slice(0, 16) === b.startsAt.slice(0, 16) &&
+    hasLeadingArtistPrefixMatch(a, b)
+  ) {
+    return `same-time-prefix-artist+${venueMatch.reason}`;
   }
 
   return null;
@@ -1043,6 +1148,8 @@ export function deduplicateEventsWithStats(events: Event[]): DeduplicationResult
     current = sortCandidates(nextResult);
     if (mergedThisPass === 0) break;
   }
+
+  current = trimOverlappingResidencySpans(current);
 
   current.sort((a, b) => {
     const startDiff = a.startsAt.localeCompare(b.startsAt);

@@ -12,26 +12,6 @@ import {
   type FeedStatusSnapshot,
 } from '../../state/AppStateContext';
 import {
-  setSignalFaderSettings,
-  useSignalFaderSettings,
-  type FaderActivationSpeed,
-  type FaderHapticMode,
-  type FaderHapticStrength,
-  type FaderPlacement,
-  type FaderStepPreset,
-  type FaderVisualStyle,
-  type SignalIconStyle,
-} from '../../state/faderSettings';
-import {
-  setAffinityPaletteId,
-  useAffinityPaletteId,
-} from '../../state/paletteState';
-import {
-  RatingControls,
-  type ToggleableArtistStatus,
-} from '../../components/RatingControls';
-import {
-  AFFINITY_PALETTE_LIST,
   COLORS,
   FONT_FAMILIES,
   RADIUS,
@@ -39,7 +19,6 @@ import {
   TABULAR_NUMS,
 } from '../../theme';
 import type {
-  ArtistStatus,
   DiscoveryPreference,
   FormatPreference,
   MobilityPreference,
@@ -83,60 +62,6 @@ const FORMAT_OPTIONS: Array<{ id: FormatPreference; label: string }> = [
   { id: 'club_friendly', label: 'Pro club' },
 ];
 
-const FADER_STEP_OPTIONS: Array<{ id: FaderStepPreset; label: string }> = [
-  { id: 'short', label: 'Corto (24 px)' },
-  { id: 'medium', label: 'Medio (34 px)' },
-  { id: 'long', label: 'Largo (46 px)' },
-];
-
-const FADER_HAPTIC_MODE_OPTIONS: Array<{ id: FaderHapticMode; label: string }> = [
-  { id: 'notches', label: 'Dial + muescas' },
-  { id: 'clack_only', label: 'Solo saltos' },
-  { id: 'off', label: 'Silencio' },
-];
-
-const FADER_HAPTIC_STRENGTH_OPTIONS: Array<{
-  id: FaderHapticStrength;
-  label: string;
-}> = [
-  { id: 'subtle', label: 'Suave' },
-  { id: 'balanced', label: 'Progresiva' },
-  { id: 'strong', label: 'Intensa' },
-];
-
-const FADER_ACTIVATION_OPTIONS: Array<{
-  id: FaderActivationSpeed;
-  label: string;
-}> = [
-  { id: 'instant', label: 'Rápida (95 ms)' },
-  { id: 'balanced', label: 'Pausada (155 ms)' },
-];
-
-const FADER_ICON_STYLE_OPTIONS: Array<{
-  id: SignalIconStyle;
-  label: string;
-}> = [
-  { id: 'vu-uniform', label: 'Vúmetro (V-A)' },
-  { id: 'vu-pyramid', label: 'Ampli (V-B)' },
-  { id: 'column-meter', label: 'Columna (V-D)' },
-];
-
-const FADER_VISUAL_STYLE_OPTIONS: Array<{
-  id: FaderVisualStyle;
-  label: string;
-}> = [
-  { id: 'panel', label: 'Panel 5 filas (S1)' },
-  { id: 'drum', label: 'Tambor dial (S2)' },
-];
-
-const FADER_PLACEMENT_OPTIONS: Array<{
-  id: FaderPlacement;
-  label: string;
-}> = [
-  { id: 'center', label: 'HUD centrado' },
-  { id: 'side', label: 'Lateral al dedo' },
-];
-
 export interface ProfileSettingsTabProps {
   isSandboxProfile: boolean;
   radarPreferences: RadarPreferences;
@@ -170,21 +95,10 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
   onConfirmReset,
 }) => {
   const feedbackPrefs = useFeedbackPreferences();
-  const faderSettings = useSignalFaderSettings();
-  const activePaletteId = useAffinityPaletteId();
   const locationLoading = useLocationLoading();
   const versionInfo = useMemo(() => getAppRuntimeVersionInfo(), []);
   const [checkingOta, setCheckingOta] = useState(false);
   const [otaStatusMessage, setOtaStatusMessage] = useState<string | null>(null);
-  const [testFaderStatus, setTestFaderStatus] =
-    useState<ArtistStatus>('neutral');
-
-  const handleToggleTestFader = useCallback(
-    (target: ToggleableArtistStatus) => {
-      setTestFaderStatus((prev) => (prev === target ? 'neutral' : target));
-    },
-    []
-  );
 
   const handleCheckOtaUpdate = useCallback(async () => {
     if (checkingOta) return;
@@ -254,91 +168,6 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
             value={radarPreferences.format}
             onChange={(format) => onChangeRadarPreferences({ format })}
           />
-        </View>
-      </View>
-
-      {/* 1.5. Paleta de afinidad (5 escalas con cambio en vivo) */}
-      <View style={profileSharedStyles.section}>
-        <Text style={profileSharedStyles.sectionTitle}>PALETA DE COLOR</Text>
-
-        <View style={styles.settingsCard}>
-          <Text style={styles.settingsDesc}>
-            Escala unificada para valoraciones de artistas, afinidad de eventos y
-            mapa de calor del calendario.
-          </Text>
-
-          <View style={styles.paletteList}>
-            {AFFINITY_PALETTE_LIST.map((pal) => {
-              const active = pal.id === activePaletteId;
-              return (
-                <Pressable
-                  key={pal.id}
-                  onPress={() => {
-                    setAffinityPaletteId(pal.id);
-                    triggerInteractionFeedback('like');
-                  }}
-                  style={({ pressed }) => [
-                    styles.paletteRow,
-                    active && styles.paletteRowActive,
-                    pressed && profileSharedStyles.pressed,
-                  ]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Paleta ${pal.label}: ${pal.description}`}
-                >
-                  <View style={styles.paletteInfo}>
-                    <View style={styles.paletteNameRow}>
-                      <Text
-                        style={[
-                          styles.paletteName,
-                          active && styles.paletteNameActive,
-                        ]}
-                      >
-                        {pal.label.toUpperCase()}
-                      </Text>
-                      {active && (
-                        <Ionicons
-                          name="checkmark"
-                          size={14}
-                          color={COLORS.accent}
-                        />
-                      )}
-                    </View>
-                    <Text style={styles.paletteDesc} numberOfLines={1}>
-                      {pal.description}
-                    </Text>
-                  </View>
-
-                  <View style={styles.paletteSwatches}>
-                    <View
-                      style={[
-                        styles.paletteSwatch,
-                        { backgroundColor: pal.thermal.neutral.solid },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.paletteSwatch,
-                        { backgroundColor: pal.thermal.warm.solid },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.paletteSwatch,
-                        { backgroundColor: pal.thermal.hot.solid },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.paletteSwatch,
-                        { backgroundColor: pal.thermal.peak.solid },
-                      ]}
-                    />
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
         </View>
       </View>
 
@@ -426,88 +255,6 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
             </Text>
           </View>
         </Pressable>
-
-        {/* Calibración en vivo del Mando de Señal (Fader Vertical) */}
-        <View style={styles.settingsCard}>
-          <Text style={styles.settingsDesc}>
-            Ajusta el icono vertical, el estilo del fader, el recorrido y la
-            respuesta háptica para probar sensaciones distintas.
-          </Text>
-
-          <PreferenceSelectorGroup
-            label="ICONO DE SEÑAL VERTICAL"
-            hint="Forma de los 3 LEDs verticales (neutro en negro carbón)"
-            options={FADER_ICON_STYLE_OPTIONS}
-            value={faderSettings.iconStyle}
-            onChange={(iconStyle) => setSignalFaderSettings({ iconStyle })}
-          />
-
-          <PreferenceSelectorGroup
-            label="ESTILO DEL FADER"
-            hint="Tambor o 5 filas al deslizar (con 2 toques siempre abre las 5 filas)"
-            options={FADER_VISUAL_STYLE_OPTIONS}
-            value={faderSettings.visualStyle}
-            onChange={(visualStyle) => setSignalFaderSettings({ visualStyle })}
-          />
-
-          <PreferenceSelectorGroup
-            label="POSICIÓN EN PANTALLA"
-            hint="HUD centrado (zurdos y diestros sin tapar) o anclado junto al dedo"
-            options={FADER_PLACEMENT_OPTIONS}
-            value={faderSettings.placement}
-            onChange={(placement) => setSignalFaderSettings({ placement })}
-          />
-
-          <PreferenceSelectorGroup
-            label="RECORRIDO POR SALTO"
-            hint="Píxeles verticales necesarios para pasar al siguiente nivel"
-            options={FADER_STEP_OPTIONS}
-            value={faderSettings.stepPreset}
-            onChange={(stepPreset) => setSignalFaderSettings({ stepPreset })}
-          />
-
-          <PreferenceSelectorGroup
-            label="TEXTURA HÁPTICA"
-            hint="Clack solo en cada nivel o micro-muescas intermedias tipo dial"
-            options={FADER_HAPTIC_MODE_OPTIONS}
-            value={faderSettings.hapticMode}
-            onChange={(hapticMode) => setSignalFaderSettings({ hapticMode })}
-          />
-
-          <PreferenceSelectorGroup
-            label="INTENSIDAD DE CLICKS"
-            hint="Fuerza progresiva desde OFF / Neutro hasta Obsesión (+3)"
-            options={FADER_HAPTIC_STRENGTH_OPTIONS}
-            value={faderSettings.hapticStrength}
-            onChange={(hapticStrength) =>
-              setSignalFaderSettings({ hapticStrength })
-            }
-          />
-
-          <PreferenceSelectorGroup
-            label="ACTIVACIÓN AL MANTENER"
-            hint="Pausa en listas para no chocar con el scroll (0 ms en el reproductor)"
-            options={FADER_ACTIVATION_OPTIONS}
-            value={faderSettings.activationSpeed}
-            onChange={(activationSpeed) =>
-              setSignalFaderSettings({ activationSpeed })
-            }
-          />
-
-          <View style={styles.faderSandboxCard}>
-            <View style={styles.faderSandboxInfo}>
-              <Text style={styles.faderSandboxTitle}>ZONA DE PRUEBA</Text>
-              <Text style={styles.faderSandboxHint}>
-                Mantén pulsado y desliza arriba/abajo (o toca) en las barras →
-              </Text>
-            </View>
-            <RatingControls
-              status={testFaderStatus}
-              onToggle={handleToggleTestFader}
-              artistName="Artista de prueba"
-            />
-          </View>
-        </View>
       </View>
 
       {/* 3. Perfiles en este dispositivo (Principal / Pruebas) */}
@@ -634,7 +381,7 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
             <Ionicons
               name="trash-outline"
               size={14}
-              color={COLORS.discardFeedback}
+              color={COLORS.danger}
             />
             <Text style={styles.dangerResetText}>
               {isSandboxProfile
@@ -782,33 +529,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.textSecondary,
     lineHeight: 20,
-  },
-  faderSandboxCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-  },
-  faderSandboxInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  faderSandboxTitle: {
-    fontFamily: FONT_FAMILIES.displayBold,
-    fontSize: 13.5,
-    letterSpacing: 0.9,
-    color: COLORS.textPrimary,
-  },
-  faderSandboxHint: {
-    fontSize: 12.5,
-    lineHeight: 17,
-    color: COLORS.textMuted,
   },
   profileSlotRow: {
     flexDirection: 'row',
@@ -1004,16 +724,16 @@ const styles = StyleSheet.create({
     gap: 7,
     height: 42,
     borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.discardFeedbackSoft,
+    backgroundColor: COLORS.dangerSoft,
     borderWidth: 1,
-    borderColor: COLORS.discardFeedback,
+    borderColor: COLORS.danger,
     paddingHorizontal: 14,
   },
   dangerResetText: {
     fontFamily: FONT_FAMILIES.displayBold,
     fontSize: 14,
     letterSpacing: 0.9,
-    color: COLORS.discardFeedback,
+    color: COLORS.danger,
   },
   statusText: {
     fontSize: 13.5,
@@ -1048,58 +768,5 @@ const styles = StyleSheet.create({
   },
   otaCheckBtn: {
     marginTop: 4,
-  },
-  paletteList: {
-    gap: 8,
-  },
-  paletteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  paletteRowActive: {
-    backgroundColor: COLORS.surfaceElevated,
-    borderColor: COLORS.accent,
-  },
-  paletteInfo: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  paletteNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  paletteName: {
-    fontFamily: FONT_FAMILIES.displayBold,
-    fontSize: 15.5,
-    letterSpacing: 0.8,
-    color: COLORS.textSecondary,
-  },
-  paletteNameActive: {
-    color: COLORS.textPrimary,
-  },
-  paletteDesc: {
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-  },
-  paletteSwatches: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flexShrink: 0,
-  },
-  paletteSwatch: {
-    width: 14,
-    height: 18,
-    borderRadius: RADIUS.xs,
   },
 });

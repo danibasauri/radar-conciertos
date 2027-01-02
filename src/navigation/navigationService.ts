@@ -24,6 +24,7 @@ export type PlansStackParamList = {
 
 export type ProfileStackParamList = {
   ProfileHome: undefined;
+  ProfileArtists: { initialTab?: 'idol' | 'love' | 'like' | 'muted' } | undefined;
 } & DetailStackParamList;
 
 export type MainTabParamList = {
@@ -44,7 +45,8 @@ export type ActiveRouteName =
   | 'RadarHome'
   | 'SearchHome'
   | 'PlansHome'
-  | 'ProfileHome';
+  | 'ProfileHome'
+  | 'ProfileArtists';
 
 export interface ActiveRouteInfo {
   readonly name: ActiveRouteName | undefined;

@@ -17,36 +17,10 @@ export interface ActiveAffinityPalette extends AffinityPaletteDefinition {
 }
 
 const ACTIVE_PALETTES: Record<AffinityPaletteId, ActiveAffinityPalette> = {
-  brasa: {
-    ...AFFINITY_PALETTES.brasa,
+  cobre: {
+    ...AFFINITY_PALETTES.cobre,
     getEventAffinityMeta: (score) =>
-      getEventAffinityMetaForTiers(score, AFFINITY_PALETTES.brasa.affinityTiers),
-  },
-  pulso: {
-    ...AFFINITY_PALETTES.pulso,
-    getEventAffinityMeta: (score) =>
-      getEventAffinityMetaForTiers(score, AFFINITY_PALETTES.pulso.affinityTiers),
-  },
-  espectro: {
-    ...AFFINITY_PALETTES.espectro,
-    getEventAffinityMeta: (score) =>
-      getEventAffinityMetaForTiers(
-        score,
-        AFFINITY_PALETTES.espectro.affinityTiers
-      ),
-  },
-  sonar: {
-    ...AFFINITY_PALETTES.sonar,
-    getEventAffinityMeta: (score) =>
-      getEventAffinityMetaForTiers(score, AFFINITY_PALETTES.sonar.affinityTiers),
-  },
-  minimal: {
-    ...AFFINITY_PALETTES.minimal,
-    getEventAffinityMeta: (score) =>
-      getEventAffinityMetaForTiers(
-        score,
-        AFFINITY_PALETTES.minimal.affinityTiers
-      ),
+      getEventAffinityMetaForTiers(score, AFFINITY_PALETTES.cobre.affinityTiers),
   },
 };
 

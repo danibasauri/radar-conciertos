@@ -14,6 +14,7 @@ import {
   assembleEventsFeed,
   collectRecentPastSnapshots,
   compactFeedPayloadForWire,
+  filterNonMusicEventsFromPayload,
   mergePastEventsArchive,
   type FeedSourceSnapshot,
 } from './lib/catalog';
@@ -455,6 +456,14 @@ async function main(): Promise<void> {
     });
     finalPayload = enriched.payload;
     enrichmentStats = enriched.stats;
+  }
+
+  const nonMusicPruned = filterNonMusicEventsFromPayload(finalPayload);
+  if (nonMusicPruned.droppedCount > 0) {
+    console.log(
+      `[build-feed] Filtered ${nonMusicPruned.droppedCount} non-music/comedy event(s) after enrichment.`
+    );
+    finalPayload = nonMusicPruned.payload;
   }
 
   const validation = validateEventsFeedPayload(finalPayload, {

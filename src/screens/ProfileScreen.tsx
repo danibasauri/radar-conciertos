@@ -11,12 +11,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recommendTunerMode } from '../components/tuner/tunerShared';
-import { useSignalFaderDragging } from '../components/SignalFaderOverlay';
 import {
   UnderlineTabs,
   type UnderlineTabItem,
 } from '../components/UnderlineTabs';
-import type { RootStackParamList } from '../navigation/navigationService';
+import type { ProfileStackParamList } from '../navigation/navigationService';
 import { findCalibrationCandidates } from '../scoring';
 import {
   useActiveProfileSlot,
@@ -43,29 +42,28 @@ import {
   SPACING,
   TYPOGRAPHY,
 } from '../theme';
-import type { Artist, Venue } from '../types';
+import type { Artist, TunerLaunchMode, Venue } from '../types';
 import { confirmAction } from '../utils/confirm';
 import { clearArtistPreviewCache } from '../utils/musicPreview';
 import { computeRadarLevel } from '../utils/radarLevel';
 import { useTodayDateKey } from '../utils/useTodayDateKey';
 import { MusicalPortraitModal } from './profile/MusicalPortraitModal';
-import { ProfileArtistsTab } from './profile/ProfileArtistsTab';
+import type { ArtistTab } from './profile/ProfileArtistsTab';
 import { ProfileSettingsTab } from './profile/ProfileSettingsTab';
 import { profileSharedStyles } from './profile/profileSharedStyles';
 import { ProfileTastesTab } from './profile/ProfileTastesTab';
+import { ProfileTunerTab } from './profile/ProfileTunerTab';
 
-type NavProp = NativeStackNavigationProp<RootStackParamList>;
-type ProfileTab = 'tastes' | 'artists' | 'settings';
+type NavProp = NativeStackNavigationProp<ProfileStackParamList>;
+type ProfileTab = 'tastes' | 'tuner' | 'settings';
 
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
   const audioPlayerActive = useIsAudioPreviewActive();
-  const isFaderDragging = useSignalFaderDragging();
   const store = useAppStore();
   const {
     adapters,
-    toggleArtistStatus,
     setRadarPreferences,
     setTagOverride,
     switchProfileSlot,
@@ -171,9 +169,9 @@ export const ProfileScreen: React.FC = () => {
     [selectorInput, store]
   );
 
-  // Live agenda counts for the smart calibration recommendation (only when `MI ADN` is visible)
+  // Live agenda counts for the smart calibration recommendation (only when `AFINADOR` is visible)
   const calibrationCounts = useMemo(() => {
-    if (pausedForModal || profileTab !== 'tastes') {
+    if (pausedForModal || profileTab !== 'tuner') {
       return { mixed: 0, noise: 0 };
     }
     const ctx = buildScoringContext(selectorInput);
@@ -212,9 +210,9 @@ export const ProfileScreen: React.FC = () => {
     ]
   );
 
-  const handleOpenArtist = useCallback(
-    (artistId: string) => {
-      navigation.navigate('ArtistDetail', { artistId });
+  const handleOpenArtists = useCallback(
+    (initialTab?: ArtistTab) => {
+      navigation.navigate('ProfileArtists', { initialTab });
     },
     [navigation]
   );
@@ -226,9 +224,12 @@ export const ProfileScreen: React.FC = () => {
     [navigation]
   );
 
-  const handleOpenTunerChooser = useCallback(() => {
-    openTuner();
-  }, [openTuner]);
+  const handleLaunchTuner = useCallback(
+    (mode?: TunerLaunchMode) => {
+      openTuner(mode);
+    },
+    [openTuner]
+  );
 
   const handleSwitchProfileSlot = useCallback(
     async (
@@ -264,10 +265,10 @@ export const ProfileScreen: React.FC = () => {
   const profileTabs = useMemo<UnderlineTabItem<ProfileTab>[]>(
     () => [
       { key: 'tastes', label: 'MI ADN' },
-      { key: 'artists', label: 'ARTISTAS', count: totalArtistsCount },
+      { key: 'tuner', label: 'AFINADOR' },
       { key: 'settings', label: 'AJUSTES' },
     ],
-    [totalArtistsCount]
+    []
   );
 
   const listBottomPadding =
@@ -317,7 +318,7 @@ export const ProfileScreen: React.FC = () => {
         </View>
       )}
 
-      {/* 3 UnderlineTabs: MI ADN / ARTISTAS / AJUSTES */}
+      {/* 3 UnderlineTabs: MI ADN / AFINADOR / AJUSTES */}
       <UnderlineTabs
         tabs={profileTabs}
         activeKey={profileTab}
@@ -337,32 +338,30 @@ export const ProfileScreen: React.FC = () => {
               interested: interestedEvents.length,
               attended: attendedEvents.length,
             }}
-            isGeminiProvider={isGeminiProvider}
-            onboardingCompleted={onboardingCompleted}
-            recommendation={recommendation}
             learnedTags={learnedTags}
             favoriteVenues={favoriteVenues}
             bottomPadding={listBottomPadding}
             onOpenPortraitModal={() => setPortraitModalVisible(true)}
-            onOpenTuner={handleOpenTunerChooser}
+            onOpenArtists={handleOpenArtists}
             onOpenVenue={handleOpenVenue}
             onSetTagOverride={setTagOverride}
           />
         )}
 
-        {profileTab === 'artists' && (
-          <ProfileArtistsTab
-            artistBuckets={artistBuckets}
+        {profileTab === 'tuner' && (
+          <ProfileTunerTab
+            isGeminiProvider={isGeminiProvider}
+            onboardingCompleted={onboardingCompleted}
+            recommendation={recommendation}
+            totalRatedCount={totalArtistsCount}
             bottomPadding={listBottomPadding}
-            onOpenArtist={handleOpenArtist}
-            onToggleArtistStatus={toggleArtistStatus}
+            onLaunchTuner={handleLaunchTuner}
           />
         )}
 
         {profileTab === 'settings' && (
           <ScrollView
             style={styles.settingsScroll}
-            scrollEnabled={!isFaderDragging}
             contentContainerStyle={[
               styles.settingsScrollContent,
               { paddingBottom: listBottomPadding },

@@ -55,7 +55,7 @@ export class AppErrorBoundary extends React.Component<
             <Ionicons
               name="alert-circle-outline"
               size={30}
-              color={COLORS.discardFeedback}
+              color={COLORS.danger}
             />
           </View>
           <Text style={styles.title}>ALGO HA IDO MAL</Text>
@@ -109,9 +109,9 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.discardFeedbackSoft,
+    backgroundColor: COLORS.dangerSoft,
     borderWidth: 1,
-    borderColor: COLORS.discardFeedback,
+    borderColor: COLORS.danger,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,

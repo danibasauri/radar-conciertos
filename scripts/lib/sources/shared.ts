@@ -173,6 +173,11 @@ const GENRE_TAG_MAP: Record<string, string> = {
   orchestral: 'clásica',
   opera: 'clásica',
   flamenco: 'flamenco',
+  reggaeton: 'reggaeton',
+  regueton: 'reggaeton',
+  perreo: 'reggaeton',
+  dembow: 'reggaeton',
+  neoperreo: 'reggaeton',
   latin: 'latin',
   afrobeats: 'afrobeats',
   'world music': 'world',
@@ -196,7 +201,6 @@ const ELECTRONIC_CLUB_TAGS = new Set([
   'grime',
   'trance',
   'minimal',
-  'club',
   'rave',
 ]);
 
@@ -359,7 +363,7 @@ export function resolveMultiDayEndsAt(
   }
 
   const durationHours = (endMs - startMs) / (60 * 60 * 1000);
-  if (!options?.forceMultiDay && durationHours < 24) {
+  if (durationHours < 24 && !options?.forceMultiDay) {
     return undefined;
   }
 
@@ -369,4 +373,51 @@ export function resolveMultiDayEndsAt(
   }
 
   return candidateEndIso;
+}
+
+/**
+ * Shared non-music event filter across all venue parsers and feed assembly.
+ * Filters stand-up comedy, monologues, theatre, podcasts, magic, wrestling,
+ * bertsolaritza, and well-known Spanish/Basque comedians who regularly play
+ * concert venues (Kubik, Jimmy Jazz, Zentral, Kursaal, Santana 27, etc.)
+ * under their bare name without the word "monólogo" in the title.
+ *
+ * IMPORTANT: Always test against event titles/descriptions — NEVER venue names
+ * (e.g. "Circo Price" or "Teatro Arriaga" host real music concerts).
+ */
+export const NON_MUSIC_EVENT_REGEX =
+  /\b(?:pro\s*wrestling|wrestling|lucha\s+libre|mon[oó]logos?|stand[\s-]?up|comedy|comedia|humorista|c[oó]mic[oa]s?|noche\s+de\s+risas|club\s+de\s+la\s+comedia|show\s+de\s+humor|show\s+de\s+impro|impro\s+show|teatro\s+de\s+improvisaci[oó]n|open\s+mic\s+(?:de\s+)?(?:comedia|humor)|podcast|charla|hitzaldia|bertso(?:lari|ak|saio)?|antzerki|teatro|zine(?:ma)?|pelikula|cine|cineforum|cuentacuentos|taller(?:es)?\s+infantil|magia|circo|exposicion|exposici[oó]n|this\s+is\s+drag|drag\s+show|ene\s+kantak|pirritx|david\s+guapo|pablo\s+ibarburu|sergio\s+bezos|galder\s+varas|goyo\s+jim[eé]nez|luis\s+piedrahita|ignatius\s+farray|[aá]ngel\s+mart[ií]n|berto\s+romero|dani\s+rovira|eva\s+soriano|j\.?\s*j\.?\s+vaquero|[aá]lex\s+clavero|leo\s+harlem|ernesto\s+sevilla|joaqu[ií]n\s+reyes|pantomima\s+full|miguel\s+lago|agust[ií]n\s+jim[eé]nez|facu\s+d[ií]az|miguel\s+maldonado|susi\s+caramelo|martita\s+de\s+gran[aá]|antton\s+telleria|zuhaitz\s+gurrutxaga|mikel\s+bermejo|iker\s+plazaola|[oó]scar\s+terol|txabi\s+franquesa|dani\s+mateo|miki\s+nadal|jaime\s+caravaca|hovik\s+keuchkerian|mago\s+pop|jorge\s+blass|jandro)\b/i;
+
+const NON_MUSIC_TAG_SET = new Set([
+  'comedia',
+  'comedy',
+  'monologo',
+  'stand-up',
+  'standup',
+  'humor',
+  'podcast',
+  'teatro',
+  'magia',
+  'circo',
+  'bertsolaritza',
+]);
+
+export function isNonMusicEventText(text?: string | null): boolean {
+  if (!text) return false;
+  return NON_MUSIC_EVENT_REGEX.test(text);
+}
+
+export function isNonMusicOnlyTags(tags?: readonly string[] | null): boolean {
+  if (!tags || tags.length === 0) return false;
+  let hasNonMusic = false;
+  for (const tag of tags) {
+    const norm = normalizeText(tag);
+    if (!norm) continue;
+    if (NON_MUSIC_TAG_SET.has(norm)) {
+      hasNonMusic = true;
+    } else if (norm !== 'euskal-scene') {
+      return false;
+    }
+  }
+  return hasNonMusic;
 }

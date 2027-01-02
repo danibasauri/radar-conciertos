@@ -12,6 +12,7 @@ import { ArtistDetailScreen } from '../screens/ArtistDetailScreen';
 import { CalendarScreen } from '../screens/CalendarScreen';
 import { EventDetailScreen } from '../screens/EventDetailScreen';
 import { PlansScreen } from '../screens/PlansScreen';
+import { ProfileArtistsScreen } from '../screens/ProfileArtistsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { RadarScreen } from '../screens/RadarScreen';
 import { SearchScreen } from '../screens/SearchScreen';
@@ -98,6 +99,10 @@ const ProfileStackNavigator: React.FC = () => (
     screenOptions={SHARED_STACK_OPTIONS}
   >
     <ProfileStack.Screen name="ProfileHome" component={ProfileScreen} />
+    <ProfileStack.Screen
+      name="ProfileArtists"
+      component={ProfileArtistsScreen}
+    />
     <ProfileStack.Screen name="EventDetail" component={EventDetailScreen} />
     <ProfileStack.Screen name="ArtistDetail" component={ArtistDetailScreen} />
     <ProfileStack.Screen name="VenueDetail" component={VenueDetailScreen} />

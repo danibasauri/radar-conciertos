@@ -437,7 +437,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
     [lineupArtists, focusedArtistId]
   );
 
-  const frozenLineupOrderRef = useRef<{ key: string; ids: string[] } | null>(
+  const frozenLineupOrderRef = useRef<{ key: string; artists: Artist[] } | null>(
     null
   );
   const lineupOrderKey = `${event.id}::${dayItem?.dateKey ?? '__all__'}::${
@@ -451,27 +451,31 @@ const EventCardInner: React.FC<EventCardProps> = ({
     ) {
       frozenLineupOrderRef.current = {
         key: lineupOrderKey,
-        ids: initial.map((a) => a.id),
+        artists: initial,
       };
       return initial;
     }
 
+    // Keep previously displayed lineup artists pinned in their exact slots even when
+    // the user marks one OFF (muted artists are filtered out of `scored.lineupArtists`).
+    // `EventCardLineupRow` reads live artist status via `useArtistById`, so the muted
+    // row dims and updates its signal icon in place without jumping.
     const byId = new Map(displayLineupSource.map((a) => [a.id, a]));
     const ordered: Artist[] = [];
     const seen = new Set<string>();
-    for (const id of frozenLineupOrderRef.current.ids) {
-      const artist = byId.get(id);
-      if (!artist || seen.has(id)) continue;
-      ordered.push(artist);
-      seen.add(id);
+    for (const frozenArtist of frozenLineupOrderRef.current.artists) {
+      if (seen.has(frozenArtist.id)) continue;
+      const liveArtist = byId.get(frozenArtist.id) ?? frozenArtist;
+      ordered.push(liveArtist);
+      seen.add(frozenArtist.id);
     }
     for (const artist of displayLineupSource) {
       if (ordered.length >= MAX_INLINE_LINEUP_ARTISTS) break;
       if (seen.has(artist.id)) continue;
       ordered.push(artist);
       seen.add(artist.id);
-      frozenLineupOrderRef.current.ids.push(artist.id);
     }
+    frozenLineupOrderRef.current.artists = ordered;
     return ordered;
   }, [displayLineupSource, lineupOrderKey]);
 
@@ -499,7 +503,7 @@ const EventCardInner: React.FC<EventCardProps> = ({
     (breakdown?.similarPoints ?? 0) > 0 &&
     breakdown?.similarMatchedArtists &&
     breakdown.similarMatchedArtists.length > 0
-      ? breakdown.similarMatchedArtists.slice(0, 3)
+      ? breakdown.similarMatchedArtists.slice(0, 2)
       : null;
 
   const startDateKey = event.startsAt.slice(0, 10);
@@ -508,13 +512,11 @@ const EventCardInner: React.FC<EventCardProps> = ({
   const todayKey = useTodayDateKey();
   const isPast = Boolean(!dayItem && endDateKey && endDateKey < todayKey);
 
-  const isLocalCity =
-    venue.city.trim().toLowerCase() === homeCity.trim().toLowerCase() ||
-    distanceKm <= 20;
-
-  const locationLabel = isLocalCity
-    ? venue.name
-    : `${venue.name} · ${venue.city}`;
+  const trimmedCity = venue.city.trim();
+  const trimmedVenue = venue.name.trim();
+  const venueDiffersFromCity =
+    Boolean(trimmedVenue) &&
+    trimmedVenue.toLowerCase() !== trimmedCity.toLowerCase();
 
   const dayCounterLabel =
     dayItem && dayItem.totalDays > 1
@@ -708,38 +710,50 @@ const EventCardInner: React.FC<EventCardProps> = ({
             ) : !isMultiArtist &&
               (similarSubtitleArtists ? (
                 <Text style={styles.similarSubtitle} numberOfLines={1}>
-                  ≈ {similarSubtitleArtists.join(' · ')}
+                  Similar a {similarSubtitleArtists.join(' · ')}
                 </Text>
               ) : displayTags.length > 0 ? (
                 <Text style={styles.tags} numberOfLines={1}>
-                  {displayTags.slice(0, 4).join(' · ')}
+                  {displayTags.slice(0, 3).join(' · ')}
                 </Text>
               ) : null)}
           </View>
 
-          {/* Single unified meta + VOY row: Sala · Hora · Precio (left) | VOY (right) */}
-          <View style={styles.metaRow}>
-            <View style={styles.metaLeft}>
-              {!hideVenue && (
-                <>
-                  <Text style={styles.metaVenue} numberOfLines={1}>
-                    {locationLabel}
+          {/* Dedicated location + meta/VOY block: Ciudad · Sala always unambiguous above Hora · Precio | VOY */}
+          <View style={styles.metaStack}>
+            {!hideVenue && (trimmedCity || trimmedVenue) && (
+              <View style={styles.locationRow}>
+                {trimmedCity ? (
+                  <Text style={styles.locationCity} numberOfLines={1}>
+                    {trimmedCity}
                   </Text>
+                ) : null}
+                {trimmedCity && venueDiffersFromCity && (
                   <Text style={styles.metaSep}>·</Text>
-                </>
-              )}
-              <Text style={styles.metaTime} numberOfLines={1}>
-                {timeLabel || 'Hora TBA'}
-              </Text>
-              {!isPast && hasTicketInfo && ticketText ? (
-                <>
-                  <Text style={styles.metaSep}>·</Text>
-                  {renderPriceInline()}
-                </>
-              ) : null}
-            </View>
+                )}
+                {venueDiffersFromCity ? (
+                  <Text style={styles.locationVenue} numberOfLines={1}>
+                    {trimmedVenue}
+                  </Text>
+                ) : null}
+              </View>
+            )}
 
-            {renderSaveButton()}
+            <View style={styles.metaRow}>
+              <View style={styles.metaLeft}>
+                <Text style={styles.metaTime} numberOfLines={1}>
+                  {timeLabel || 'Hora TBA'}
+                </Text>
+                {!isPast && hasTicketInfo && ticketText ? (
+                  <>
+                    <Text style={styles.metaSep}>·</Text>
+                    {renderPriceInline()}
+                  </>
+                ) : null}
+              </View>
+
+              {renderSaveButton()}
+            </View>
           </View>
 
           {/* Compact multi-artist lineup */}
@@ -939,20 +953,45 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   tags: {
-    fontSize: 13.5,
-    lineHeight: 18,
-    color: COLORS.textSecondary,
+    fontSize: 12,
+    lineHeight: 16,
+    color: COLORS.textMuted,
   },
   similarSubtitle: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: COLORS.textMuted,
+    fontStyle: 'italic',
+  },
+  unannouncedText: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: COLORS.textMuted,
+    fontStyle: 'italic',
+  },
+  metaStack: {
+    gap: 4,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: 0,
+  },
+  locationCity: {
+    flexShrink: 0,
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: COLORS.textPrimary,
+    fontWeight: '600',
+  },
+  locationVenue: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 13.5,
     lineHeight: 18,
     color: COLORS.textSecondary,
-  },
-  unannouncedText: {
-    fontSize: 13.5,
-    lineHeight: 18,
-    color: COLORS.textMuted,
-    fontStyle: 'italic',
+    fontWeight: '500',
   },
   metaRow: {
     flexDirection: 'row',
@@ -967,13 +1006,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     minWidth: 0,
-  },
-  metaVenue: {
-    flexShrink: 2,
-    fontSize: 13.5,
-    lineHeight: 18,
-    color: COLORS.textSecondary,
-    fontWeight: '500',
   },
   metaSep: {
     fontSize: 12.5,

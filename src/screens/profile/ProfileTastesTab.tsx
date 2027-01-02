@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { TunerRecommendation } from '../../components/tuner/tunerShared';
 import type { LearnedTagItem, LearnedTagsProfile } from '../../state/selectors';
 import { useAffinityPalette } from '../../state/paletteState';
 import {
@@ -13,6 +12,7 @@ import {
 } from '../../theme';
 import type { TagPreferenceOverride, Venue } from '../../types';
 import type { RadarLevelInfo } from '../../utils/radarLevel';
+import type { ArtistTab } from './ProfileArtistsTab';
 import { profileSharedStyles } from './profileSharedStyles';
 
 export interface ProfileRadarStats {
@@ -27,14 +27,11 @@ export interface ProfileRadarStats {
 export interface ProfileTastesTabProps {
   radarLevel: RadarLevelInfo;
   stats: ProfileRadarStats;
-  isGeminiProvider: boolean;
-  onboardingCompleted: boolean;
-  recommendation: TunerRecommendation;
   learnedTags: LearnedTagsProfile;
   favoriteVenues?: Venue[];
   bottomPadding: number;
   onOpenPortraitModal: () => void;
-  onOpenTuner: () => void;
+  onOpenArtists: (initialTab?: ArtistTab) => void;
   onOpenVenue?: (venueId: string) => void;
   onSetTagOverride: (tag: string, override: TagPreferenceOverride | null) => void;
 }
@@ -44,14 +41,11 @@ type SelectedTagBucket = 'positive' | 'muted' | 'ignored';
 export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
   radarLevel,
   stats,
-  isGeminiProvider,
-  onboardingCompleted,
-  recommendation,
   learnedTags,
   favoriteVenues = [],
   bottomPadding,
   onOpenPortraitModal,
-  onOpenTuner,
+  onOpenArtists,
   onOpenVenue,
   onSetTagOverride,
 }) => {
@@ -91,40 +85,7 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
       ]}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. Calibrador del Radar */}
-      <View style={styles.card}>
-        <View style={styles.tunerMetaRow}>
-          <Text style={styles.metaMicroTag}>
-            {isGeminiProvider ? 'AFINADOR · IA' : 'AFINADOR LOCAL'}
-          </Text>
-          <Text style={styles.metaMicroTagMuted} numberOfLines={1}>
-            SUGERIDO · {recommendation.shortLabel.toUpperCase()}
-          </Text>
-        </View>
-
-        <Text style={styles.cardTitle}>CALIBRA TU RADAR MUSICAL</Text>
-        <Text style={styles.cardDesc}>
-          {onboardingCompleted
-            ? recommendation.reason
-            : 'Empieza el recorrido guiado para darle base a tu Radar con tus festivales y artistas.'}
-        </Text>
-
-        <Pressable
-          onPress={onOpenTuner}
-          style={({ pressed }) => [
-            styles.primaryBtn,
-            pressed && profileSharedStyles.pressed,
-          ]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.primaryBtnText}>
-            {onboardingCompleted ? 'CALIBRAR MI RADAR' : 'EMPEZAR CALIBRACIÓN'}
-          </Text>
-          <Ionicons name="arrow-forward" size={16} color={COLORS.onAccent} />
-        </Pressable>
-      </View>
-
-      {/* 2. Tu Retrato Musical + Distribución de gustos en Brasa Calibrada */}
+      {/* 1. Tu Retrato Musical + Distribución de señales (tocable hacia Mis Artistas) */}
       <View style={styles.card}>
         <View style={styles.portraitHeader}>
           <View style={profileSharedStyles.radarLevelPill}>
@@ -146,33 +107,79 @@ export const ProfileTastesTab: React.FC<ProfileTastesTabProps> = ({
           />
         </View>
 
-        {/* Métricas en Barlow Condensed + distribución térmica activa */}
+        {/* Métricas tocables en Barlow Condensed -> abre Mis Artistas en ese nivel */}
         <View style={styles.metricsGrid}>
-          <View style={styles.metricCell}>
+          <Pressable
+            onPress={() => onOpenArtists('idol')}
+            style={({ pressed }) => [
+              styles.metricCell,
+              pressed && profileSharedStyles.pressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Ver ${stats.idol} artistas en Obsesión`}
+          >
             <Text style={[styles.metricValue, { color: thermal.peak.solid }]}>
               {stats.idol}
             </Text>
-            <Text style={styles.metricLabel}>ÍDOLO</Text>
-          </View>
-          <View style={styles.metricCell}>
+            <Text style={styles.metricLabel} numberOfLines={1}>
+              OBSESIÓN
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => onOpenArtists('love')}
+            style={({ pressed }) => [
+              styles.metricCell,
+              pressed && profileSharedStyles.pressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Ver ${stats.love} artistas en Me flipa`}
+          >
             <Text style={[styles.metricValue, { color: thermal.hot.solid }]}>
               {stats.love}
             </Text>
-            <Text style={styles.metricLabel}>LOVE</Text>
-          </View>
-          <View style={styles.metricCell}>
+            <Text style={styles.metricLabel} numberOfLines={1}>
+              ME FLIPA
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => onOpenArtists('like')}
+            style={({ pressed }) => [
+              styles.metricCell,
+              pressed && profileSharedStyles.pressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Ver ${stats.like} artistas en Me va`}
+          >
             <Text style={[styles.metricValue, { color: thermal.warm.solid }]}>
               {stats.like}
             </Text>
-            <Text style={styles.metricLabel}>LIKE</Text>
-          </View>
-          <View style={styles.metricCell}>
-            <Text style={[styles.metricValue, { color: COLORS.textSecondary }]}>
+            <Text style={styles.metricLabel} numberOfLines={1}>
+              ME VA
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => onOpenArtists('muted')}
+            style={({ pressed }) => [
+              styles.metricCell,
+              styles.metricCellLast,
+              pressed && profileSharedStyles.pressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Ver ${stats.muted} artistas en OFF`}
+          >
+            <Text
+              style={[styles.metricValue, { color: COLORS.discardFeedback }]}
+            >
               {stats.muted}
             </Text>
-            <Text style={styles.metricLabel}>NO</Text>
-          </View>
+            <Text style={styles.metricLabel} numberOfLines={1}>
+              OFF
+            </Text>
+          </Pressable>
         </View>
+        <Text style={styles.metricsTapHint}>
+          Toca cualquier nivel para explorar tus artistas ({totalRated})
+        </Text>
 
         {totalRated > 0 && (
           <View style={styles.thermalDistTrack}>
@@ -700,9 +707,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 11,
+    paddingHorizontal: 3,
     gap: 3,
     borderRightWidth: 1,
     borderRightColor: COLORS.border,
+  },
+  metricCellLast: {
+    borderRightWidth: 0,
   },
   metricValue: {
     fontFamily: FONT_FAMILIES.displayBold,
@@ -712,9 +723,15 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     fontFamily: FONT_FAMILIES.displaySemiBold,
-    fontSize: 12,
-    letterSpacing: 0.9,
+    fontSize: 11,
+    letterSpacing: 0.7,
     color: COLORS.textMuted,
+  },
+  metricsTapHint: {
+    fontSize: 11.5,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    marginTop: -4,
   },
   thermalDistTrack: {
     flexDirection: 'row',

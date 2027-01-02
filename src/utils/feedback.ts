@@ -10,7 +10,6 @@ import type { ArtistStatus } from '../types';
 
 export type FeedbackKind =
   | 'idol'
-  | 'idol_charge'
   | 'love'
   | 'like'
   | 'cuadra'
@@ -416,9 +415,6 @@ function triggerHaptic(kind: FeedbackKind): void {
             Haptics.NotificationFeedbackType.Success
           ).catch(() => {});
         }, 65);
-        break;
-      case 'idol_charge':
-        void Haptics.selectionAsync().catch(() => {});
         break;
       case 'love':
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(

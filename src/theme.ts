@@ -112,14 +112,13 @@ export const TYPOGRAPHY = {
 } as const;
 
 /**
- * Escala térmica por defecto («Brasa Calibrada»).
- * Los componentes reactivos leen la paleta elegida en Ajustes vía `useAffinityPalette()`.
+ * Escala térmica oficial («Cobre»).
  */
 export const THERMAL: Record<ThermalLevel, ThermalTierSpec> =
-  AFFINITY_PALETTES.brasa.thermal;
+  AFFINITY_PALETTES.cobre.thermal;
 
 export const AFFINITY_TIERS: Record<ThermalLevel, EventAffinityMeta> =
-  AFFINITY_PALETTES.brasa.affinityTiers;
+  AFFINITY_PALETTES.cobre.affinityTiers;
 
 /**
  * Maps an event affinity score to its default calibrated Brasa Calibrada label & colors.
@@ -174,9 +173,12 @@ export const COLORS = {
   thermalWarm: THERMAL.warm.solid,
   thermalHot: THERMAL.hot.solid,
   thermalPeak: THERMAL.peak.solid,
-  /** Muted dry crimson strictly for active discard (-1) feedback/shake. */
-  discardFeedback: '#B84A54',
-  discardFeedbackSoft: 'rgba(184, 74, 84, 0.16)',
+  /** Cold steel-slate for OFF (-1) & negative signal — unmistakably distinct from warm Obsesión (+3). */
+  discardFeedback: '#7B92B2',
+  discardFeedbackSoft: 'rgba(123, 146, 178, 0.16)',
+  /** Dedicated destructive/error red reserved strictly for reset/crash states. */
+  danger: '#DC3545',
+  dangerSoft: 'rgba(220, 53, 69, 0.15)',
 
   // Artist rating semantics (aligned 1:1 with Brasa Calibrada)
   like: THERMAL.warm.solid,
@@ -185,8 +187,8 @@ export const COLORS = {
   loveSoft: THERMAL.hot.soft,
   idol: THERMAL.peak.solid,
   idolSoft: THERMAL.peak.soft,
-  muted: '#B84A54',
-  mutedSoft: 'rgba(184, 74, 84, 0.16)',
+  muted: '#7B92B2',
+  mutedSoft: 'rgba(123, 146, 178, 0.16)',
 
   // Event intent semantics (discrete monochrome, never shouting)
   going: '#FFFFFF',

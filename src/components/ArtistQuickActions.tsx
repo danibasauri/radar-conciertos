@@ -6,8 +6,6 @@ import {
   PanResponder,
   Platform,
   StyleSheet,
-  Text,
-  View,
 } from 'react-native';
 import {
   FADER_ACTIVATION_DELAY_MS,
@@ -15,7 +13,7 @@ import {
   getSignalFaderSettings,
 } from '../state/faderSettings';
 import { useAffinityPalette } from '../state/paletteState';
-import { COLORS, FONT_FAMILIES, RADIUS } from '../theme';
+import { COLORS, RADIUS } from '../theme';
 import type { ArtistStatus } from '../types';
 import {
   suppressNextArtistHaptic,
@@ -27,6 +25,7 @@ import { SignalBarsIcon } from './SignalBarsIcon';
 import {
   closeSignalFaderSession,
   openSignalFaderSession,
+  setSignalFaderDragFraction,
   updateSignalFaderSession,
 } from './SignalFaderOverlay';
 
@@ -64,14 +63,15 @@ export interface RatingControlsProps {
    * so vertical slides engage at 0ms without needing scroll-disambiguation.
    */
   instantSlide?: boolean;
-  /** Compact single-icon trigger for rows/cards; labeled pill trigger for detail headers. */
-  variant?: 'icons' | 'labeled';
+  /** @deprecated Kept optional for backwards-compatible call sites; always renders the vertical signal trigger. */
+  variant?: 'icons';
 }
 
 const EDGE_MARGIN_BOTTOM_PX = 24;
 const EDGE_MARGIN_TOP_PX = 64;
 const MIN_ADAPTIVE_STEP_PX = 14;
 const SCROLL_ABORT_SLOP_PX = 12;
+const TRIGGER_HIT_SLOP = { top: 5, bottom: 5, left: 5, right: 5 } as const;
 
 /**
  * Single-icon Vertical V5 Signal Fader trigger with native scroll disambiguation:
@@ -88,14 +88,12 @@ export const RatingControls: React.FC<RatingControlsProps> = ({
   onToggle,
   artistName,
   instantSlide = false,
-  variant = 'icons',
 }) => {
-  const isLabeled = variant === 'labeled';
   const { thermal } = useAffinityPalette();
   const [previewStatus, setPreviewStatus] = useState<ArtistStatus | null>(null);
   const [isEngaged, setIsEngaged] = useState(false);
 
-  const triggerRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const triggerRef = useRef<React.ComponentRef<typeof Animated.View> | null>(null);
   const statusRef = useRef<ArtistStatus>(status);
   const onToggleRef = useRef(onToggle);
   const artistNameRef = useRef(artistName);
@@ -390,10 +388,9 @@ export const RatingControls: React.FC<RatingControlsProps> = ({
       const subStepPx = Math.max(6, Math.round(stepPx / 3));
       const subTick = Math.round(upwardDy / subStepPx);
 
-      // Fractional residual in [-0.5, 0.5] for smooth real-time ruler & drum scroll
+      // Fractional residual in [-0.5, 0.5] for smooth 60/120Hz native ruler & drum scroll
       const residualSteps = rawSteps - (nextIdx - g.startIdx);
       const clampedFraction = Math.max(-0.5, Math.min(0.5, residualSteps));
-      const roundedFraction = Math.round(clampedFraction * 20) / 20;
 
       if (nextIdx !== g.previewIdx) {
         g.previewIdx = nextIdx;
@@ -405,14 +402,12 @@ export const RatingControls: React.FC<RatingControlsProps> = ({
           updateSignalFaderSession(g.sessionId, {
             currentStatus: nextStatus,
             isDragging: true,
-            dragFraction: roundedFraction,
+            dragFraction: clampedFraction,
           });
         }
       } else {
         if (g.sessionId !== null) {
-          updateSignalFaderSession(g.sessionId, {
-            dragFraction: roundedFraction,
-          });
+          setSignalFaderDragFraction(g.sessionId, clampedFraction);
         }
         if (subTick !== g.lastSubTick) {
           const movingUp = subTick > g.lastSubTick;
@@ -556,9 +551,10 @@ export const RatingControls: React.FC<RatingControlsProps> = ({
     <Animated.View
       ref={triggerRef}
       collapsable={false}
+      hitSlop={TRIGGER_HIT_SLOP}
       {...panResponder.panHandlers}
       style={[
-        isLabeled ? styles.labeledTrigger : styles.ghostTrigger,
+        styles.ghostTrigger,
         (isPositive || isMuted || isEngaged) && {
           backgroundColor: activeSoftBg,
           borderColor:
@@ -590,23 +586,9 @@ export const RatingControls: React.FC<RatingControlsProps> = ({
         ]}
       />
       <SignalBarsIcon status={displayedStatus} size="md" />
-      {isLabeled && (
-        <Text
-          style={[
-            styles.label,
-            (isPositive || isMuted) && { color: activeAccentColor },
-          ]}
-          numberOfLines={1}
-        >
-          {statusToLabel(displayedStatus)}
-        </Text>
-      )}
     </Animated.View>
   );
 };
-
-/** Backwards-compatible alias while screens migrate. */
-export const ArtistQuickActions = RatingControls;
 
 const styles = StyleSheet.create({
   ghostTrigger: {
@@ -621,19 +603,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  labeledTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 40,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    backgroundColor: COLORS.surface,
-    overflow: 'hidden',
-  },
   confirmFlashOverlay: {
     position: 'absolute',
     top: 0,
@@ -641,11 +610,5 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderRadius: RADIUS.sm,
-  },
-  label: {
-    fontFamily: FONT_FAMILIES.displayBold,
-    fontSize: 15,
-    letterSpacing: 0.9,
-    color: COLORS.textSecondary,
   },
 });

@@ -219,12 +219,14 @@ const DrawerEventRow = React.memo<DrawerEventRowProps>(
       item.event.lineup.length > 1 ||
       item.lineupArtists.length > 1;
     const title = isMultiArtist ? item.event.title : item.primaryArtist.name;
-    const isLocalCity =
-      item.venue.city.trim().toLowerCase() === homeCity.trim().toLowerCase() ||
-      item.distanceKm <= 20;
-    const place = isLocalCity
-      ? item.venue.name
-      : `${item.venue.name} · ${item.venue.city}`;
+    const trimmedCity = item.venue.city.trim();
+    const trimmedVenue = item.venue.name.trim();
+    const place =
+      trimmedCity &&
+      trimmedVenue &&
+      trimmedVenue.toLowerCase() !== trimmedCity.toLowerCase()
+        ? `${trimmedCity} · ${trimmedVenue}`
+        : trimmedCity || trimmedVenue;
     const time = formatEventTime(item.event.startsAt);
     const isVoy = item.event.intent === 'interested';
 
@@ -661,12 +663,6 @@ export const CalendarScreen: React.FC = () => {
           <Text style={styles.drawerDayLabel} numberOfLines={1}>
             {previewDayTitle}
           </Text>
-          {warmAndHotEvents.length > 0 && (
-            <Text style={styles.drawerCountMeta}>
-              {warmAndHotEvents.length}{' '}
-              {warmAndHotEvents.length === 1 ? 'SEÑAL' : 'SEÑALES'}
-            </Text>
-          )}
         </View>
 
         {warmAndHotEvents.length > 0 ? (
@@ -896,14 +892,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     letterSpacing: 0.9,
     color: COLORS.textPrimary,
-    ...TABULAR_NUMS,
-  },
-  drawerCountMeta: {
-    fontFamily: FONT_FAMILIES.displaySemiBold,
-    fontSize: 13.5,
-    lineHeight: 16,
-    letterSpacing: 0.9,
-    color: COLORS.textSecondary,
     ...TABULAR_NUMS,
   },
   previewScrollWrap: {

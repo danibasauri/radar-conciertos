@@ -106,14 +106,10 @@ export const VenueDetailScreen: React.FC = () => {
     return { upcomingEvents: upcoming, pastEvents: past };
   }, [allVenueEvents, todayKey]);
 
-  const [activeTab, setActiveTab] = useState<EventsTab>(() =>
-    upcomingEvents.length === 0 && pastEvents.length > 0 ? 'past' : 'upcoming'
-  );
+  const [activeTab, setActiveTab] = useState<EventsTab>('upcoming');
 
   useEffect(() => {
-    setActiveTab(
-      upcomingEvents.length === 0 && pastEvents.length > 0 ? 'past' : 'upcoming'
-    );
+    setActiveTab('upcoming');
     scrollY.setValue(0);
   }, [route.params.venueId, scrollY]);
 

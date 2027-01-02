@@ -72,8 +72,8 @@ function rgbToHex(r: number, g: number, b: number): string {
 }
 
 /**
- * Smooth 5-tier "Brasa Calibrada" dark-UI perceptual color ramp:
- * neutral slate (0.0) -> warm amber (0.25) -> hot orange (0.55) -> deep ember (0.80) -> peak crimson (1.0).
+ * Smooth 5-tier "Cobre" dark-UI perceptual color ramp:
+ * neutral slate (0.0) -> warm acid-lime (0.25) -> hot copper-orange (0.55) -> deep coral (0.80) -> peak magenta-rose (1.0).
  */
 export function heatIntensityToColor(intensity: number, hasEvents = true): string {
   if (!hasEvents) {
@@ -83,10 +83,10 @@ export function heatIntensityToColor(intensity: number, hasEvents = true): strin
 
   const stops: Array<{ pos: number; rgb: [number, number, number] }> = [
     { pos: 0.0, rgb: [100, 116, 139] },  // #64748b neutral slate
-    { pos: 0.25, rgb: [234, 179, 8] },   // #eab308 warm amber (+1)
-    { pos: 0.55, rgb: [249, 90, 20] },   // #f95a14 hot orange (+2)
-    { pos: 0.8, rgb: [252, 63, 48] },    // #fc3f30 deep ember
-    { pos: 1.0, rgb: [255, 36, 76] },    // #ff244c peak crimson (+3)
+    { pos: 0.25, rgb: [200, 212, 74] },  // #c8d44a warm acid-lime (+1)
+    { pos: 0.55, rgb: [245, 124, 31] },  // #f57c1f hot copper-orange (+2)
+    { pos: 0.8, rgb: [245, 93, 76] },    // #f55d4c deep coral
+    { pos: 1.0, rgb: [244, 63, 122] },   // #f43f7a peak magenta-rose (+3)
   ];
 
   for (let i = 0; i < stops.length - 1; i += 1) {
@@ -102,7 +102,7 @@ export function heatIntensityToColor(intensity: number, hasEvents = true): strin
     }
   }
 
-  return '#ff244c';
+  return '#f43f7a';
 }
 
 function buildRadarDaySection(
@@ -110,16 +110,10 @@ function buildRadarDaySection(
   dayEvents: RadarDayEventItem[],
   weights: ScoringWeights
 ): RadarDaySection {
+  // Day heat strictly reflects the strongest single event of that day — never summing
+  // separate orange events into a false peak rose day.
   const maxScore = dayEvents[0]?.score ?? 0;
-  // Slight synergy boost (+4 per extra strong event >= 40 pts, up to +8)
-  let extraGoodEvents = 0;
-  for (let i = 1; i < dayEvents.length; i += 1) {
-    if (dayEvents[i].score >= 40) {
-      extraGoodEvents += 1;
-      if (extraGoodEvents >= 2) break;
-    }
-  }
-  const heatScore = maxScore + Math.min(8, extraGoodEvents * 4);
+  const heatScore = maxScore;
   const heatIntensity = normalizeHeatIntensity(heatScore, weights);
   const heatColor = heatIntensityToColor(heatIntensity, dayEvents.length > 0);
   const hasIdolArtist = dayEvents.some(

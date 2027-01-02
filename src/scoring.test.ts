@@ -1808,13 +1808,13 @@ test('explicit love artists stack linearly, likes taper gently with a floor, and
   // 0-love 8-like distant festival stays well below 2-love BBK Live & 5-love Primavera
   assert.ok(g8.score < bbk.score && g8.score < 200, `8-like distant fest should taper < 200, got ${g8.score}`);
 
-  // 5-tier piecewise "Brasa Calibrada" heat scale: slate -> warm amber -> hot orange -> ember -> peak crimson (#ff244c)
+  // 5-tier piecewise "Cobre" heat scale: slate -> warm acid-lime -> hot copper-orange -> deep coral -> peak rose (#f43f7a)
   assert.equal(heatIntensityToColor(normalizeHeatIntensity(15), true), '#64748b');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(55), true), '#eab308');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(105), true), '#f95a14');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(180), true), '#fc3f30');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(260), true), '#ff244c');
-  assert.equal(heatIntensityToColor(normalizeHeatIntensity(1200), true), '#ff244c');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(55), true), '#c8d44a');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(105), true), '#f57c1f');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(180), true), '#f55d4c');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(260), true), '#f43f7a');
+  assert.equal(heatIntensityToColor(normalizeHeatIntensity(1200), true), '#f43f7a');
 
   // Flame belongs strictly to the top tier (Evento del año), NOT a single local love
   assert.equal(isFlameHeatIntensity(normalizeHeatIntensity(solo.score)), false);

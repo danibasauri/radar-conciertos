@@ -13,7 +13,7 @@ import {
 } from '../../../src/adapters/shared/normalization';
 import type { Artist, Event, EventKind, EventLineupEntry, Venue } from '../../../src/types';
 import { generateGroundedJson } from '../geminiGrounding';
-import { normalizeGenreTags } from './shared';
+import { NON_MUSIC_EVENT_REGEX, normalizeGenreTags } from './shared';
 
 export const WHAN_LUMIERE_API_URL = 'https://app.whan.es/api/v1/public/club/lumiere';
 export const PLANOMATO_BILBAO_VENUE_SLUGS: Array<{
@@ -68,8 +68,7 @@ const SPANISH_MONTHS: Record<string, number> = {
   diciembre: 12,
 };
 
-const NON_MUSIC_FILTER_REGEX =
-  /\b(?:pro\s*wrestling|wrestling|lucha\s+libre|mon[oó]logo|stand[\s-]?up|comedy|comedia|humorista|podcast|charla|hitzaldia|bertso(?:lari|ak|saio)?|antzerki|teatro|zine(?:ma)?|pelikula|cine|cineforum|cuentacuentos|taller(?:es)?\s+infantil|magia|circo|exposicion|exposici[oó]n|this\s+is\s+drag|drag\s+show)\b/i;
+const NON_MUSIC_FILTER_REGEX = NON_MUSIC_EVENT_REGEX;
 
 function smartCaseAllCaps(value: string): string {
   const letters = value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
@@ -453,8 +452,37 @@ export function parsePlanomatoVenueHtml(
       description: summary,
       venueName: venue.name,
     });
+    const planomatoHaystack = `${cleanTitle} ${summary}`;
+    const hasUrbanCommercialCue =
+      textTags.includes('reggaeton') ||
+      /\b(?:perreo|regga?eton|reguet[oó]n|dembow|pachang|petardeo|comercial|hits|latino|bachata|twerk)\b/i.test(
+        planomatoHaystack
+      );
+    const hasExplicitElectronicCue =
+      textTags.includes('electrónica') ||
+      /\b(?:hard\s*-?\s*techno|techno|house|tech\s*-?\s*house|electr[oó]nic[ao]?|underground|rave|acid|trance|dnb|drum\s*&\s*bass|breakbeat|synth|modular)\b/i.test(
+        planomatoHaystack
+      );
+    const hasLiveBandCue = textTags.some((t) =>
+      ['rock', 'metal', 'punk', 'rap', 'indie', 'pop', 'folk', 'jazz', 'blues', 'flamenco', 'cantautor', 'reggae'].includes(t)
+    );
+    const isSantanaFeverVenue = /\b(?:santana|fever)\b/i.test(venue.name);
+    const shouldTagElectronic =
+      isClub &&
+      !hasUrbanCommercialCue &&
+      !hasLiveBandCue &&
+      (hasExplicitElectronicCue || (Boolean(fallback.defaultClub) && !isSantanaFeverVenue));
+
     const tags = isClub
-      ? normalizeGenreTags([...textTags, 'electronic', 'club'], { maxTags: 5 })
+      ? normalizeGenreTags(
+          [
+            ...textTags,
+            ...(hasUrbanCommercialCue ? ['reggaeton'] : []),
+            ...(shouldTagElectronic ? ['electronic'] : []),
+            'club',
+          ],
+          { maxTags: 5 }
+        )
       : normalizeGenreTags(textTags, { maxTags: 4 });
 
     const extracted = extractArtistAndSupports(cleanTitle, {
@@ -616,17 +644,46 @@ export function parseFeverBilbaoHtml(
     const imageUrl = rawImageUrl ? encodeURI(rawImageUrl) : undefined;
     const url = /^https?:\/\/\S+$/i.test(rawUrl) ? rawUrl : FEVER_BILBAO_URL;
 
-    const tags = normalizeGenreTags(
-      [
-        ...inferEventTags({ title: `${displayTitle} ${rawUrl}`, description: detailsText }),
-        'electronic',
-        'club',
-        /hardtechno|techno|underground|rada|alarma|blue/i.test(`${displayTitle} ${rawUrl} ${detailsText}`)
-          ? 'techno'
-          : 'house',
-      ],
-      { maxTags: 5 }
-    );
+    const feverHaystack = `${displayTitle} ${roomMatch?.[1] ?? ''} ${rawUrl} ${detailsText}`;
+    const inferredFeverTags = inferEventTags({
+      title: `${displayTitle} ${rawUrl}`,
+      description: detailsText,
+    });
+    const isUrbanCommercialFever =
+      inferredFeverTags.includes('reggaeton') ||
+      /\b(?:perreo|regga?eton|reguet[oó]n|dembow|neoperreo|urbano|pachang|petardeo|comercial|hits|latino|bachata|twerk|sala\s+(?:gold|pink)|gold\s+fever|pink\s+fever)\b/i.test(
+        feverHaystack
+      );
+    const isExplicitElectronicFever =
+      inferredFeverTags.includes('electrónica') ||
+      /\b(?:hard\s*-?\s*techno|techno|house|tech\s*-?\s*house|electr[oó]nic[ao]?|underground|rave|acid|trance|dnb|drum\s*&\s*bass|breakbeat|rada|radaя|alarma|guc|sala\s+blue|blue\s+fever)\b/i.test(
+        feverHaystack
+      );
+    const isTechnoFever =
+      /\b(?:hard\s*-?\s*techno|techno|underground|rave|acid|rada|radaя|alarma|guc|sala\s+blue|blue\s+fever)\b/i.test(
+        feverHaystack
+      );
+
+    // Never blindly tag multi-room / commercial Fever sessions (e.g. "FEVER", Perreo, Carnaval,
+    // Sala Gold/Pink) as electronic/house — only attach electronic/techno/house when the session
+    // or room (e.g. Sala Blue / GUC / Radaя) explicitly signals electronic club programming.
+    const rawFeverTags = isExplicitElectronicFever
+      ? [
+          ...inferredFeverTags,
+          'electronic',
+          'club',
+          isTechnoFever ? 'techno' : 'house',
+        ]
+      : isUrbanCommercialFever
+      ? [...inferredFeverTags, 'reggaeton', 'club']
+      : [
+          ...inferredFeverTags.filter(
+            (t) => t !== 'electrónica' && t !== 'electronic'
+          ),
+          'club',
+        ];
+
+    const tags = normalizeGenreTags(rawFeverTags, { maxTags: 5 });
 
     const lineup = buildLineupFromNames([displayTitle], artistsById, tags, 'fever');
     events.push({

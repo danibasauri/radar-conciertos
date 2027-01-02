@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
-  useSignalFaderSettings,
+  useSignalIconStyle,
   type SignalIconStyle,
 } from '../state/faderSettings';
 import { useAffinityPalette } from '../state/paletteState';
@@ -34,7 +34,7 @@ const DIMMED_LED_BORDER = '#252532';
 export const SignalBarsIcon: React.FC<SignalBarsIconProps> = React.memo(
   ({ status, size = 'md', dimmed = false, iconStyle }) => {
     const { thermal } = useAffinityPalette();
-    const { iconStyle: configuredStyle } = useSignalFaderSettings();
+    const configuredStyle = useSignalIconStyle();
     const resolvedStyle = iconStyle ?? configuredStyle;
     const isSm = size === 'sm';
     const isLg = size === 'lg';
@@ -188,8 +188,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: RADIUS.xs,
     borderWidth: 1,
-    borderColor: 'rgba(184, 74, 84, 0.55)',
-    backgroundColor: 'rgba(184, 74, 84, 0.14)',
+    borderColor: 'rgba(123, 146, 178, 0.58)',
+    backgroundColor: 'rgba(123, 146, 178, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },

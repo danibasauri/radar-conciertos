@@ -338,16 +338,23 @@ const FinalCheckCard: React.FC<FinalCheckCardProps> = ({
           <View style={styles.finalReasonBlock}>
             {reasonText ? (
               <View style={styles.signalRow}>
-                <Ionicons
-                  name={tone === 'negative' ? 'remove-circle' : 'add-circle'}
-                  size={13.5}
-                  color={
+                <View
+                  style={
                     tone === 'negative'
-                      ? COLORS.discardFeedback
-                      : thermal.warm.solid
+                      ? styles.signalNegativeBadge
+                      : styles.signalPositiveBadge
                   }
-                  style={styles.signalIcon}
-                />
+                >
+                  <Text
+                    style={
+                      tone === 'negative'
+                        ? styles.signalNegativeBadgeText
+                        : styles.signalPositiveBadgeText
+                    }
+                  >
+                    {tone === 'negative' ? '− EN CONTRA' : '+ A FAVOR'}
+                  </Text>
+                </View>
                 <Text
                   style={
                     tone === 'negative'
@@ -1581,22 +1588,53 @@ const styles = StyleSheet.create({
   signalRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 6,
+    gap: 7,
   },
-  signalIcon: {
-    marginTop: 1.5,
+  signalPositiveBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.xs,
+    backgroundColor: 'rgba(255, 255, 255, 0.11)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  signalPositiveBadgeText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 10,
+    lineHeight: 12.5,
+    letterSpacing: 0.7,
+    color: COLORS.textPrimary,
+  },
+  signalNegativeBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.xs,
+    backgroundColor: COLORS.discardFeedbackSoft,
+    borderWidth: 1,
+    borderColor: COLORS.discardFeedback,
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  signalNegativeBadgeText: {
+    fontFamily: FONT_FAMILIES.displayBold,
+    fontSize: 10,
+    lineHeight: 12.5,
+    letterSpacing: 0.7,
+    color: COLORS.discardFeedback,
   },
   signalPositiveText: {
     flex: 1,
     fontSize: 12,
     lineHeight: 16.5,
-    color: COLORS.textSecondary,
+    color: COLORS.textPrimary,
   },
   signalNegativeText: {
     flex: 1,
     fontSize: 12,
     lineHeight: 16.5,
-    color: COLORS.discardFeedback,
+    color: COLORS.textSecondary,
   },
   moreSimilarToggle: {
     alignSelf: 'flex-start',

@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 export type FaderStepPreset = 'short' | 'medium' | 'long';
@@ -26,25 +25,30 @@ export const FADER_STEP_PX: Record<FaderStepPreset, number> = {
 };
 
 export const FADER_ACTIVATION_DELAY_MS: Record<FaderActivationSpeed, number> = {
-  instant: 95,
+  instant: 100,
   balanced: 155,
 };
 
+/**
+ * Locked production Signal Fader configuration:
+ * - Icon: Ampli (`vu-pyramid`)
+ * - Style: 5-row panel (`panel`)
+ * - Placement: centered HUD (`center`)
+ * - Step distance: medium (`34 px`)
+ * - Haptics: clack only on discrete stops (`clack_only`), strong intensity (`strong`)
+ * - Hold activation in lists: `100 ms` (`0 ms` in MiniPlayer)
+ */
 export const DEFAULT_FADER_SETTINGS: SignalFaderSettings = {
   stepPreset: 'medium',
-  hapticMode: 'notches',
-  hapticStrength: 'balanced',
+  hapticMode: 'clack_only',
+  hapticStrength: 'strong',
   activationSpeed: 'instant',
-  iconStyle: 'vu-uniform',
-  visualStyle: 'drum',
+  iconStyle: 'vu-pyramid',
+  visualStyle: 'panel',
   placement: 'center',
 };
 
-const STORAGE_KEY = 'radar-conciertos:signal-fader-settings:v1';
-
 let currentSettings: SignalFaderSettings = DEFAULT_FADER_SETTINGS;
-let hydrated = false;
-let touchedByUser = false;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -53,57 +57,11 @@ function notify(): void {
   }
 }
 
-export function hydrateSignalFaderSettings(): void {
-  if (hydrated) return;
-  hydrated = true;
-  AsyncStorage.getItem(STORAGE_KEY)
-    .then((raw) => {
-      if (!raw || touchedByUser) return;
-      const parsed = JSON.parse(raw) as Partial<SignalFaderSettings>;
-      const next: SignalFaderSettings = {
-        stepPreset:
-          parsed.stepPreset === 'short' ||
-          parsed.stepPreset === 'medium' ||
-          parsed.stepPreset === 'long'
-            ? parsed.stepPreset
-            : DEFAULT_FADER_SETTINGS.stepPreset,
-        hapticMode:
-          parsed.hapticMode === 'notches' ||
-          parsed.hapticMode === 'clack_only' ||
-          parsed.hapticMode === 'off'
-            ? parsed.hapticMode
-            : DEFAULT_FADER_SETTINGS.hapticMode,
-        hapticStrength:
-          parsed.hapticStrength === 'subtle' ||
-          parsed.hapticStrength === 'balanced' ||
-          parsed.hapticStrength === 'strong'
-            ? parsed.hapticStrength
-            : DEFAULT_FADER_SETTINGS.hapticStrength,
-        activationSpeed:
-          parsed.activationSpeed === 'instant' ||
-          parsed.activationSpeed === 'balanced'
-            ? parsed.activationSpeed
-            : DEFAULT_FADER_SETTINGS.activationSpeed,
-        iconStyle:
-          parsed.iconStyle === 'vu-uniform' ||
-          parsed.iconStyle === 'vu-pyramid' ||
-          parsed.iconStyle === 'column-meter'
-            ? parsed.iconStyle
-            : DEFAULT_FADER_SETTINGS.iconStyle,
-        visualStyle:
-          parsed.visualStyle === 'panel' || parsed.visualStyle === 'drum'
-            ? parsed.visualStyle
-            : DEFAULT_FADER_SETTINGS.visualStyle,
-        placement:
-          parsed.placement === 'center' || parsed.placement === 'side'
-            ? parsed.placement
-            : DEFAULT_FADER_SETTINGS.placement,
-      };
-      currentSettings = next;
-      notify();
-    })
-    .catch(() => {});
-}
+/**
+ * Settings are locked to `DEFAULT_FADER_SETTINGS` now that calibration is finalized.
+ * Kept as a clean no-op so existing boot call sites stay stable and ignore stale sandbox storage.
+ */
+export function hydrateSignalFaderSettings(): void {}
 
 export function getSignalFaderSettings(): SignalFaderSettings {
   return currentSettings;
@@ -112,7 +70,6 @@ export function getSignalFaderSettings(): SignalFaderSettings {
 export function setSignalFaderSettings(
   patch: Partial<SignalFaderSettings>
 ): void {
-  touchedByUser = true;
   const next: SignalFaderSettings = {
     ...currentSettings,
     ...patch,
@@ -130,7 +87,6 @@ export function setSignalFaderSettings(
   }
   currentSettings = next;
   notify();
-  AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
 }
 
 function subscribe(listener: () => void): () => void {
@@ -146,5 +102,21 @@ export function useSignalFaderSettings(): SignalFaderSettings {
     subscribe,
     getSignalFaderSettings,
     getSignalFaderSettings
+  );
+}
+
+function getSignalIconStyleSnapshot(): SignalIconStyle {
+  return currentSettings.iconStyle;
+}
+
+/**
+ * Narrow selector strictly for `iconStyle` so the ~30–50 mounted `SignalBarsIcon`
+ * instances never re-render when unrelated fader settings change.
+ */
+export function useSignalIconStyle(): SignalIconStyle {
+  return useSyncExternalStore(
+    subscribe,
+    getSignalIconStyleSnapshot,
+    getSignalIconStyleSnapshot
   );
 }

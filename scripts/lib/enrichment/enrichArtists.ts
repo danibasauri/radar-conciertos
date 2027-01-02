@@ -117,7 +117,7 @@ const BROAD_ONLY_TAGS = new Set([
 ]);
 
 const SKIP_LOOKUP_PATTERN =
-  /(?:symphonic\s+experience|concierto\s+de\s+navidad|conciertos?\s+corales?|jam\s+session|homenaje\s+a|tributo\s+a|antolog[ií]a\s+de|banda\s+municipal|orquesta\s+sinf[oó]nica|festival\s+de\s+|ciclo\s+)/i;
+  /(?:symphonic\s+experience|concierto\s+de\s+navidad|conciertos?\s+corales?|jam\s+session|homenaje\s+a|tributo\s+a|antolog[ií]a\s+de|banda\s+municipal|orquesta\s+sinf[oó]nica|festival\s+de\s+|ciclo\s+|^(?:fever|nochevieja|carnaval|halloween|perreo(?:\s+intenso)?|tardeo|petardeo)$)/i;
 
 function mergeUniqueTags(existing: string[], incoming: string[], maxTags = 8): string[] {
   const merged: string[] = [];
@@ -500,6 +500,7 @@ Vocabulario preferente para "tags" (puedes añadir micro-géneros limpios en min
 - Géneros: "electronic", "techno", "house", "club", "ambient", "experimental", "indie", "indie-rock", "indie-pop", "post-punk", "punk", "rock", "metal", "jazz", "blues", "soul", "funk", "folk", "rap", "flamenco", "cantautor", "reggae", "pop"
 
 Reglas:
+- Si NO es un artista o grupo musical (monologuista, cómico/stand-up, humorista, mago, podcaster o compañía de teatro — ej. David Guapo, Galder Varas, Luis Piedrahita), devuelve SIEMPRE "tags": ["comedia"] (o ["teatro"] / ["podcast"]) y "similar": []. NO inventes géneros musicales como "pop" o "rock".
 - Si es una banda tributo/covers (ej. tributo a ABBA, Queen, Fito, etc.), incluye SIEMPRE "tributo".
 - Si es coro/orquesta/banda sinfónica/música de cine, incluye "clásica" o "coral".
 - Si es una banda o artista de Euskadi/Navarra, añade "euskal-scene" junto a su género real.

@@ -39,6 +39,7 @@ import {
   assembleEventsFeed,
   collectRecentPastSnapshots,
   compactFeedPayloadForWire,
+  filterNonMusicEventsFromPayload,
   mergePastEventsArchive,
 } from './lib/catalog';
 import {
@@ -2672,14 +2673,31 @@ test('WHAN Lumiere, Planomato, Fever, Jimmy Jazz WP, Zentral, Atabal, Noiz, and 
   assert.equal(pm.events[0].startsAt.slice(0, 10), '2027-01-01');
   assert.equal(pm.events[0].kind, 'club');
 
-  // 3. Fever Bilbao
-  const feverHtml = `<article class="wk-content clearfix"><a href="https://site.fourvenues.com/es/guc/events/guc-fever-29-01-2027-3914" target="_top"><img src="/images/guc.png" alt="GUC" /></a><strong style="color: #e60003;">V28 ENERO</strong><br /><strong>GLOBAL UNDERGROUND CONNECTION</strong> <p>Sala Blue</p> <p>Apertura: 23:59</p> <p>- Anticipada desde: 8€ (+ gastos)</p></article>`;
+  // 3. Fever Bilbao: Sala Blue gets electronic+techno, while generic/perreo/commercial Fever nights do NOT get electronic/house
+  const feverHtml = `
+    <article class="wk-content clearfix"><a href="https://site.fourvenues.com/es/guc/events/guc-fever-29-01-2027-3914" target="_top"><img src="/images/guc.png" alt="GUC" /></a><strong style="color: #e60003;">V28 ENERO</strong><br /><strong>GLOBAL UNDERGROUND CONNECTION</strong> <p>Sala Blue</p> <p>Apertura: 23:59</p> <p>- Anticipada desde: 8€ (+ gastos)</p></article>
+    <article class="wk-content clearfix"><a href="https://site.fourvenues.com/es/santana-27/events/fever-30-01-2027" target="_top"><img src="/images/fever.png" alt="FEVER" /></a><strong style="color: #e60003;">S30 ENERO</strong><br /><strong>FEVER</strong> <p>Perreo intenso · Sala Gold</p> <p>Apertura: 23:59</p></article>
+    <article class="wk-content clearfix"><a href="https://site.fourvenues.com/es/santana-27/events/carnaval-06-02-2027" target="_top"><img src="/images/carnaval.png" alt="CARNAVAL" /></a><strong style="color: #e60003;">S06 FEBRERO</strong><br /><strong>CARNAVAL</strong> <p>Todas las salas</p> <p>Apertura: 23:59</p></article>
+  `;
   const fv = parseFeverBilbaoHtml(feverHtml, now);
-  assert.equal(fv.events.length, 1);
+  assert.equal(fv.events.length, 3);
   assert.equal(fv.events[0].venueId, 'v-santana-27');
   assert.equal(fv.events[0].startsAt.slice(0, 10), '2027-01-29');
   assert.equal(fv.events[0].kind, 'club');
   assert.equal(fv.events[0].priceLabel, '8 €');
+  assert.ok(fv.events[0].inferredTags?.includes('electronic'));
+  assert.ok(fv.events[0].inferredTags?.includes('techno'));
+  assert.ok(
+    fv.events[1].inferredTags?.includes('reggaeton') &&
+      !fv.events[1].inferredTags?.includes('electronic') &&
+      !fv.events[1].inferredTags?.includes('house'),
+    `Perreo/Sala Gold at Fever must be tagged reggaeton/club, not electronic/house (got ${JSON.stringify(fv.events[1].inferredTags)})`
+  );
+  assert.ok(
+    !fv.events[2].inferredTags?.includes('electronic') &&
+      !fv.events[2].inferredTags?.includes('house'),
+    `Generic multi-room Fever Carnaval must not fabricate electronic/house tags (got ${JSON.stringify(fv.events[2].inferredTags)})`
+  );
 
   // 4. Jimmy Jazz WP API (JJ Klub + Concert)
   const jj = parseJimmyJazzWpPosts(
@@ -3677,4 +3695,200 @@ test('formatQualityReport displays non-ok venues_json sub-sources by default and
   const verboseReport = formatQualityReport(metrics, { verbose: true });
   assert.match(verboseReport, /kafe_antzokia.*\[OK\s*\]/);
   assert.match(verboseReport, /last_tour.*\[WAF\s*\]/);
+});
+
+test('dedupe trims overlapping multi-night residency spans, merges Basque/Spanish co-billed variants & tour prefixes, and filters stand-up comedy without blocking music venues', () => {
+  // 1. Multi-night concert residencies (Ezezez Jan 22..23 + Jan 23, Hay Poco Rock'n'Roll Jan 22..23 + Jan 23)
+  const res = deduplicateEventsWithStats([
+    {
+      id: 'vn-dabadaba-2027-01-22-ezezez-higiene',
+      title: 'Ezezez',
+      kind: 'concert',
+      venueId: 'v-dabadaba',
+      venueName: 'Dabadaba',
+      municipality: 'Donostia',
+      startsAt: '2027-01-22T20:30:00+01:00',
+      endsAt: '2027-01-23T23:59:00+01:00',
+      source: 'venues_json',
+      lineup: [
+        { artistId: 'a-live-ezezez', artistName: 'Ezezez', role: 'headliner' },
+        { artistId: 'a-live-higiene', artistName: 'Higiene', role: 'support' },
+      ],
+    },
+    {
+      id: 'vn-dabadaba-2027-01-23-ezezez',
+      title: 'Ezezez',
+      kind: 'concert',
+      venueId: 'v-dabadaba',
+      venueName: 'Dabadaba',
+      municipality: 'Donostia',
+      startsAt: '2027-01-23T20:30:00+01:00',
+      source: 'venues_json',
+      lineup: [{ artistId: 'a-live-ezezez', artistName: 'Ezezez', role: 'headliner' }],
+    },
+    {
+      id: 'kk-haypoco',
+      title: '"Hay poco rock\'n\'roll" - Festival de Tributos 2027',
+      kind: 'concert',
+      venueId: 'v-kafe-antzokia',
+      venueName: 'Kafe Antzokia',
+      municipality: 'Bilbao',
+      startsAt: '2027-01-22T21:30:00+01:00',
+      endsAt: '2027-01-23T23:59:00+01:00',
+      source: 'kulturklik',
+      lineup: [
+        { artistId: 'a-live-bribriblibli', artistName: 'Bribribliblí', role: 'headliner' },
+        { artistId: 'a-live-los-platero', artistName: 'Los Platero', role: 'support' },
+      ],
+    },
+    {
+      id: 'us-haypoco',
+      title: 'Hay Poco Rock´n´ roll con Bribribliblí + Los Platero',
+      kind: 'concert',
+      venueId: 'v-kafe-antzokia',
+      venueName: 'Kafe Antzokia',
+      municipality: 'Bilbao',
+      startsAt: '2027-01-23T21:30:00+01:00',
+      source: 'ultrasonicos',
+      lineup: [
+        { artistId: 'a-live-bribriblibli', artistName: 'Bribribliblí', role: 'headliner' },
+        { artistId: 'a-live-los-platero', artistName: 'Los Platero', role: 'support' },
+      ],
+    },
+    // 2. Basque/Spanish orthography + extra credit at exact same venue & time (Igor Elortza vs Igor Elorza)
+    {
+      id: 'kk-igor',
+      title: 'Igor Elortza Matxalen Ertzilla Etxegibel, Rafa Rueda',
+      kind: 'concert',
+      venueId: 'v-live-arriola-antzokia-elorrio',
+      venueName: 'Arriola Antzokia',
+      municipality: 'Elorrio',
+      startsAt: '2027-01-22T20:00:00+01:00',
+      source: 'kulturklik',
+      lineup: [
+        {
+          artistId: 'a-live-igor-elortza',
+          artistName: 'Igor Elortza Matxalen Ertzilla Etxegibel, Rafa Rueda',
+          role: 'headliner',
+        },
+      ],
+    },
+    {
+      id: 'us-igor',
+      title: 'Igor Elorza & Rafa Rueda',
+      kind: 'concert',
+      venueId: 'v-live-arriola-antzokia-elorrio',
+      venueName: 'Arriola Antzokia',
+      municipality: 'Elorrio',
+      startsAt: '2027-01-22T20:00:00+01:00',
+      source: 'ultrasonicos',
+      lineup: [
+        {
+          artistId: 'a-live-igor-elorza-rafa-rueda',
+          artistName: 'Igor Elorza & Rafa Rueda',
+          role: 'headliner',
+        },
+      ],
+    },
+    // 3. Concise artist name prefixing tour title at same venue & minute (TOC / Mda)
+    {
+      id: 'kk-toc',
+      title: 'TOC',
+      kind: 'concert',
+      venueId: 'v-kafe-antzokia',
+      venueName: 'Kafe Antzokia',
+      municipality: 'Bilbao',
+      startsAt: '2027-02-05T22:00:00+01:00',
+      source: 'kulturklik',
+      lineup: [{ artistId: 'a-toc', artistName: 'Toc', role: 'headliner' }],
+    },
+    {
+      id: 'vn-toc',
+      title: 'TOC - "Beste adabu bat" lan berriaren aurkezpena',
+      kind: 'concert',
+      venueId: 'v-kafe-antzokia',
+      venueName: 'Kafe Antzokia',
+      municipality: 'Bilbao',
+      startsAt: '2027-02-05T22:00:00+01:00',
+      source: 'venues_json',
+      lineup: [
+        {
+          artistId: 'a-live-toc-tour',
+          artistName: 'TOC - "Beste adabu bat" lan berriaren aurkezpena',
+          role: 'headliner',
+        },
+      ],
+    },
+  ]);
+
+  const ezezezJan22 = res.events.find((e) => e.id === 'vn-dabadaba-2027-01-22-ezezez-higiene');
+  const ezezezJan23 = res.events.find((e) => e.id === 'vn-dabadaba-2027-01-23-ezezez');
+  assert.ok(ezezezJan22 && ezezezJan23, 'both nights of Ezezez must remain');
+  assert.equal(ezezezJan22.endsAt, undefined, 'Jan 22 Ezezez endsAt must be trimmed so Jan 23 is not duplicated');
+
+  const hayPocoJan22 = res.events.find((e) => e.id === 'kk-haypoco');
+  const hayPocoJan23 = res.events.find((e) => e.id === 'us-haypoco');
+  assert.ok(hayPocoJan22 && hayPocoJan23, 'both nights of Hay Poco Rock must remain');
+  assert.equal(hayPocoJan22.endsAt, undefined, 'Jan 22 Hay Poco endsAt must be trimmed so Jan 23 is not duplicated');
+
+  const igorEvents = res.events.filter((e) => e.venueId === 'v-live-arriola-antzokia-elorrio');
+  assert.equal(igorEvents.length, 1, 'Igor Elortza / Igor Elorza must merge into a single event');
+
+  const tocEvents = res.events.filter((e) => e.startsAt.startsWith('2027-02-05'));
+  assert.equal(tocEvents.length, 1, 'TOC and TOC - tour title must merge into a single event');
+
+  // 4. Non-music / stand-up comedy filter drops David Guapo & Gemini-tagged comedia while keeping Circo Price music gigs
+  const comedyFiltered = filterNonMusicEventsFromPayload({
+    schemaVersion: 1,
+    generatedAt: '2027-01-02T12:00:00Z',
+    sources: ['venues_json'],
+    venues: [
+      { id: 'v-jimmy-jazz', name: 'Jimmy Jazz Gasteiz', city: 'Vitoria-Gasteiz', country: 'España', lat: 42.84, lng: -2.67, followed: false },
+      { id: 'v-circo-price', name: 'Circo Price', city: 'Madrid', country: 'España', lat: 40.40, lng: -3.69, followed: false },
+    ],
+    artists: [
+      { id: 'a-guapo', name: 'David Guapo (Kubik)', status: 'neutral', source: 'manual', tags: [] },
+      { id: 'a-comic', name: 'Cómico Desconocido', status: 'neutral', source: 'manual', tags: ['comedia'] },
+      { id: 'a-marwan', name: 'Marwán', status: 'neutral', source: 'manual', tags: ['cantautor'] },
+    ],
+    events: [
+      {
+        id: 'ev-guapo',
+        title: 'David Guapo (Kubik)',
+        kind: 'concert',
+        venueId: 'v-jimmy-jazz',
+        startsAt: '2027-01-30T21:00:00+01:00',
+        source: 'venues_json',
+        lineup: [{ artistId: 'a-guapo' }],
+      },
+      {
+        id: 'ev-comic',
+        title: 'Noche Especial',
+        kind: 'concert',
+        venueId: 'v-jimmy-jazz',
+        startsAt: '2027-02-01T21:00:00+01:00',
+        source: 'venues_json',
+        lineup: [{ artistId: 'a-comic' }],
+      },
+      {
+        id: 'ev-marwan',
+        title: 'Marwán',
+        kind: 'concert',
+        venueId: 'v-circo-price',
+        startsAt: '2027-01-21T21:00:00+01:00',
+        source: 'venues_json',
+        lineup: [{ artistId: 'a-marwan' }],
+      },
+    ],
+  });
+
+  assert.equal(comedyFiltered.droppedCount, 2);
+  assert.deepEqual(
+    comedyFiltered.payload.events.map((e) => e.id),
+    ['ev-marwan']
+  );
+  assert.deepEqual(
+    comedyFiltered.payload.artists.map((a) => a.id),
+    ['a-marwan']
+  );
 });

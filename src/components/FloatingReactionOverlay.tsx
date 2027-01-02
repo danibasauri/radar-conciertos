@@ -1,4 +1,4 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -14,8 +14,7 @@ import { COLORS, FONT_FAMILIES, RADIUS } from '../theme';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export interface FloatingChipIconSpec {
-  family?: 'ionicons' | 'mci';
-  name: string;
+  name: keyof typeof Ionicons.glyphMap;
   size?: number;
 }
 
@@ -141,19 +140,7 @@ const FloatingReactionBubble: React.FC<FloatingReactionBubbleProps> = React.memo
           ]}
         >
           {icon ? (
-            icon.family === 'mci' ? (
-              <MaterialCommunityIcons
-                name={icon.name as keyof typeof MaterialCommunityIcons.glyphMap}
-                size={iconSize}
-                color={color}
-              />
-            ) : (
-              <Ionicons
-                name={icon.name as keyof typeof Ionicons.glyphMap}
-                size={iconSize}
-                color={color}
-              />
-            )
+            <Ionicons name={icon.name} size={iconSize} color={color} />
           ) : null}
           {label ? (
             <Text style={[styles.chipText, { color }]}>{label}</Text>

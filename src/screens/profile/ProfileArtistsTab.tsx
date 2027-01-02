@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -30,7 +30,7 @@ import {
 import type { Artist } from '../../types';
 import { profileSharedStyles } from './profileSharedStyles';
 
-type ArtistTab = 'idol' | 'love' | 'like' | 'muted';
+export type ArtistTab = 'idol' | 'love' | 'like' | 'muted';
 
 function normalizeQuery(text: string): string {
   return text
@@ -58,6 +58,8 @@ export interface ProfileArtistsTabProps {
     like: Artist[];
     muted: Artist[];
   };
+  artistsById: Record<string, Artist>;
+  initialTab?: ArtistTab;
   bottomPadding: number;
   onOpenArtist: (artistId: string) => void;
   onToggleArtistStatus: (
@@ -68,6 +70,8 @@ export interface ProfileArtistsTabProps {
 
 export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
   artistBuckets,
+  artistsById,
+  initialTab,
   bottomPadding,
   onOpenArtist,
   onToggleArtistStatus,
@@ -75,6 +79,7 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
   const { thermal } = useAffinityPalette();
   const isFaderDragging = useSignalFaderDragging();
   const [artistTab, setArtistTab] = useState<ArtistTab>(() => {
+    if (initialTab) return initialTab;
     if (artistBuckets.idol.length > 0) return 'idol';
     if (artistBuckets.love.length > 0) return 'love';
     if (artistBuckets.like.length > 0) return 'like';
@@ -84,17 +89,49 @@ export const ProfileArtistsTab: React.FC<ProfileArtistsTabProps> = ({
   const [query, setQuery] = useState('');
 
   const bucketArtists = artistBuckets[artistTab];
-  const showSearchBar = bucketArtists.length > 5 || query.length > 0;
+
+  // Freeze displayed artist IDs per active tab so re-rating an artist updates its
+  // bars and left stripe in place instead of vanishing under the user's finger.
+  // Switching tabs cleanly snaps to the new bucket's live members.
+  const frozenTabIdsRef = useRef<{ tab: ArtistTab; ids: string[] } | null>(null);
+  const pinnedBucketArtists = useMemo(() => {
+    if (!frozenTabIdsRef.current || frozenTabIdsRef.current.tab !== artistTab) {
+      frozenTabIdsRef.current = {
+        tab: artistTab,
+        ids: bucketArtists.map((a) => a.id),
+      };
+      return bucketArtists;
+    }
+
+    const ordered: Artist[] = [];
+    const seen = new Set<string>();
+    for (const id of frozenTabIdsRef.current.ids) {
+      if (seen.has(id)) continue;
+      const liveArtist = artistsById[id];
+      if (!liveArtist) continue;
+      ordered.push(liveArtist);
+      seen.add(id);
+    }
+    for (const artist of bucketArtists) {
+      if (seen.has(artist.id)) continue;
+      ordered.push(artist);
+      seen.add(artist.id);
+      frozenTabIdsRef.current.ids.push(artist.id);
+    }
+    return ordered;
+  }, [artistTab, bucketArtists, artistsById]);
+
+  const showSearchBar = pinnedBucketArtists.length > 5 || query.length > 0;
 
   const visibleArtists = useMemo(() => {
     const q = normalizeQuery(query);
-    if (!q) return bucketArtists;
-    return bucketArtists.filter(
+    if (!q) return pinnedBucketArtists;
+    return pinnedBucketArtists.filter(
       (artist) =>
         normalizeQuery(artist.name).includes(q) ||
         artist.tags.some((t) => normalizeQuery(t).includes(q))
     );
-  }, [bucketArtists, query]);
+  }, [pinnedBucketArtists, query]);
 
   const keyExtractor = useCallback((item: Artist) => item.id, []);
 

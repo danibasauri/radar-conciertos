@@ -25,6 +25,7 @@ import {
 } from '../geminiGrounding';
 import { fetchWithRetry, sleep } from '../http';
 import type { SubSourceRunSummary } from '../quality';
+import { NON_MUSIC_EVENT_REGEX } from './shared';
 import {
   ATABAL_CONCERTS_URL,
   DEFAULT_BILBAO_CLUBS_CACHE_PATH,
@@ -762,8 +763,7 @@ export interface BasqueKeyVenuesProviderOptions {
  * 2. Dantz Point & Dantz Festival via `dantz.eu/agenda`
  * 3. Bar Lumière (Bilbao, Calle Ripa 3) via cached Gemini Google Search grounding (`data/lumiere-cache.json`)
  */
-const NON_MUSIC_VENUE_EVENT_REGEX =
-  /\b(?:pro\s*wrestling|wrestling|lucha\s+libre|mon[oó]logo|stand[\s-]?up|comedy|comedia|humorista|podcast|charla|hitzaldia|bertso(?:lari|ak|saio)?|antzerki|teatro|zine(?:ma)?|pelikula|cine|cineforum|ene\s+kantak|pablo\s+ibarburu|sergio\s+bezos|magia|circo|exposicion|exposici[oó]n)\b/i;
+const NON_MUSIC_VENUE_EVENT_REGEX = NON_MUSIC_EVENT_REGEX;
 
 const LAST_TOUR_ALLOWED_CITIES: Record<
   string,

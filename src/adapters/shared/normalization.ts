@@ -558,6 +558,23 @@ const EVENT_TAG_RULES: TagKeywordRule[] = [
     keywords: ['indie', 'shoegaze', 'dream pop', 'britpop', 'indie-rock', 'indie-pop'],
   },
   {
+    tag: 'reggaeton',
+    keywords: [
+      'reggaeton',
+      'regueton',
+      'perreo',
+      'neoperreo',
+      'dembow',
+      'latin urban',
+      'musica urbana',
+      'pachanga',
+      'pachangueo',
+      'petardeo',
+      'bachata',
+      'twerk',
+    ],
+  },
+  {
     tag: 'electrónica',
     keywords: [
       'electronica',
@@ -570,7 +587,6 @@ const EVENT_TAG_RULES: TagKeywordRule[] = [
       'breakbeat',
       'ambient',
       'rave',
-      'club',
     ],
   },
   {

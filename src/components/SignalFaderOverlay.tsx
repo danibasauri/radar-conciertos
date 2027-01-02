@@ -72,10 +72,13 @@ export interface SignalFaderSession {
 }
 
 type SessionListener = (session: SignalFaderSession | null) => void;
+type DragFractionListener = (fraction: number) => void;
 
 let activeSession: SignalFaderSession | null = null;
 let sessionSeq = 0;
+let liveDragFraction = 0;
 const sessionListeners = new Set<SessionListener>();
+const dragFractionListeners = new Set<DragFractionListener>();
 const draggingListeners = new Set<() => void>();
 let lastDraggingSnapshot = false;
 
@@ -121,6 +124,7 @@ export function openSignalFaderSession(
 ): number {
   const prev = activeSession;
   sessionSeq += 1;
+  liveDragFraction = input.dragFraction ?? 0;
   activeSession = { ...input, id: sessionSeq };
   emitSession();
   if (prev) {
@@ -138,13 +142,14 @@ export function updateSignalFaderSession(
   if (!activeSession || activeSession.id !== id) {
     return;
   }
+  if (patch.dragFraction !== undefined) {
+    liveDragFraction = patch.dragFraction;
+  }
   if (
     (patch.currentStatus === undefined ||
       patch.currentStatus === activeSession.currentStatus) &&
     (patch.isDragging === undefined ||
-      patch.isDragging === activeSession.isDragging) &&
-    (patch.dragFraction === undefined ||
-      patch.dragFraction === activeSession.dragFraction)
+      patch.isDragging === activeSession.isDragging)
   ) {
     return;
   }
@@ -152,11 +157,25 @@ export function updateSignalFaderSession(
   emitSession();
 }
 
+/**
+ * High-frequency native-driven drag progress update (`[-0.5, 0.5]`) that bypasses
+ * React state completely (0 overlay re-renders/sec while sliding between stops).
+ */
+export function setSignalFaderDragFraction(id: number, fraction: number): void {
+  if (!activeSession || activeSession.id !== id) return;
+  if (fraction === liveDragFraction) return;
+  liveDragFraction = fraction;
+  for (const listener of Array.from(dragFractionListeners)) {
+    listener(fraction);
+  }
+}
+
 export function closeSignalFaderSession(id?: number): void {
   if (!activeSession) return;
   if (id !== undefined && activeSession.id !== id) return;
   const prev = activeSession;
   activeSession = null;
+  liveDragFraction = 0;
   emitSession();
   prev.onDismiss?.();
 }
@@ -178,10 +197,10 @@ export interface SignalFaderOverlayProps {
 /**
  * Global Vertical V5 Signal Fader overlay rendered once in `App.tsx` and once inside
  * `TunerModal.tsx`. Supports:
- * - S1 (`panel`): expanded 5-row panel (`224×290`) with dry detent clack
- * - S2 (`drum`): frequency wheel (`224×168`) with fixed center reticle and full upper/lower neighbors
- * - Placement: centered HUD (zero thumb occlusion for left/right-handed use + artist header) or side-anchored
- * - Fast non-blocking lock-in confirmation (~235ms) when committing a new level.
+ * - S1 (`panel`): expanded 5-row panel (`260×320`) with dry detent clack (always used in 2-tap mode)
+ * - S2 (`drum`): frequency wheel (`260×188`) with fixed center reticle and full upper/lower neighbors
+ * - Placement: centered HUD (upper-middle while dragging, thumb-zone in 2-tap mode) or side-anchored
+ * - Instant zero-delay close on commit/release + zero-re-render native dragFraction tracking.
  */
 export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
   insideModal = false,
@@ -203,8 +222,13 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const kickAnim = useRef(new Animated.Value(1)).current;
   const nudgeYAnim = useRef(new Animated.Value(0)).current;
+  const panelElasticAnim = useRef(new Animated.Value(0)).current;
+  const panelRulerElasticAnim = useRef(new Animated.Value(0)).current;
   const drumTrackYAnim = useRef(new Animated.Value(getDrumTrackY(3, 0))).current;
   const prevStatusRef = useRef<ArtistStatus | null>(null);
+  const activeRowIndexRef = useRef<number>(3);
+  const visualStyleRef = useRef(visualStyle);
+  visualStyleRef.current = visualStyle;
 
   const syncOrigin = useCallback(() => {
     hostRef.current?.measureInWindow((hx, hy) => {
@@ -224,11 +248,23 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
     const listener: SessionListener = (next) => {
       setSession(next);
     };
+    const fractionListener: DragFractionListener = (fraction) => {
+      if (!activeSession?.isDragging) return;
+      if (visualStyleRef.current === 'drum') {
+        drumTrackYAnim.setValue(getDrumTrackY(activeRowIndexRef.current, fraction));
+      } else {
+        const elastic = Math.max(-4, Math.min(4, -fraction * 7));
+        panelElasticAnim.setValue(elastic);
+        panelRulerElasticAnim.setValue(-elastic * 1.3);
+      }
+    };
     sessionListeners.add(listener);
+    dragFractionListeners.add(fractionListener);
     return () => {
       sessionListeners.delete(listener);
+      dragFractionListeners.delete(fractionListener);
     };
-  }, [activeHost]);
+  }, [activeHost, drumTrackYAnim, panelElasticAnim, panelRulerElasticAnim]);
 
   // Crisp dry entrance + initial drum positioning when a new session opens
   useEffect(() => {
@@ -240,10 +276,13 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
     const initMeta =
       SIGNAL_FADER_LEVELS.find((l) => l.status === session.currentStatus) ??
       SIGNAL_FADER_LEVELS[3];
+    activeRowIndexRef.current = initMeta.rowIndex;
     drumTrackYAnim.stopAnimation();
     drumTrackYAnim.setValue(getDrumTrackY(initMeta.rowIndex, 0));
     nudgeYAnim.stopAnimation();
     nudgeYAnim.setValue(0);
+    panelElasticAnim.setValue(0);
+    panelRulerElasticAnim.setValue(0);
     kickAnim.stopAnimation();
     kickAnim.setValue(1);
 
@@ -274,12 +313,13 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
     drumTrackYAnim,
   ]);
 
-  // Dry mechanical clack + drum detent motion whenever active stop or dragFraction changes
+  // Dry mechanical clack + drum detent motion whenever active stop changes
   useEffect(() => {
     if (!session) return;
     const curMeta =
       SIGNAL_FADER_LEVELS.find((l) => l.status === session.currentStatus) ??
       SIGNAL_FADER_LEVELS[3];
+    activeRowIndexRef.current = curMeta.rowIndex;
     const prevMeta = prevStatusRef.current
       ? SIGNAL_FADER_LEVELS.find((l) => l.status === prevStatusRef.current)
       : null;
@@ -287,7 +327,7 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
     if (visualStyle === 'drum') {
       const targetTrackY = getDrumTrackY(
         curMeta.rowIndex,
-        session.isDragging ? session.dragFraction ?? 0 : 0
+        session.isDragging ? liveDragFraction : 0
       );
       if (prevMeta && prevMeta.status !== session.currentStatus) {
         drumTrackYAnim.stopAnimation();
@@ -300,6 +340,9 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
       } else {
         drumTrackYAnim.setValue(targetTrackY);
       }
+    } else if (!session.isDragging) {
+      panelElasticAnim.setValue(0);
+      panelRulerElasticAnim.setValue(0);
     }
 
     if (prevMeta && prevMeta.status !== session.currentStatus) {
@@ -360,11 +403,12 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
     prevStatusRef.current = session.currentStatus;
   }, [
     session?.currentStatus,
-    session?.dragFraction,
     session?.isDragging,
     visualStyle,
     kickAnim,
     nudgeYAnim,
+    panelElasticAnim,
+    panelRulerElasticAnim,
     drumTrackYAnim,
   ]);
 
@@ -439,8 +483,6 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
 
   const activeColor = getStopColor(session.currentStatus);
   const interactive = !session.isDragging;
-  const dragFraction = session.isDragging ? session.dragFraction ?? 0 : 0;
-  const panelElasticOffset = Math.max(-4, Math.min(4, -dragFraction * 7));
 
   const handleTapCommit = (lvStatus: ArtistStatus) => {
     const changed = lvStatus !== session.currentStatus;
@@ -467,7 +509,7 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
       transform: isDrum
         ? [{ scale: Animated.multiply(scaleAnim, kickAnim) }]
         : [
-            { translateY: Animated.add(nudgeYAnim, panelElasticOffset) },
+            { translateY: Animated.add(nudgeYAnim, panelElasticAnim) },
             { scale: Animated.multiply(scaleAnim, kickAnim) },
           ],
     },
@@ -562,7 +604,7 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
                   {
                     backgroundColor:
                       session.currentStatus === 'muted'
-                        ? 'rgba(184, 74, 84, 0.20)'
+                        ? 'rgba(123, 146, 178, 0.22)'
                         : 'rgba(255, 255, 255, 0.11)',
                     borderTopColor: activeColor,
                     borderBottomColor: activeColor,
@@ -635,13 +677,13 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
             </View>
           </View>
         ) : (
-          /* S1 — Expanded 5-stop Panel (224×290) with clean illuminated ruler & dry detent clack */
+          /* S1 — Expanded 5-stop Panel (260×320) with clean illuminated ruler & dry detent clack */
           <View style={styles.faderBodyRow}>
             <View pointerEvents="none" style={styles.panelRulerTrack}>
-              <View
+              <Animated.View
                 style={[
                   styles.panelRulerInner,
-                  { transform: [{ translateY: -panelElasticOffset * 1.3 }] },
+                  { transform: [{ translateY: panelRulerElasticAnim }] },
                 ]}
               >
                 {PANEL_RULER_TICKS.map((tickIdx) => {
@@ -671,17 +713,17 @@ export const SignalFaderOverlay: React.FC<SignalFaderOverlayProps> = ({
                     />
                   );
                 })}
-              </View>
+              </Animated.View>
             </View>
 
-            {/* 5 generous stops (58px each) ordered top (+3) to bottom (-1 OFF) */}
+            {/* 5 generous stops (64px each) ordered top (+3) to bottom (-1 OFF) */}
             <View style={styles.stopsCol}>
               {SIGNAL_FADER_LEVELS.map((lv, idx) => {
                 const isCurrent = lv.status === session.currentStatus;
                 const stopColor = getStopColor(lv.status);
                 const activeBg =
                   lv.status === 'muted'
-                    ? 'rgba(184, 74, 84, 0.22)'
+                    ? 'rgba(123, 146, 178, 0.22)'
                     : lv.status === 'neutral'
                     ? 'rgba(255, 255, 255, 0.10)'
                     : 'rgba(255, 255, 255, 0.12)';
